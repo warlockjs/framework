@@ -4,6 +4,9 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 
 ## Owner decisions waiting
 
+- Go-to-market (2026-11-27, `marketing/strategy/GTM-6-MONTH.md` sec 14): name of the starter repo (T-240); about $44/month
+  for Postiz Cloud + Hashnode Pro from 2027-01-04; the Show HN slot (Mon 2027-01-25 02:05 Cairo or Tue 01-26 16:00);
+  the owner's top 10 Facebook groups and a native Arabic reviewer by 2026-12-10.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
 - Next-major items (T-007, T-009, T-033, and the 6.0 halves of T-042 and T-047) wait for 6.0.
 - Parked until an app asks: T-171, T-196, the streaming half of T-183. Windows-only items (T-100, T-180, T-120) need a
@@ -20,6 +23,72 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - 5.63.1 shipped T-204 (PostgreSQL `date` columns). 5.63.0 shipped T-188..T-195, T-197 (closed), T-198..T-200, T-202, T-203 (closed).
 - 5.62.0 shipped T-185, T-186 and T-187 (see `tasks.completed.md`).
 - 5.61.0 shipped T-142, T-143, T-146, T-149, T-151, T-169 and T-178 (see `tasks.completed.md`).
+
+## From the 2026-11-27 go-to-market plan
+
+Source for T-236..T-242: the 6-month go-to-market plan, 2026-11-27, in the git-ignored `marketing/` workspace
+(`marketing/strategy/GTM-6-MONTH.md` sec 4.4, `marketing/research/05-front-doors-audit.md`, proposals in
+`marketing/content/github/`). The marketing session is read-only on the repo; these need a framework session. Launch is
+Mon 2027-01-25; breaking-change freezes 2027-01-18..02-07, 03-23..04-06, 04-12..04-26 (patches and docs only).
+
+### T-236 [bug] Docs site links to the archived `warlockjs/core` repo
+
+- What: every GitHub link on warlock.js.org (hero CTA, header, footer, Starlight social icon, `editLink`) points at
+  `github.com/warlockjs/core`; the edit links are broken. `docs/src/components/Hero.astro:50`, `Header.astro:138`,
+  `Footer.astro:22`, `docs/astro.config.mjs:854-863`.
+- Also: one positioning line everywhere (`astro.config.mjs:807,830`, `Footer.astro:15`,
+  `v/latest/core/getting-started/01-introduction.md:3`); home `<title>` is "Warlock.js | Warlock.js"; take `/v/v4/` out of the
+  sitemap and mark it `noindex` (413 of 951 sitemap URLs).
+- Acceptance: all links go to `warlockjs/framework` (edit base `.../edit/main/docs/`); one positioning line; v4 not indexed.
+- Status: open. Needed by 2026-12-04.
+
+### T-237 [feature] Blog on warlock.js.org (`/blog/`, `/blog/ar/`, RSS)
+
+- What: `/blog/` and `/rss.xml` return 404, and every article in the plan is canonical on the blog. Spec:
+  `marketing/content/github/09-blog-spec.md` (try `starlight-blog`, else an own content collection + `@astrojs/rss`);
+  Arabic at `/blog/ar/<slug>/` with hreflang; posts with a future date stay out of the build; a daily docs rebuild publishes
+  them on their date; Cloudflare Web Analytics.
+- Acceptance: `/blog/`, `/blog/ar/` and `/blog/rss.xml` live with one post; nav links; per-post OG image.
+- Status: open. Needed by 2026-12-04 (soft launch 2026-12-08).
+
+### T-238 [chore] README first screen, npm metadata and missing package READMEs
+
+- What: root README per `marketing/content/github/03-readme-proposal.md` (Node badge says 22.13, engines need 22.15;
+  grimoire and process rows missing; devtools still "development-only"; no demo GIF; Oxfmt/Oxlint text after License).
+  npm metadata per `content/github/05-npm-metadata.md`: `@warlock.js/core` says "blazing fast" and lists `nestjs`, `fastify`,
+  `express` keywords (breaks the public-text rules); 31 of 34 packages lack `homepage`; `create-warlock`, `fs`, `sitemap` have
+  no keywords; `fs`/`sitemap` have no license field; `ai-workspace` keyword `sandbox`. No README in `ai-anthropic`,
+  `ai-bedrock`, `ai-google`, `ai-ollama`; `packages/ai/README.md:24` says "five" adapters (nine).
+- Acceptance: the above fixed and shipped in the next patch/minor; `check:public-text` covers package.json keywords.
+- Status: open.
+
+### T-239 [chore] Community files: CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, PR template, Discussions config
+
+- What: GitHub community health is 37%. Texts in `marketing/content/github/07-community-files.md`;
+  `ISSUE_TEMPLATE/config.yml` contact links to Discussions; 10 good-first-issues in `content/github/` (the owner files them).
+- Status: open.
+
+### T-240 [feature] Public starter repo for the launch, pinned and tested by 2027-01-15
+
+- What: proposed `warlockjs/support-desk-starter`: SSR pages, auth, typed API, PostgreSQL, a queue job, an agent with tools,
+  a budget cap and a human-approval step, the devtools AI section, generated `AGENTS.md`, `.mcp.json`, and the guard in CI.
+  Neutral sample domain, no private app names, pinned to a released version, one-command start in its README.
+- Acceptance: clean-machine install works; README timed quick start; linked from the main README.
+- Status: open; the owner decides the name (see "Owner decisions waiting").
+
+### T-241 [bug] VCR redaction: docs say "on the roadmap", source ships it
+
+- What: `docs/src/content/docs/v/latest/ai/testing/record-replay-testing.md:65` calls a redaction hook future work, but
+  `packages/ai/src/vcr/vcr.type.ts:85-116` ships `recordRequest: 'redacted' | 'hash-only'` and
+  `redactRequest`/`redactResponse`. Blocks marketing article 21 (2027-04-06).
+- Acceptance: docs match the source, with an example.
+- Status: open.
+
+### T-242 [chore] Breaking-change freezes around the launches
+
+- What: no changed defaults or removed APIs from 2027-01-18 to 02-07, 03-23 to 04-06 and 04-12 to 04-26 (Show HN
+  2027-01-25, Product Hunt 2027-03-30, Agents Week 2027-04-19). Patches and docs are fine.
+- Status: open until 2027-04-26.
 
 ## From the 5.65.0 release
 
