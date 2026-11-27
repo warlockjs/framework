@@ -26,7 +26,7 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 
 ## From the 2026-11-27 go-to-market plan
 
-Source for T-236..T-242: the 6-month go-to-market plan, 2026-11-27, in the git-ignored `marketing/` workspace
+Source for T-236..T-243: the 6-month go-to-market plan, 2026-11-27, in the git-ignored `marketing/` workspace
 (`marketing/strategy/GTM-6-MONTH.md` sec 4.4, `marketing/research/05-front-doors-audit.md`, proposals in
 `marketing/content/github/`). The marketing session is read-only on the repo; these need a framework session. Launch is
 Mon 2027-01-25; breaking-change freezes 2027-01-18..02-07, 03-23..04-06, 04-12..04-26 (patches and docs only).
@@ -82,6 +82,18 @@ Mon 2027-01-25; breaking-change freezes 2027-01-18..02-07, 03-23..04-06, 04-12..
   `packages/ai/src/vcr/vcr.type.ts:85-116` ships `recordRequest: 'redacted' | 'hash-only'` and
   `redactRequest`/`redactResponse`. Blocks marketing article 21 (2027-04-06).
 - Acceptance: docs match the source, with an example.
+- Status: open.
+
+### T-243 [bug] Package descriptions and docs promise more than ships
+
+- Source: go-to-market writers and judges, 2026-11-27; re-checked on `main` at `da7c649ce`.
+- What: (1) `docs/src/content/docs/v/latest/ai/index.mdx:9,44` says `@warlock.js/ai` needs no `@warlock.js/core`, but
+  `packages/ai/package.json` lists `@warlock.js/core` in `dependencies`; either drop the dependency or say "no Warlock app
+  needed". (2) `packages/herald` description/README name Kafka, and `BrokerDriverType` lists kafka, redis-streams and sqs
+  (`packages/herald/src/types/driver.types.ts:1`), but `src/drivers/` has only `rabbitmq`. (3) `packages/ai-live/package.json`
+  description promises voice sessions and text-to-video; the package ships contracts and mocks, no provider transport.
+  (4) `packages/access`, `auth` and `context` READMEs link the archived `warlockjs/core` repo.
+- Acceptance: descriptions, READMEs and docs state what ships; marketing proof points stay true.
 - Status: open.
 
 ### T-242 [chore] Breaking-change freezes around the launches
