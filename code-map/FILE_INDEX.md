@@ -53,6 +53,42 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `warlock.config.ts`
 - `web`
 
+## .agents/skills
+
+- `.agents/skills/brand-copywriter/SKILL.md` - brand-copywriter - Writes marketing copy using proven copywriting frameworks. Use when user needs copy for a…
+- `.agents/skills/brand-copywriter/references/copy_frameworks.md`
+- `.agents/skills/brand-copywriter/references/writing_styles.md`
+- `.agents/skills/competitor-intel/SKILL.md` - competitor-intel - Analyzes competitors using web research to provide verified business metrics, actionable …
+- `.agents/skills/cro-optimization/SKILL.md` - cro-optimization - Analyzes landing pages and provides detailed CRO (Conversion Rate Optimization) recommend…
+- `.agents/skills/cro-optimization/references/cro_principles.md`
+- `.agents/skills/cro-optimization/references/element_audit_framework.md`
+- `.agents/skills/cro-optimization/references/landing_page_patterns.md`
+- `.agents/skills/go-to-market-plan/SKILL.md` - go-to-market-plan - Analyzes the founder&#x27;s business context to deliver 3 best go-to-market strategies ta…
+- `.agents/skills/lead-magnet-generator/SKILL.md` - lead-magnet-generator - Creates viral lead magnet posts that drive comments and DMs. Produces 2 versions - a quic…
+- `.agents/skills/lead-magnet-generator/references/lead-magnet-patterns.md`
+- `.agents/skills/linkedin-writer/SKILL.md` - linkedin-writer - Creates viral LinkedIn posts using proven formats, post templates, and voice matching. Us…
+- `.agents/skills/linkedin-writer/references/linkedin-formats.md`
+- `.agents/skills/linkedin-writer/references/linkedin-posts.md`
+- `.agents/skills/marketing-ideas/SKILL.md` - marketing-ideas - Produces the best marketing ideas for your business by analyzing your FOUNDER_CONTEXT and…
+- `.agents/skills/marketing-ideas/references/marketing-ideas-database.md`
+- `.agents/skills/outreach-specialist/SKILL.md` - outreach-specialist - Crafts high-converting outreach messages and email sequences for cold outreach, LinkedIn …
+- `.agents/skills/outreach-specialist/references/outreach-templates.md`
+- `.agents/skills/outreach-specialist/references/sequence-strategy.md`
+- `.agents/skills/prd-generator/SKILL.md` - prd-generator - Generates professional PRD (Product Requirements Document) files optimized for AI coding …
+- `.agents/skills/prd-generator/references/prd_template.md`
+- `.agents/skills/pricing-strategist/SKILL.md` - pricing-strategist - Builds comprehensive pricing strategies by reading business context and asking targeted q…
+- `.agents/skills/product-hunt-launch-plan/SKILL.md` - product-hunt-launch-plan - Creates a comprehensive, personalized Product Hunt launch plan to rank
+- `.agents/skills/product-hunt-launch-plan/references/ultimate_product_hunt_launch_guide.md`
+- `.agents/skills/sop-creator/SKILL.md` - sop-creator - Creates detailed Standard Operating Procedures (SOPs) for business processes. Use when us…
+- `.agents/skills/strategic-planning/SKILL.md` - strategic-planning - Analyzes the founder&#x27;s business context to deliver the 3 highest-impact next moves f…
+- `.agents/skills/viral-hook-creator/SKILL.md` - viral-hook-creator - Creates viral social media hooks using proven psychological patterns and trigger words. U…
+- `.agents/skills/viral-hook-creator/references/hook-patterns.md`
+- `.agents/skills/viral-hook-creator/references/trigger_words.md`
+- `.agents/skills/x-writer/SKILL.md` - x-writer - Creates viral X (Twitter) posts using proven formats, post templates, and creator voice m…
+- `.agents/skills/x-writer/references/formats.md`
+- `.agents/skills/x-writer/references/posts.md`
+- `.agents/skills/x-writer/references/voices.md`
+
 ## .github/scripts (1 test files not listed)
 
 - `.github/scripts/matrix-verdict-cli.mjs` - requireEnv, readResults, expected, results, needsResults, { overall, table, problems }, verdict, lines
@@ -2218,7 +2254,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/context/src/shared-storage.ts` - ContextFrame, ContextStorage, ContextSlot, sharedStorage, NO_SCOPE, currentContextScope, runWithSlots, withSlots
 - `packages/context/vitest.config.ts` - context/vitest.config.ts
 
-## packages/core (695 test files not listed)
+## packages/core (696 test files not listed)
 
 - `packages/core/README.md`
 - `packages/core/TODO.md`
@@ -2374,6 +2410,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/cli/commands/doctor/checks/memory-cache.check.ts` - isMemoryDriver, memoryCacheCheck
 - `packages/core/src/cli/commands/doctor/checks/migrations.check.ts` - migrationsCheck
 - `packages/core/src/cli/commands/doctor/checks/optional-peers.check.ts` - RequiredPeer, projectRequire, isInstalled, text, databasePeer, cachePeer, storagePeer, mailPeer
+- `packages/core/src/cli/commands/doctor/checks/page-cache-namespace.check.ts` - PageCacheBootState, PAGE_CACHE_BOOT_SLOT, readPageCacheBootState, pageCacheNamespaceCheck
 - `packages/core/src/cli/commands/doctor/checks/production-logging.check.ts` - ChannelLike, isConsoleChannel, printsDebug, channelList, productionLoggingCheck
 - `packages/core/src/cli/commands/doctor/checks/release-hygiene.check.ts` - ChangelogHeading, ProjectManifest, parseTopHeading, isPublishable, releaseHygieneCheck
 - `packages/core/src/cli/commands/doctor/checks/request-timeout.check.ts` - requestTimeoutCheck
@@ -3281,7 +3318,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/tooling/index.ts` - core/tooling/index.ts
 - `packages/core/vitest.config.ts` - core/vitest.config.ts, workspaceSource
 
-## packages/create-warlock (55 test files not listed)
+## packages/create-warlock (56 test files not listed)
 
 - `packages/create-warlock/README.md`
 - `packages/create-warlock/bin/create-app.js` - bin/create-app.js
@@ -3500,6 +3537,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/create-warlock/templates/warlock/src/config/http.ts` - warlock/src/config/http.ts, httpConfigurations
 - `packages/create-warlock/templates/warlock/src/config/log.ts` - warlock/src/config/log.ts, consoleLog, productionConsoleLog, logConfigurations
 - `packages/create-warlock/templates/warlock/src/config/mail.ts` - warlock/src/config/mail.ts, mailConfigurations
+- `packages/create-warlock/templates/warlock/src/config/pageCache.ts` - pageCacheConfigurations
 - `packages/create-warlock/templates/warlock/src/config/repository.ts`
 - `packages/create-warlock/templates/warlock/src/config/storage.ts` - warlock/src/config/storage.ts, storageOptions
 - `packages/create-warlock/templates/warlock/src/config/tests.ts` - warlock/src/config/tests.ts, testsConfigurations
@@ -3841,7 +3879,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - ae, ce, ee, ne, se, te, v, x
+- `packages/devtools/ui/dashboard/assets/app.js` - be, C, me, ve, xe, ye, pe, y
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
@@ -4547,7 +4585,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/sitemap/src/xml.ts` - XML_ESCAPES, escapeXml, XHTML_NAMESPACE_ATTR, IMAGE_NAMESPACE_ATTR, renderUrlBlock, buildSitemapXml, buildSitemapXmlFromBlocks
 - `packages/sitemap/vitest.config.ts` - sitemap/vitest.config.ts
 
-## packages/web (489 test files not listed)
+## packages/web (491 test files not listed)
 
 - `packages/web/README.md`
 - `packages/web/scripts/generate-llms.mjs` - web/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
@@ -4779,6 +4817,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/normalize-page-module.ts` - PageRoute, PageActionFunction, NormalizedActionConfig, NormalizedPageModule, InvalidPageModuleConfigError, MODULE_EXPORTS, CACHE_KEYS, ACTION_CONFIG_KEYS
 - `packages/web/src/server/not-found-handler-options.ts` - NotFoundPageHandlerInput, notFoundPageHandlerOptions
 - `packages/web/src/server/not-found-page.ts` - DuplicateNotFoundPageError, NotFoundPageDeclaresRouteError, RegisteredRouteShape, UnmatchedRequestKind, NotFoundRouteHandlerOptions, NOT_FOUND_PAGE_FILENAME, NOT_FOUND_ROUTE_PATH, NOT_FOUND_ROUTE_NAME
+- `packages/web/src/server/page-cache-boot-check.ts` - PageCacheBootState, PageCacheBootHost, PAGE_CACHE_BOOT_SLOT, bootState, notePageCacheRoute, isInProcessDriverClass, findPageCacheNamespaceProblem, reportPageCacheNamespaceAtBoot
 - `packages/web/src/server/page-cache-cookie-bypass.ts` - LOCALE_COOKIE_NAME, parseCookieHeaderStrict, hasCookieRequiringPageCacheBypass
 - `packages/web/src/server/page-cache-deployment.ts` - InvalidPageCacheNamespaceError, PageCacheNamespaceRequiredError, resolvePageCacheDeployment
 - `packages/web/src/server/page-cache-driver.ts` - PageCacheDependencyMissingError, PageCacheDriverModuleState, PageCacheDriverModuleHost, IN_PROCESS_DRIVER_NAMES, isInProcessCacheDriver, PAGE_CACHE_DRIVER_MODULE_SLOT, driverModuleState, loadPageCacheDriver

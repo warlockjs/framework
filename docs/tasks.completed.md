@@ -2,6 +2,39 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.66.0 (2026-11-29)
+
+Source: an app findings page, https://claude.ai/artifact/8P1F6PX4U5g3tHd4Enutgx (app on 5.64.0), 2026-11-29; both
+repros re-run on `main` 5.65.1 the same day. Shipped in release v5.66.0 (fix commits 67a98b669 and fb91ae5b3, review
+fixes in dd254133f, release commit and tag `v5.66.0`). Verification: one typecheck and one test pass of web
+(3883 tests), core (5898) and create-warlock (628) under heavy-run, the one failing spec fixed and re-run with web's
+typecheck; strictness ratchet, oxfmt, oxlint, public-text, spec-coverage and the docs build green; then the release gate.
+
+### T-244 [bug] Scaffolded app on Redis runs with the page cache off; `invalidatePageCache()` throws 500
+
+- What: the template's function `globalPrefix` on redis left the page cache with no deployment namespace; lookups served
+  uncached and `invalidatePageCache()` threw, so the caller's endpoint answered 500 after its write committed.
+- Fix: `invalidatePageCache()` skips eviction on the two namespace errors (throttled warning naming invalidate, live-page
+  broadcast kept, other errors still thrown, `packages/web/src/server/invalidate-page-cache.ts`); web reads
+  `PAGE_CACHE_NAMESPACE` when `pageCache.namespace` is unset (`page-cache-deployment.ts`); one `[warlock:web]` boot error
+  when a `serverCache` route has no resolvable namespace, config-only, counted per route name, in-process judged by the
+  driver class (`page-cache-boot-check.ts`); core doctor check `page-cache` reads web's `Symbol.for` slot with a shape
+  guard (`packages/core/src/cli/commands/doctor/checks/page-cache-namespace.check.ts`); template
+  `src/config/pageCache.ts` + `PAGE_CACHE_NAMESPACE=` in `.env.example`, both removed from API-only scaffolds.
+- Acceptance as built: the template's `pageCache.ts` evaluated with redis resolves `shop-production`
+  (`page-cache-template-config.spec.ts`); boot error spec; invalidate is a no-op with a warning naming invalidate rather
+  than a failure (decided for this release: an upgrade must not break running apps).
+- Verified: web specs `invalidate-page-cache`, `page-cache-boot-check`, `page-cache-namespace`, `page-cache-template-config`;
+  core `page-cache-namespace.check.spec.ts` and `doctor-command.test.ts`; create-warlock `template-page-cache-config` and
+  `scaffolder` specs.
+
+### T-245 [bug] Production stylesheet links put a chunk's own CSS before its imported chunks' CSS
+
+- Fix: `collectStylesheetGraph` walks post-order (imports, then own CSS), keeping the per-root `visited` set and the
+  first-position dedupe, as Vite's `getCssFilesForChunk` does (`packages/web/src/server/stylesheet-urls.ts`).
+- Verified: `stylesheet-urls.spec.ts` two-chunk case yields `["/assets/shared-b.css", "/assets/root-a.css"]`, a chunk shared
+  by root and page is linked once before root's CSS, the cycle case is post-order.
+
 ## 5.65.1 (2026-11-26)
 
 Source: owner ask 2026-11-26 ("fix and release"), from the Manazil wave-12 findings page.

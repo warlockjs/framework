@@ -1012,10 +1012,10 @@ importers:
   packages/devtools:
     dependencies:
       '@warlock.js/queue':
-        specifier: 5.65.1
+        specifier: 5.66.0
         version: link:../queue
       '@warlock.js/scheduler':
-        specifier: 5.65.1
+        specifier: 5.66.0
         version: link:../scheduler
     devDependencies:
       '@simplewebauthn/browser':
