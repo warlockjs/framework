@@ -6,7 +6,8 @@ Newest first. Each entry records the release that shipped it and how it was veri
 
 Source: an app findings page, https://claude.ai/artifact/8P1F6PX4U5g3tHd4Enutgx (app on 5.64.0), 2026-11-29; both
 repros re-run on `main` 5.65.1 the same day. Shipped in release v5.66.0 (fix commits 67a98b669 and fb91ae5b3, review
-fixes in dd254133f, release commit and tag `v5.66.0`). Verification: one typecheck and one test pass of web
+fixes in dd254133f, release commit 2262a0f4f, tag `v5.66.0` on 2a1d97017, publish run 46261752546, on npm
+2026-11-29 12:47 UTC). Verification: one typecheck and one test pass of web
 (3883 tests), core (5898) and create-warlock (628) under heavy-run, the one failing spec fixed and re-run with web's
 typecheck; strictness ratchet, oxfmt, oxlint, public-text, spec-coverage and the docs build green; then the release gate.
 

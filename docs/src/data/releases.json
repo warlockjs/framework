@@ -1,4 +1,18 @@
 {
+  "5.66.0": {
+    "publishedAt": "2026-11-29T12:47:39.403Z",
+    "matrix": "none",
+    "headline": "The server page cache works on Redis in new apps, and production stylesheets load in the client build's order.",
+    "highlights": [
+      "New apps ship `src/config/pageCache.ts`, naming the page cache deployment from `PAGE_CACHE_NAMESPACE` (else `<APP_NAME>-<NODE_ENV>`), and web reads `PAGE_CACHE_NAMESPACE` itself when `pageCache.namespace` is unset.",
+      "`invalidatePageCache()` no longer turns the calling endpoint into a 500 when a shared driver has no page cache namespace: it warns at most once a minute, still notifies live pages, and returns. A backend outage still throws.",
+      "A `serverCache` route on a shared driver with no namespace logs one `[warlock:web]` error at boot, and `warlock doctor` reports it under the new `page-cache` check. The app still boots.",
+      "Production stylesheet links put a statically imported chunk's CSS before its importer's, so Tailwind v4 cascade layers keep their order and the base reset no longer beats component styles in production."
+    ],
+    "upgradeNotes": [
+      "Running `serverCache` pages on redis, pg/database or file with a function `globalPrefix`? Set `PAGE_CACHE_NAMESPACE` per deployment (or `pageCache.namespace` in `src/config/pageCache.ts`); until then those pages are served uncached."
+    ]
+  },
   "5.65.1": {
     "publishedAt": "2026-11-26T14:20:19.310Z",
     "matrix": "none",

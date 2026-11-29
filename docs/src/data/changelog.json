@@ -140,11 +140,107 @@
   ],
   "releases": [
     {
+      "version": "5.66.0",
+      "id": "v5-66-0",
+      "date": "November 29, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "The server page cache works on Redis in new apps, and production stylesheets load in the client build's order.",
+      "highlights": [
+        "New apps ship <code>src/config/pageCache.ts</code>, naming the page cache deployment from <code>PAGE_CACHE_NAMESPACE</code> (else <code>&lt;APP_NAME&gt;-&lt;NODE_ENV&gt;</code>), and web reads <code>PAGE_CACHE_NAMESPACE</code> itself when <code>pageCache.namespace</code> is unset.",
+        "<code>invalidatePageCache()</code> no longer turns the calling endpoint into a 500 when a shared driver has no page cache namespace: it warns at most once a minute, still notifies live pages, and returns. A backend outage still throws.",
+        "A <code>serverCache</code> route on a shared driver with no namespace logs one <code>[warlock:web]</code> error at boot, and <code>warlock doctor</code> reports it under the new <code>page-cache</code> check. The app still boots.",
+        "Production stylesheet links put a statically imported chunk's CSS before its importer's, so Tailwind v4 cascade layers keep their order and the base reset no longer beats component styles in production."
+      ],
+      "upgradeNotes": [
+        "Running <code>serverCache</code> pages on redis, pg/database or file with a function <code>globalPrefix</code>? Set <code>PAGE_CACHE_NAMESPACE</code> per deployment (or <code>pageCache.namespace</code> in <code>src/config/pageCache.ts</code>); until then those pages are served uncached."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.66.0-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/web",
+          "slug": "web",
+          "total": 5,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 2
+            },
+            {
+              "type": "Changed",
+              "n": 1
+            },
+            {
+              "type": "Fixed",
+              "n": 2
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "The <code>PAGE_CACHE_NAMESPACE</code> environment variable names the page cache deployment when <code>pageCache.namespace</code> is not set."
+            },
+            {
+              "type": "Added",
+              "html": "One <code>[warlock:web]</code> error at boot names the fix when a <code>serverCache</code> route runs on a shared cache driver with no page cache namespace. The app still boots."
+            },
+            {
+              "type": "Changed",
+              "html": "The missing-namespace error says where to set the namespace (<code>src/config/pageCache.ts</code> or <code>PAGE_CACHE_NAMESPACE</code>)."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>invalidatePageCache()</code> no longer throws when a shared cache driver has no page cache namespace, so it no longer turns the calling endpoint into a 500 after its own write committed. Nothing can be stored in that state, so it logs a warning at most once a minute, still notifies live pages, and returns. Other failures, such as the cache backend being down, still reach the caller."
+            },
+            {
+              "type": "Fixed",
+              "html": "Production stylesheet links list a statically imported chunk's CSS before the CSS of the module that imports it, the order the client build loads them in. With Tailwind v4 cascade layers, a root's own <code>@layer components</code> was linked before the shared <code>@layer theme, base, components, utilities</code> declaration, so the base reset beat component styles in production only."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>warlock doctor</code> runs a <code>page-cache</code> check: it warns when a page route uses the server page cache on a shared cache driver (redis, pg, file) with no page cache namespace, and names the fix (<code>pageCache.namespace</code> or <code>PAGE_CACHE_NAMESPACE</code>). It is silent in apps without web pages or <code>serverCache</code> routes."
+            }
+          ]
+        },
+        {
+          "name": "create-warlock",
+          "slug": "create-warlock",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "New apps ship <code>src/config/pageCache.ts</code>, which names the page cache deployment from <code>PAGE_CACHE_NAMESPACE</code> (else <code>&lt;APP_NAME&gt;-&lt;NODE_ENV&gt;</code>), and <code>.env.example</code> lists <code>PAGE_CACHE_NAMESPACE</code>, so cached pages work on Redis out of the box. API-only scaffolds leave both out."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.65.1",
       "id": "v5-65-1",
       "date": "November 26, 2026",
       "isUnreleased": false,
-      "headlineHtml": "Failed form actions show their errors again in apps that set an <code>http.errorResponse</code> formatter.",
+      "headlineHtml": "Failed form actions show their errors in apps that set an <code>http.errorResponse</code> formatter.",
       "highlights": [
         "<code>http.errorResponse</code> never rewrites a reply to a request carrying <code>x-warlock-data</code>: a failed page action's 422 <code>{ actionData }</code> reaches <code>useActionData()</code>, and the data 404 and loader errors on a client navigation keep their own format. JSON API errors are still formatted."
       ],
