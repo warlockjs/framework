@@ -2,6 +2,26 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
+## 5.66.0
+
+### Upgrading
+
+- An app that runs `serverCache` pages on a shared cache driver (redis, pg/database, file) whose `globalPrefix` is a function has had no working page cache: every lookup was served uncached. Give each deployment a namespace, either `PAGE_CACHE_NAMESPACE` in its environment or `pageCache.namespace` in `src/config/pageCache.ts` (for example `"shop-production"`), so pages are cached and `invalidatePageCache()` evicts them. `warlock doctor` reports apps still in this state.
+
+### Added
+
+- The `PAGE_CACHE_NAMESPACE` environment variable names the page cache deployment when `pageCache.namespace` is not set.
+- One `[warlock:web]` error at boot names the fix when a `serverCache` route runs on a shared cache driver with no page cache namespace. The app still boots.
+
+### Changed
+
+- The missing-namespace error says where to set the namespace (`src/config/pageCache.ts` or `PAGE_CACHE_NAMESPACE`).
+
+### Fixed
+
+- `invalidatePageCache()` no longer throws when a shared cache driver has no page cache namespace, so it no longer turns the calling endpoint into a 500 after its own write committed. Nothing can be stored in that state, so it logs a warning at most once a minute, still notifies live pages, and returns. Other failures, such as the cache backend being down, still reach the caller.
+- Production stylesheet links list a statically imported chunk's CSS before the CSS of the module that imports it, the order the client build loads them in. With Tailwind v4 cascade layers, a root's own `@layer components` was linked before the shared `@layer theme, base, components, utilities` declaration, so the base reset beat component styles in production only.
+
 ## 5.65.0 - 2026-11-26
 
 ### Added

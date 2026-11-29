@@ -80,7 +80,9 @@ Existing build and CSS Modules configuration continues to work without changes.
   layout or root inside such a folder is still checked;
 - builds the hydration client and a Vite manifest;
 - resolves root, matched-layout, and page CSS into ordered, deduplicated,
-  render-blocking asset links;
+  render-blocking asset links. Within each of them, the CSS of a chunk it
+  statically imports comes before its own, the order the client build loads
+  it in, so cascade layers declared in a shared stylesheet keep their order;
 - adds `<link rel="modulepreload">` for the same chain's JavaScript chunks
   (root, matched layouts, the page, and what they statically import) after the
   hydration entry's own, so the browser fetches them alongside the entry

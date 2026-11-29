@@ -257,6 +257,25 @@ describe("page cache deployment namespace (shared backends)", () => {
     await expect(invalidatePageCache(["post.11"])).resolves.toBeUndefined();
   });
 
+  it("takes the deployment segment from PAGE_CACHE_NAMESPACE when pageCache.namespace is unset", async () => {
+    const previous = process.env.PAGE_CACHE_NAMESPACE;
+    process.env.PAGE_CACHE_NAMESPACE = "shop-staging";
+
+    try {
+      await bootDeployment({ driver: SharedBackendDriver, globalPrefix: () => "store" });
+      await setPageCacheEntry(keyFor("example.com", "/posts/13"), entry("<p>x</p>"), 60, []);
+
+      expect(
+        [...sharedEntries.keys()].some((stored) =>
+          String(stored).startsWith("warlock.page.shop-staging."),
+        ),
+      ).toBe(true);
+    } finally {
+      if (previous === undefined) delete process.env.PAGE_CACHE_NAMESPACE;
+      else process.env.PAGE_CACHE_NAMESPACE = previous;
+    }
+  });
+
   it("accepts a function globalPrefix on the in-process memory driver with no namespace", async () => {
     const key = keyFor("example.com", "/posts/12");
 

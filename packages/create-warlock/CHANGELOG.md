@@ -4,6 +4,12 @@ All notable changes to `create-warlock` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.66.0
+
+### Added
+
+- New apps ship `src/config/pageCache.ts`, which names the page cache deployment from `PAGE_CACHE_NAMESPACE` (else `<APP_NAME>-<NODE_ENV>`), and `.env.example` lists `PAGE_CACHE_NAMESPACE`, so cached pages work on Redis out of the box. API-only scaffolds leave both out.
+
 ## 5.65.0 - 2026-11-26
 
 ### Added

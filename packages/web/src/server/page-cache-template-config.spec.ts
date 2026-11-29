@@ -1,68 +1,64 @@
 /**
- * The create-warlock template's cache and pageCache configs, loaded for real:
- * a scaffolded app on redis must resolve a page cache namespace.
+ * The create-warlock template's `src/config/pageCache.ts`, evaluated for real:
+ * a scaffolded app on a shared driver whose `globalPrefix` is a function (the
+ * template's redis setup) must resolve a page cache namespace.
+ *
+ * Only that one file is loaded. It imports nothing but `env` from core, so the
+ * spec does not depend on the template's other configs or their drivers. Each
+ * load gets its own query string, so the file re-reads the environment without
+ * resetting the module registry.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { setConfig } from "@warlock.js/core";
 
-import { resolvePageCacheDeployment } from "./page-cache-deployment";
 import { findPageCacheNamespaceProblem } from "./page-cache-boot-check";
+import { resolvePageCacheDeployment } from "./page-cache-deployment";
 
-const templateConfig = "../../../create-warlock/templates/warlock/src/config";
-const touchedEnv = ["CACHE_DRIVER", "PAGE_CACHE_NAMESPACE", "APP_NAME", "NODE_ENV"] as const;
-const saved: Record<string, string | undefined> = {};
+const templatePageCache = fileURLToPath(
+  new URL("../../../create-warlock/templates/warlock/src/config/pageCache.ts", import.meta.url),
+);
 
-beforeEach(() => {
-  for (const name of touchedEnv) saved[name] = process.env[name];
-  vi.resetModules();
-});
+let loads = 0;
 
-afterEach(async () => {
-  for (const name of touchedEnv) {
-    if (saved[name] === undefined) delete process.env[name];
-    else process.env[name] = saved[name];
-  }
+async function loadTemplatePageCache(): Promise<{ namespace: unknown }> {
+  loads += 1;
 
-  const { setConfig } = await import("@warlock.js/core");
+  const module = await import(/* @vite-ignore */ `${templatePageCache}?load=${loads}`);
 
+  return module.default;
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
   setConfig("cache", undefined as never);
   setConfig("pageCache", undefined as never);
 });
 
-async function loadTemplateConfig() {
-  const { setConfig } = await import("@warlock.js/core");
-  const cache = (await import(/* @vite-ignore */ `${templateConfig}/cache`)).default;
-  const pageCache = (await import(/* @vite-ignore */ `${templateConfig}/pageCache`)).default;
-
-  setConfig("cache", cache);
-  setConfig("pageCache", pageCache);
-
-  return { cache, pageCache };
-}
-
 describe("create-warlock template page cache config", () => {
   it("resolves a namespace on redis from APP_NAME and NODE_ENV", async () => {
-    process.env.CACHE_DRIVER = "redis";
-    process.env.APP_NAME = "shop";
-    process.env.NODE_ENV = "production";
-    delete process.env.PAGE_CACHE_NAMESPACE;
+    vi.stubEnv("APP_NAME", "shop");
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("PAGE_CACHE_NAMESPACE", "");
 
-    const { cache, pageCache } = await loadTemplateConfig();
+    const pageCache = await loadTemplatePageCache();
 
-    expect(cache.default).toBe("redis");
-    expect(typeof cache.options.redis.globalPrefix).toBe("function");
+    setConfig("pageCache", pageCache as never);
+    setConfig("cache", {
+      default: "redis",
+      drivers: {},
+      options: { redis: { globalPrefix: () => "shop" } },
+    } as never);
+
     expect(pageCache.namespace).toBe("shop-production");
-    expect(resolvePageCacheDeployment("redis", cache.options.redis.globalPrefix)).toBe(
-      "shop-production",
-    );
-    expect(findPageCacheNamespaceProblem()).toBeUndefined();
+    expect(resolvePageCacheDeployment("redis", () => "shop")).toBe("shop-production");
+    expect(await findPageCacheNamespaceProblem()).toBeUndefined();
   });
 
   it("lets PAGE_CACHE_NAMESPACE override the default", async () => {
-    process.env.CACHE_DRIVER = "redis";
-    process.env.PAGE_CACHE_NAMESPACE = "shop-staging";
+    vi.stubEnv("APP_NAME", "shop");
+    vi.stubEnv("PAGE_CACHE_NAMESPACE", "shop-staging");
 
-    const { pageCache } = await loadTemplateConfig();
-
-    expect(pageCache.namespace).toBe("shop-staging");
+    expect((await loadTemplatePageCache()).namespace).toBe("shop-staging");
   });
 });

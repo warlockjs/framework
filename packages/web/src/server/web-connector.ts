@@ -520,7 +520,7 @@ export class WebConnector extends BaseConnector {
         publicFiles: this.pageManifest.publicFiles,
       });
 
-      reportPageCacheNamespaceAtBoot();
+      await reportPageCacheNamespaceAtBoot();
 
       return;
     }
@@ -616,7 +616,7 @@ export class WebConnector extends BaseConnector {
       });
 
     this.installedPages = await this.installDevPageRoutes();
-    reportPageCacheNamespaceAtBoot();
+    await reportPageCacheNamespaceAtBoot();
 
     this.sitemapAppRoot = paths.appRoot;
     await registerWebHttpRoutes(router, { appRoot: this.sitemapAppRoot });

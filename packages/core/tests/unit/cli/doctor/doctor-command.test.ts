@@ -77,6 +77,7 @@ describe("default doctor check set", () => {
       "compression",
       "env-files",
       "memory-cache",
+      "page-cache",
       "key-rotation",
       "release-hygiene",
     ]);

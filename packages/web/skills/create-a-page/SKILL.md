@@ -332,17 +332,18 @@ Host is part of every entry key, so two sites never share a page. The
 `<deployment>` part is:
 
 1. `pageCache.namespace` (config key), when set;
-2. otherwise your cache driver's `globalPrefix`, when it is a static string;
-3. otherwise nothing.
+2. otherwise the `PAGE_CACHE_NAMESPACE` environment variable, when not empty;
+3. otherwise your cache driver's `globalPrefix`, when it is a static string;
+4. otherwise nothing.
 
-Case 3 is fine for an in-process driver (memory/LRU/memory-extended). On a
+Case 4 is fine for an in-process driver (memory/LRU/memory-extended). On a
 shared backend (redis, pg/database, file) the page cache cannot be used: every
 page lookup is served uncached, and `invalidatePageCache()` has nothing to
 evict, so it logs a warning and returns normally. Warlock logs a
 `[warlock:web]` error once at boot when a route uses `serverCache` in this
 state, and `warlock doctor` reports it. Two deployments sharing one Redis would
-otherwise read each other's pages. Set `pageCache.namespace` to something
-unique per deployment, such as `"shop-production"` or `"shop-staging"`. The
+otherwise read each other's pages. Set `pageCache.namespace` (or
+`PAGE_CACHE_NAMESPACE`) to something unique per deployment, such as `"shop-production"` or `"shop-staging"`. The
 app name alone is not enough to tell staging from production. New apps ship
 `src/config/pageCache.ts` with a namespace already set.
 

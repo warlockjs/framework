@@ -677,7 +677,7 @@ export function installPageRoutesFromManifest(
     // instead of shipping a page whose freshness window the framework
     // silently guessed.
     const cache = pageModule.cache;
-    notePageCacheRoute(cache);
+    notePageCacheRoute(name, cache);
 
     // Explicit wins; otherwise the path is derived from the page's own source
     // location and the layouts on its path — the same rule dev applies at

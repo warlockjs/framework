@@ -901,7 +901,7 @@ async function installDiscoveredPageRoutes(
     // Validated at INSTALL time, with everything else — a malformed `cache`
     // opt-in fails boot, not the first request that would have served it.
     const cache = pageModule.cache;
-    notePageCacheRoute(cache);
+    notePageCacheRoute(name, cache);
 
     const loadLayout: LoadLayout = async (layoutFile) =>
       normalizePageModule(await loadComposedModule(vite, layoutFile), "layout", layoutFile);

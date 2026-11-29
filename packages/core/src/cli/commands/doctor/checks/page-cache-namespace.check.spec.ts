@@ -16,6 +16,12 @@ describe("doctor page-cache check", () => {
     expect(await pageCacheNamespaceCheck.run(bootContext)).toBeUndefined();
   });
 
+  it("is silent when the slot holds another shape", async () => {
+    setState({ problem: "no namespace" });
+
+    expect(await pageCacheNamespaceCheck.run(bootContext)).toBeUndefined();
+  });
+
   it("is silent when no route uses serverCache", async () => {
     setState({ serverCacheRoutes: 0, problem: "x" });
 

@@ -532,6 +532,8 @@ export default defineConfig({
         // Its only content is a type from `@warlock.js/web`, which a non-web
         // project does not install. `warlock add sitemap` recreates it if needed.
         "src/config/web.ts",
+        // The server page cache belongs to web pages; an API-only app has none.
+        "src/config/pageCache.ts",
         "e2e/home.e2e.ts",
         "src/app/contact",
         "src/app/locale",
@@ -542,6 +544,19 @@ export default defineConfig({
         "skills/web-code-standards",
       ]) {
         remove(entry);
+      }
+
+      for (const envFile of [".env", ".env.example"]) {
+        const envPath = path.resolve(this.path, envFile);
+        if (!existsSync(envPath)) continue;
+
+        putFile(
+          envPath,
+          (getFile(envPath) as string).replace(
+            /^# Page cache namespace[^\n]*\r?\nPAGE_CACHE_NAMESPACE=\r?\n/m,
+            "",
+          ),
+        );
       }
 
       const agentsPath = path.resolve(this.path, "AGENTS.md");

@@ -179,10 +179,11 @@ job) that invalidates it always see the same entries, even if your
 The `<deployment>` part is chosen once, in this order:
 
 1. `pageCache.namespace`, when you set it;
-2. otherwise your cache driver's `globalPrefix`, when it is a static string;
-3. otherwise nothing.
+2. otherwise the `PAGE_CACHE_NAMESPACE` environment variable, when it is not empty;
+3. otherwise your cache driver's `globalPrefix`, when it is a static string;
+4. otherwise nothing.
 
-Case 3 is fine for an in-process driver (memory, LRU, memory-extended). On
+Case 4 is fine for an in-process driver (memory, LRU, memory-extended). On
 a shared backend (redis, pg/database, file) the page cache cannot be used:
 every page lookup is served uncached, and `invalidatePageCache()` has nothing
 to evict, so it logs a warning and returns normally instead of failing your
@@ -191,8 +192,9 @@ endpoint. Warlock logs a `[warlock:web]` error once at boot when a route uses
 booting, so an upgrade never takes a running app down. Two deployments sharing
 one Redis, such as staging and production, would otherwise read and
 invalidate each other's pages. The app name and the Host are not enough to
-tell them apart. Set a value unique to each deployment. New apps ship this
-file with a namespace already set:
+tell them apart. Set a value unique to each deployment, either
+`PAGE_CACHE_NAMESPACE` in each deployment's environment or the config key.
+New apps ship this file with a namespace already set:
 
 ```ts title="src/config/pageCache.ts"
 import { env } from "@warlock.js/core";

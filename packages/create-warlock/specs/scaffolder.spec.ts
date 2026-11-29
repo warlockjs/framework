@@ -421,6 +421,11 @@ describe("App template emission", () => {
     );
     expect(existsSync(path.join(appPath, "src/web"))).toBe(false);
     expect(existsSync(path.join(appPath, "src/config/web.ts"))).toBe(false);
+    expect(existsSync(path.join(appPath, "src/config/pageCache.ts"))).toBe(false);
+    expect(readFileSync(path.join(appPath, ".env"), "utf8")).not.toContain("PAGE_CACHE_NAMESPACE");
+    expect(readFileSync(path.join(appPath, ".env.example"), "utf8")).not.toContain(
+      "PAGE_CACHE_NAMESPACE",
+    );
     expect(existsSync(path.join(appPath, "e2e/home.e2e.ts"))).toBe(false);
     expect(existsSync(path.join(appPath, "skills/web-code-standards/SKILL.md"))).toBe(false);
     expect(readFileSync(path.join(appPath, "AGENTS.md"), "utf8")).not.toContain(

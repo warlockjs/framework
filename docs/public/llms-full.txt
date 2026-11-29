@@ -1667,6 +1667,8 @@ The synchronous formatter receives `HttpErrorResponseContext`: `{ status: number
 
 The hook covers status 400–599 with `application/json` or an `application/*+json` content type, including Fastify parsing errors, unmatched-route 404s, validation 422s, rate-limit 429s, and 500s. Warlock responses use the ID already stamped from `request.id`. Before Warlock creates a Request, the formatter receives Fastify's `request.id` and echoes that same value under `http.requestId.header` (default `X-Request-Id`). Setting `http.requestId.enabled: false` suppresses that header; without a stamped Warlock ID, the formatter falls back to Fastify's request ID even for routed responses. Keep request-ID headers enabled when the body must correlate with Warlock request logs. HTML pages, files, raw text, streams, and errors after headers have been sent are not reformatted. With no formatter configured, existing response shapes are unchanged.
 
+Web data replies are never reformatted either. A reply to a request that carries the `x-warlock-data` header (client navigations, `refresh()`, and JavaScript `<Form>` submits) is part of the `@warlock.js/web` client's own wire format: a failed page action's 422 `{ actionData }`, the data 404 for an unknown `_action`, and loader errors on a client navigation reach the browser exactly as web wrote them, so `useActionData()` and form outcomes work under any formatter. JSON API errors on the same server are still formatted.
+
 ## Co-located configuration tests
 
 `src/config/mail.spec.ts` and `src/config/mail.test.tsx` are never imported as
@@ -6998,6 +7000,8 @@ export default {
 The synchronous formatter receives `HttpErrorResponseContext`: `{ status: number, body: unknown, requestId: string }`. Narrow `body` before reading fields; it is the parsed, serialized JSON body. Return a JSON-serializable object or `undefined` to keep the original. The formatter changes only the body, preserving the HTTP status and headers except for recalculated content length, a `private, no-store` cache policy, and the correlation header. If it throws or cannot serialize its result, core logs the formatter error and retains the original body.
 
 The hook covers status 400–599 with `application/json` or an `application/*+json` content type, including Fastify parsing errors, unmatched-route 404s, validation 422s, rate-limit 429s, and 500s. Warlock responses use the ID already stamped from `request.id`. Before Warlock creates a Request, the formatter receives Fastify's `request.id` and echoes that same value under `http.requestId.header` (default `X-Request-Id`). Setting `http.requestId.enabled: false` suppresses that header; without a stamped Warlock ID, the formatter falls back to Fastify's request ID even for routed responses. Keep request-ID headers enabled when the body must correlate with Warlock request logs. HTML pages, files, raw text, streams, and errors after headers have been sent are not reformatted. With no formatter configured, existing response shapes are unchanged.
+
+Web data replies are never reformatted either. A reply to a request that carries the `x-warlock-data` header (client navigations, `refresh()`, and JavaScript `<Form>` submits) is part of the `@warlock.js/web` client's own wire format: a failed page action's 422 `{ actionData }`, the data 404 for an unknown `_action`, and loader errors on a client navigation reach the browser exactly as web wrote them, so `useActionData()` and form outcomes work under any formatter. JSON API errors on the same server are still formatted.
 
 ## Typed domain failures
 
@@ -13707,18 +13711,19 @@ The default set is `defaultDoctorChecks` (in registration order — runtime-surf
 
 An app keeps the config files it was generated with, so safer defaults in a newer scaffold never reach it. Nine checks read the resolved configuration and **warn** (never fail, so an existing CI gate keeps passing; no error code, the detail names the setting):
 
-| Check                | Warns when                                                                                                                                                                                           | Change                                                                                            |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `upload-limits`      | one multipart request may hold more than 100 MB                                                                                                                                                      | `http.multipart.maxTotalSize` (and `http.fileUploadLimit`); per route `uploads: { maxTotalSize }` |
-| `cors`               | `http.cors.origin` is `"*"` (also in a list, or unset: the default is `"*"`) or `true`; worse with `credentials: true`; present but empty (`undefined`/`null`/`""`) answers every request with a 500 | `http.cors.origin` → the allowed origins                                                          |
-| `auth-tokens`        | secret < 32 bytes; access tokens never expire or live > 30 days; > 1 day with refresh tokens off                                                                                                     | `auth.accessToken.secret`, `auth.accessToken.expiresIn`, `auth.refreshToken.enabled`              |
-| `trust-proxy`        | `http.trustProxy: true` without `http.realIpHeader`                                                                                                                                                  | proxy addresses/CIDR in `http.trustProxy`, or `http.realIpHeader`                                 |
-| `request-timeout`    | `http.requestTimeout` (or `http.serverOptions.requestTimeout`) is `0`                                                                                                                                | remove it (default 5 minutes) or set a bound                                                      |
-| `production-logging` | a production console channel prints `debug` lines                                                                                                                                                    | `new ConsoleLog({ minLevel: "info" })`                                                            |
-| `compression`        | never — `ok` line (`WL1020`) notes when it is off (unneeded behind a compressing proxy/CDN)                                                                                                          | `http.compression: true`                                                                          |
-| `env-files`          | a root `.env` / `.env.*` file (not `.env.example`) is not ignored by git, or is committed (`git check-ignore`)                                                                                       | `.env`, `.env.*`, `!.env.example` in `.gitignore`                                                 |
-| `memory-cache`       | the default cache store is a memory driver with `maxSize: Infinity` / `0` / `null`                                                                                                                   | `cache.options.<store>.maxSize`                                                                   |
-| `key-rotation`       | `encryption.previousKeys` / `auth.accessToken.previousSecrets` / `auth.refreshToken.previousSecrets` still configured                                                                                | remove the retired entries (`WL1019`)                                                             |
+| Check                | Warns when                                                                                                                                                                                               | Change                                                                                            |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `upload-limits`      | one multipart request may hold more than 100 MB                                                                                                                                                          | `http.multipart.maxTotalSize` (and `http.fileUploadLimit`); per route `uploads: { maxTotalSize }` |
+| `cors`               | `http.cors.origin` is `"*"` (also in a list, or unset: the default is `"*"`) or `true`; worse with `credentials: true`; present but empty (`undefined`/`null`/`""`) answers every request with a 500     | `http.cors.origin` → the allowed origins                                                          |
+| `auth-tokens`        | secret < 32 bytes; access tokens never expire or live > 30 days; > 1 day with refresh tokens off                                                                                                         | `auth.accessToken.secret`, `auth.accessToken.expiresIn`, `auth.refreshToken.enabled`              |
+| `trust-proxy`        | `http.trustProxy: true` without `http.realIpHeader`                                                                                                                                                      | proxy addresses/CIDR in `http.trustProxy`, or `http.realIpHeader`                                 |
+| `request-timeout`    | `http.requestTimeout` (or `http.serverOptions.requestTimeout`) is `0`                                                                                                                                    | remove it (default 5 minutes) or set a bound                                                      |
+| `production-logging` | a production console channel prints `debug` lines                                                                                                                                                        | `new ConsoleLog({ minLevel: "info" })`                                                            |
+| `compression`        | never — `ok` line (`WL1020`) notes when it is off (unneeded behind a compressing proxy/CDN)                                                                                                              | `http.compression: true`                                                                          |
+| `env-files`          | a root `.env` / `.env.*` file (not `.env.example`) is not ignored by git, or is committed (`git check-ignore`)                                                                                           | `.env`, `.env.*`, `!.env.example` in `.gitignore`                                                 |
+| `memory-cache`       | the default cache store is a memory driver with `maxSize: Infinity` / `0` / `null`                                                                                                                       | `cache.options.<store>.maxSize`                                                                   |
+| `page-cache`         | a page route uses `cache.serverCache` on a shared cache driver with no page cache namespace (lookups serve uncached, `invalidatePageCache()` evicts nothing); silent without web or `serverCache` routes | `pageCache.namespace` or `PAGE_CACHE_NAMESPACE`                                                   |
+| `key-rotation`       | `encryption.previousKeys` / `auth.accessToken.previousSecrets` / `auth.refreshToken.previousSecrets` still configured                                                                                    | remove the retired entries (`WL1019`)                                                             |
 
 `auth-tokens` runs only when `auth.userType` is set and `@warlock.js/auth` is installed in a `node_modules` the project's lookup walks (core never imports or resolves it: its `exports` offer only an `import` entry); it reads `auth.accessToken.*` / `auth.refreshToken.*`, then the older `auth.jwt.*`. Values are read as the config resolves on the machine running `doctor`.
 
@@ -33774,15 +33779,20 @@ Host is part of every entry key, so two sites never share a page. The
 `<deployment>` part is:
 
 1. `pageCache.namespace` (config key), when set;
-2. otherwise your cache driver's `globalPrefix`, when it is a static string;
-3. otherwise nothing.
+2. otherwise the `PAGE_CACHE_NAMESPACE` environment variable, when not empty;
+3. otherwise your cache driver's `globalPrefix`, when it is a static string;
+4. otherwise nothing.
 
-Case 3 is fine for an in-process driver (memory/LRU/memory-extended). On a
-shared backend (redis, pg/database, file) it is a startup error the first
-time the page cache is used: two deployments sharing one Redis would
-otherwise read each other's pages. Set `pageCache.namespace` to something
-unique per deployment, such as `"shop-production"` or `"shop-staging"`. The
-app name alone is not enough to tell staging from production.
+Case 4 is fine for an in-process driver (memory/LRU/memory-extended). On a
+shared backend (redis, pg/database, file) the page cache cannot be used: every
+page lookup is served uncached, and `invalidatePageCache()` has nothing to
+evict, so it logs a warning and returns normally. Warlock logs a
+`[warlock:web]` error once at boot when a route uses `serverCache` in this
+state, and `warlock doctor` reports it. Two deployments sharing one Redis would
+otherwise read each other's pages. Set `pageCache.namespace` (or
+`PAGE_CACHE_NAMESPACE`) to something unique per deployment, such as `"shop-production"` or `"shop-staging"`. The
+app name alone is not enough to tell staging from production. New apps ship
+`src/config/pageCache.ts` with a namespace already set.
 
 **Invalidation**:
 
@@ -34368,7 +34378,7 @@ export default function Contact() {
 - Several forms: `actions = { save, remove }`, `<Form action="remove">`. The name travels as the body field `_action`; names match `/^[a-z][a-zA-Z0-9]*$/`; `default` is reserved.
 - Validation runs on the body only (files included); use `request.validated()`. Failure is a 422 `ActionState`, the action does not run.
 - Return `response.redirect(url)` (relative or `http(s)` only; other schemes throw), data, or a failure helper: `badRequest`, `unauthorized`, `forbidden`, `conflict`, `unprocessableEntity`, `tooManyRequests`, each with optional `{ message, errors }`.
-- Outcomes: no JS redirect is 303; JS redirect is 204 + `x-warlock-redirect`; failure is 422/4xx (page rendered at that status without JS, `actionData` body only with JS).
+- Outcomes: no JS redirect is 303; JS redirect is 204 + `x-warlock-redirect`; failure is 422/4xx (page rendered at that status without JS, `actionData` body only with JS). An app `http.errorResponse` formatter never rewrites these JS replies: core skips every request carrying `x-warlock-data`, so the 422 `{ actionData }` reaches `useActionData()` untouched.
 - `values` is echoed on failure only, never files, and never secret-looking names: built-in `*password*`, `*passwd*`, `*passcode*`, `*token*`, `*secret*`, `*otp*`, `cvv`, `cvc`, `*card*number*`, `pin` (case-insensitive, `*` wildcard). `web.forms.redactValues` (`readonly string[]`) ADDS patterns to that list, never replaces it. `web.forms.echoValues: false` echoes nothing (default `true`).
 - Same-origin `Origin`/`Referer` is always required (403 otherwise); no opt-out.
 - Actions are never cached and always `private, no-store`; call `invalidatePageCache(tags)` to refresh other visitors' cached page.
@@ -37663,7 +37673,7 @@ The production client build enables Vite's manifest. Vite records emitted CSS ag
 <build.outdir>/client/.vite/manifest.json
 ```
 
-For each source in the matched handler chain, Warlock finds that source's manifest entry, collects its own CSS plus CSS from statically imported chunks, and emits the ordered, deduplicated result as render-blocking links before `</head>`. It does not follow `dynamicImports`, because doing so would pull unrelated lazy pages into the response.
+For each source in the matched handler chain, Warlock finds that source's manifest entry, collects its own CSS plus CSS from statically imported chunks, and emits the ordered, deduplicated result (a chunk's imported chunks first, then its own CSS, as Vite orders them) as render-blocking links before `</head>`. It does not follow `dynamicImports`, because doing so would pull unrelated lazy pages into the response.
 
 That means root-, matched-layout-, and page-imported CSS are linked in the initial production document without shipping another page's stylesheet set.
 

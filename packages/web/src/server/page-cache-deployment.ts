@@ -8,12 +8,14 @@
  * Resolved once per page-cache driver instance (`page-cache-store-driver.ts`),
  * in this order:
  * 1. `pageCache.namespace` — an explicit, stable, deployment-owned string.
- * 2. The app driver's `globalPrefix`, when it is a STATIC string — a
+ * 2. The `PAGE_CACHE_NAMESPACE` environment variable, when non-empty — so an
+ *    app with no `src/config/pageCache.ts` can still name its deployment.
+ * 3. The app driver's `globalPrefix`, when it is a STATIC string — a
  *    configured static prefix is already deployment-owned, so it is preserved.
- * 3. None — fine for an in-process driver (memory/LRU/memory-extended), whose
+ * 4. None — fine for an in-process driver (memory/LRU/memory-extended), whose
  *    heap no other deployment can see; refused for a shared backend.
  */
-import { config } from "@warlock.js/core";
+import { config, env } from "@warlock.js/core";
 
 import { isInProcessCacheDriver } from "./page-cache-driver";
 
@@ -66,6 +68,16 @@ export function resolvePageCacheDeployment(
     }
 
     return configured;
+  }
+
+  // `env()` coerces numeric-looking values, so a namespace such as "2026" comes back a number.
+  const fromEnvironment = env("PAGE_CACHE_NAMESPACE") as unknown;
+
+  if (
+    (typeof fromEnvironment === "string" || typeof fromEnvironment === "number") &&
+    String(fromEnvironment).trim() !== ""
+  ) {
+    return String(fromEnvironment).trim();
   }
 
   if (typeof globalPrefix === "string" && globalPrefix !== "") {
