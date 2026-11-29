@@ -79,7 +79,8 @@ describe("share sessions", () => {
     for (const value of [
       `${id}.${Number(exp) + 1}.${sig}`,
       `other.${exp}.${sig}`,
-      `${id}.${exp}.${sig.replace(/.$/, "0")}`,
+      // Always a different last character: replacing it with "0" was a no-op for a signature already ending in "0".
+      `${id}.${exp}.${sig.slice(0, -1)}${sig.endsWith("0") ? "1" : "0"}`,
     ]) {
       expect(await w.sessions.verify(value)).toEqual({ refused: "cookie", shareId: null });
     }
