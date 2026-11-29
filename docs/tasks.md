@@ -102,6 +102,39 @@ Mon 2027-01-25; breaking-change freezes 2027-01-18..02-07, 03-23..04-06, 04-12..
   2027-01-25, Product Hunt 2027-03-30, Agents Week 2027-04-19). Patches and docs are fine.
 - Status: open until 2027-04-26.
 
+## From the 2026-11-29 app findings page (wave 14)
+
+Source for T-244..T-245: an app findings page, https://claude.ai/artifact/8P1F6PX4U5g3tHd4Enutgx (app on 5.64.0).
+Both repros re-run on `main` 5.65.1 via `tsx` on 2026-11-29 with the same output as the page.
+
+### T-244 [bug] Scaffolded app on Redis runs with the page cache off; `invalidatePageCache()` throws 500
+
+- What: the create-warlock template's `globalPrefix` is a function (`packages/create-warlock/templates/warlock/src/config/cache.ts:24`)
+  and the default driver is `redis` when `CACHE_DRIVER` is unset outside tests (`:46-48`). `resolvePageCacheDeployment`
+  (`packages/web/src/server/page-cache-deployment.ts:55-76`) accepts only a static string prefix, so on redis it throws
+  `PageCacheNamespaceRequiredError`. Lookups swallow it and serve uncached (`page-route-handler/serve-page-cache-hit.ts:173-177`,
+  warn once a minute in `store-page-cache-after-render.ts:70-76`); `invalidatePageCache()` (`invalidate-page-cache.ts:27`)
+  rethrows, so the caller's endpoint answers 500 after its own write committed. The skill
+  (`packages/web/skills/create-a-page/SKILL.md:339`) promises "a startup error"; it is not one. The message always says
+  "route.cache.serverCache is enabled", even from invalidate. The rule shipped in web 5.17.0 (CHANGELOG), not in a recent release.
+- Fix: ship a page-cache namespace in the template (e.g. `PAGE_CACHE_NAMESPACE` or `${APP_NAME}-${NODE_ENV}`), resolve it at
+  boot when a route uses `serverCache` on a shared driver, add a `warlock check`/`doctor` item, name the operation in the error,
+  fix the skill text.
+- Acceptance: a spec that the template cache config plus redis resolves a namespace; a boot-time error when it cannot;
+  invalidate on a misconfigured app fails with a message naming invalidate.
+- Status: open.
+
+### T-245 [bug] Production stylesheet links put a chunk's own CSS before its imported chunks' CSS
+
+- What: `collectStylesheetGraph` (`packages/web/src/server/stylesheet-urls.ts:56-73`) walks pre-order (own stylesheets, then
+  imports); Vite's `getCssFilesForChunk` (vite 8.3.3 `dist/node/chunks/node.js`) walks imports first. With Tailwind v4 cascade
+  layers, a root chunk's `@layer components` declared before the shared chunk's `@layer theme, base, ...` drops below `base`,
+  so preflight resets win in production only. The spec at `stylesheet-urls.spec.ts:301-325` pins the wrong order.
+- Fix: post-order walk (imports first), keep the per-root `visited` set and the dedupe; reverse that spec's expectation and add
+  the two-chunk root + shared case.
+- Acceptance: the two-chunk manifest yields `["/assets/shared-b.css", "/assets/root-a.css"]`; dev and production cascades match.
+- Status: open.
+
 ## From the 5.65.0 release
 
 ### T-234 [bug] `MaxListenersExceededWarning` on the HTTP server at every boot
