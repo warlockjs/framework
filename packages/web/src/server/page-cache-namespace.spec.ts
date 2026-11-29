@@ -253,7 +253,8 @@ describe("page cache deployment namespace (shared backends)", () => {
     const failure = setPageCacheEntry(keyFor("example.com", "/"), entry("<p>x</p>"), 60, []);
 
     await expect(failure).rejects.toThrow(PageCacheNamespaceRequiredError);
-    await expect(invalidatePageCache(["post.11"])).rejects.toThrow(/pageCache\.namespace/);
+    // Nothing can have been stored under this deployment, so eviction is a no-op.
+    await expect(invalidatePageCache(["post.11"])).resolves.toBeUndefined();
   });
 
   it("accepts a function globalPrefix on the in-process memory driver with no namespace", async () => {

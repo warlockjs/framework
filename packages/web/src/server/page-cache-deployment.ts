@@ -37,11 +37,12 @@ export class InvalidPageCacheNamespaceError extends Error {
 export class PageCacheNamespaceRequiredError extends Error {
   public constructor(driverName: string | undefined) {
     super(
-      `[warlock:web] route.cache.serverCache is enabled on the shared "${driverName}" cache ` +
-        'driver, but no stable deployment namespace is configured. Set "pageCache.namespace" ' +
-        '(e.g. "production" or "staging") to a value unique to this deployment. The cache ' +
-        "driver's globalPrefix can't stand in for it here: a function or request-derived " +
-        "globalPrefix changes per request, so it can't identify a deployment on a shared backend.",
+      `[warlock:web] the server page cache needs a stable deployment namespace on the shared ` +
+        `"${driverName}" cache driver, but none is configured. Set "pageCache.namespace" ` +
+        "(src/config/pageCache.ts) or the PAGE_CACHE_NAMESPACE environment variable to a value " +
+        'unique to this deployment (e.g. "production" or "staging"). The cache driver\'s ' +
+        "globalPrefix can't stand in for it when it is a function or request-derived: it changes " +
+        "per request, so it can't identify a deployment on a shared backend.",
     );
     this.name = "PageCacheNamespaceRequiredError";
   }

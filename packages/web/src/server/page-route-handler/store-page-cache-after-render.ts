@@ -67,12 +67,24 @@ const CACHE_FAILURE_LOG_INTERVAL_MS = 60_000;
 let lastCacheFailureLoggedAt = 0;
 
 /** Reports a cache-backend failure at most once a minute, so an outage is not one log line per request. */
-export function reportPageCacheFailure(operation: "lookup" | "store", error: unknown): void {
+export function reportPageCacheFailure(
+  operation: "lookup" | "store" | "invalidate",
+  error: unknown,
+): void {
   const now = Date.now();
 
   if (now - lastCacheFailureLoggedAt < CACHE_FAILURE_LOG_INTERVAL_MS) return;
 
   lastCacheFailureLoggedAt = now;
+  if (operation === "invalidate") {
+    console.warn(
+      "[warlock:web] page-cache invalidate skipped; nothing can be cached without a page cache namespace:",
+      error,
+    );
+
+    return;
+  }
+
   console.warn(`[warlock:web] page-cache ${operation} failed; serving uncached:`, error);
 }
 

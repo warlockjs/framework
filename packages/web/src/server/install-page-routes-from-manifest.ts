@@ -25,6 +25,7 @@
  * in memory, so registration has nothing to await; the loader handed to each
  * handler is a lookup over the same table, not an evaluation step.
  */
+import { notePageCacheRoute } from "./page-cache-boot-check";
 import { composeRoutePath } from "../routing/compose-route-path";
 import {
   ambiguousMixedRoutePathMessage,
@@ -676,6 +677,7 @@ export function installPageRoutesFromManifest(
     // instead of shipping a page whose freshness window the framework
     // silently guessed.
     const cache = pageModule.cache;
+    notePageCacheRoute(cache);
 
     // Explicit wins; otherwise the path is derived from the page's own source
     // location and the layouts on its path — the same rule dev applies at

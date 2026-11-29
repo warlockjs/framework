@@ -105,6 +105,7 @@ import {
 import type { UnregisteredPageReporter } from "./unregistered-pages";
 import { flushPendingServerErrorReports, setServerStackFixer } from "./report-server-error";
 import { WEB_CONNECTOR_PRIORITY } from "./web-connector-factory";
+import { reportPageCacheNamespaceAtBoot } from "./page-cache-boot-check";
 
 /**
  * Boot/shutdown position relative to core's own connectors.
@@ -519,6 +520,8 @@ export class WebConnector extends BaseConnector {
         publicFiles: this.pageManifest.publicFiles,
       });
 
+      reportPageCacheNamespaceAtBoot();
+
       return;
     }
 
@@ -613,6 +616,7 @@ export class WebConnector extends BaseConnector {
       });
 
     this.installedPages = await this.installDevPageRoutes();
+    reportPageCacheNamespaceAtBoot();
 
     this.sitemapAppRoot = paths.appRoot;
     await registerWebHttpRoutes(router, { appRoot: this.sitemapAppRoot });

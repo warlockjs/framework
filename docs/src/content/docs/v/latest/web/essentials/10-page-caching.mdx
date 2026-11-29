@@ -183,17 +183,24 @@ The `<deployment>` part is chosen once, in this order:
 3. otherwise nothing.
 
 Case 3 is fine for an in-process driver (memory, LRU, memory-extended). On
-a shared backend (redis, pg/database, file) it is a startup error the first
-time the page cache is used. Two deployments sharing one Redis, such as
-staging and production, would otherwise read and invalidate each other's
-pages. The app name and the Host are not enough to tell them apart. Set a
-value unique to each deployment:
+a shared backend (redis, pg/database, file) the page cache cannot be used:
+every page lookup is served uncached, and `invalidatePageCache()` has nothing
+to evict, so it logs a warning and returns normally instead of failing your
+endpoint. Warlock logs a `[warlock:web]` error once at boot when a route uses
+`serverCache` in this state, and `warlock doctor` reports it. The app keeps
+booting, so an upgrade never takes a running app down. Two deployments sharing
+one Redis, such as staging and production, would otherwise read and
+invalidate each other's pages. The app name and the Host are not enough to
+tell them apart. Set a value unique to each deployment. New apps ship this
+file with a namespace already set:
 
 ```ts title="src/config/pageCache.ts"
 import { env } from "@warlock.js/core";
 
 export default {
-  namespace: env("PAGE_CACHE_NAMESPACE"), // e.g. "shop-production", "shop-staging"
+  // e.g. "shop-production", "shop-staging"
+  namespace:
+    env("PAGE_CACHE_NAMESPACE") || `${env("APP_NAME", "store")}-${env("NODE_ENV", "development")}`,
 };
 ```
 

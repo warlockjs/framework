@@ -336,11 +336,15 @@ Host is part of every entry key, so two sites never share a page. The
 3. otherwise nothing.
 
 Case 3 is fine for an in-process driver (memory/LRU/memory-extended). On a
-shared backend (redis, pg/database, file) it is a startup error the first
-time the page cache is used: two deployments sharing one Redis would
+shared backend (redis, pg/database, file) the page cache cannot be used: every
+page lookup is served uncached, and `invalidatePageCache()` has nothing to
+evict, so it logs a warning and returns normally. Warlock logs a
+`[warlock:web]` error once at boot when a route uses `serverCache` in this
+state, and `warlock doctor` reports it. Two deployments sharing one Redis would
 otherwise read each other's pages. Set `pageCache.namespace` to something
 unique per deployment, such as `"shop-production"` or `"shop-staging"`. The
-app name alone is not enough to tell staging from production.
+app name alone is not enough to tell staging from production. New apps ship
+`src/config/pageCache.ts` with a namespace already set.
 
 **Invalidation**:
 

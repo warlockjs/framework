@@ -15,6 +15,7 @@ import { keyRotationCheck } from "./key-rotation.check";
 import { memoryCacheCheck } from "./memory-cache.check";
 import { migrationsCheck } from "./migrations.check";
 import { optionalPeersCheck } from "./optional-peers.check";
+import { pageCacheNamespaceCheck } from "./page-cache-namespace.check";
 import { productionLoggingCheck } from "./production-logging.check";
 import { releaseHygieneCheck } from "./release-hygiene.check";
 import { requestTimeoutCheck } from "./request-timeout.check";
@@ -60,6 +61,7 @@ export const defaultDoctorChecks: DoctorCheck[] = [
   compressionCheck,
   envFilesCheck,
   memoryCacheCheck,
+  pageCacheNamespaceCheck,
   keyRotationCheck,
   releaseHygieneCheck,
 ];

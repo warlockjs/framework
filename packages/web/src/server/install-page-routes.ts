@@ -30,6 +30,7 @@
  * through Vite (`vite.ssrLoadModule`), never read statically, because a dev
  * page module must be the one Vite serves, warm cache and all.
  */
+import { notePageCacheRoute } from "./page-cache-boot-check";
 import path from "node:path";
 import { readFileSync } from "node:fs";
 import type { ViteDevServer } from "vite";
@@ -900,6 +901,7 @@ async function installDiscoveredPageRoutes(
     // Validated at INSTALL time, with everything else — a malformed `cache`
     // opt-in fails boot, not the first request that would have served it.
     const cache = pageModule.cache;
+    notePageCacheRoute(cache);
 
     const loadLayout: LoadLayout = async (layoutFile) =>
       normalizePageModule(await loadComposedModule(vite, layoutFile), "layout", layoutFile);

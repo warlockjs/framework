@@ -1,5 +1,10 @@
 import { broadcastSocketEvent } from "@warlock.js/core";
 import { PAGE_INVALIDATED_EVENT } from "../live-page-data";
+import {
+  InvalidPageCacheNamespaceError,
+  PageCacheNamespaceRequiredError,
+} from "./page-cache-deployment";
+import { reportPageCacheFailure } from "./page-route-handler/store-page-cache-after-render";
 import { namespacePageCacheTags } from "./page-cache-namespace";
 import { resolvePageCacheStoreDriver } from "./page-cache-store-driver";
 
@@ -19,13 +24,34 @@ import { resolvePageCacheStoreDriver } from "./page-cache-store-driver";
  * their next read, since they already share the one external store. An
  * in-process driver (memory/LRU/memory-extended) only affects the calling
  * worker's own heap — see `page-cache-driver.ts`'s one-time startup warning.
+ * With no resolvable page cache namespace (a shared driver and no
+ * `pageCache.namespace`) no entry can have been stored under this
+ * deployment, so eviction is a no-op: it is reported once a minute and
+ * returns normally instead of failing the caller's request after its own
+ * write committed. Any other failure (backend down) still propagates.
  * After eviction, broadcasts to live pages through core's socket connector.
  * Multiple processes require both a shared cache driver and socket.adapter.
  * A job must boot that connector (with the same adapter) to publish pushes.
  */
 export async function invalidatePageCache(tags: string[]): Promise<void> {
-  const { driver, namespace } = await resolvePageCacheStoreDriver();
+  let store: Awaited<ReturnType<typeof resolvePageCacheStoreDriver>> | undefined;
 
-  await driver.tags(namespacePageCacheTags(namespace, tags)).invalidate();
+  try {
+    store = await resolvePageCacheStoreDriver();
+  } catch (error) {
+    if (
+      !(error instanceof PageCacheNamespaceRequiredError) &&
+      !(error instanceof InvalidPageCacheNamespaceError)
+    ) {
+      throw error;
+    }
+
+    reportPageCacheFailure("invalidate", error);
+  }
+
+  if (store !== undefined) {
+    await store.driver.tags(namespacePageCacheTags(store.namespace, tags)).invalidate();
+  }
+
   if (tags.length > 0) broadcastSocketEvent(PAGE_INVALIDATED_EVENT, { tags: [...new Set(tags)] });
 }
