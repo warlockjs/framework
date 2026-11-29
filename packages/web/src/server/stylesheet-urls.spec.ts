@@ -318,10 +318,46 @@ describe("productionStylesheetUrls — recursive chunk collection", () => {
     });
 
     expect(productionStylesheetUrls(clientDir, ["src/app/main/web/home.page.tsx"])).toEqual([
-      "/assets/home.page-abc.css",
-      "/assets/link-abc.css",
       "/assets/http-abc.css",
+      "/assets/link-abc.css",
+      "/assets/home.page-abc.css",
     ]);
+  });
+
+  it("puts a statically imported chunk's css before its importer's", () => {
+    const clientDir = makeClientDir({
+      "src/web/root.tsx": {
+        file: "assets/root-a.js",
+        css: ["assets/root-a.css"],
+        imports: ["_shared-b.js"],
+      },
+      "_shared-b.js": { file: "assets/shared-b.js", css: ["assets/shared-b.css"] },
+    });
+
+    expect(productionStylesheetUrls(clientDir, ["src/web/root.tsx"])).toEqual([
+      "/assets/shared-b.css",
+      "/assets/root-a.css",
+    ]);
+  });
+
+  it("emits a chunk shared by root and page once, before root's own css", () => {
+    const clientDir = makeClientDir({
+      "src/web/root.tsx": {
+        file: "assets/root-a.js",
+        css: ["assets/root-a.css"],
+        imports: ["_shared-b.js"],
+      },
+      "src/app/main/web/home.page.tsx": {
+        file: "assets/home.js",
+        css: ["assets/home.css"],
+        imports: ["_shared-b.js"],
+      },
+      "_shared-b.js": { file: "assets/shared-b.js", css: ["assets/shared-b.css"] },
+    });
+
+    expect(
+      productionStylesheetUrls(clientDir, ["src/web/root.tsx", "src/app/main/web/home.page.tsx"]),
+    ).toEqual(["/assets/shared-b.css", "/assets/root-a.css", "/assets/home.css"]);
   });
 
   it("guards against a chunk import cycle instead of recursing forever", () => {
@@ -336,9 +372,9 @@ describe("productionStylesheetUrls — recursive chunk collection", () => {
     });
 
     expect(productionStylesheetUrls(clientDir, ["src/web/root.tsx"])).toEqual([
-      "/assets/root-abc.css",
-      "/assets/a-abc.css",
       "/assets/b-abc.css",
+      "/assets/a-abc.css",
+      "/assets/root-abc.css",
     ]);
   });
 

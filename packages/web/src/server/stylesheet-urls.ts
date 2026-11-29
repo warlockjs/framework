@@ -52,7 +52,15 @@ type StylesheetGraphNode = {
   imports: StylesheetGraphNode[];
 };
 
-/** Walk one stylesheet dependency graph, preserving each root's load order. */
+/**
+ * Walk one stylesheet dependency graph in POST-order: a node's imports first,
+ * then its own stylesheets. This is Vite's own `getCssFilesForChunk` order — a
+ * statically imported chunk's CSS comes before its importer's — and it matters
+ * for cascade layers: a shared chunk declaring
+ * `@layer theme, base, components, utilities` must come before the importer's
+ * `@layer components`, or that layer is declared first and ends up lowest.
+ * Roots keep the order given, and a stylesheet keeps its first position.
+ */
 function collectStylesheetGraph(roots: readonly StylesheetGraphNode[]): string[] {
   const stylesheets: string[] = [];
 
@@ -60,11 +68,11 @@ function collectStylesheetGraph(roots: readonly StylesheetGraphNode[]): string[]
     if (visited.has(node.id)) return;
     visited.add(node.id);
 
+    for (const imported of node.imports) visit(imported, visited);
+
     for (const stylesheet of node.stylesheets) {
       if (!stylesheets.includes(stylesheet)) stylesheets.push(stylesheet);
     }
-
-    for (const imported of node.imports) visit(imported, visited);
   };
 
   for (const root of roots) visit(root, new Set());
@@ -235,8 +243,9 @@ type ManifestEntry = {
 };
 
 /**
- * Every stylesheet reachable from ONE manifest entry: its own recorded `css`,
- * plus the same walk repeated over every chunk it STATICALLY `imports`.
+ * Every stylesheet reachable from ONE manifest entry: the CSS of every chunk it
+ * STATICALLY `imports` (listed first, as Vite orders them), then its own
+ * recorded `css`.
  *
  * `imports` only, never `dynamicImports`. Vite's manifest records
  * `dynamicImports` on shared entry points (the hydration entry names every
@@ -297,9 +306,10 @@ function manifestStylesheetGraph(
  * before.
  *
  * Duplicates are collapsed and order is preserved across the WHOLE chain, in
- * the order `sourceFiles` was given — root's own CSS first, then each
- * layout's outer to inner, then the page's — so cascade order matches the
- * chain's own outer-to-inner rendering order.
+ * the order `sourceFiles` was given — root first, then each layout's outer to
+ * inner, then the page — so cascade order matches the chain's own
+ * outer-to-inner rendering order. Within one member, the CSS of its statically
+ * imported chunks comes before its own.
  *
  * A missing or malformed manifest returns NOTHING rather than throwing. The
  * hydration resolver already fails loudly on exactly those conditions, from

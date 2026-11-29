@@ -106,7 +106,7 @@ The production client build enables Vite's manifest. Vite records emitted CSS ag
 <build.outdir>/client/.vite/manifest.json
 ```
 
-For each source in the matched handler chain, Warlock finds that source's manifest entry, collects its own CSS plus CSS from statically imported chunks, and emits the ordered, deduplicated result as render-blocking links before `</head>`. It does not follow `dynamicImports`, because doing so would pull unrelated lazy pages into the response.
+For each source in the matched handler chain, Warlock finds that source's manifest entry, collects its own CSS plus CSS from statically imported chunks, and emits the ordered, deduplicated result (a chunk's imported chunks first, then its own CSS, as Vite orders them) as render-blocking links before `</head>`. It does not follow `dynamicImports`, because doing so would pull unrelated lazy pages into the response.
 
 That means root-, matched-layout-, and page-imported CSS are linked in the initial production document without shipping another page's stylesheet set.
 
