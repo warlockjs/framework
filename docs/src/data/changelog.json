@@ -140,6 +140,115 @@
   ],
   "releases": [
     {
+      "version": "5.67.0",
+      "id": "v5-67-0",
+      "date": "December 6, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "<code>request.path</code> is the pathname, rebuilding no longer breaks a running server's assets, and cached pages answer <code>HEAD</code>.",
+      "highlights": [
+        "<code>request.path</code> returns the pathname only (no query string or hash), so <code>/settings?locale=en</code> and <code>/settings</code> compare equal; <code>request.url</code> keeps the query.",
+        "<code>warlock build</code> writes the browser bundle into the same temporary folder as the server bundle and publishes both with one rename, and keeps the previous build's hashed client files for one more build, so a server still running the old build keeps serving its assets.",
+        "A <code>HEAD</code> to a <code>serverCache</code> page is answered from the entry a <code>GET</code> stored (<code>x-warlock-cache: hit</code>, no body), after the same checks, and never stores one.",
+        "A locale with no shared translation keys (or <code>sharedGroups: []</code>) gets no shared table: no file, no preload link, no request.",
+        "An <code>\"Arial\"</code> font fallback also lists <code>local(\"Liberation Sans\")</code>, so the adjusted fallback applies on Linux; <code>\"Liberation Sans\"</code> is accepted on its own.",
+        "<code>build.chunks</code> accepts <code>{ mode: \"merged\", minSize, maxSize, minShareCount }</code>, and <code>build.codeSplitting: (defaults) =&gt; options</code> adjusts the client build's code splitting."
+      ],
+      "upgradeNotes": [
+        "Code that read the query string from <code>request.path</code> (for example <code>request.path.split(\"?\")[1]</code>) must read <code>request.url</code>."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.67.0-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/web",
+          "slug": "web",
+          "total": 10,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 3
+            },
+            {
+              "type": "Changed",
+              "n": 2
+            },
+            {
+              "type": "Fixed",
+              "n": 5
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>\"Liberation Sans\"</code> is a supported font <code>fallback</code>, with recorded metrics. An <code>\"Arial\"</code> fallback now also lists <code>local(\"Liberation Sans\")</code>, the face Linux resolves Arial to, so the size and ascent/descent adjustments also apply on Linux."
+            },
+            {
+              "type": "Added",
+              "html": "<code>build.chunks</code> accepts <code>{ mode: \"merged\", minSize?, maxSize?, minShareCount? }</code> to tune the merged shared-chunk group (bytes; defaults 20 KiB, 300 KiB and 2). The defaults are exported from <code>@warlock.js/web/vite</code> as <code>MERGED_CHUNK_MIN_SIZE</code>, <code>MERGED_CHUNK_MAX_SIZE</code> and <code>MERGED_CHUNK_MIN_SHARE_COUNT</code>, with the types <code>ClientChunksOption</code>, <code>MergedChunkOptions</code> and <code>ClientCodeSplitting</code>."
+            },
+            {
+              "type": "Added",
+              "html": "<code>build.codeSplitting: (defaults) =&gt; options</code> adjusts the Rolldown code-splitting options of the client build. It receives the options the <code>chunks</code> mode produces (<code>false</code> for <code>\"single\"</code>), for example to put member-only modules in a chunk of their own."
+            },
+            {
+              "type": "Changed",
+              "html": "The unsupported font fallback error lists Liberation Sans among the accepted values."
+            },
+            {
+              "type": "Changed",
+              "html": "The build guide documents what merged chunks trade (fewer requests against bytes some pages do not use) and that a Vite plugin's <code>outputOptions</code> hook runs after <code>build.codeSplitting</code>."
+            },
+            {
+              "type": "Fixed",
+              "html": "A locale with no shared translation keys (none in a shared group, or <code>sharedGroups: []</code>) no longer gets an empty shared table: no table file, no preload link and no request. <code>warlock dev</code> still serves the full table of a locale that has keys, for the missing-key detector."
+            },
+            {
+              "type": "Fixed",
+              "html": "A <code>HEAD</code> request to a <code>serverCache</code> page is answered from the entry a <code>GET</code> stored (<code>x-warlock-cache: hit</code>, same headers and <code>content-length</code>, no body). It passes the same eligibility, credential and <code>varyBy</code> checks as a <code>GET</code>, runs the route middleware, and never stores an entry."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>warlock build</code> keeps the previous build's hashed client files (with their <code>.br</code> and <code>.gz</code> copies, and the hashed shared translation tables) in the new <code>dist/client</code> for one further build, so a server still running the previous build and tabs opened on it find their assets until the restart."
+            },
+            {
+              "type": "Fixed",
+              "html": "The client build log names <code>dist/client</code>, not the temporary folder the bundle is assembled in."
+            },
+            {
+              "type": "Fixed",
+              "html": "Locale redirects, the page cache key and page matching read <code>request.url</code>, so the query string is kept on redirects and still keys cached pages after <code>request.path</code> became the pathname only."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 2,
+          "counts": [
+            {
+              "type": "Changed",
+              "n": 1
+            },
+            {
+              "type": "Fixed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Changed",
+              "html": "<strong>BREAKING</strong> <code>request.path</code> now returns the pathname only, with no query string or hash (an empty value becomes <code>/</code>), so <code>/settings?locale=en</code> and <code>/settings</code> compare equal and a path can be matched against a route or an allowlist entry directly. <code>request.url</code> still includes the query string (<code>/settings?locale=en</code>). Code that read the query from <code>request.path</code> must read <code>request.url</code> instead. <code>request.fullUrl</code> keeps the query string."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>warlock build</code> no longer empties the <code>dist/client</code> a running server serves. Connector <code>emit</code> hooks (the web client bundle) now write into the same temporary folder as the server bundle, and one rename publishes both, so a server started from the previous build keeps finding its client files until it is restarted. A failing <code>emit</code> leaves <code>dist</code> untouched. <code>emit</code> hooks receive the temporary folder as <code>context.options.outdir</code>."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.66.0",
       "id": "v5-66-0",
       "date": "November 29, 2026",

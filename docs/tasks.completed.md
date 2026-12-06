@@ -2,6 +2,74 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.67.0 (2026-12-07)
+
+Sources: an app findings page, https://claude.ai/artifact/3775LgaWC1QPCv7tbdr7yb (F1-F5, app on 5.66.0, re-run on the
+5.66.0 checkout 2026-12-03), and https://claude.ai/artifact/S3MW7AoT8AGcpQj1SpuSaw (`request.path` keeps the query,
+2026-12-06). Shipped in release v5.67.0 (fix commits b3b48fd85, fc2277bb3, 9689deb4a, e1d456eeb; review fixes 038beecdf;
+release commit 09cb2d6eb; Windows spec fix c671f3f84, tag `v5.67.0` on c671f3f84; publish run 47713978754, gate, publish
+and registry jobs green first try; on npm 2026-12-06 23:31 UTC, all 34 packages). Verification: one typecheck of core,
+web and devtools and one test pass (core 5886 + 7, web 3892 + 22 failing specs that asserted the old behaviour or lacked
+`url` on request doubles; fixed and the affected files re-run green; devtools green); strictness ratchet, skill snippet,
+skill coverage, oxfmt, oxlint, public-text, spec-coverage and the docs build green; HEAD checked over a real Fastify
+server and the `codeSplitting` example with a real client build; then the release gate (every package's typecheck and
+tests, packed install, blog on the tarballs) and the registry blog check.
+
+### T-246 [bug] `request.path` includes the query string
+
+- What: `Request.path` returned `baseRequest.url` (`/settings?locale=en`), so comparisons with a route path or an
+  allowlist entry failed whenever a query was present, and several readers split on `?` by hand.
+- Fix: `path` is the pathname only (no query, no hash, empty becomes `/`), `url` keeps the query
+  (`packages/core/src/http/request.ts`); readers that need the query (locale redirects, page cache key, page matching,
+  `fullUrl`) read `request.url`; hand-written `split("?")` removed from core and web readers.
+- Acceptance: `/settings?locale=en` and `/settings` give the same `request.path`; redirects keep the query; cached pages
+  are still keyed by their query. Changelog marks it BREAKING with an upgrading note.
+- Status: shipped in 5.67.0.
+
+### T-247 [bug] Empty shared translations table is built, preloaded and fetched (F1)
+
+- What: a locale with no keys in a shared group (or `sharedGroups: []`) still emitted `{}`, a preload link and a request.
+- Fix: `sharedTranslationAssets` skips empty tables (`packages/web/src/translations/delivery.ts`), the production boot
+  snapshot keeps no empty table (`server/global-translations.ts`), development skips a locale with no keys
+  (`server/translation-delivery.ts`). Development still serves the full table of a locale with keys (missing-key detector).
+- Status: shipped in 5.67.0.
+
+### T-248 [bug] Metric-adjusted font fallbacks never apply on Linux (F2, Liberation Sans part)
+
+- What: generated fallback faces only used `local("Arial")`/`local("ArialMT")`; Linux resolves Arial to Liberation Sans,
+  so the adjusted face never loaded there.
+- Fix: `"Liberation Sans"` recorded in `packages/web/src/fonts/system-metrics.ts` (hhea and hmtx values measured from
+  the Liberation Sans 2.x TTFs, equal to Arial's), accepted as a `SystemFont`, and an `"Arial"` fallback also lists
+  `local("Liberation Sans")`/`local("LiberationSans")` (`fonts/fallback.ts`). DejaVu Sans is T-252.
+- Status: shipped in 5.67.0.
+
+### T-249 [feature] Merged chunks: tuning options and a code-splitting hook (F3)
+
+- What: the merged group (20 KiB/300 KiB/2) was hard-coded and pulled member-only modules into chunks public pages load.
+- Fix: `build.chunks` object form `{ mode: "merged", minSize?, maxSize?, minShareCount? }`
+  (`packages/web/src/vite/client-chunk-mode.ts`), `build.codeSplitting: (defaults) => options`
+  (`vite/build-client.ts`), defaults and types exported from `@warlock.js/web/vite`; the build guide documents the
+  trade-off and that a plugin's `outputOptions` runs last. Route-class restricted merging is T-253.
+- Status: shipped in 5.67.0.
+
+### T-250 [bug] `warlock build` in place breaks the running app's client assets (F4)
+
+- What: `emit` ran after the promotion rename and the client build emptied `dist/client`; the old process served 404s
+  for ~3 s, and assets whose hash changed stayed 404 until restart.
+- Fix: `emit` writes into the temp folder before `stageDistAsync`, so one rename publishes server and client
+  (`packages/core/src/production/production-builder.ts`); web carries the previous build's hashed files (record-listed,
+  with `.br`/`.gz`, hashed translation tables included) into the new client for one further build
+  (`packages/web/src/build/carry-over-assets.ts`); the build log names `dist/client`.
+- Status: shipped in 5.67.0.
+
+### T-251 [bug] The page cache never answers HEAD (F5)
+
+- What: `HEAD` to a cached page always rendered and reported `x-warlock-cache: miss`.
+- Fix: `HEAD` looks up the entry a `GET` stored, through the same credential, host, `varyBy` and middleware checks, and
+  never stores (`packages/web/src/server/page-route-handler/serve-page-cache-hit.ts`,
+  `create-page-route-handler.ts`); the page caching guide documents it.
+- Status: shipped in 5.67.0.
+
 ## 5.66.0 (2026-11-29)
 
 Source: an app findings page, https://claude.ai/artifact/8P1F6PX4U5g3tHd4Enutgx (app on 5.64.0), 2026-11-29; both

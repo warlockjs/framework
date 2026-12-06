@@ -1,4 +1,20 @@
 {
+  "5.67.0": {
+    "publishedAt": "2026-12-06T23:31:20.928Z",
+    "matrix": "none",
+    "headline": "`request.path` is the pathname, rebuilding no longer breaks a running server's assets, and cached pages answer `HEAD`.",
+    "highlights": [
+      "`request.path` returns the pathname only (no query string or hash), so `/settings?locale=en` and `/settings` compare equal; `request.url` keeps the query.",
+      "`warlock build` writes the browser bundle into the same temporary folder as the server bundle and publishes both with one rename, and keeps the previous build's hashed client files for one more build, so a server still running the old build keeps serving its assets.",
+      "A `HEAD` to a `serverCache` page is answered from the entry a `GET` stored (`x-warlock-cache: hit`, no body), after the same checks, and never stores one.",
+      "A locale with no shared translation keys (or `sharedGroups: []`) gets no shared table: no file, no preload link, no request.",
+      "An `\"Arial\"` font fallback also lists `local(\"Liberation Sans\")`, so the adjusted fallback applies on Linux; `\"Liberation Sans\"` is accepted on its own.",
+      "`build.chunks` accepts `{ mode: \"merged\", minSize, maxSize, minShareCount }`, and `build.codeSplitting: (defaults) => options` adjusts the client build's code splitting."
+    ],
+    "upgradeNotes": [
+      "Code that read the query string from `request.path` (for example `request.path.split(\"?\")[1]`) must read `request.url`."
+    ]
+  },
   "5.66.0": {
     "publishedAt": "2026-11-29T12:47:39.403Z",
     "matrix": "none",
