@@ -577,7 +577,7 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
     // authenticates straight from the cookie/header without ever touching
     // `request.locals.authDerived` (`response-cache-floor.ts`).
     const requestLooksAuthenticated =
-      cache !== undefined && request.method === "GET"
+      cache !== undefined && (request.method === "GET" || request.method === "HEAD")
         ? looksAuthenticated(request, resolveAuthCookieName()) ||
           hasCookieRequiringPageCacheBypass(request)
         : false;

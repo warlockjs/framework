@@ -113,6 +113,14 @@ export function createLiveGlobalTranslationDelivery(
     deliver(routeName, locale) {
       const keywords = keywordsOfLocale(input, locale);
       const shared = pickGroups(keywords, input.sharedGroups);
+      // No keys at all: no table is published, referenced or fetched.
+      if (Object.keys(keywords).length === 0) {
+        return {
+          keywords: pruneKeywordsAgainst(keywords, usageOrEverything(input, routeName), shared),
+          assets: undefined,
+        };
+      }
+
       // Development tables carry every group: the missing-key detector reads them.
       const hash = publishTranslationTable(locale, canonicalJson(keywords), true);
 
@@ -140,9 +148,9 @@ function snapshotOf(locale: string, tree: Record<string, unknown>): Snapshot {
 
 /**
  * Production: the shared groups are copied once, for the locales the registry
- * holds at boot, and never change. A locale the registry did not hold at boot
- * has an empty table, so it is the same in every process whatever its pages
- * register later.
+ * holds at boot, and never change. A locale the registry did not hold at boot,
+ * or one with no shared keys, has no table, so it is the same in every process
+ * whatever its pages register later.
  */
 export function createSnapshotGlobalTranslationDelivery(
   input: GlobalTranslationDeliveryInput,
@@ -153,6 +161,9 @@ export function createSnapshotGlobalTranslationDelivery(
 
   for (const locale of localesAtBoot) {
     const tree = detachedCopy(pickGroups(keywordsOfLocale(input, locale), input.sharedGroups));
+
+    if (Object.keys(tree).length === 0) continue;
+
     snapshots.set(locale, snapshotOf(locale, tree));
   }
 
@@ -174,18 +185,23 @@ export function createSnapshotGlobalTranslationDelivery(
   };
 
   function buildDelivery(routeName: string, locale: string): DeliveredTranslations {
-    const snapshot = snapshots.get(locale) ?? snapshotOf(locale, {});
+    const snapshot = snapshots.get(locale);
+    const tree = snapshot?.tree ?? {};
     const keywords = keywordsOfLocale(input, locale);
 
-    const assets: HydrationTranslationAssets = {
-      url: translationTableUrl(locale, snapshot.hash),
-      hash: snapshot.hash,
-      groups: input.sharedGroups,
-      latest: translationLatestUrl(locale),
-    };
+    // An empty shared table is never pinned, referenced or fetched.
+    const assets: HydrationTranslationAssets | undefined =
+      snapshot === undefined
+        ? undefined
+        : {
+            url: translationTableUrl(locale, snapshot.hash),
+            hash: snapshot.hash,
+            groups: input.sharedGroups,
+            latest: translationLatestUrl(locale),
+          };
 
     return {
-      keywords: pruneKeywordsAgainst(keywords, usageOrEverything(input, routeName), snapshot.tree),
+      keywords: pruneKeywordsAgainst(keywords, usageOrEverything(input, routeName), tree),
       assets,
     };
   }

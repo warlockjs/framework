@@ -144,17 +144,29 @@ export type SharedTranslationAsset = {
   readonly hash: string;
 };
 
-/** Every locale's shared table, as the files the build writes. */
+/**
+ * Every locale's shared table, as the files the build writes. A locale whose
+ * shared table has no keys (no source key lives in a shared group, or
+ * `sharedGroups` is empty) has no file: nothing is emitted, referenced or fetched.
+ */
 export function sharedTranslationAssets(
   sources: readonly TranslationSourceEntries[],
   sharedGroups: readonly string[],
 ): SharedTranslationAsset[] {
-  return localeCodesOf(sources).map((locale) => {
-    const body = canonicalJson(sharedTableFor(sources, locale, sharedGroups));
+  const assets: SharedTranslationAsset[] = [];
+
+  for (const locale of localeCodesOf(sources)) {
+    const table = sharedTableFor(sources, locale, sharedGroups);
+
+    if (Object.keys(table).length === 0) continue;
+
+    const body = canonicalJson(table);
     const hash = contentHash(body);
 
-    return { locale, fileName: sharedAssetFileName(locale, hash), body, hash };
-  });
+    assets.push({ locale, fileName: sharedAssetFileName(locale, hash), body, hash });
+  }
+
+  return assets;
 }
 
 /**

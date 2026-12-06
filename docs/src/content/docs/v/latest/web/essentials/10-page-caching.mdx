@@ -75,7 +75,11 @@ export const config: PageConfig = {
 
 Storage is checked once per render and requires all of:
 
-- `GET` only — a mutating method is never cached.
+- `GET` only — a mutating method is never cached. A `HEAD` request is answered
+  from the entry a `GET` stored (same key and the same checks, so it is served
+  only to a request a `GET` would be served, with `x-warlock-cache: hit` and no
+  body), but a `HEAD` never stores an entry. A `HEAD` that finds no entry
+  renders normally and reports `x-warlock-cache: miss`.
 - `status === 200`.
 - No `Set-Cookie` on the response.
 - A provably unauthenticated request — the same fail-closed rule that governs

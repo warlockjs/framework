@@ -50,6 +50,31 @@ describe("production translation delivery", () => {
     });
   });
 
+  it("references no shared table when no key lives in a shared group", () => {
+    const practiceOnly: TranslationSourceEntries[] = [
+      {
+        entries: {
+          "practice.title": { en: "Practice", ar: "تمرين" },
+          "topics.title": { en: "Topics", ar: "مواضيع" },
+        },
+      },
+    ];
+    const delivery = productionTranslationDelivery({ sources: practiceOnly, translations: undefined });
+
+    expect(delivery.assetFor("en")).toBeUndefined();
+    expect(sharedTranslationAssets(practiceOnly, ["app", "common"])).toEqual([]);
+  });
+
+  it("references no shared table when sharedGroups is empty", () => {
+    const delivery = productionTranslationDelivery({
+      sources,
+      translations: { sharedGroups: [], prune: true, usage: {} },
+    });
+
+    expect(delivery.assetFor("en")).toBeUndefined();
+    expect(delivery.assetFor("ar")).toBeUndefined();
+  });
+
   it("reaches every key for a page the build did not analyze", () => {
     const delivery = productionTranslationDelivery({ sources, translations: undefined });
 

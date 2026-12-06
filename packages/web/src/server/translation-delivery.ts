@@ -51,7 +51,7 @@ export type TranslationDelivery = {
   readonly sharedGroups: readonly string[];
   /** What a page can reach, by the page identity the route resolver is called with. Unknown pages get everything. */
   usageFor(sourceFile: string): TranslationUsage;
-  /** The shared table of one locale, or `undefined` for a locale with no sources. */
+  /** The shared table of one locale, or `undefined` for a locale with no sources or no shared keys. */
   assetFor(locale: string): HydrationTranslationAssets | undefined;
 };
 
@@ -166,11 +166,12 @@ export function developmentTranslationDelivery(input: {
   const assets = new Map<string, HydrationTranslationAssets>();
 
   for (const locale of localeCodesOf(input.sources)) {
-    const hash = publishTranslationTable(
-      locale,
-      canonicalJson(fullTableFor(input.sources, locale)),
-      true,
-    );
+    const table = fullTableFor(input.sources, locale);
+
+    // No keys at all: nothing to look up, so no asset is referenced or fetched.
+    if (Object.keys(table).length === 0) continue;
+
+    const hash = publishTranslationTable(locale, canonicalJson(table), true);
     assets.set(locale, {
       url: translationTableUrl(locale, hash),
       hash,

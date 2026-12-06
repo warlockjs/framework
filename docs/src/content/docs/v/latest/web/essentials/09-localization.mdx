@@ -457,6 +457,11 @@ web({
 | `sharedGroups` | `["app", "common"]` | shared table emitted at build time | shared table copied at boot, fixed for the process   |
 | `prune`        | `true`              | keys pruned to the page's usage    | keys pruned to the page's usage, and to the snapshot |
 
+A locale whose shared table has no keys (no key lives in a shared group, or
+`sharedGroups: []`) has no table at all: no file is emitted, no preload link is
+written and the page makes no extra request. The page then carries its own keys
+in the payload.
+
 `prune: false` ships every non-shared key on every page, as payloads did before
 5.36. Use it to check a page whose keys you have not declared yet. Development
 honours both options, so a page behaves the same way in `warlock dev` and in

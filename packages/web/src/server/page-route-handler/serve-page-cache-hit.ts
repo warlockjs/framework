@@ -111,11 +111,10 @@ export async function resolvePageCacheHitOrMiss(options: {
     };
   }
 
-  if (request.method !== "GET") {
-    // Decision 3 ("GET only"): a non-GET request to a serverCache route is
-    // never looked up and never stored — it flows through the ordinary
-    // pipeline below untouched, just reporting a miss-shaped header since
-    // nothing was ever cached for it either way.
+  if (request.method !== "GET" && request.method !== "HEAD") {
+    // Any other method ("GET and HEAD only"): never looked up and never
+    // stored. It flows through the ordinary pipeline untouched, just reporting
+    // a miss-shaped header since nothing was ever cached for it either way.
     return {
       served: false,
       cacheHeaderValue: "miss",
@@ -123,6 +122,10 @@ export async function resolvePageCacheHitOrMiss(options: {
       attemptStorageAfterRender: false,
     };
   }
+
+  // HEAD is answered from the entry a GET stored (same key, same eligibility
+  // checks below, the HTTP layer drops the body), but it never writes one.
+  const isHead = request.method === "HEAD";
 
   if (credentialedRequest) {
     return {
@@ -187,10 +190,8 @@ export async function resolvePageCacheHitOrMiss(options: {
       served: false,
       cacheHeaderValue: "miss",
       cacheKey,
-      attemptStorageAfterRender: !hasUnkeyedQueryParams(
-        request.query as Record<string, unknown>,
-        cache.query,
-      ),
+      attemptStorageAfterRender:
+        !isHead && !hasUnkeyedQueryParams(request.query as Record<string, unknown>, cache.query),
     };
   }
 

@@ -305,7 +305,7 @@ defer.
 auth cookie (`auth.cookie.name`, default `access_token`) never consults the
 cache — this check runs before any loader, so a credentialed visitor is
 never handed a stale guest page. Store-time eligibility (checked once
-per render) requires: `GET`, `status === 200`, no `Set-Cookie`, a provably
+per render) requires: `GET` (a `HEAD` is served from the stored entry but never stores), `status === 200`, no `Set-Cookie`, a provably
 unauthenticated request (the same fail-closed `authDerived` rule as
 `Cache-Control` above), and — for the document representation — not a
 detected crawler request (a crawler may still read a HIT, it just never

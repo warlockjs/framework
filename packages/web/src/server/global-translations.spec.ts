@@ -179,15 +179,33 @@ describe("snapshot delivery (production)", () => {
     });
   });
 
-  it("gives a locale absent at boot an empty fixed table, whatever it registers later", () => {
+  it("references no table for a locale absent at boot, whatever it registers later", () => {
     const source = registry(BOOT);
     const delivery = createSnapshotGlobalTranslationDelivery(input(source), ["en"]);
 
     source.state.lists.ar = { app: { title: "تطبيق" } };
     const { assets, keywords } = delivery.deliver("orders", "ar");
 
-    expect(JSON.parse(translationTableFor("ar", assets?.hash ?? "")?.body ?? "x")).toEqual({});
+    expect(assets).toBeUndefined();
     expect(keywords).toEqual({ app: { title: "تطبيق" } });
+  });
+
+  it("references no table when no key lives in a shared group", () => {
+    const source = registry({ en: { practice: { title: "Practice" }, topics: { title: "Topics" } } });
+    const delivery = createSnapshotGlobalTranslationDelivery(input(source), ["en"]);
+    const { assets, keywords } = delivery.deliver("orders", "en");
+
+    expect(assets).toBeUndefined();
+    expect(keywords).toEqual({ practice: { title: "Practice" }, topics: { title: "Topics" } });
+  });
+
+  it("references no table when sharedGroups is empty", () => {
+    const delivery = createSnapshotGlobalTranslationDelivery(
+      input(registry(BOOT), { sharedGroups: [] }),
+      ["en"],
+    );
+
+    expect(delivery.deliver("orders", "en").assets).toBeUndefined();
   });
 
   it("ships the non-shared keys a route can reach, and nothing it cannot", () => {
