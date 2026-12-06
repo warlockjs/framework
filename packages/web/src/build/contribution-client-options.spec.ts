@@ -20,6 +20,21 @@ describe("web build options chunks and precompress", () => {
     );
   });
 
+  it("accepts the merged object form and a codeSplitting function, and rejects bad ones", () => {
+    expect(() =>
+      createWebBuildContribution({
+        chunks: { mode: "merged", maxSize: 100_000 },
+        codeSplitting: (defaults) => defaults,
+      }),
+    ).not.toThrow();
+    expect(() =>
+      createWebBuildContribution({ chunks: { mode: "merged", minSize: 9, maxSize: 1 } }),
+    ).toThrow(/minSize must not exceed maxSize/);
+    expect(() => createWebBuildContribution({ codeSplitting: {} as never })).toThrow(
+      /Invalid web build option codeSplitting/,
+    );
+  });
+
   it("rejects a precompress that is not a boolean", () => {
     expect(() => createWebBuildContribution({ precompress: "no" as never })).toThrow(
       /Invalid web build option precompress/,

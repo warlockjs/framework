@@ -1,5 +1,5 @@
-/** Recorded local faces, including regular, italic, bold and bold italic metrics. */
-export type SystemFont = "Arial" | "Helvetica" | "Times New Roman" | "Segoe UI" | "Roboto";
+/** Recorded local faces (Windows, macOS, iOS, Android and Linux), including regular, italic, bold and bold italic metrics. */
+export type SystemFont = "Arial" | "Helvetica" | "Times New Roman" | "Segoe UI" | "Roboto" | "Liberation Sans";
 
 export type WebFontFace = {
   /** App-root-relative file, including `src/` or `public/`. */

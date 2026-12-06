@@ -9,7 +9,15 @@ import {
   writeChunkIntegrity,
   type ChunkIntegrityRecord,
 } from "./chunk-integrity";
-import { resolveClientChunkMode, type ClientChunkMode } from "./client-chunk-mode";
+import {
+  MERGED_CHUNK_MAX_SIZE,
+  MERGED_CHUNK_MIN_SHARE_COUNT,
+  MERGED_CHUNK_MIN_SIZE,
+  resolveClientChunks,
+  type ClientChunkMode,
+  type ClientChunksOption,
+  type ResolvedClientChunks,
+} from "./client-chunk-mode";
 import { cssModulesConfig } from "./css-modules-config";
 import { finalizeChunkNames } from "./finalize-chunk-names";
 import {
@@ -51,8 +59,14 @@ export interface BuildHydrationClientOptions {
    * file name that maps to different bytes than the record fails the build.
    */
   previousIntegrity?: ChunkIntegrityRecord;
-  /** How the bundle is split into files. Default `"split"`. */
-  chunks?: ClientChunkMode;
+  /** How the bundle is split into files. Default `"split"`. A mode name, or `{ mode: "merged", minSize?, maxSize?, minShareCount? }`. */
+  chunks?: ClientChunksOption;
+  /**
+   * Adjust Rolldown code splitting. Receives the options this build would use
+   * for the chosen `chunks` mode (`false` for `"single"`) and returns the options
+   * to use instead, for example to add a group or raise a group's `minShareCount`.
+   */
+  codeSplitting?: (defaults: ClientCodeSplitting) => ClientCodeSplitting;
 }
 
 /**
@@ -138,26 +152,52 @@ export const HYDRATION_CODE_SPLITTING = {
 
 export {
   CLIENT_CHUNK_MODES,
+  MERGED_CHUNK_MAX_SIZE,
+  MERGED_CHUNK_MIN_SHARE_COUNT,
+  MERGED_CHUNK_MIN_SIZE,
   resolveClientChunkMode,
+  resolveClientChunks,
   type ClientChunkMode,
+  type ClientChunksOption,
+  type MergedChunkOptions,
 } from "./client-chunk-mode";
 
-/** Smallest a merged shared chunk grows to before a new one starts, in bytes. */
-export const MERGED_CHUNK_MIN_SIZE = 20 * 1024;
-
-/** Largest a merged shared chunk grows to, in bytes. */
-export const MERGED_CHUNK_MAX_SIZE = 300 * 1024;
+/** The Rolldown `codeSplitting` value of a client build (`false` turns splitting off). */
+export type ClientCodeSplitting =
+  | false
+  | {
+      groups: Array<{
+        name: string | ((id: string) => string | undefined);
+        priority?: number;
+        minShareCount?: number;
+        minSize?: number;
+        maxSize?: number;
+        [option: string]: unknown;
+      }>;
+      [option: string]: unknown;
+    };
 
 /**
  * The Rolldown `codeSplitting` option for a chunk mode.
  *
  * `merged` keeps the React vendor group first (a stable hash across deploys),
  * then packs every module that two or more chunks share into a few chunks of
- * `MERGED_CHUNK_MIN_SIZE`..`MERGED_CHUNK_MAX_SIZE`. Modules only one page uses
- * stay in that page's chunk, so each page still loads on demand. `single`
- * turns code splitting off, which inlines dynamic imports.
+ * `MERGED_CHUNK_MIN_SIZE`..`MERGED_CHUNK_MAX_SIZE` (tunable through `merged`).
+ * Modules only one page uses stay in that page's chunk, so each page still
+ * loads on demand. A merged chunk can hold a module that only some of the
+ * pages sharing it need, so a public page may download bytes only a member
+ * page uses; raise `minShareCount` or lower `maxSize` to trade fewer requests
+ * for fewer such bytes. `single` turns code splitting off, which inlines
+ * dynamic imports.
  */
-export function clientCodeSplitting(mode: ClientChunkMode) {
+export function clientCodeSplitting(
+  mode: ClientChunkMode,
+  merged: ResolvedClientChunks["merged"] = {
+    minSize: MERGED_CHUNK_MIN_SIZE,
+    maxSize: MERGED_CHUNK_MAX_SIZE,
+    minShareCount: MERGED_CHUNK_MIN_SHARE_COUNT,
+  },
+) {
   if (mode === "single") return false as const;
 
   if (mode === "merged") {
@@ -166,9 +206,9 @@ export function clientCodeSplitting(mode: ClientChunkMode) {
         { name: (id: string) => warlockHydrationManualChunks(id), priority: 10 },
         {
           name: "shared",
-          minShareCount: 2,
-          minSize: MERGED_CHUNK_MIN_SIZE,
-          maxSize: MERGED_CHUNK_MAX_SIZE,
+          minShareCount: merged.minShareCount,
+          minSize: merged.minSize,
+          maxSize: merged.maxSize,
           priority: 1,
         },
       ],
@@ -282,7 +322,7 @@ export async function buildHydrationClient(
   };
   const siteNames =
     options.sites !== undefined && options.sites.length > 0 ? options.sites : undefined;
-  const chunkMode = resolveClientChunkMode(options.chunks);
+  const { mode: chunkMode, merged: mergedChunks } = resolveClientChunks(options.chunks);
 
   if (chunkMode === "single" && siteNames !== undefined) {
     throw new Error(
@@ -329,19 +369,17 @@ export async function buildHydrationClient(
           chunkFileNames: "assets/[name]-[hash].js",
           entryFileNames: "assets/[name]-[hash].js",
           format: "es",
-          // No app-supplied chunking exists to compose with today: the
-          // caller-configurable surface here is `options.plugins`
-          // (`BuildHydrationClientOptions.plugins`) and Vite's own plugin
-          // `config`/`config.build.rolldownOptions` merge hooks — a plugin
-          // wanting its own vendor split can still hook `config` before this
-          // one runs. There is no separate `rolldownOptions`/`codeSplitting`
-          // input threaded onto `BuildHydrationClientOptions` for this
-          // function to overwrite, so nothing to compose with yet.
+          // The caller seams for chunking are `options.chunks` (mode and merged
+          // group sizes), `options.codeSplitting` (adjusts the options built
+          // below) and, last, a plugin's `outputOptions` hook, which runs on
+          // the merged output options and can replace anything set here.
           //
           // Vite 8 bundles with Rolldown, where the function form of Rollup's
           // `manualChunks` is deprecated in favour of `codeSplitting` groups
           // (https://vite.dev/guide/migration, "Removed" / "Deprecated").
-          codeSplitting: clientCodeSplitting(chunkMode),
+          codeSplitting: (options.codeSplitting ?? ((defaults) => defaults))(
+            clientCodeSplitting(chunkMode, mergedChunks),
+          ),
         },
       },
       watch: null,

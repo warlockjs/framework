@@ -305,6 +305,38 @@ webConnector({ build: { chunks: "merged", precompress: false } });
 | `chunks`      | `"split"`, `"merged"`, `"single"` | `"split"` | `"merged"` packs the small shared chunks together by size and keeps each page lazy. `"single"` builds one JavaScript entry and one stylesheet with dynamic imports inlined; it needs a single-site app. |
 | `precompress` | `boolean`                         | `true`    | `false` skips the `.br` and `.gz` copies. Turn it off when the files are served from local disk.                                                                                                        |
 
+### Tuning merged chunks
+
+`"merged"` packs every module that two or more chunks import into shared chunks of 20 KiB to 300 KiB. A merged chunk can hold a module that only some of the pages sharing it need, so a public page may download bytes that only member or admin pages use. The trade is fewer requests against more bytes on those pages. Tune the group with the object form (sizes in bytes):
+
+```ts title="warlock.config.ts"
+webConnector({
+  build: { chunks: { mode: "merged", minShareCount: 3, maxSize: 120 * 1024 } },
+});
+```
+
+| Field           | Default  | Effect                                                                                       |
+| --------------- | -------- | -------------------------------------------------------------------------------------------- |
+| `minSize`       | `20480`  | A merged chunk grows to at least this size before a new one starts.                          |
+| `maxSize`       | `307200` | A merged chunk never grows past this size. Lower it for smaller chunks that load less extra. |
+| `minShareCount` | `2`      | Fewest chunks that must import a module before it is packed. Raise it to merge less.         |
+
+All three must be positive (`minShareCount` a whole number) and `minSize` must not exceed `maxSize`; the string forms keep the defaults. For anything else, `build.codeSplitting` receives the Rolldown code-splitting options the chosen mode produces (`false` for `"single"`) and returns the options to use:
+
+```ts title="warlock.config.ts"
+webConnector({
+  build: {
+    chunks: "merged",
+    codeSplitting: (defaults) =>
+      defaults === false
+        ? defaults
+        : { ...defaults, groups: [{ name: "admin", test: /src[\\/]admin[\\/]/, priority: 20 }, ...defaults.groups] },
+  },
+});
+```
+
+A Vite plugin passed to the web connector can also return `outputOptions` from its hook; it runs on the merged output options after `build.codeSplitting`, so it has the last word.
+
 Every mode keeps the final-bytes file names, the merge of byte-identical chunks, the integrity check, the preload lists and the payload budgets. `build.singleBundle` in the core config builds the server as one file and does not change these options. For a desktop or offline app set both; see the [desktop and offline app recipe](/v/latest/core/digging-deeper/deployment/#desktop-and-offline-apps).
 
 ## Client file names and the integrity check

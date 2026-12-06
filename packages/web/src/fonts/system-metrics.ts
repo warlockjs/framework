@@ -210,4 +210,48 @@ export default {
       xWidthAvg: 900,
     },
   },
+  // Measured from the installed Liberation Sans 2.x TTFs (hhea ascent/descent/lineGap, hmtx average advance);
+  // identical to the Arial record, which Liberation Sans is metric-compatible with.
+  "Liberation Sans": {
+    regular: {
+      familyName: "Liberation Sans",
+      fullName: "Liberation Sans",
+      postscriptName: "LiberationSans",
+      ascent: 1854,
+      descent: -434,
+      lineGap: 67,
+      unitsPerEm: 2048,
+      xWidthAvg: 913,
+    },
+    italic: {
+      familyName: "Liberation Sans",
+      fullName: "Liberation Sans Italic",
+      postscriptName: "LiberationSans-Italic",
+      ascent: 1854,
+      descent: -434,
+      lineGap: 67,
+      unitsPerEm: 2048,
+      xWidthAvg: 913,
+    },
+    "700": {
+      familyName: "Liberation Sans",
+      fullName: "Liberation Sans Bold",
+      postscriptName: "LiberationSans-Bold",
+      ascent: 1854,
+      descent: -434,
+      lineGap: 67,
+      unitsPerEm: 2048,
+      xWidthAvg: 983,
+    },
+    "700italic": {
+      familyName: "Liberation Sans",
+      fullName: "Liberation Sans Bold Italic",
+      postscriptName: "LiberationSans-BoldItalic",
+      ascent: 1854,
+      descent: -434,
+      lineGap: 67,
+      unitsPerEm: 2048,
+      xWidthAvg: 983,
+    },
+  },
 };

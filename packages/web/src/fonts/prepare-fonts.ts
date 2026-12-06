@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import recorded from "./system-metrics";
-import { fallbackMetrics, fallbackOverrides } from "./fallback";
+import { fallbackLocalSources, fallbackMetrics, fallbackOverrides } from "./fallback";
 import { readFontMetrics } from "./read-metrics";
 import type { FontDocument, WebFont } from "./types";
 
@@ -141,7 +141,7 @@ export function prepareFonts(root: string, fonts: readonly WebFont[]): PreparedF
         const fallback = fallbackMetrics(family, face);
         const values = fallbackOverrides(metrics, fallback);
         css.push(
-          `@font-face{font-family:${quote(fallbackName(index))};src:local(${quote(fallback.fullName)}),local(${quote(fallback.postscriptName)});${descriptors}size-adjust:${values.sizeAdjust};ascent-override:${values.ascentOverride};descent-override:${values.descentOverride};line-gap-override:${values.lineGapOverride};}`,
+          `@font-face{font-family:${quote(fallbackName(index))};src:${fallbackLocalSources(family, face).map((name) => `local(${quote(name)})`).join(",")};${descriptors}size-adjust:${values.sizeAdjust};ascent-override:${values.ascentOverride};descent-override:${values.descentOverride};line-gap-override:${values.lineGapOverride};}`,
         );
       });
       if (face.preload) preloads.set(href, { href, type: `font/${extension}` });

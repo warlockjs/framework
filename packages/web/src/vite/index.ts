@@ -101,6 +101,8 @@ export type BuildWarlockHydrationClientOptions = Readonly<{
   previousIntegrity?: BuildHydrationClientOptions["previousIntegrity"];
   /** How the bundle is split into files; see {@link BuildHydrationClientOptions.chunks}. */
   chunks?: BuildHydrationClientOptions["chunks"];
+  /** Adjusts Rolldown code splitting; see {@link BuildHydrationClientOptions.codeSplitting}. */
+  codeSplitting?: BuildHydrationClientOptions["codeSplitting"];
 }>;
 
 /**
@@ -235,6 +237,7 @@ export async function buildWarlockHydrationClient(
     cssModulesRoot: options.appRoot,
     previousIntegrity: options.previousIntegrity,
     chunks: options.chunks,
+    codeSplitting: options.codeSplitting,
     // Build logs list output paths relative to the app, not to the installed
     // `@warlock.js/web` package Vite runs from.
     logRoot: options.appRoot,

@@ -33,3 +33,21 @@ export function fallbackOverrides(target: FontMetrics, fallback: FontMetrics) {
     lineGapOverride: percent(target.lineGap / adjustedEm),
   };
 }
+
+/**
+ * Every installed-font name the generated fallback face tries, in order.
+ * An `Arial` fallback also lists Liberation Sans, the metric-compatible face
+ * Linux resolves `Arial` to, so the same size and ascent/descent overrides
+ * apply there (no `Arial` is installed on most Linux hosts).
+ */
+export function fallbackLocalSources(family: SystemFont, face: WebFontFace): string[] {
+  const own = fallbackMetrics(family, face);
+  const names = [own.fullName, own.postscriptName];
+
+  if (family === "Arial") {
+    const linux = fallbackMetrics("Liberation Sans", face);
+    names.push(linux.fullName, linux.postscriptName);
+  }
+
+  return names;
+}

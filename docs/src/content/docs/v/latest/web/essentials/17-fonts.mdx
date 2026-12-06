@@ -90,15 +90,22 @@ warnings for a missing preload or fallback. A preloaded face without a
 fallback also warns. TTF and OTF declarations warn to recommend WOFF2.
 
 `fallback` accepts `"Arial"`, `"Helvetica"`, `"Times New Roman"`,
-`"Segoe UI"`, `"Roboto"`, or an array of these. Each becomes its own local
+`"Segoe UI"`, `"Roboto"`, `"Liberation Sans"`, or an array of these. Each becomes its own local
 fallback face immediately after the real family in the variable's stack.
 Regular, bold, italic and bold italic use recorded face-specific widths and
 local face names. If a visitor lacks a local font, the browser tries the next
 entry. Select fallbacks available on your audience's operating systems.
 
+Fallbacks cover Windows, macOS, iOS, Android and Linux. Linux hosts rarely have
+Arial; they resolve it to Liberation Sans, which has the same advance widths and
+line metrics. An `"Arial"` fallback therefore lists `local("Liberation Sans")`
+as an extra source of the same adjusted face, and `"Liberation Sans"` is also
+accepted by itself. No metrics are recorded for other Linux families such as
+DejaVu Sans, so they are not accepted.
+
 A value outside that list (for example one read from a JSON file, which no type
 checks) is refused before any font is processed:
-`Font "Display": fallback "Tahoma" is not supported. Use one of: Arial, Helvetica, Times New Roman, Segoe UI, Roboto.`
+`Font "Display": fallback "Tahoma" is not supported. Use one of: Arial, Helvetica, Times New Roman, Segoe UI, Roboto, Liberation Sans.`
 
 ## Disable preloads for a route
 

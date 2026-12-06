@@ -4,7 +4,7 @@ import path from "node:path";
 import { brotliCompressSync, deflateSync } from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import published from "./fixtures/published-metrics";
-import { fallbackMetrics, fallbackOverrides } from "./fallback";
+import { fallbackLocalSources, fallbackMetrics, fallbackOverrides } from "./fallback";
 import { prepareDevFonts, prepareFonts } from "./prepare-fonts";
 import { readFontMetrics } from "./read-metrics";
 import type { WebFont, WebFontFace } from "./types";
@@ -203,6 +203,7 @@ describe("font declarations", () => {
       '--font-display:"Display","Display Fallback","Display Fallback 2","Arial","Times New Roman"',
     );
     expect(result.css).toContain('local("Arial Bold Italic")');
+    expect(result.css).toContain('local("Liberation Sans Bold Italic")');
     expect(result.css).toContain("font-weight:700;font-style:italic;unicode-range:U+0000-00FF");
     expect(result.css).toContain("size-adjust:100%");
     expect(result.document.preloads).toHaveLength(1);
@@ -230,6 +231,24 @@ describe("font declarations", () => {
     expect(publicFont.document.preloads).toEqual(source.document.preloads);
     expect(publicFont.css).toContain("font-display:optional");
   });
+  it("lists Liberation Sans beside Arial and accepts it as its own fallback", () => {
+    const arial = prepareFonts(app(), [declaration]).css;
+    expect(arial).toContain(
+      'src:local("Arial"),local("ArialMT"),local("Liberation Sans"),local("LiberationSans");',
+    );
+
+    const linux = prepareFonts(app(), [{ ...declaration, fallback: "Liberation Sans" }]).css;
+    expect(linux).toContain('src:local("Liberation Sans"),local("LiberationSans");');
+    expect(linux).toContain("size-adjust:");
+    expect(fallbackMetrics("Liberation Sans", { path: "f.woff2" })).toMatchObject({
+      ascent: 1854,
+      descent: -434,
+      lineGap: 67,
+      xWidthAvg: 913,
+    });
+    expect(fallbackLocalSources("Times New Roman", { path: "f.woff2" })).toHaveLength(2);
+  });
+
   it("reports format, missing preload and missing critical fallback", () => {
     const result = prepareFonts(app(), [
       { ...declaration, fallback: [], files: [{ path: "src/fonts/display.ttf", aboveFold: true }] },
@@ -292,7 +311,7 @@ describe("font declarations", () => {
     const root = app();
 
     expect(() => prepareFonts(root, parsed)).toThrow(
-      'Font "Display": fallback "Tahoma" is not supported. Use one of: Arial, Helvetica, Times New Roman, Segoe UI, Roboto.',
+      'Font "Display": fallback "Tahoma" is not supported. Use one of: Arial, Helvetica, Times New Roman, Segoe UI, Roboto, Liberation Sans.',
     );
     expect(() =>
       prepareFonts(root, [{ ...parsed[0]!, fallback: ["Arial", "Tahoma"] as never }]),

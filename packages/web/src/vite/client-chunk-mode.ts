@@ -13,15 +13,83 @@ export type ClientChunkMode = "split" | "merged" | "single";
 
 export const CLIENT_CHUNK_MODES: readonly ClientChunkMode[] = ["split", "merged", "single"];
 
-/** Validate a configured chunk mode; `undefined` means `"split"`. */
-export function resolveClientChunkMode(value: unknown): ClientChunkMode {
-  if (value === undefined) return "split";
+/** Smallest a merged shared chunk grows to before a new one starts, in bytes. */
+export const MERGED_CHUNK_MIN_SIZE = 20 * 1024;
 
-  if (typeof value === "string" && (CLIENT_CHUNK_MODES as readonly string[]).includes(value)) {
-    return value as ClientChunkMode;
+/** Largest a merged shared chunk grows to, in bytes. */
+export const MERGED_CHUNK_MAX_SIZE = 300 * 1024;
+
+/** A module must be shared by at least this many chunks to be packed into a merged chunk. */
+export const MERGED_CHUNK_MIN_SHARE_COUNT = 2;
+
+/** Tuning of the `"merged"` shared-chunk group. Every field defaults to its `MERGED_CHUNK_*` constant. */
+export type MergedChunkOptions = {
+  mode: "merged";
+  /** Smallest a merged chunk grows to before a new one starts, in bytes. */
+  minSize?: number;
+  /** Largest a merged chunk grows to, in bytes. Lower it to keep rarely used modules out of big shared chunks. */
+  maxSize?: number;
+  /** Fewest chunks that must import a module before it is packed into a merged chunk. */
+  minShareCount?: number;
+};
+
+/** The `build.chunks` option: a mode name, or the object form that tunes `"merged"`. */
+export type ClientChunksOption = ClientChunkMode | MergedChunkOptions;
+
+export type ResolvedClientChunks = {
+  mode: ClientChunkMode;
+  merged: { minSize: number; maxSize: number; minShareCount: number };
+};
+
+const invalid = (value: unknown, detail?: string) =>
+  new TypeError(
+    `Invalid web build option chunks: ${JSON.stringify(value)}. Use "split", "merged", "single" or { mode: "merged", minSize?, maxSize?, minShareCount? }${detail ? `: ${detail}` : ""}.`,
+  );
+
+function positive(value: unknown, name: string, whole: boolean, fallback: number): number {
+  if (value === undefined) return fallback;
+
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || (whole && !Number.isInteger(value))) {
+    throw invalid(value, `${name} must be a positive ${whole ? "integer" : "number"}`);
   }
 
-  throw new TypeError(
-    `Invalid web build option chunks: ${JSON.stringify(value)}. Use "split", "merged" or "single".`,
-  );
+  return value;
+}
+
+/** Validate a configured `chunks` value and fill the merged defaults; `undefined` means `"split"`. */
+export function resolveClientChunks(value: unknown): ResolvedClientChunks {
+  const defaults = {
+    minSize: MERGED_CHUNK_MIN_SIZE,
+    maxSize: MERGED_CHUNK_MAX_SIZE,
+    minShareCount: MERGED_CHUNK_MIN_SHARE_COUNT,
+  };
+
+  if (value === undefined) return { mode: "split", merged: defaults };
+
+  if (typeof value === "string" && (CLIENT_CHUNK_MODES as readonly string[]).includes(value)) {
+    return { mode: value as ClientChunkMode, merged: defaults };
+  }
+
+  if (typeof value === "object" && value !== null && !Array.isArray(value)) {
+    const input = value as Record<string, unknown>;
+
+    if (input.mode !== "merged") throw invalid(value, 'the object form needs mode: "merged"');
+
+    const merged = {
+      minSize: positive(input.minSize, "minSize", false, defaults.minSize),
+      maxSize: positive(input.maxSize, "maxSize", false, defaults.maxSize),
+      minShareCount: positive(input.minShareCount, "minShareCount", true, defaults.minShareCount),
+    };
+
+    if (merged.minSize > merged.maxSize) throw invalid(value, "minSize must not exceed maxSize");
+
+    return { mode: "merged", merged };
+  }
+
+  throw invalid(value);
+}
+
+/** Validate a configured chunk option and return its mode; `undefined` means `"split"`. */
+export function resolveClientChunkMode(value: unknown): ClientChunkMode {
+  return resolveClientChunks(value).mode;
 }

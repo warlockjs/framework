@@ -23,7 +23,8 @@ import type {
 import type { PluginOption } from "vite";
 import type { SitesConfig } from "../sites/site-config.types";
 import { siteLocaleCodesOf } from "./site-locale-codes";
-import { resolveClientChunkMode } from "../vite/client-chunk-mode";
+import { resolveClientChunkMode, type ClientChunksOption } from "../vite/client-chunk-mode";
+import type { ClientCodeSplitting } from "../vite/build-client";
 import { clientVisibleRouteNames } from "../routing/named-api-routes";
 import { resolvePayloadBudget } from "../server/payload-budget";
 import type { TranslationBuildOptions } from "./translation-manifest";
@@ -87,13 +88,24 @@ export type WebBuildOptions = {
    * the entry, and a lazy chunk per page plus shared chunks), `"merged"` (the same lazy page
    * loading with small shared chunks packed together, far fewer files) or `"single"` (one
    * JavaScript entry and one stylesheet, dynamic imports inlined; single-site apps only).
+   * `{ mode: "merged", minSize?, maxSize?, minShareCount? }` tunes the merged group (bytes;
+   * defaults 20 KiB, 300 KiB and 2).
    * Chunk names still follow their final bytes, and the integrity check, preload lists and
    * payload budgets work in every mode.
    *
    * `build.singleBundle` in core's build config does not change this. For a desktop or
    * offline app, set both.
    */
-  chunks?: "split" | "merged" | "single";
+  chunks?: ClientChunksOption;
+  /**
+   * Adjust the Rolldown code-splitting options of the client build. Receives the options the
+   * `chunks` mode produces (`false` for `"single"`) and returns the options to use. A merged
+   * chunk can hold modules only some of its importing pages need; use this (or the `chunks`
+   * object form's `minShareCount` / `maxSize`) to keep member- or admin-only modules out of
+   * chunks that public pages download. A Vite plugin's `outputOptions` hook can change the same
+   * options and runs after this.
+   */
+  codeSplitting?: (defaults: ClientCodeSplitting) => ClientCodeSplitting;
   /**
    * Write a `.br` and a `.gz` copy next to every client asset. Default `true`. Turn it off when
    * the files are served from local disk and the copies only add files.
@@ -237,6 +249,10 @@ export function createWebBuildContribution(
 
   // Fail at config time, not after the server bundle is built.
   resolveClientChunkMode(options.chunks);
+
+  if (options.codeSplitting !== undefined && typeof options.codeSplitting !== "function") {
+    throw new TypeError("Invalid web build option codeSplitting: use a function that returns the code-splitting options.");
+  }
 
   if (options.precompress !== undefined && typeof options.precompress !== "boolean") {
     throw new TypeError(
@@ -448,6 +464,7 @@ export function createWebBuildContribution(
           fonts,
           previousIntegrity,
           chunks: options.chunks,
+          codeSplitting: options.codeSplitting,
           plugins: [...connectorPlugins, clientBudgetModules(context.appRoot)],
         });
 
