@@ -178,6 +178,10 @@ built `dist` is therefore not relocatable: run `warlock start` with the app
 root as the working directory. Copying `dist` elsewhere without the app root
 means the client assets, Vite manifest, and copied public files are not found.
 
+## Rebuilding while the server runs
+
+The browser bundle is built into the same temporary folder as the server bundle, and `dist` is replaced in one step, so a server that is still running keeps serving `dist/client` during `warlock build`. Files named by the previous build's integrity record are copied into the new `client/assets` when the new build lacks them (with their `.br` and `.gz` copies), so open tabs and the still-running server find the assets of the version they loaded until you restart. They are kept for one further build only.
+
 ## Serving pages on Bun and Deno
 
 A build made with Node serves pages on Bun and Deno too (`bun dist/app.js`,

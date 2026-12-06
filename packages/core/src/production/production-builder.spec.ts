@@ -143,4 +143,64 @@ describe("ProductionBuilder", () => {
     expect(seen.esmShim).toBe(false);
     expect(seen.banner).toEqual({ js: "/* fixture banner */" });
   }, 60_000);
+
+  it("runs emit hooks into a temp directory and publishes them with the bundle in one rename", async () => {
+    const finalOutDir = path.join(tempRoot, "dist");
+
+    await fs.mkdir(path.join(finalOutDir, "client"), { recursive: true });
+    await fs.writeFile(path.join(finalOutDir, "client", "old.js"), "old");
+
+    let emitOutDir = "";
+    let oldFileVisibleDuringEmit = false;
+
+    mockConnectors = [
+      fixtureConnector("fixture-client-emitter", {
+        async emit(context) {
+          emitOutDir = context.options.outdir!;
+          oldFileVisibleDuringEmit = await fs
+            .stat(path.join(finalOutDir, "client", "old.js"))
+            .then(() => true)
+            .catch(() => false);
+          await fs.mkdir(path.join(emitOutDir, "client"), { recursive: true });
+          await fs.writeFile(path.join(emitOutDir, "client", "new.js"), "new");
+        },
+      }),
+    ];
+
+    await new ProductionBuilder().build();
+
+    expect(emitOutDir).not.toBe(finalOutDir);
+    expect(path.dirname(emitOutDir)).toBe(path.dirname(finalOutDir));
+    // The previous build's client files stayed in place while the new one was emitted.
+    expect(oldFileVisibleDuringEmit).toBe(true);
+    expect(await fs.readFile(path.join(finalOutDir, "client", "new.js"), "utf8")).toBe("new");
+    expect(
+      await fs
+        .stat(path.join(finalOutDir, "client", "old.js"))
+        .then(() => true)
+        .catch(() => false),
+    ).toBe(false);
+  }, 60_000);
+
+  it("leaves the previous dist untouched when an emit hook fails", async () => {
+    const finalOutDir = path.join(tempRoot, "dist");
+
+    await fs.mkdir(path.join(finalOutDir, "client"), { recursive: true });
+    await fs.writeFile(path.join(finalOutDir, "client", "old.js"), "old");
+
+    mockConnectors = [
+      fixtureConnector("fixture-failing-emitter", {
+        emit() {
+          throw new Error("emit failed");
+        },
+      }),
+    ];
+
+    await expect(new ProductionBuilder().build()).rejects.toThrow();
+
+    expect(await fs.readFile(path.join(finalOutDir, "client", "old.js"), "utf8")).toBe("old");
+    const leftovers = (await fs.readdir(tempRoot)).filter((name) => name.includes(".build-"));
+
+    expect(leftovers).toEqual([]);
+  }, 60_000);
 });

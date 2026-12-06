@@ -294,7 +294,7 @@ public async shutdown(): Promise<void> {
 Beyond the runtime lifecycle, a connector may also export an optional `build` property — `ConnectorBuildContribution` — with two hooks that `warlock build` drains from the same `connectors` array, sequentially, in array order:
 
 - **`generate(context)`** — write files into `context.productionDir` and/or return `{ entryImports, esbuild }` to append import lines to the generated production entry (after the `./routes` import) and patch the esbuild call (`define`, `external`, `loader`, `jsx`, `jsxImportSource`). Runs after the generated-imports check and before esbuild bundles.
-- **`emit(context)`** — produce artifacts esbuild itself doesn't, such as a separate client bundle. Runs after esbuild and before `.warlock/production` is removed, so it may still read what `generate` wrote there.
+- **`emit(context)`** — produce artifacts esbuild itself doesn't, such as a separate client bundle. Runs after esbuild and before `.warlock/production` is removed, so it may still read what `generate` wrote there. It runs before the finished build replaces `dist/`: `context.options.outdir` points at the temporary folder the build is assembled in, so write artifacts under it (never under a path you saved earlier) and bake only app-root-relative paths into them.
 
 `context` (`ConnectorBuildContext`) hands over `productionDir`, `appRoot`, and the resolved build `options` — nothing that would let a plugin instance or a compiled pipeline live on the contribution object itself. The type is closed on purpose: exactly `generate` and `emit`, no data-bearing fields. A connector declaring anything else on `build` fails the build, naming the connector and the offending key, instead of the key being silently dropped.
 

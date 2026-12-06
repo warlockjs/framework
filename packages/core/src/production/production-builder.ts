@@ -171,14 +171,15 @@ export class ProductionBuilder {
    * everything else, `buildContext()` included, keeps reading the final
    * destination.
    *
-   * That is also why promotion is STAGED rather than done at the very end.
-   * Connector `emit` hooks write real artifacts (the web client bundle) and
-   * see the final `outdir`, so they must run when `outdir` genuinely holds
-   * this build — after the rename, not before it, or promotion would replace
-   * the directory they just wrote into. The previous build is kept parked
-   * aside until they finish: `emit` throwing rolls the whole promotion back,
-   * and the build-success marker `warlock start` checks is written last of
-   * all, so a failure at any point leaves no `dist` that start will boot.
+   * Connector `emit` hooks write real artifacts (the web client bundle). They
+   * run BEFORE the rename, with `options.outdir` pointing at the temp
+   * directory ({@link emitContext}), so the server bundle and the client
+   * bundle are published together by that one rename and a still-running
+   * previous build never sees `outdir` without its client files. Promotion is
+   * STAGED rather than final: the previous build is kept parked aside until
+   * the remaining steps finish, a failure after the rename rolls it back, and
+   * the build-success marker `warlock start` checks is written last of all,
+   * so a failure at any point leaves no `dist` that start will boot.
    */
   public async build(): Promise<void> {
     console.log(colors.cyan("Building for production...\n"));
@@ -232,16 +233,20 @@ export class ProductionBuilder {
       // operation handed that path — it is a write target, not config.
       await this.bundle(tempOutDir);
 
-      // Step 5.5: Promote the bundle into `outdir`, keeping the previous
-      // build parked aside. `outdir` now holds exactly this build, so the
-      // steps below write into — and record — the real destination.
-      staged = await stageDistAsync(tempOutDir, finalOutDir);
+      // Step 5.5: Drain the connectors' `emit` contributions INTO THE TEMP
+      // directory, next to the server bundle, before anything is promoted.
+      // The one rename below then publishes the server bundle and the client
+      // bundle together; a still-running previous build keeps finding every
+      // file it serves in `outdir` until that instant. The temp path is only
+      // a write target: everything an `emit` hook bakes into an artifact is
+      // relative to the app root (`clientDir`), never this absolute path. A
+      // failing `emit` throws before promotion, so `outdir` is never touched.
+      // Runs BEFORE step 6 deletes the production directory they may read.
+      await runEmitContributions(this.connectors, this.emitContext(tempOutDir));
 
-      // Step 5.6: Drain the connectors' `emit` contributions — after the
-      // bundle is in place (so what they write survives promotion and the
-      // paths they bake in resolve), and BEFORE step 6 deletes the
-      // production directory they may still read.
-      await runEmitContributions(this.connectors, this.buildContext());
+      // Step 5.6: Promote the finished temp build into `outdir`, keeping the
+      // previous build parked aside. `outdir` now holds exactly this build.
+      staged = await stageDistAsync(tempOutDir, finalOutDir);
 
       const clientReport = await readBuildBudgetReport(finalOutDir);
       this.budgetReport = evaluateBuildBudgets(
@@ -329,6 +334,18 @@ export class ProductionBuilder {
       options: this.options,
       namedApiRoutes: this.namedApiRoutes,
     };
+  }
+
+  /**
+   * The context handed to `emit` hooks: the same as {@link buildContext}, but
+   * `options.outdir` names the temp directory the build is assembled in, so
+   * every artifact an `emit` hook writes lands beside the server bundle and is
+   * published by the same rename.
+   */
+  private emitContext(tempOutDir: string): ConnectorBuildContext {
+    const context = this.buildContext();
+
+    return { ...context, options: { ...context.options, outdir: tempOutDir } };
   }
 
   /**

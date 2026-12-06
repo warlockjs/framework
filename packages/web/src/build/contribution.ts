@@ -268,6 +268,9 @@ export function createWebBuildContribution(
   let publicFiles: string[] = [];
   let translationAssets: readonly { readonly fileName: string; readonly body: string }[] = [];
   let previousIntegrity: import("../vite/chunk-integrity").ChunkIntegrityRecord | undefined;
+  // The previous build's client directory, read in `generate` while `outdir` still holds it.
+  // `emit` writes the new client into a temp directory, so this is where old files are carried from.
+  let previousClientDir: string | undefined;
   let sites: SitesConfig | undefined;
   let fonts: readonly import("../fonts/types").WebFont[] | undefined;
   let moduleBoundary: "error" | "warn" | "off" | undefined;
@@ -283,6 +286,10 @@ export function createWebBuildContribution(
       // The previous build's name-to-bytes record, read now: `outdir` still holds that build
       // here, and the client bundle replaces it when `emit` runs.
       const { readChunkIntegrity } = await import("../vite/chunk-integrity");
+      previousClientDir =
+        options.previousBuild === undefined
+          ? path.resolve(context.appRoot, context.options.outdir, "client")
+          : undefined;
       previousIntegrity = await readChunkIntegrity(
         options.previousBuild === undefined
           ? path.resolve(context.appRoot, context.options.outdir, "client")
@@ -492,6 +499,17 @@ export function createWebBuildContribution(
           const { precompressAssets } = await import("./precompress-assets");
           await precompressAssets(path.join(resolveClientOutDir(context), "assets"));
         }
+      }
+
+      if (pageCount > 0 && previousClientDir !== undefined) {
+        // The new client is assembled in a temp directory and published by one rename; keep the
+        // previous build's hashed files in it so a server still running that build keeps serving them.
+        const { carryOverPreviousAssets } = await import("./carry-over-assets");
+        await carryOverPreviousAssets(
+          previousClientDir,
+          resolveClientOutDir(context),
+          previousIntegrity,
+        );
       }
 
       if (publicFiles.length > 0) {

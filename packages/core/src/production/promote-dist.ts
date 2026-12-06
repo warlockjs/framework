@@ -61,10 +61,10 @@ export type StagedDist = {
  * previous good build.
  *
  * Staging is deliberately separate from committing. The steps that run
- * between them — connector `emit` hooks, and the build-success marker — need
- * `outDir` to be the REAL path while they run, because what they write bakes
- * that path into the artifact. Renaming first and committing last is what
- * lets them see the final path and still be undone as a unit.
+ * between them — the build-budget report and the build-success marker — need
+ * `outDir` to hold the finished build while they run. Renaming first and
+ * committing last is what lets them see it and still be undone as a unit.
+ * Connector `emit` hooks run before staging, into the temp directory.
  *
  * @param tempDir the freshly-built directory to promote (removed as a side
  * effect of the rename; the caller does not need to clean it up once this
