@@ -646,7 +646,7 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
           : pageModule,
       };
 
-      const requestUrl = request.path;
+      const requestUrl = request.url;
       // `String.split` always returns at least one element — the default only
       // narrows `noUncheckedIndexedAccess`'s `string | undefined` away, it
       // never actually applies at runtime.

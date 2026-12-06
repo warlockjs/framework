@@ -80,5 +80,5 @@ export type WebErrorReportingConfigurations = {
 export function pathnameFromRequest(request: { path?: string } | undefined): string {
   if (typeof request?.path !== "string") return "unknown";
 
-  return request.path.split("?")[0] ?? request.path;
+  return request.path;
 }

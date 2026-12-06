@@ -65,10 +65,9 @@ export function maintenanceMiddleware(options: MaintenanceOptions = {}): Middlew
 
     const allowlist = options.allowlist || config.get("http.maintenance.allowlist", ["/health"]);
 
-    // `request.path` includes the query string, but allowlist entries are
-    // path-only ("/webhooks/stripe"), so strip the query before matching —
-    // otherwise "/webhooks/stripe?sig=..." never matches its exact entry.
-    const pathname = request.path.split("?")[0] ?? "/";
+    // `request.path` is the pathname only, which is what the path-only
+    // allowlist entries ("/webhooks/stripe") are matched against.
+    const pathname = request.path;
 
     if (isAllowlisted(pathname, allowlist)) return;
 

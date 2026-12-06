@@ -307,7 +307,8 @@ Helpers for "who is this request":
 | `request.origin`               | `string`              | `Origin` header                                              |
 | `request.originDomain`         | `string \| null`      | origin's hostname (no `www.`)                                |
 | `request.method`               | `string`              | HTTP verb                                                    |
-| `request.path` / `.url`        | `string`              | URL path                                                     |
+| `request.path`                 | `string`              | pathname only, no query string or hash (`/settings`)         |
+| `request.url`                  | `string`              | pathname + query string (`/settings?locale=en`)              |
 | `request.originalUrl`          | `string`              | path + query exactly as the client sent it                   |
 | `request.originalPath`         | `string`              | pathname as sent, trailing slash kept                        |
 | `request.fullUrl`              | `string`              | scheme + host + path                                         |
@@ -478,9 +479,13 @@ router.get("/orders/:id", getOrderController);
 const id = request.idParam; // typed number
 ```
 
+### `path` and `url`
+
+`request.path` is the pathname alone: for `/settings?locale=en` it is `/settings`, so it can be compared with a route or an allowlist entry directly. `request.url` keeps the query string (`/settings?locale=en`). An empty path reads as `/`.
+
 ### Original path and the trailing slash
 
-Core drops one terminal slash from every incoming URL before routing, so `/docs` and `/docs/` reach the same route and `request.path` / `request.url` are the same for both. When a handler must tell them apart, read `request.originalPath` (pathname only) or `request.originalUrl` (pathname plus query string). Both show the URL as the client sent it, before the slash normalization and before any `rewriteUrl` you configured, in production and in the dev server.
+Core drops one terminal slash from every incoming URL before routing, so `/docs` and `/docs/` reach the same route and `request.path` and `request.url` are the same for both. When a handler must tell them apart, read `request.originalPath` (pathname only) or `request.originalUrl` (pathname plus query string). Both show the URL as the client sent it, before the slash normalization and before any `rewriteUrl` you configured, in production and in the dev server.
 
 ```ts
 // GET /docs/?page=2

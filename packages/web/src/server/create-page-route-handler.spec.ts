@@ -50,6 +50,7 @@ function context(
   return {
     request: {
       path,
+      url: path,
       params,
       query,
       locale: "en",

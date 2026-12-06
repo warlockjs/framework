@@ -22,7 +22,7 @@ export type PageCacheKeyInput = {
    * that reflects the host poison every other host's visitors.
    */
   host: string;
-  /** The raw request path, query string included — `request.path`. */
+  /** The raw request URL, query string included — `request.url`. */
   path: string;
   /** The raw request query object — `request.query`. */
   query: Record<string, unknown>;
@@ -48,7 +48,7 @@ const IGNORED_TRACKING_PARAMS = /^(utm_[a-z0-9_]*|fbclid|gclid|msclkid|mc_eid|_g
 
 /**
  * Normalises a pathname the same way `create-page-route-handler.ts` already
- * splits `request.path` on `"?"` — case preserved, trailing slash stripped
+ * splits `request.url` on `"?"` — case preserved, trailing slash stripped
  * except for the root `"/"`.
  */
 function normalisePathname(path: string): string {

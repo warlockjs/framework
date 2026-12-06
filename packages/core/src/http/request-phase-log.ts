@@ -41,7 +41,7 @@ export function armRequestSummary(request: Request): void {
 
         const durationMs = Date.now() - request.startTime;
         const method = request.method;
-        const path = String(request.path ?? "").split("?")[0] ?? "";
+        const path = String(request.path ?? "");
 
         if (isExcludedFromRequestLog(path)) return;
 

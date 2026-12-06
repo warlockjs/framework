@@ -317,7 +317,7 @@ multipart bodies are not kept, and it works in dev and production. Routes withou
 
 ## Original path and trailing slash
 
-Core drops one terminal slash before routing, so `/a` and `/a/` match the same route and `request.path` is the same for both. Use `request.originalPath` (pathname, slash kept) or `request.originalUrl` (pathname plus query) to see what the client sent, for example to redirect `/docs` to `/docs/` or pick a directory index in a static site. The wildcard `*` param comes from the normalized path (`/docs/x/` gives `x`).
+`request.path` is the pathname only (`/settings` for `/settings?locale=en`); `request.url` keeps the query string. Core drops one terminal slash before routing, so `/a` and `/a/` match the same route and `request.path` is the same for both. Use `request.originalPath` (pathname, slash kept) or `request.originalUrl` (pathname plus query) to see what the client sent, for example to redirect `/docs` to `/docs/` or pick a directory index in a static site. The wildcard `*` param comes from the normalized path (`/docs/x/` gives `x`).
 
 ## Cross-origin refusal text
 

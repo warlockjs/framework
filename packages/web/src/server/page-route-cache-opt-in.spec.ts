@@ -118,6 +118,7 @@ describe("page route cache opt-in", () => {
 
       const request = {
         path: rawRequest.url,
+        url: rawRequest.url,
         header: (name: string, defaultValue?: unknown) =>
           rawRequest.headers[name.toLowerCase()] ?? defaultValue,
         // Deliberately no `locals` property at all.

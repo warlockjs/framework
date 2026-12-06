@@ -65,7 +65,7 @@ export async function selectSitemapSite(
   if (!selector) return undefined;
   const input = {
     rawHost: request.baseRequest.hostname,
-    path: request.path.split("?")[0] || "/",
+    path: request.path || "/",
     request,
   };
   const selected = await selector.select(input);

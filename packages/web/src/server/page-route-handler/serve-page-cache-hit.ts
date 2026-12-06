@@ -162,7 +162,7 @@ export async function resolvePageCacheHitOrMiss(options: {
   const cacheKey = computePageCacheKey({
     host: cacheHost,
     vary: cache.varyBy?.(request),
-    path: request.path,
+    path: request.url,
     query: request.query as Record<string, unknown>,
     queryAllowlist: cache.query,
     locale: request.locale,

@@ -196,7 +196,7 @@ export function createSiteDispatch(options: SiteDispatchOptions): SiteDispatch {
   const dispatch = (method: Method): PageRouteHandler => {
     return async (context: HttpContext) => {
       const { request } = context;
-      const pathname = request.path.split("?")[0] || "/";
+      const pathname = request.path || "/";
 
       // A resolver throw propagates: core's own error path answers 500.
       const selection = await selector.select({

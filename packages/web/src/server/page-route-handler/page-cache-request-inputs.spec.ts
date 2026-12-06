@@ -17,6 +17,7 @@ import { resolvePageCacheHitOrMiss } from "./serve-page-cache-hit";
 type FakeRequest = {
   method: string;
   path: string;
+  url: string;
   query: Record<string, unknown>;
   locale: string;
   header: (name: string) => unknown;
@@ -29,6 +30,7 @@ function fakeRequest(overrides: Partial<FakeRequest> & { host?: string } = {}): 
   return {
     method: "GET",
     path: "/landing",
+    url: "/landing",
     query: {},
     locale: "en",
     header: (name: string) => (name === "host" ? host : undefined),

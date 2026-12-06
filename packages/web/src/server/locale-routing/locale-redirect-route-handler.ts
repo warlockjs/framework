@@ -12,7 +12,7 @@
  * PATTERN (`effectivePath`, e.g. `/posts/:slug`) handed to
  * `../locale-page-registrations.ts`, not the request's actual matched path —
  * so `/en/posts/hello` redirected to the literal `/posts/:slug`. They now
- * read `request.path` (Fastify's raw `url`, which is `pathname` plus `?query`
+ * read `request.url` (Fastify's raw `url`, which is `pathname` plus `?query`
  * verbatim — never re-derived from `request.query`, which drops arrays and
  * nested values) and strip/prefix that instead.
  *
@@ -25,7 +25,7 @@ import { withLocalePrefix } from "../../routing/locale-prefixed-paths";
 import type { PageRouteHandler } from "../create-page-route-handler";
 
 /**
- * Splits Fastify's raw `request.path` (`pathname` + `?search`, verbatim —
+ * Splits Fastify's raw `request.url` (`pathname` + `?search`, verbatim —
  * unlike `request.query`, nothing here is parsed or re-serialized) into its
  * two halves. `search` excludes the leading `?`.
  */
@@ -79,7 +79,7 @@ function stripDefaultLocalePrefix(pathname: string, defaultLocale: string): stri
  */
 export function defaultLocaleRedirectHandler(defaultLocale: string): PageRouteHandler {
   return async ({ request, response }: HttpContext) => {
-    const { pathname, search } = splitPathAndQuery(request.path);
+    const { pathname, search } = splitPathAndQuery(request.url);
     const target = sameOriginPath(stripDefaultLocalePrefix(pathname, defaultLocale));
 
     return response.permanentRedirect(withQueryString(target, search));
@@ -95,7 +95,7 @@ export function defaultLocaleRedirectHandler(defaultLocale: string): PageRouteHa
  */
 export function resolvedLocaleRedirectHandler(): PageRouteHandler {
   return async ({ request, response }: HttpContext) => {
-    const { pathname, search } = splitPathAndQuery(request.path);
+    const { pathname, search } = splitPathAndQuery(request.url);
     const target = sameOriginPath(withLocalePrefix(pathname, request.locale));
 
     return response.redirect(withQueryString(target, search));

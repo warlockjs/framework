@@ -52,7 +52,7 @@ function pinPathLocale(request: HttpContext["request"]): void {
 
   if (routing.strategy === "none") return;
 
-  const leadingSegment = request.path.split("?")[0]?.split("/")[1];
+  const leadingSegment = request.path.split("/")[1];
 
   if (leadingSegment !== undefined && routing.codes.includes(leadingSegment)) {
     request.locale = leadingSegment;

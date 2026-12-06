@@ -131,12 +131,12 @@ function fakeResponse() {
 
 /** `path` is Fastify's raw `request.url` shape: `pathname` plus `?search`, verbatim. */
 function fakeRequest(requestPath = "/") {
-  return { locale: "", path: requestPath };
+  return { locale: "", path: requestPath, url: requestPath };
 }
 
 /** Same shape as `fakeRequest`, plus the matched route `params` a `:locale` handler reads. */
 function fakeRequestWithParams(params: Record<string, string>, requestPath = "/") {
-  return { locale: "", path: requestPath, params };
+  return { locale: "", path: requestPath, url: requestPath, params };
 }
 
 /**

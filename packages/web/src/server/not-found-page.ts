@@ -432,7 +432,7 @@ export function createNotFoundRouteHandler(options: NotFoundRouteHandlerOptions)
       return;
     }
 
-    const leadingSegment = request.path.split("?")[0]?.split("/")[1];
+    const leadingSegment = request.path.split("/")[1];
 
     if (leadingSegment !== undefined && localeCodes?.includes(leadingSegment)) {
       request.locale = leadingSegment;

@@ -1285,14 +1285,22 @@ export class Request<RequestValidation = any> {
   }
 
   /**
-   * Get current request path
+   * The request pathname: no query string and no hash.
+   *
+   * `/settings?locale=en` gives `/settings`; an empty value gives `/`.
+   * Use {@link url} when the query string is needed too.
    */
-  public get path() {
-    return this.baseRequest.url;
+  public get path(): string {
+    const raw = this.baseRequest.url ?? "";
+    const end = raw.search(/[?#]/);
+    const pathname = end === -1 ? raw : raw.slice(0, end);
+
+    return pathname === "" ? "/" : pathname;
   }
 
   /**
-   * {@alias}
+   * The raw request URL as received: pathname plus the query string
+   * (`/settings?locale=en`). See {@link path} for the pathname alone.
    */
   public get url() {
     return this.baseRequest.url;
@@ -1323,7 +1331,7 @@ export class Request<RequestValidation = any> {
    * Get full url
    */
   public get fullUrl() {
-    return this.protocol + "://" + this.hostname + this.path;
+    return this.protocol + "://" + this.hostname + this.url;
   }
 
   /**
