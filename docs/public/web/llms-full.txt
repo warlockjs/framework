@@ -148,7 +148,7 @@ The desired result is one page route at `/` and, when the stock JSON route exist
 
 ## Fewer client files for a desktop or offline app
 
-`webConnector({ build: { chunks, precompress } })` shapes the browser bundle: `chunks: "split"` (default), `"merged"` (small shared chunks packed together, pages still lazy) or `"single"` (one JavaScript entry and one stylesheet; single-site apps only), and `precompress: false` to skip the `.br` and `.gz` copies. Pair it with `build: { singleBundle: true }` in core's config for a server that runs with `node dist/app.js` and no `node_modules`; `singleBundle` does not change these options. Run the server with the `client/` folder next to `app.js`. A failure while the app boots under `warlock start` exits non-zero after it is logged, so a process manager shows the app as errored.
+`webConnector({ build: { chunks, precompress } })` shapes the browser bundle: `chunks: "split"` (default), `"merged"` (small shared chunks packed together, pages still lazy; `{ mode: "merged", minSize?, maxSize?, minShareCount? }` tunes the group (defaults `MERGED_CHUNK_MIN_SIZE`, `MERGED_CHUNK_MAX_SIZE`, `MERGED_CHUNK_MIN_SHARE_COUNT` from `@warlock.js/web/vite`), and `build.codeSplitting: (defaults) => options` adjusts Rolldown code splitting, for example to keep member-only modules out of chunks public pages load) or `"single"` (one JavaScript entry and one stylesheet; single-site apps only), and `precompress: false` to skip the `.br` and `.gz` copies. Pair it with `build: { singleBundle: true }` in core's config for a server that runs with `node dist/app.js` and no `node_modules`; `singleBundle` does not change these options. Run the server with the `client/` folder next to `app.js`. A failure while the app boots under `warlock start` exits non-zero after it is logged, so a process manager shows the app as errored.
 
 ## Gotchas
 
@@ -656,7 +656,7 @@ defer.
 auth cookie (`auth.cookie.name`, default `access_token`) never consults the
 cache — this check runs before any loader, so a credentialed visitor is
 never handed a stale guest page. Store-time eligibility (checked once
-per render) requires: `GET`, `status === 200`, no `Set-Cookie`, a provably
+per render) requires: `GET` (a `HEAD` is served from the stored entry but never stores), `status === 200`, no `Set-Cookie`, a provably
 unauthenticated request (the same fail-closed `authDerived` rule as
 `Cache-Control` above), and — for the document representation — not a
 detected crawler request (a crawler may still read a HIT, it just never
@@ -2304,6 +2304,7 @@ declaration to add and resolves the key from the full table. Production renders
 the key and reports it once through `onClientError` (`kind: "translations"`).
 Tune the groups and pruning with the build setting
 `web({ build: { translations: { sharedGroups: ["app", "common"], prune: true } } })`.
+A locale with no keys in a shared group (or `sharedGroups: []`) gets no shared table: no file, no preload link, no extra request. Development still serves the full table, which the missing-key detector reads.
 Development reads the same setting. Set `prune: false` to ship every key while
 you declare the rest.
 
@@ -6346,7 +6347,7 @@ export default function AboutPage() {
   (400 by default, or a range such as `"100 900"`), `style`, `unicodeRange`,
   `preload`, `aboveFold`, and optional equivalent TTF/OTF `metricsPath`.
 - `display` defaults to `swap`. `fallback` accepts Arial, Helvetica, Times New
-  Roman, Segoe UI, Roboto, or an array. Use names from this recorded set; any other value (for example one read from JSON) fails before any font is processed with an error that names the family, the value and the supported list.
+  Roman, Segoe UI, Roboto, Liberation Sans, or an array. An Arial fallback also lists local("Liberation Sans") so the same adjusted face applies on Linux. Use names from this recorded set; any other value (for example one read from JSON) fails before any font is processed with an error that names the family, the value and the supported list.
 - Use the CSS variable; naming only the real family bypasses the adjusted stack.
 - Inspect initial HTML: one cross-origin font preload per critical URL and a
   stylesheet link appear inside the head in development and production.

@@ -2254,7 +2254,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/context/src/shared-storage.ts` - ContextFrame, ContextStorage, ContextSlot, sharedStorage, NO_SCOPE, currentContextScope, runWithSlots, withSlots
 - `packages/context/vitest.config.ts` - context/vitest.config.ts
 
-## packages/core (696 test files not listed)
+## packages/core (697 test files not listed)
 
 - `packages/core/README.md`
 - `packages/core/TODO.md`
@@ -3879,7 +3879,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - be, C, me, ve, xe, ye, pe, y
+- `packages/devtools/ui/dashboard/assets/app.js` - i, be, ce, me, ve, xe, ye, C
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
@@ -4585,7 +4585,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/sitemap/src/xml.ts` - XML_ESCAPES, escapeXml, XHTML_NAMESPACE_ATTR, IMAGE_NAMESPACE_ATTR, renderUrlBlock, buildSitemapXml, buildSitemapXmlFromBlocks
 - `packages/sitemap/vitest.config.ts` - sitemap/vitest.config.ts
 
-## packages/web (491 test files not listed)
+## packages/web (492 test files not listed)
 
 - `packages/web/README.md`
 - `packages/web/scripts/generate-llms.mjs` - web/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
@@ -4689,7 +4689,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/entry/parse-locale-routing-meta.ts` - VALID_STRATEGIES, isValidStrategy, isStringArray, parseLocaleRoutingMeta
 - `packages/web/src/entry/publish-document-locale-routing.ts` - publishDocumentLocaleRouting
 - `packages/web/src/entry/publish-document-named-api-routes.ts` - NAMED_API_ROUTES_SCRIPT_ID, publishDocumentNamedApiRoutes
-- `packages/web/src/fonts/fallback.ts` - percent, fallbackMetrics, fallbackOverrides
+- `packages/web/src/fonts/fallback.ts` - percent, fallbackMetrics, fallbackOverrides, fallbackLocalSources
 - `packages/web/src/fonts/fixtures/README.md`
 - `packages/web/src/fonts/fixtures/published-metrics.ts`
 - `packages/web/src/fonts/latin-weightings.ts` - latinWeightings
@@ -4941,9 +4941,9 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/vite/app-convention-aliases.ts` - AppConventionAlias, appConventionAliases
 - `packages/web/src/vite/app-module-graph-scan.ts` - FileInfo, AppModuleGraphScanOptions, AppModuleGraphScanner, RESOLVABLE_EXTENSIONS, JS_TO_TS, keyOf, isFile, resolveLocalFile
 - `packages/web/src/vite/assert-vite-version.ts` - REQUIRED_VITE_MAJOR, viteMajorOf, assertViteVersion
-- `packages/web/src/vite/build-client.ts` - BuildHydrationClientOptions, HydrationClientBuildOutput, BuildHydrationClientResult, formatBuildLogMessage, VENDOR_REACT_CHUNK_NAME, warlockHydrationManualChunks, HYDRATION_CODE_SPLITTING, MERGED_CHUNK_MIN_SIZE
+- `packages/web/src/vite/build-client.ts` - BuildHydrationClientOptions, HydrationClientBuildOutput, ClientCodeSplitting, BuildHydrationClientResult, formatBuildLogMessage, VENDOR_REACT_CHUNK_NAME, warlockHydrationManualChunks, HYDRATION_CODE_SPLITTING
 - `packages/web/src/vite/chunk-integrity.ts` - ChunkIntegrityRecord, ChunkIntegrityConflict, ChunkIntegrityError, CHUNK_INTEGRITY_FILE, digestOf, recordChunkIntegrity, readChunkIntegrity, findChunkIntegrityConflicts
-- `packages/web/src/vite/client-chunk-mode.ts` - ClientChunkMode, CLIENT_CHUNK_MODES, resolveClientChunkMode
+- `packages/web/src/vite/client-chunk-mode.ts` - ClientChunkMode, MergedChunkOptions, ClientChunksOption, ResolvedClientChunks, CLIENT_CHUNK_MODES, MERGED_CHUNK_MIN_SIZE, MERGED_CHUNK_MAX_SIZE, MERGED_CHUNK_MIN_SHARE_COUNT
 - `packages/web/src/vite/client-module-ssr-warning.ts` - BrowserGlobalAccess, BROWSER_GLOBALS, isFunctionBoundary, testsForGlobal, topLevelBrowserGlobals, clientModuleSsrWarning, clientModuleSsrWarningPlugin
 - `packages/web/src/vite/core-app-modules.ts` - NativeNamespace, NativeImport, CoreAppModulesOptions, requiresViteToEvaluate, nativeImportOfNode, isInsideDirectory, coreAppModules, hasDefaultExport
 - `packages/web/src/vite/core-model-modules.ts` - coreModelModules
