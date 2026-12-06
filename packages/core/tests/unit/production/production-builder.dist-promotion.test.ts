@@ -188,7 +188,7 @@ describe("ProductionBuilder.build() — temp write target, final outdir", () => 
     expect(seen[0]!.outdir).toBe(FINAL_OUT_DIR);
     expect(seen[1]!.outdir).toBe(esbuildOptions.outdir);
     expect(seen[1]!.outdir).toContain(".dist.build-");
-    expect(path.dirname(seen[1]!.outdir)).toBe(path.dirname(FINAL_OUT_DIR));
+    expect(path.dirname(seen[1]!.outdir)).toBe(path.normalize(path.dirname(FINAL_OUT_DIR)));
   });
 
   it("leaves options.outdir untouched after the build, for whatever reads the config next", async () => {
