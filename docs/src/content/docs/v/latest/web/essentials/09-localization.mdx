@@ -460,7 +460,8 @@ web({
 A locale whose shared table has no keys (no key lives in a shared group, or
 `sharedGroups: []`) has no table at all: no file is emitted, no preload link is
 written and the page makes no extra request. The page then carries its own keys
-in the payload.
+in the payload. `warlock dev` is the one exception: it still serves the full
+table of a locale that has keys, because the missing-key detector reads it.
 
 `prune: false` ships every non-shared key on every page, as payloads did before
 5.36. Use it to check a page whose keys you have not declared yet. Development

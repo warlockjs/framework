@@ -2,6 +2,27 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
+## 5.67.0
+
+### Added
+
+- `"Liberation Sans"` is a supported font `fallback`, with recorded metrics. An `"Arial"` fallback now also lists `local("Liberation Sans")`, the face Linux resolves Arial to, so the size and ascent/descent adjustments also apply on Linux.
+- `build.chunks` accepts `{ mode: "merged", minSize?, maxSize?, minShareCount? }` to tune the merged shared-chunk group (bytes; defaults 20 KiB, 300 KiB and 2). The defaults are exported from `@warlock.js/web/vite` as `MERGED_CHUNK_MIN_SIZE`, `MERGED_CHUNK_MAX_SIZE` and `MERGED_CHUNK_MIN_SHARE_COUNT`, with the types `ClientChunksOption`, `MergedChunkOptions` and `ClientCodeSplitting`.
+- `build.codeSplitting: (defaults) => options` adjusts the Rolldown code-splitting options of the client build. It receives the options the `chunks` mode produces (`false` for `"single"`), for example to put member-only modules in a chunk of their own.
+
+### Changed
+
+- The unsupported font fallback error lists Liberation Sans among the accepted values.
+- The build guide documents what merged chunks trade (fewer requests against bytes some pages do not use) and that a Vite plugin's `outputOptions` hook runs after `build.codeSplitting`.
+
+### Fixed
+
+- A locale with no shared translation keys (none in a shared group, or `sharedGroups: []`) no longer gets an empty shared table: no table file, no preload link and no request. `warlock dev` still serves the full table of a locale that has keys, for the missing-key detector.
+- A `HEAD` request to a `serverCache` page is answered from the entry a `GET` stored (`x-warlock-cache: hit`, same headers and `content-length`, no body). It passes the same eligibility, credential and `varyBy` checks as a `GET`, runs the route middleware, and never stores an entry.
+- `warlock build` keeps the previous build's hashed client files (with their `.br` and `.gz` copies, and the hashed shared translation tables) in the new `dist/client` for one further build, so a server still running the previous build and tabs opened on it find their assets until the restart.
+- The client build log names `dist/client`, not the temporary folder the bundle is assembled in.
+- Locale redirects, the page cache key and page matching read `request.url`, so the query string is kept on redirects and still keys cached pages after `request.path` became the pathname only.
+
 ## 5.66.0 - 2026-11-29
 
 ### Upgrading

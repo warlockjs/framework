@@ -224,7 +224,8 @@ function recordingContext(
   };
 
   const request = {
-    path: url,
+    path: url.split("?")[0] || "/",
+    url,
     nonce,
     /**
      * `createPageRouteHandler` reads `request.query["locale"]`

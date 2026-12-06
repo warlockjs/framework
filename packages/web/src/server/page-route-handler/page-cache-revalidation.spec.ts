@@ -22,6 +22,7 @@ function request(headers: Record<string, string> = {}) {
   return {
     method: "GET",
     path: "/landing",
+    url: "/landing",
     query: {},
     locale: "en",
     header: (name: string) => (name === "host" ? "shop.test" : headers[name]),

@@ -54,6 +54,12 @@ export interface BuildHydrationClientOptions {
   /** Application root the build's log paths are shown relative to. Logging only; never used to read or write files. */
   logRoot?: string;
   /**
+   * The directory the build log names as the output, when the bundle is written somewhere else first
+   * (the production build assembles it in a temp folder and publishes it to `<outdir>/client`). Logging
+   * only; defaults to `outDir`.
+   */
+  logOutDir?: string;
+  /**
    * The previous build's name-to-bytes record. Absent: the record the output
    * directory already holds from its last build is used. After the build, a
    * file name that maps to different bytes than the record fails the build.
@@ -80,11 +86,11 @@ export interface BuildHydrationClientOptions {
  */
 export function formatBuildLogMessage(
   message: string,
-  paths: { viteRoot: string; logRoot: string; outDir: string },
+  paths: { viteRoot: string; logRoot: string; outDir: string; logOutDir?: string },
 ): string {
   const posix = (value: string) => value.split(path.sep).join("/");
   const printed = `${posix(path.relative(paths.viteRoot, paths.outDir))}/`;
-  const wanted = `${posix(path.relative(paths.logRoot, paths.outDir))}/`;
+  const wanted = `${posix(path.relative(paths.logRoot, paths.logOutDir ?? paths.outDir))}/`;
   return printed === wanted ? message : message.split(printed).join(wanted);
 }
 
@@ -310,13 +316,14 @@ export async function buildHydrationClient(
   const viteRoot = options.webRoot;
   const logger = createLogger();
   const logRoot = options.logRoot;
+  const logOutDir = options.logOutDir === undefined ? undefined : path.resolve(options.logOutDir);
   const customLogger = {
     ...logger,
     info: (message: string, logOptions?: Parameters<typeof logger.info>[1]) =>
       logger.info(
         logRoot === undefined
           ? message
-          : formatBuildLogMessage(message, { viteRoot, logRoot, outDir }),
+          : formatBuildLogMessage(message, { viteRoot, logRoot, outDir, logOutDir }),
         logOptions,
       ),
   };

@@ -14,7 +14,14 @@ const cache = { serverCache: true, public: true, maxAge: 60 } as never;
 
 const lookup = (host: string) =>
   resolvePageCacheHitOrMiss({
-    request: { method: "GET", path: "/", query: {}, locale: "en", header: () => host } as never,
+    request: {
+      method: "GET",
+      path: "/",
+      url: "/",
+      query: {},
+      locale: "en",
+      header: () => host,
+    } as never,
     response: {} as never,
     cache,
     credentialedRequest: false,

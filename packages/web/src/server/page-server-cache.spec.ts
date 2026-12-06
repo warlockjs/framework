@@ -908,6 +908,60 @@ describe("server-side page cache (route.cache.serverCache)", () => {
     expect(renderPageRequest).toHaveBeenCalledTimes(2);
   });
 
+  // ── HEAD ─────────────────────────────────────────────────────────────────
+  it("a HEAD with nothing stored renders, sends no body and never stores an entry", async () => {
+    const head = await server.inject({ method: "HEAD", url: "/__scache-basic" });
+
+    expect(head.statusCode).toBe(200);
+    expect(head.headers["x-warlock-cache"]).toBe("miss");
+    expect(head.body).toBe("");
+    expect(renderPageRequest).toHaveBeenCalledTimes(1);
+    expect(fakeCacheStore.size).toBe(0);
+
+    // The next GET still misses: the HEAD left nothing behind.
+    const get = await server.inject({ method: "GET", url: "/__scache-basic" });
+    expect(get.headers["x-warlock-cache"]).toBe("miss");
+    expect(renderPageRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("a HEAD after a stored GET is a HIT with the GET's headers and content-length, and no body", async () => {
+    const get = await server.inject({ method: "GET", url: "/__scache-basic?page=1" });
+    expect(get.headers["x-warlock-cache"]).toBe("miss");
+
+    const head = await server.inject({ method: "HEAD", url: "/__scache-basic?page=1" });
+
+    expect(head.statusCode).toBe(200);
+    expect(head.headers["x-warlock-cache"]).toBe("hit");
+    expect(head.headers["content-type"]).toBe(get.headers["content-type"]);
+    expect(head.headers["content-length"]).toBe(String(Buffer.byteLength(get.body)));
+    expect(head.body).toBe("");
+    expect(renderPageRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("a credentialed HEAD bypasses the stored entry exactly as a GET does", async () => {
+    await server.inject({ method: "GET", url: "/__scache-basic" });
+
+    const head = await server.inject({
+      method: "HEAD",
+      url: "/__scache-basic",
+      headers: { authorization: "Bearer x" },
+    });
+
+    expect(head.headers["x-warlock-cache"]).toBe("bypass");
+    expect(head.body).toBe("");
+    expect(renderPageRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("a HEAD still runs the route middleware before answering from the cache", async () => {
+    await server.inject({ method: "GET", url: "/__scache-guarded" });
+    guardBlocks = true;
+
+    const head = await server.inject({ method: "HEAD", url: "/__scache-guarded" });
+
+    expect(head.statusCode).toBe(403);
+    expect(head.headers["x-warlock-cache"]).not.toBe("hit");
+  });
+
   // ── Invalidation ─────────────────────────────────────────────────────────
   it("invalidatePageCache(tags) makes the next request for a previously-hit URL miss again", async () => {
     const first = await server.inject({ method: "GET", url: "/__scache-invalidate" });

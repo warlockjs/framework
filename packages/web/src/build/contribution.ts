@@ -251,7 +251,9 @@ export function createWebBuildContribution(
   resolveClientChunkMode(options.chunks);
 
   if (options.codeSplitting !== undefined && typeof options.codeSplitting !== "function") {
-    throw new TypeError("Invalid web build option codeSplitting: use a function that returns the code-splitting options.");
+    throw new TypeError(
+      "Invalid web build option codeSplitting: use a function that returns the code-splitting options.",
+    );
   }
 
   if (options.precompress !== undefined && typeof options.precompress !== "boolean") {
@@ -271,6 +273,8 @@ export function createWebBuildContribution(
   // The previous build's client directory, read in `generate` while `outdir` still holds it.
   // `emit` writes the new client into a temp directory, so this is where old files are carried from.
   let previousClientDir: string | undefined;
+  // `<build.outdir>/client`, read in `generate`: where the client is published, named in the build log.
+  let publishedClientDir: string | undefined;
   let sites: SitesConfig | undefined;
   let fonts: readonly import("../fonts/types").WebFont[] | undefined;
   let moduleBoundary: "error" | "warn" | "off" | undefined;
@@ -286,6 +290,7 @@ export function createWebBuildContribution(
       // The previous build's name-to-bytes record, read now: `outdir` still holds that build
       // here, and the client bundle replaces it when `emit` runs.
       const { readChunkIntegrity } = await import("../vite/chunk-integrity");
+      publishedClientDir = resolveClientOutDir(context);
       previousClientDir =
         options.previousBuild === undefined
           ? path.resolve(context.appRoot, context.options.outdir, "client")
@@ -461,6 +466,7 @@ export function createWebBuildContribution(
           srcDir: options.srcDir,
           moduleBoundary,
           outDir: resolveClientOutDir(context),
+          logOutDir: publishedClientDir,
           resolveAliases: [
             ...callerAliases,
             ...appConventionAliases(path.join(context.appRoot, options.srcDir ?? "src")),
@@ -494,6 +500,15 @@ export function createWebBuildContribution(
           path.join(resolveClientOutDir(context), "assets"),
           translationAssets,
         );
+
+        if (translationAssets.length > 0) {
+          // The record lists the hashed tables too, so the next build carries them over for a
+          // server still running this one (see `carryOverPreviousAssets`).
+          const { recordChunkIntegrity, writeChunkIntegrity } =
+            await import("../vite/chunk-integrity");
+          const clientDir = resolveClientOutDir(context);
+          await writeChunkIntegrity(clientDir, await recordChunkIntegrity(clientDir));
+        }
 
         if (options.precompress !== false) {
           const { precompressAssets } = await import("./precompress-assets");

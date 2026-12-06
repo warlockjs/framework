@@ -69,6 +69,7 @@ describe("Request.originalUrl / originalPath", () => {
 
       return {
         path: request.path,
+        url: request.url,
         originalUrl: request.originalUrl,
         originalPath: request.originalPath,
       };
@@ -78,7 +79,8 @@ describe("Request.originalUrl / originalPath", () => {
     const response = await server.inject({ method: "GET", url: "/v1/site/?q=1" });
 
     expect(response.json()).toEqual({
-      path: "/site?q=1",
+      path: "/site",
+      url: "/site?q=1",
       originalUrl: "/v1/site/?q=1",
       originalPath: "/v1/site/",
     });

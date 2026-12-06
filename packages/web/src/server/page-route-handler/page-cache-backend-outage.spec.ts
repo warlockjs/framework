@@ -16,6 +16,7 @@ import {
 const request = {
   method: "GET",
   path: "/s/AbC",
+  url: "/s/AbC",
   query: {},
   locale: "en",
   header: () => "alpha.test",

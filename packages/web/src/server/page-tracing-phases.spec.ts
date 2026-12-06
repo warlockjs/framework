@@ -37,6 +37,7 @@ function request(): Request {
     id: "trace-request",
     method: "GET",
     path: "/trace",
+    url: "/trace",
     locale: "en",
     params: {},
     query: {},

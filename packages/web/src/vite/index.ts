@@ -25,13 +25,19 @@ import type { SitesConfig } from "../sites/site-config.types";
 
 export {
   buildHydrationClient,
+  MERGED_CHUNK_MAX_SIZE,
+  MERGED_CHUNK_MIN_SHARE_COUNT,
+  MERGED_CHUNK_MIN_SIZE,
   VENDOR_REACT_CHUNK_NAME,
   warlockHydrationManualChunks,
 } from "./build-client";
 export type {
   BuildHydrationClientOptions,
   BuildHydrationClientResult,
+  ClientChunksOption,
+  ClientCodeSplitting,
   HydrationClientBuildOutput,
+  MergedChunkOptions,
 } from "./build-client";
 export { ChunkIntegrityError, CHUNK_INTEGRITY_FILE, readChunkIntegrity } from "./chunk-integrity";
 export type { ChunkIntegrityConflict, ChunkIntegrityRecord } from "./chunk-integrity";
@@ -91,6 +97,8 @@ export type BuildWarlockHydrationClientOptions = Readonly<{
   srcDir?: WarlockClientBoundaryOptions["srcDir"];
   /** Absolute client output dir — threaded to `buildHydrationClient` (`<outdir>/client`). */
   outDir: string;
+  /** The output directory the build log names; see {@link BuildHydrationClientOptions.logOutDir}. */
+  logOutDir?: string;
   resolveAliases: BuildHydrationClientOptions["resolveAliases"];
   external?: BuildHydrationClientOptions["external"];
   /** App-configured plugins, appended after Warlock's client-boundary pipeline. */
@@ -241,6 +249,7 @@ export async function buildWarlockHydrationClient(
     // Build logs list output paths relative to the app, not to the installed
     // `@warlock.js/web` package Vite runs from.
     logRoot: options.appRoot,
+    logOutDir: options.logOutDir,
     sites: options.sites === undefined ? undefined : Object.keys(options.sites),
     plugins: [
       ...warlockClientBoundary({

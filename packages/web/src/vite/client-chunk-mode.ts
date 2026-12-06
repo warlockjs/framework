@@ -49,7 +49,12 @@ const invalid = (value: unknown, detail?: string) =>
 function positive(value: unknown, name: string, whole: boolean, fallback: number): number {
   if (value === undefined) return fallback;
 
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0 || (whole && !Number.isInteger(value))) {
+  if (
+    typeof value !== "number" ||
+    !Number.isFinite(value) ||
+    value <= 0 ||
+    (whole && !Number.isInteger(value))
+  ) {
     throw invalid(value, `${name} must be a positive ${whole ? "integer" : "number"}`);
   }
 

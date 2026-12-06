@@ -31,6 +31,7 @@ async function lookup(method: string, credentialedRequest = false) {
     request: {
       method,
       path: "/landing",
+      url: "/landing",
       query: {},
       locale: "en",
       header: (name: string) => (name === "host" ? "shop.test" : undefined),

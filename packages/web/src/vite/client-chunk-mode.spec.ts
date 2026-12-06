@@ -6,7 +6,11 @@ import {
   MERGED_CHUNK_MIN_SIZE,
   VENDOR_REACT_CHUNK_NAME,
 } from "./build-client";
-import { CLIENT_CHUNK_MODES, resolveClientChunkMode, resolveClientChunks } from "./client-chunk-mode";
+import {
+  CLIENT_CHUNK_MODES,
+  resolveClientChunkMode,
+  resolveClientChunks,
+} from "./client-chunk-mode";
 
 describe("resolveClientChunkMode", () => {
   it("defaults to split", () => {
@@ -18,7 +22,9 @@ describe("resolveClientChunkMode", () => {
   });
 
   it("rejects anything else with the accepted values in the message", () => {
-    expect(() => resolveClientChunkMode("tiny")).toThrow(/"split", "merged" or "single"/);
+    expect(() => resolveClientChunkMode("tiny")).toThrow(
+      /"split", "merged", "single" or \{ mode: "merged"/,
+    );
     expect(() => resolveClientChunkMode(true)).toThrow(TypeError);
   });
 });
@@ -53,7 +59,12 @@ describe("resolveClientChunks", () => {
   });
 
   it("builds the shared group from the resolved options and passes the defaults to a codeSplitting hook", () => {
-    const { merged } = resolveClientChunks({ mode: "merged", minSize: 1, maxSize: 2, minShareCount: 4 });
+    const { merged } = resolveClientChunks({
+      mode: "merged",
+      minSize: 1,
+      maxSize: 2,
+      minShareCount: 4,
+    });
     const options = clientCodeSplitting("merged", merged);
 
     if (options === false) throw new Error("merged must keep code splitting on");

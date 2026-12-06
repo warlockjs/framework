@@ -5,12 +5,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { armRequestSummary, phaseLogLevel } from "./request-phase-log";
 import { excludeFromRequestLog } from "./request-log/request-log-exclusions";
 
-function fakeRequest(statusCode: number, path = "/poll?x=1") {
+function fakeRequest(statusCode: number, path = "/poll", url = "/poll?x=1") {
   const raw = new EventEmitter();
   const request = {
     id: "req-1",
     method: "GET",
+    // `request.path` is the pathname; the query lives on `request.url` only.
     path,
+    url,
     startTime: Date.now() - 5,
     response: { baseResponse: { raw, statusCode } },
   };
@@ -79,7 +81,7 @@ describe("request phase log", () => {
     const restore = excludeFromRequestLog("/ops-7f3k2q9x");
 
     try {
-      for (const path of ["/ops-7f3k2q9x", "/ops-7f3k2q9x/api/panels?x=1"]) {
+      for (const path of ["/ops-7f3k2q9x", "/ops-7f3k2q9x/api/panels"]) {
         const { request, raw } = fakeRequest(404, path);
 
         armRequestSummary(request);

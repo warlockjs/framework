@@ -311,7 +311,7 @@ Helpers for "who is this request":
 | `request.url`                  | `string`              | pathname + query string (`/settings?locale=en`)              |
 | `request.originalUrl`          | `string`              | path + query exactly as the client sent it                   |
 | `request.originalPath`         | `string`              | pathname as sent, trailing slash kept                        |
-| `request.fullUrl`              | `string`              | scheme + host + path                                         |
+| `request.fullUrl`              | `string`              | scheme + host + url, query string included                   |
 | `request.domain` / `.hostname` | `string`              | hostname (no `www.`)                                         |
 | `request.route`                | `Route`               | the matched route object                                     |
 

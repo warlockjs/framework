@@ -121,14 +121,18 @@ function fakeResponse() {
   };
 }
 
-/** A minimal `Request` double: a settable `locale`, and `path` — Fastify's raw `url` (`pathname` + `?search`, verbatim). */
+/** A minimal `Request` double: a settable `locale`, `url` — Fastify's raw `url` (`pathname` + `?search`, verbatim) — and `path`, its pathname. */
 function fakeRequest(requestPath = "/") {
-  return { locale: "", path: requestPath };
+  return { locale: "", url: requestPath, path: pathnameOf(requestPath) };
+}
+
+function pathnameOf(requestPath: string): string {
+  return requestPath.split("?")[0] || "/";
 }
 
 /** Same shape as `fakeRequest`, plus the matched route `params` a `:locale` handler reads. */
 function fakeRequestWithParams(params: Record<string, string>, requestPath = "/") {
-  return { locale: "", path: requestPath, params };
+  return { locale: "", url: requestPath, path: pathnameOf(requestPath), params };
 }
 
 /**
@@ -548,7 +552,8 @@ describe("installPageRoutesFromManifest — not-found page under locale routing"
   function notFoundRequest(requestPath: string) {
     return {
       locale: "en",
-      path: requestPath,
+      url: requestPath,
+      path: pathnameOf(requestPath),
       method: "GET",
       header: (name: string) => (name === "accept" ? "text/html" : undefined),
     };

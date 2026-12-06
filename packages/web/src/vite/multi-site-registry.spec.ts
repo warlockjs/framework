@@ -270,6 +270,22 @@ describe("build log paths", () => {
     ).toBe("dist/client/assets/hydration-x.js  10 kB");
   });
 
+  it("names the published directory when the bundle is written to a temp folder first", () => {
+    const appRoot = path.resolve("/work/apps/web");
+    const outDir = path.join(appRoot, ".dist.build-abc123", "client");
+    const viteRoot = path.resolve("/work/node_modules/@warlock.js/web");
+    const printed = path.relative(viteRoot, outDir).split(path.sep).join("/");
+
+    expect(
+      formatBuildLogMessage(`${printed}/assets/hydration-x.js  10 kB`, {
+        viteRoot,
+        logRoot: appRoot,
+        outDir,
+        logOutDir: path.join(appRoot, "dist", "client"),
+      }),
+    ).toBe("dist/client/assets/hydration-x.js  10 kB");
+  });
+
   it("leaves messages without the prefix alone", () => {
     const outDir = path.resolve("/a/dist/client");
     expect(

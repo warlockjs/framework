@@ -191,7 +191,9 @@ describe("snapshot delivery (production)", () => {
   });
 
   it("references no table when no key lives in a shared group", () => {
-    const source = registry({ en: { practice: { title: "Practice" }, topics: { title: "Topics" } } });
+    const source = registry({
+      en: { practice: { title: "Practice" }, topics: { title: "Topics" } },
+    });
     const delivery = createSnapshotGlobalTranslationDelivery(input(source), ["en"]);
     const { assets, keywords } = delivery.deliver("orders", "en");
 

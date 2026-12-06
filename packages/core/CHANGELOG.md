@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > ⚠ **Versioning: `@warlock.js/*` does not follow SemVer strictly — breaking changes may ship in a minor.** This is a deliberate decision, not an oversight: the framework is pre-adoption and the cost of a major per behaviour fix currently outweighs the benefit. **Pin an exact version or a tilde range (`~4.13.0`) if you need to opt into changes rather than receive them.** Every breaking change is marked **BREAKING** in its entry and summarised in an _Upgrading_ section at the top of the release. **This policy will change once the framework has consumers beyond its author.**
 
+## 5.67.0
+
+### Upgrading
+
+- `request.path` no longer contains the query string. Code that read the query from it (for example `request.path.split("?")[1]` or a key built from `request.path` to tell `?page=1` from `?page=2`) must read `request.url`.
+
+### Changed
+
+- **BREAKING** `request.path` now returns the pathname only, with no query string or hash (an empty value becomes `/`), so `/settings?locale=en` and `/settings` compare equal and a path can be matched against a route or an allowlist entry directly. `request.url` still includes the query string (`/settings?locale=en`). Code that read the query from `request.path` must read `request.url` instead. `request.fullUrl` keeps the query string.
+
+### Fixed
+
+- `warlock build` no longer empties the `dist/client` a running server serves. Connector `emit` hooks (the web client bundle) now write into the same temporary folder as the server bundle, and one rename publishes both, so a server started from the previous build keeps finding its client files until it is restarted. A failing `emit` leaves `dist` untouched. `emit` hooks receive the temporary folder as `context.options.outdir`.
+
 ## 5.66.0 - 2026-11-29
 
 ### Added

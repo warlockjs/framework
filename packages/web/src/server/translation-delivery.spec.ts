@@ -59,7 +59,10 @@ describe("production translation delivery", () => {
         },
       },
     ];
-    const delivery = productionTranslationDelivery({ sources: practiceOnly, translations: undefined });
+    const delivery = productionTranslationDelivery({
+      sources: practiceOnly,
+      translations: undefined,
+    });
 
     expect(delivery.assetFor("en")).toBeUndefined();
     expect(sharedTranslationAssets(practiceOnly, ["app", "common"])).toEqual([]);

@@ -7,10 +7,13 @@ import type { Connector, ConnectorBuildContext } from "../../../src/connectors/t
  * mechanism (422a43c7 / 560cc1d1), plus the split those cards got wrong:
  *
  * - esbuild writes into a TEMP directory beside `outdir`, never `outdir`;
- * - `options.outdir` stays the FINAL destination for every consumer, because
- *   consumers bake it into runtime output (`web`'s `clientDir`) and a temp
- *   path there produces an artifact pointing at a directory promotion has
- *   renamed away;
+ * - `options.outdir` stays the FINAL destination for `generate` and for the
+ *   builder's own options, because `generate` bakes it into runtime output
+ *   (`web`'s `clientDir`) and a temp path there produces an artifact pointing
+ *   at a directory promotion has renamed away;
+ * - `emit` runs BEFORE promotion and writes into the temp directory (its
+ *   `options.outdir`), so the one rename publishes the server and the client
+ *   bundle together and a failing `emit` never touches `outdir`;
  * - a build that fails leaves no `dist` that `warlock start` will boot.
  *
  * The promotion primitives themselves are covered in `dist-promotion.test.ts`
@@ -157,9 +160,10 @@ describe("ProductionBuilder.build() — temp write target, final outdir", () => 
    * the duration of the build, so `web`'s contribution recorded
    * `<temp>/client` as the `clientDir` its runtime serves browser assets
    * from — a directory that stops existing the moment promotion renames the
-   * temp dir onto `dist`.
+   * temp dir onto `dist`. `generate` (which bakes paths) sees the final
+   * outdir; `emit` (which only writes) sees the temp directory esbuild wrote.
    */
-  it("hands contribution hooks the FINAL outdir, never the temp write target", async () => {
+  it("hands generate the FINAL outdir and emit the temp write target", async () => {
     const seen: Array<{ hook: string; outdir: string }> = [];
 
     const record = (hook: string) => {
@@ -179,10 +183,12 @@ describe("ProductionBuilder.build() — temp write target, final outdir", () => 
 
     expect(seen.map((entry) => entry.hook)).toEqual(["generate", "emit"]);
 
-    for (const entry of seen) {
-      expect(entry.outdir).toBe(FINAL_OUT_DIR);
-      expect(entry.outdir).not.toContain(".dist.build-");
-    }
+    const esbuildOptions = esbuildBuild.mock.calls[0]![0] as Record<string, unknown>;
+
+    expect(seen[0]!.outdir).toBe(FINAL_OUT_DIR);
+    expect(seen[1]!.outdir).toBe(esbuildOptions.outdir);
+    expect(seen[1]!.outdir).toContain(".dist.build-");
+    expect(path.dirname(seen[1]!.outdir)).toBe(path.dirname(FINAL_OUT_DIR));
   });
 
   it("leaves options.outdir untouched after the build, for whatever reads the config next", async () => {
@@ -195,22 +201,25 @@ describe("ProductionBuilder.build() — temp write target, final outdir", () => 
     expect(options.outdir).toBe(FINAL_OUT_DIR);
   });
 
-  it("runs emit AFTER the bundle is promoted, so what emit writes into outdir survives", async () => {
-    let emitCallOrder = 0;
+  it("runs emit BEFORE promotion, into the temp directory the one rename publishes", async () => {
+    let renamesBeforeEmit = -1;
+    let emitOutdir = "";
 
     configuredConnectors.value = [
       buildConnector("web", {
-        emit: async () => {
-          emitCallOrder = renameFileAsync.mock.invocationCallOrder.length;
+        emit: async (context: ConnectorBuildContext) => {
+          renamesBeforeEmit = renameFileAsync.mock.calls.length;
+          emitOutdir = context.options.outdir;
         },
       }),
     ];
 
     await new ProductionBuilder().build();
 
-    // At least one rename (temp -> dist) had already happened when emit ran.
-    expect(emitCallOrder).toBeGreaterThan(0);
-    expect(renameFileAsync.mock.calls[0]![1]).toBe(FINAL_OUT_DIR);
+    // Nothing was promoted while emit ran, so a running server kept its dist.
+    expect(renamesBeforeEmit).toBe(0);
+    expect(renameFileAsync).toHaveBeenCalledTimes(1);
+    expect(renameFileAsync.mock.calls[0]).toEqual([emitOutdir, FINAL_OUT_DIR]);
   });
 
   it("writes the build-success marker into outdir, and only after everything else", async () => {
@@ -274,7 +283,7 @@ describe("ProductionBuilder.build() — temp write target, final outdir", () => 
     expect(String(cleanedUpPath)).toContain(".dist.build-");
   });
 
-  it("rolls the promotion back and writes no marker when an emit contribution fails", async () => {
+  it("leaves the previous dist untouched and writes no marker when an emit contribution fails", async () => {
     directoryExistsAsync.mockResolvedValue(true);
 
     configuredConnectors.value = [
@@ -289,17 +298,14 @@ describe("ProductionBuilder.build() — temp write target, final outdir", () => 
       "simulated client bundle failure",
     );
 
-    // No build-success marker — `warlock start` refuses whatever is in dist.
+    // No build-success marker, and no promotion: the previous dist is never moved.
     expect(putJsonFileAsync).not.toHaveBeenCalled();
+    expect(renameFileAsync).not.toHaveBeenCalled();
 
-    const staleDir = renameFileAsync.mock.calls[0]![1];
-
-    // 1: dist -> stale, 2: temp -> dist, 3: dist -> failed, 4: stale -> dist
-    expect(renameFileAsync).toHaveBeenCalledTimes(4);
-    expect(renameFileAsync.mock.calls[3]).toEqual([staleDir, FINAL_OUT_DIR]);
-
-    // The previous build is restored, not deleted.
-    expect(removeDirectoryAsync).not.toHaveBeenCalledWith(staleDir);
+    // Only the temp directory is discarded.
+    expect(removeDirectoryAsync).toHaveBeenCalledTimes(1);
+    expect(removeDirectoryAsync).not.toHaveBeenCalledWith(FINAL_OUT_DIR);
+    expect(String(removeDirectoryAsync.mock.calls[0]![0])).toContain(".dist.build-");
   });
 
   it("leaves no dist at all when an emit contribution fails and there was no previous build", async () => {
@@ -316,7 +322,8 @@ describe("ProductionBuilder.build() — temp write target, final outdir", () => 
     );
 
     expect(putJsonFileAsync).not.toHaveBeenCalled();
-    expect(removeDirectoryAsync).toHaveBeenCalledWith(FINAL_OUT_DIR);
+    expect(renameFileAsync).not.toHaveBeenCalled();
+    expect(removeDirectoryAsync).not.toHaveBeenCalledWith(FINAL_OUT_DIR);
   });
 });
 

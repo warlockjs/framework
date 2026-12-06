@@ -490,3 +490,50 @@ describe("hook ordering pin — transform runs before resolveId", () => {
     expect(transformIndex).toBeLessThan(resolveIdIndex);
   });
 });
+
+describe("buildWarlockHydrationClient — chunks object form and codeSplitting hook", () => {
+  it("builds with the documented codeSplitting example: an extra group ahead of the merged defaults", async () => {
+    const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "warlock-code-splitting-build-"));
+    let received: unknown;
+
+    try {
+      await buildWarlockHydrationClient({
+        appRoot: FIXTURE_ROOT,
+        webRoot: WEB_ROOT,
+        outDir,
+        resolveAliases: [{ find: "web", replacement: WEB_ROOT }],
+        chunks: { mode: "merged", minShareCount: 3, maxSize: 120 * 1024 },
+        // The same shape as the build guide's example; `test` matches the client runtime modules
+        // every hydration bundle contains (this fixture's pages are not part of the client graph).
+        codeSplitting: (defaults) => {
+          received = defaults;
+
+          return defaults === false
+            ? defaults
+            : {
+                ...defaults,
+                groups: [
+                  { name: "client-runtime", test: /src[\\/]client[\\/]/, priority: 20 },
+                  ...defaults.groups,
+                ],
+              };
+        },
+      });
+
+      expect(received).toMatchObject({
+        groups: [
+          { priority: 10 },
+          { name: "shared", minShareCount: 3, minSize: 20 * 1024, maxSize: 120 * 1024 },
+        ],
+      });
+
+      const assets = fs.readdirSync(path.join(outDir, "assets"));
+
+      expect(
+        assets.some((file) => file.startsWith("client-runtime-") && file.endsWith(".js")),
+      ).toBe(true);
+    } finally {
+      fs.rmSync(outDir, { recursive: true, force: true });
+    }
+  });
+});

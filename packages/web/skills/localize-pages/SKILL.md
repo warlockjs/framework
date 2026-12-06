@@ -116,7 +116,7 @@ declaration to add and resolves the key from the full table. Production renders
 the key and reports it once through `onClientError` (`kind: "translations"`).
 Tune the groups and pruning with the build setting
 `web({ build: { translations: { sharedGroups: ["app", "common"], prune: true } } })`.
-A locale with no keys in a shared group (or `sharedGroups: []`) gets no shared table: no file, no preload link, no extra request.
+A locale with no keys in a shared group (or `sharedGroups: []`) gets no shared table: no file, no preload link, no extra request. Development still serves the full table, which the missing-key detector reads.
 Development reads the same setting. Set `prune: false` to ship every key while
 you declare the rest.
 

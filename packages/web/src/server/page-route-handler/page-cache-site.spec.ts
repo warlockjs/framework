@@ -21,6 +21,7 @@ describe("page cache selected site", () => {
       request: {
         method: "GET",
         path: "/",
+        url: "/",
         query: {},
         locale: "en",
         header: () => "Tenant.TEST:8080",

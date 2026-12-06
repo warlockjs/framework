@@ -52,7 +52,10 @@ describe("carryOverPreviousAssets", () => {
   it("does nothing without a previous record or directory", async () => {
     expect(await carryOverPreviousAssets(previousDir, nextDir, undefined)).toEqual([]);
     expect(
-      await carryOverPreviousAssets(previousDir, nextDir, { version: 1, files: { "assets/a.js": "x" } }),
+      await carryOverPreviousAssets(previousDir, nextDir, {
+        version: 1,
+        files: { "assets/a.js": "x" },
+      }),
     ).toEqual([]);
   });
 

@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { Request } from "../../../src/http/request";
 import { makeCtx } from "../../test-support/make-ctx";
 
 /**
  * Unit coverage for the maintenance middleware focused on the allowlist
- * matching. `request.path` returns the raw URL (query string included), so the
- * middleware must strip the query before matching exact allowlist entries —
- * otherwise "/webhooks/stripe?sig=..." never matches "/webhooks/stripe".
+ * matching. The request doubles are real `Request` objects over a raw URL, so
+ * `request.path` is the pathname alone and "/webhooks/stripe?sig=..." matches
+ * the exact "/webhooks/stripe" entry.
  *
  * We mock `@mongez/config` (to flip maintenance on + seed the allowlist) and
  * the `t` translator helper so the middleware can run without booting the app
@@ -37,8 +38,12 @@ function makeResponse(): FakeResponse {
   return response;
 }
 
-function makeRequest(path: string) {
-  return { path };
+function makeRequest(url: string) {
+  const request = new Request();
+
+  request.baseRequest = { url, headers: {} } as never;
+
+  return request;
 }
 
 describe("maintenanceMiddleware", () => {

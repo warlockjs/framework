@@ -325,7 +325,7 @@ webConnector({
 | `maxSize`       | `307200` | A merged chunk never grows past this size. Lower it for smaller chunks that load less extra. |
 | `minShareCount` | `2`      | Fewest chunks that must import a module before it is packed. Raise it to merge less.         |
 
-All three must be positive (`minShareCount` a whole number) and `minSize` must not exceed `maxSize`; the string forms keep the defaults. For anything else, `build.codeSplitting` receives the Rolldown code-splitting options the chosen mode produces (`false` for `"single"`) and returns the options to use:
+All three must be positive (`minShareCount` a whole number) and `minSize` must not exceed `maxSize`; the string forms keep the defaults. `@warlock.js/web/vite` exports the defaults as `MERGED_CHUNK_MIN_SIZE`, `MERGED_CHUNK_MAX_SIZE` and `MERGED_CHUNK_MIN_SHARE_COUNT`, and the option types as `ClientChunksOption`, `MergedChunkOptions` and `ClientCodeSplitting`. For anything else, `build.codeSplitting` receives the Rolldown code-splitting options the chosen mode produces (`false` for `"single"`) and returns the options to use:
 
 ```ts title="warlock.config.ts"
 webConnector({
@@ -334,7 +334,14 @@ webConnector({
     codeSplitting: (defaults) =>
       defaults === false
         ? defaults
-        : { ...defaults, groups: [{ name: "admin", test: /src[\\/]admin[\\/]/, priority: 20 }, ...defaults.groups] },
+        : {
+            ...defaults,
+            // Modules under src/admin go to their own "admin" chunk, never into a merged chunk.
+            groups: [
+              { name: "admin", test: /src[\\/]admin[\\/]/, priority: 20 },
+              ...defaults.groups,
+            ],
+          },
   },
 });
 ```
