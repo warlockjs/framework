@@ -59,12 +59,32 @@ describe("measure", () => {
       report.total.tokens,
     );
     expect(model.countTokens).toHaveBeenLastCalledWith(
-      [{ role: "system", content: "catalogue\n\nsystem" }, ...messages],
+      [{ role: "system", content: "system\n\ncatalogue" }, ...messages],
       { tools },
     );
     expect(skills.catalogPrompt).toHaveBeenCalledOnce();
     expect(model.callCount).toBe(0);
     expect(execute).not.toHaveBeenCalled();
+  });
+
+  it("places the catalogue before the system text only for catalogPlacement before", async () => {
+    const model = nativeModel();
+    const sentWith = async (skills: Parameters<typeof measure>[0]["skills"], extra = {}) => {
+      model.countTokens.mockClear();
+      await measure({ model, messages, system: "system", skills, ...extra });
+      return model.countTokens.mock.calls.at(-1)?.[0][0]?.content;
+    };
+
+    expect(await sentWith("catalogue")).toBe("system\n\ncatalogue");
+    expect(await sentWith("catalogue", { catalogPlacement: "before" })).toBe(
+      "catalogue\n\nsystem",
+    );
+    expect(
+      await sentWith({
+        catalogPrompt: async () => "catalogue",
+        settings: { catalogPlacement: "before" },
+      }),
+    ).toBe("catalogue\n\nsystem");
   });
 
   it("labels estimates and reuses tool schema measurement with tuning", async () => {

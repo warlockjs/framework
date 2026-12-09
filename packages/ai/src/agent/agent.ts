@@ -19,6 +19,7 @@ import type {
   ModelCallOptions,
   ModelResponse,
   ModelToolCallRequest,
+  PromptComposition,
   ProviderContentBlock,
   StreamContract,
   StreamEventBody,
@@ -79,6 +80,11 @@ import {
   validateContextEditing,
 } from "./context-editing";
 import type { AgentContextEditingConfig } from "./context-editing.type";
+import {
+  composePrompt,
+  countFixedPromptParts,
+  type FixedPromptParts,
+} from "./prompt-composition";
 import { compactAgentMessages, isUserMessageIndex, validateCompaction } from "./compaction";
 import type { AgentCompactionRecord } from "./compaction.type";
 import type { AgentConfig } from "./agent-config.type";
@@ -708,6 +714,10 @@ class Execution<TOutput> {
   private lastModelCallAt?: number;
   /** The system prompt split into stable and catalog blocks, when the skills catalog sits behind it. */
   private systemBlocks?: string[];
+  /** The fixed prompt parts, counted once for this session (`promptComposition`). */
+  private fixedPromptParts?: Promise<FixedPromptParts>;
+  /** The composition of the trip now in flight, attached to its record. */
+  private tripComposition?: PromptComposition;
   /** Lazily built compact-schema copies of `effectiveTools` — see `toolsForModel`. */
   private compactTools?: ToolContract<unknown, unknown>[];
 
@@ -1284,6 +1294,7 @@ class Execution<TOutput> {
       endedAt: new Date().toISOString(),
       duration: performance.now() - tripStart,
       usage: response.usage,
+      ...(this.tripComposition ? { composition: this.tripComposition } : {}),
       ...(fingerprinted ? { promptFingerprint: fingerprinted.fingerprint } : {}),
       ...(response.providerMetadata ? { providerMetadata: response.providerMetadata } : {}),
       toolCalls: tripToolCalls.length > 0 ? tripToolCalls : undefined,
@@ -1312,6 +1323,7 @@ class Execution<TOutput> {
       );
     }
 
+    this.tripComposition = undefined;
     this.trips.push(trip);
 
     if ((response.fallbackAttempts ?? 0) > 0) {
@@ -1903,6 +1915,29 @@ class Execution<TOutput> {
   }
 
   /**
+   * With `promptComposition`, split the trip about to be sent into its
+   * parts. The fixed parts (tools, system prompt) are counted on the first
+   * trip and reused after that; a counting failure falls back to estimates
+   * inside `countFixedPromptParts`, so it never fails the trip.
+   */
+  private async recordComposition(options: ModelCallOptions): Promise<void> {
+    const setting = this.config.promptComposition;
+
+    if (!setting) return;
+
+    const charsPerToken = typeof setting === "object" ? setting.charsPerToken : undefined;
+
+    this.fixedPromptParts ??= countFixedPromptParts(
+      this.config.model,
+      this.systemPrompt,
+      options,
+      charsPerToken,
+    );
+
+    this.tripComposition = composePrompt(await this.fixedPromptParts, this.messages, charsPerToken);
+  }
+
+  /**
    * Produce the `ModelResponse` for the current trip. In non-streaming
    * mode, delegates straight to `model.complete()`. In streaming mode,
    * drains `model.stream()` while emitting `streaming` events per delta
@@ -1912,6 +1947,8 @@ class Execution<TOutput> {
    */
   private async getModelResponse(tripIndex: number): Promise<ModelResponse> {
     const baseOptions = this.buildModelCallOptions();
+
+    await this.recordComposition(baseOptions);
 
     if (this.config.diagnostics?.cacheFingerprint) {
       this.cacheTracker ??= new PromptFingerprintTracker(this.config.model.name);

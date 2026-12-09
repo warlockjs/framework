@@ -148,6 +148,18 @@ export type AgentConfig<TOutput = unknown> = {
    * Hashes only; off by default.
    */
   diagnostics?: { cacheFingerprint?: boolean };
+  /**
+   * Report what each trip's input is made of (`LLMTrip.composition`): the
+   * tool definitions and system prompt, counted once per session with the
+   * model's own counter when it has one (Anthropic's is free), the history
+   * size of the trip, and the name and tokens of each loaded skill. The
+   * history and skill sizes are estimates; `charsPerToken` tunes them
+   * (default 4). Off by default.
+   *
+   * @example
+   * ai.agent({ model, tools, skills, promptComposition: true });
+   */
+  promptComposition?: boolean | { charsPerToken?: number };
   /** Opt-in history compaction before model trips; disabled when omitted. */
   compaction?: AgentCompactionConfig;
   /**

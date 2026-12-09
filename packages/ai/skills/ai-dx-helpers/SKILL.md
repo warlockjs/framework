@@ -90,6 +90,10 @@ const model = ai.retryModel(openai.model({ name: "gpt-5.6" }), { attempts: 5, ji
 
 Hashes the system prompt, tools and message prefix per trip (`trip.promptFingerprint`, `report.promptFingerprint`) and emits `agent.trip.cache-miss-cause` `{ tripIndex, segments, cachedTokens, expectedCachedTokens }` when a trip loses the cache the previous trip built and the request changed. `segments` is a list of `"system" | "tools" | "messages" | "options"`. Never fires on the first trip; hashes only.
 
+## `agent({ promptComposition: true })` — where the input tokens go
+
+Adds `trip.composition` to every trip: `{ tools, system, history, skills: [{ name, tokens }], total, source }`. Tools and system are counted once per session (the model's own `countTokens` when it has one, else an estimate; `source` says which); history and skill sizes are estimates, so `total` tracks `usage.input` within the estimator's tolerance. `{ charsPerToken }` tunes the estimate. The skills `analytics` `loaded` event carries `tokens`.
+
 ## `ai.fallbackModel(models, options?)` — ordered model failover
 
 A drop-in `ModelContract` that wraps an ordered list and advances to the next model only on a **transient** provider error.

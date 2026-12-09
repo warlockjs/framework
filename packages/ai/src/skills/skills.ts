@@ -4,6 +4,7 @@ import type { SkillAnalyticsEvent, SkillsConfig } from "./contracts/skills-confi
 import type { SkillCatalogEntry, SkillRecord } from "./contracts/skill-record.type";
 import type { SkillsContract } from "./contracts/skills.contract";
 import type { SkillsStoreContract } from "./contracts/skills-store.contract";
+import { approximateTokenCount } from "../utils/token-count";
 import { loadSkillTool } from "./load-skill-tool";
 import { saveSkillTool } from "./save-skill-tool";
 import { resolveSource } from "./sources";
@@ -121,7 +122,13 @@ export function skills(config: SkillsConfig): SkillsContract {
           load: (name, version) => loadRecord(stores, name, version),
           maxLoadsPerRun,
           onLoaded: (record) =>
-            emit({ type: "loaded", skill: record.name, version: record.version, runId }),
+            emit({
+              type: "loaded",
+              skill: record.name,
+              version: record.version,
+              runId,
+              tokens: approximateTokenCount(record.body),
+            }),
         }),
       ];
 

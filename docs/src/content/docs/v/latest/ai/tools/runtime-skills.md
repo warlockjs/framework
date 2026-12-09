@@ -60,7 +60,7 @@ The metadata catalog is **always** injected (it's cheap). `inject` controls whet
 
 ### Catalog placement and detail
 
-The catalog sits **behind** your system prompt as its own block, built once at the start of a run and left as it is for every later trip. Editing a skill therefore never changes the prompt text in front of it, so a provider's prompt cache for your own prompt stays valid. An adapter with prompt caching receives the two parts as `ModelCallOptions.systemBlocks` (stable prompt first) and can put the cache breakpoint between them; the system message itself still carries the joined text.
+The catalog sits **behind** your system prompt as its own block, built once at the start of a run and left as it is for every later trip. Editing a skill therefore never changes the prompt text in front of it, so a provider's prompt cache for your own prompt stays valid. An adapter with prompt caching receives the two parts as `ModelCallOptions.systemBlocks` (stable prompt first) and can put the cache breakpoint between them (the Anthropic adapter does, with `cacheControl.breakpoints` set: one text block per part, the marker on the first); the system message itself still carries the joined text.
 
 ```ts
 ai.skills({
@@ -72,6 +72,8 @@ ai.skills({
 ```
 
 `catalogDetail` sets how much of each description the catalog carries. For a library of ten skills the catalog measured 1,191 tokens per call with full descriptions, 731 with first sentences and 117 with names only. `"names"` suits descriptions that are long or that the model rarely needs to choose between.
+
+The `loaded` analytics event carries `tokens`, the estimated size of the body. With `agent({ promptComposition: true })` each trip's report also lists every loaded skill with its tokens.
 
 ### Protecting skill bodies from tool-result clearing
 

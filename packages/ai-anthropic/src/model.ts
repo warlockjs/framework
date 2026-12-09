@@ -959,7 +959,7 @@ export class AnthropicModel implements ModelContract {
       max_tokens: maxTokens,
       messages: anthropicMessages,
       ...this.buildAutomaticCacheControl(options?.cacheControl),
-      ...this.buildSystem(system, options?.cacheControl),
+      ...this.buildSystem(system, options?.cacheControl, options?.systemBlocks),
       ...(sendTemperature ? { temperature } : {}),
       ...this.buildTools(options, options?.cacheControl),
       ...this.buildOutputConfig(options?.responseSchema, thinking.effort),
@@ -1003,10 +1003,20 @@ export class AnthropicModel implements ModelContract {
    * `buildAutomaticCacheControl`), never instead of it. Without the hint
    * the system prompt stays a plain string with no marker of its own, so
    * a one-shot call never pays the ~1.25x cache-write surcharge.
+   *
+   * When the agent passes `systemBlocks` (stable part first, then the
+   * part that changes more often, such as the skills catalogue) and their
+   * `"\n\n"` join equals the system text, each entry becomes its own text
+   * block and the marker goes on the FIRST one: an edit to a later block
+   * leaves the cached prefix alone. A join that differs (a resumed durable
+   * run has no blocks, a middleware rewrote the prompt) falls back to the
+   * single block. Still one system marker, so the request keeps its 3
+   * markers (see `buildAutomaticCacheControl`).
    */
   private buildSystem(
     system: string | undefined,
     cacheControl: ModelCallOptions["cacheControl"],
+    systemBlocks?: string[],
   ): { system?: string | Anthropic.TextBlockParam[] } {
     if (!system) {
       return {};
@@ -1015,11 +1025,23 @@ export class AnthropicModel implements ModelContract {
     const breakpoints = cacheControl?.breakpoints ?? 0;
 
     if (this.capabilities.promptCaching && breakpoints > 0) {
-      return {
-        system: [
-          { type: "text", text: system, cache_control: this.cacheControl(cacheControl?.ttl) },
-        ],
-      };
+      const marker = this.cacheControl(cacheControl?.ttl);
+      const split =
+        systemBlocks && systemBlocks.length > 1 && systemBlocks.join("\n\n") === system
+          ? systemBlocks
+          : undefined;
+
+      if (split) {
+        return {
+          system: split.map((text, index) => ({
+            type: "text" as const,
+            text,
+            ...(index === 0 ? { cache_control: marker } : {}),
+          })),
+        };
+      }
+
+      return { system: [{ type: "text", text: system, cache_control: marker }] };
     }
 
     return { system };

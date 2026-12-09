@@ -1,6 +1,7 @@
 import type { Message } from "../contracts/conversation-message.type";
 import type { ModelCallOptions, ModelContract } from "../contracts/model.contract";
 import type { ToolConfig, ToolSchemaMode } from "../contracts/tool.contract";
+import type { SkillCatalogPlacement } from "../skills/contracts/skills-config.type";
 import type { SkillsContract } from "../skills/contracts/skills.contract";
 import { compactToolSchemas, measureTools } from "../tool/tool-schemas";
 import { computeCost, totalCost } from "../utils/compute-cost";
@@ -17,7 +18,12 @@ export type MeasureOptions = {
   system?: string;
   messages?: ReadonlyArray<Message>;
   /** Catalogue text or a library. Bodies and library tools are not auto-injected. */
-  skills?: string | Pick<SkillsContract, "catalogPrompt">;
+  skills?: string | Pick<SkillsContract, "catalogPrompt" | "settings">;
+  /**
+   * Where the catalogue sits relative to `system`. Defaults to the library's
+   * `catalogPlacement` setting, else `"after"`, the agent's default.
+   */
+  catalogPlacement?: SkillCatalogPlacement;
   toolSchemas?: ToolSchemaMode;
   callOptions?: Omit<ModelCallOptions, "tools">;
   estimate?: Omit<EstimateInputTokensOptions, "tools" | "responseSchema">;
@@ -71,8 +77,15 @@ export async function measure(options: MeasureOptions): Promise<Measurement> {
   const withSystem = (text: string): Message[] =>
     text ? [{ role: "system", content: text }, ...messages] : messages;
   const system = options.system ?? "";
-  // Match agent skills injection: catalogue precedes the resolved system text.
-  const combined = [catalogue, system].filter(Boolean).join("\n\n");
+  // Match agent skills injection: the catalogue follows the resolved system
+  // text unless the placement is "before".
+  const placement =
+    options.catalogPlacement ??
+    (typeof options.skills === "object" ? options.skills.settings?.catalogPlacement : undefined) ??
+    "after";
+  const combined = (placement === "before" ? [catalogue, system] : [system, catalogue])
+    .filter(Boolean)
+    .join("\n\n");
   const tools =
     options.toolSchemas === "compact"
       ? compactToolSchemas(options.tools ?? [])

@@ -185,6 +185,21 @@ systemPrompt: ai.systemPrompt()
 
 > `cacheControl.breakpoints` is a _write_-placement hint and only matters on adapters whose `capabilities.promptCaching` is true (Anthropic, Bedrock — which marks tools, system and the last message, with `cacheControl.ttl: "1h"` on the models that accept it). The read-side discount — `Usage.cachedTokens` billed at `ModelPricing.cachedInput` — flows automatically on providers that meter cache hits, with no option at all. Cache **writes** are billed too: `Usage.cacheWriteTokens` at `ModelPricing.cacheWrite` (Anthropic 1.25x input for the 5-minute cache, 2x for the 1-hour share in `cacheWrite1hTokens`), so a breakpoint on a prefix that is never read again is a pure surcharge. On OpenAI, xAI and Mistral, `model({ promptCacheKey })` routes requests that share a prefix to the same cache. Either way, the prerequisite is the same: a stable prefix. The breakpoint just tells the provider where the cacheable section ends.
 
+## Read where the input tokens go — prompt composition
+
+`agent({ promptComposition: true })` puts a breakdown on every trip (`report.trips[i].composition`): `tools` and `system` (the fixed parts), `history` (the messages so far, without skill bodies), `skills` (`{ name, tokens }` for each skill body `loadSkill` put in the history) and `total`, their sum. The fixed parts are counted once per session, with the model's own counter when it has one (Anthropic's `countTokens` is free) and an estimate otherwise or when counting fails; `composition.source` says which. History and skill sizes are estimates, so `total` matches `usage.input` within the estimator's tolerance, not exactly. Pass `{ charsPerToken }` to tune it (default 4; skill text measured closer to 2.9).
+
+```ts
+const report = await agent({ model, tools, skills, promptComposition: true }).execute("go");
+
+for (const trip of report.trips) {
+  const { tools, system, history, skills } = trip.composition!;
+  console.log(trip.index, { tools, system, history, skills }, trip.usage.input);
+}
+```
+
+The skills `analytics` sink gets the same size on its `loaded` event (`event.tokens`).
+
 ## Measure the tool schemas — then send them compact
 
 Use [`ai.measure()`](/v/latest/ai/recipes/measure-call/) to measure the complete call input by messages, system prompt, skills catalogue, and tools, with optional input USD and signed before/after comparisons. The matching terminal command is [`warlock ai measure`](/v/latest/core/cli/ai/).

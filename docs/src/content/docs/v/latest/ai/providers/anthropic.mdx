@@ -175,7 +175,7 @@ Claude bills the most-repeated tokens — tool schemas, the system prompt, the c
 | ----------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Automatic (request)** | `model({ promptCaching: true })` (per-model)                    | Request-level `cache_control: { type: "ephemeral" }`: Anthropic caches the longest reusable prefix, including the conversation history that grows across agent trips. |
 | **Tool schemas**        | `model({ promptCaching: true })` (per-model)                    | Marks the last non-deferred tool `cache_control: { type: "ephemeral" }` so multi-trip agents reuse tool definitions at the cache-read rate.                                        |
-| **System prompt**       | `modelOptions: { cacheControl: { breakpoints: 1 } }` (per-call) | Emits the system prompt as a cached `text` block, in addition to the automatic marker (it never replaces it).                                                         |
+| **System prompt**       | `modelOptions: { cacheControl: { breakpoints: 1 } }` (per-call) | Emits the system prompt as a cached `text` block, in addition to the automatic marker (it never replaces it). When the agent splits the prompt (the skills catalog behind the developer prompt), each part is its own `text` block and the marker sits on the first, so a catalog edit keeps the cached prefix.                                                         |
 
 ```ts
 const model = anthropic.model({

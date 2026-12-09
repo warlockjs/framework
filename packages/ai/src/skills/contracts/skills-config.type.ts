@@ -87,6 +87,11 @@ export type SkillAnalyticsEvent = {
   skill: string;
   version: number;
   runId?: string;
+  /**
+   * Estimated tokens of the skill body, set on `loaded` events (about four
+   * characters per token).
+   */
+  tokens?: number;
   outcome?: "completed" | "failed";
 };
 

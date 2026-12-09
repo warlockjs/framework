@@ -114,4 +114,19 @@ describe("loadSkill tool", () => {
     const loaded = analytics.events.find((event) => event.type === "loaded");
     expect(loaded).toMatchObject({ skill: "a", runId: "run-42" });
   });
+
+  it("carries the estimated token size of the body on the loaded event", async () => {
+    const analytics = recordingAnalytics();
+    const store = new MockSkillsStore([makeSkill({ name: "a", body: "x".repeat(400) })]);
+
+    const lib = skills({
+      name: "build",
+      sources: [{ type: "store", store }],
+      analytics: analytics.record,
+    });
+
+    await toolNamed(lib, "run-43", "loadSkill").invoke({ name: "a" });
+
+    expect(analytics.events.find((event) => event.type === "loaded")?.tokens).toBe(100);
+  });
 });
