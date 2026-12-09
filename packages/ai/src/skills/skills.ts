@@ -43,6 +43,18 @@ export function skills(config: SkillsConfig): SkillsContract {
     );
   }
 
+  const retention = config.retention;
+
+  if (retention && (!Number.isInteger(retention.afterTurns) || retention.afterTurns < 1)) {
+    throw new Error(
+      `skills("${config.name}"): retention.afterTurns must be an integer of at least 1`,
+    );
+  }
+
+  if (retention?.cacheTtlMs !== undefined && retention.cacheTtlMs < 0) {
+    throw new Error(`skills("${config.name}"): retention.cacheTtlMs must not be negative`);
+  }
+
   const stores: SkillsStoreContract[] = config.sources.map(resolveSource);
   const scope = config.scope;
   const maxLoadsPerRun = config.maxLoadsPerRun ?? DEFAULT_MAX_LOADS_PER_RUN;

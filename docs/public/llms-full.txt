@@ -40013,6 +40013,10 @@ const model = ai.retryModel(openai.model({ name: "gpt-5.6" }), { attempts: 5, ji
 
 Hashes the system prompt, tools and message prefix per trip (`trip.promptFingerprint`, `report.promptFingerprint`) and emits `agent.trip.cache-miss-cause` `{ tripIndex, segments, cachedTokens, expectedCachedTokens }` when a trip loses the cache the previous trip built and the request changed. `segments` is a list of `"system" | "tools" | "messages" | "options"`. Never fires on the first trip; hashes only.
 
+## `agent({ promptComposition: true })` — where the input tokens go
+
+Adds `trip.composition` to every trip: `{ tools, system, history, skills: [{ name, tokens }], total, source }`. Tools and system are counted once per session (the model's own `countTokens` when it has one, else an estimate; `source` says which); history and skill sizes are estimates. `total` covers the whole prompt, cached parts included, so read it against `usage.input` where the provider counts cache tokens inside it and against `usage.input + usage.cachedTokens + usage.cacheWriteTokens` where it does not (`usage.inputIncludesCache === false`, as on Anthropic and Bedrock) — within the estimator's tolerance, never for equality. `{ charsPerToken }` tunes the estimate. The skills `analytics` `loaded` event carries `tokens`.
+
 ## `ai.fallbackModel(models, options?)` — ordered model failover
 
 A drop-in `ModelContract` that wraps an ordered list and advances to the next model only on a **transient** provider error.
@@ -40848,6 +40852,14 @@ When the model requests several tools in one turn, the agent runs them **concurr
 ## `memoize` — reuse results of read-only tools
 
 `memoize: true | { scope: "run" | "session", ttl? }` on a tool reuses the result of an identical call (arguments compared with sorted keys). `true` is `"run"`: shared inside one agent run, including identical calls in one parallel trip. `"session"` shares across runs with the same `sessionId` for `ttl` ms (default 5 minutes, process memory; without a `sessionId` it acts as `"run"`). Failed calls are never kept. A hit is marked `memoized: true` on the `ToolCall` record and the `agent.tool.called` event; tool middleware still runs. Read-only tools only: a repeat call never reaches `execute()`.
+
+## `defer` — keep a rarely used tool out of the request
+
+`defer: true` withholds the tool's definition until the model searches for it. Anthropic maps it to native `defer_loading` plus a tool-search tool (`toolSearch: "bm25" | "regex" | false` on the model config); every other provider gets the framework's `tool_search` / `tool_call` catalogue over the deferred tools. Use it for large tool lists; keep the few tools every turn needs undeferred.
+
+```ts
+ai.tool({ name: "export_report", description: "Export a report", defer: true, execute });
+```
 
 ## `mode` — feedback vs silent
 
@@ -46903,7 +46915,7 @@ const agent = ai.agent({
 });
 ```
 
-When `skills` is set the agent owns the runtime flow at execute time: it **prepends the always-injected catalog** (and, under `inject`, the preloaded bodies) in front of your system prompt, auto-registers `loadSkill` (plus `saveSkill` only when a `review` gate is configured), and threads the run id so `maxLoadsPerRun` is enforced per execution. **Omitted ⇒ no skills behavior; the agent runs byte-for-byte as today.** The option accepts a raw `SkillsConfig` (the agent passes it to `skills()` for you) or a pre-built `SkillsContract`.
+When `skills` is set the agent owns the runtime flow at execute time: it adds the always-injected catalog (and, under `inject`, the preloaded bodies) behind your system prompt as a separate block, auto-registers `loadSkill` (plus `saveSkill` only when a `review` gate is configured), and threads the run id so `maxLoadsPerRun` is enforced per execution. **Omitted ⇒ no skills behavior; the agent runs byte-for-byte as today.** The option accepts a raw `SkillsConfig` (the agent passes it to `skills()` for you) or a pre-built `SkillsContract`.
 
 ## Factory config — `SkillsConfig`
 
@@ -46914,10 +46926,28 @@ const lib = ai.skills({
   inject: { select: "semantic", topK: 2, embedder }, // body-injection policy (see below)
   maxLoadsPerRun: 4, // cap on loadSkill calls per run. default 5
   scope: { tags: ["frontend"] }, // only skills whose tags intersect are catalogued
+  catalogDetail: "summary", // "summary" (default) | "full" | "names"
+  catalogPlacement: "after", // "after" (default, behind the system prompt) | "before"
+  protectFromClearing: true, // default: keep skill bodies out of clearToolResults
+  retention: { afterTurns: 3 }, // off by default; retire unused bodies
   review: { approve, store }, // Phase 2 — absent ⇒ saveSkill is NOT exposed
   analytics: (event) => track(event), // optional efficacy sink (errors swallowed)
 });
 ```
+
+### Catalog placement and detail — `catalogPlacement`, `catalogDetail`
+
+The catalog sits **behind** the developer's system prompt as its own block, frozen for the life of a run, so editing a skill never changes the text in front of it and a provider's prompt cache for that prefix survives. The agent passes the two parts as `ModelCallOptions.systemBlocks` (stable prompt first); an adapter with prompt caching emits one text block per part and marks the first (the Anthropic adapter does, with `cacheControl.breakpoints` set). `catalogPlacement: "before"` restores the older catalog-first order and sends no blocks.
+
+`catalogDetail` sets how much of each description the catalog carries: `"summary"` (default, the first sentence), `"full"`, or `"names"` (name and version only). For ten skills the catalog measured 1,191 tokens at full detail, 731 at first sentences, 117 at names only.
+
+### Protecting bodies from clearing — `protectFromClearing`
+
+With `contextEditing.clearToolResults` set, the agent adds `loadSkill` (and `saveSkill` when a `review` gate is set) to the clear-exclude list, merged with the caller's own `exclude`, on both the client-side edit and the native hint, so a loaded body is not cleared and re-read. `protectFromClearing: false` lets those results be cleared like any other.
+
+### Retiring unused bodies — `retention`
+
+`retention: { afterTurns, cacheTtlMs? }` replaces a loaded body the assistant has not referred to for `afterTurns` turns with a one-line reload note, and drops the thinking blocks of the turns after the edit. **Off by default.** A skill counts as used when its name appears in the assistant's text or a tool call's input within the last `afterTurns` turns; a later load of the same skill supersedes the earlier body. Rewriting the history re-pays the prompt-cache write for everything after the edit, so the rule acts only once `cacheTtlMs` (default 300000) has passed since the last model call, and does nothing while the cache is warm; `0` skips the check. The cache age comes from the run's previous trip, else the newest message `timestamp`; with neither, nothing is edited.
 
 ### Sources — `SkillSource` (discriminated by `type`, never `kind`)
 
@@ -46948,6 +46978,10 @@ interface SkillsContract {
 ```
 
 A `SkillCatalogEntry` is `Pick<SkillRecord, "name"|"description"|"version"|"tags"|"type">` — the **structural omission of `body`** is the type-level guarantee the catalog never carries skill bodies. A `SkillRecord` adds the full `body` plus `type: "authored" | "promoted" | "candidate"`.
+
+The tool names are exported as `LOAD_SKILL_TOOL_NAME` (`"loadSkill"`) and `SAVE_SKILL_TOOL_NAME`
+(`"saveSkill"`), so a `contextEditing` exclude list, a policy or an analytics filter can name them without
+hard-coding a string.
 
 ## `maxLoadsPerRun` — a budget, not a throw
 
@@ -46981,7 +47015,7 @@ The three interchangeable approve shapes — a policy fn, a validator agent, a h
 
 ## Analytics
 
-The optional `analytics` sink fires `catalogued` / `loaded` / `used` / `saved` / `promoted` / `denied` events `{ type, skill, version, runId?, outcome? }`. Errors from the sink are swallowed (mirroring the agent's `onUsage` / `onComplete`), so analytics never crash a run.
+The optional `analytics` sink fires `catalogued` / `loaded` / `saved` / `promoted` / `denied` events `{ type, skill, version, runId?, tokens?, outcome? }`. `loaded` carries `tokens`, the estimated size of the body. (`used` is on the event union for callers that record a skill's application themselves; the library does not emit it.) Errors from the sink are swallowed (mirroring the agent's `onUsage` / `onComplete`), so analytics never crash a run.
 
 ## See also
 
@@ -50793,6 +50827,10 @@ const assistant = ai.agent({ model, tools: surface.tools });
 const measured = await ai.measure({ model, tools: surface.tools });
 console.log(measured.parts.tools.tokens);
 ```
+
+A tool marked `defer: true` needs no catalogue of its own: the agent withholds it and serves it through this same
+search pair, or hands it to the provider's native tool search where one exists (Anthropic). Reach for `ai.tools.catalogue`
+directly when you want lazy loaders, custom ranking or your own search names.
 
 The core plus `tool_search` / `tool_call` stays advertised. Hidden calls still traverse target policy, approval, validation, accounting and tracing. The `define-ai-tool` topic covers lazy descriptors, ranking and measurement comparisons. Native provider tools stay alongside the catalogue; eager ones included in its lists pass through unchanged and are excluded from discovery.
 

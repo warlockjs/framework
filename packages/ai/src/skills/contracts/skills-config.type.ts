@@ -81,6 +81,10 @@ export type SkillReviewGate = {
 /**
  * Efficacy-analytics event fired across a skill's lifecycle. Errors from
  * the sink are swallowed (mirroring the agent's `onUsage`/`onComplete`).
+ *
+ * The library emits `catalogued`, `loaded`, `saved`, `promoted` and
+ * `denied`. `used` is reserved for callers that record a skill's
+ * application from their own code; nothing in the framework emits it.
  */
 export type SkillAnalyticsEvent = {
   type: "catalogued" | "loaded" | "used" | "saved" | "promoted" | "denied";

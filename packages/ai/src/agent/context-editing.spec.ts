@@ -329,9 +329,9 @@ describe("withExcludedTools", () => {
   });
 
   it("turns a bare `true` rule into a rule with the exclusion", () => {
-    expect(resolveRuleExclude(withExcludedTools({ clearToolResults: true }, ["loadSkill"]))).toEqual(
-      ["loadSkill"],
-    );
+    expect(
+      resolveRuleExclude(withExcludedTools({ clearToolResults: true }, ["loadSkill"])),
+    ).toEqual(["loadSkill"]);
   });
 
   it("leaves a config without a clearing rule alone", () => {
@@ -533,7 +533,7 @@ describe("agent skills and context editing", () => {
 
     const tools = model.callHistory.at(-1)!.messages.filter((m) => m.role === "tool");
 
-    expect(String(tools[0]?.content)).toContain('unloaded after 2 unused turns');
+    expect(String(tools[0]?.content)).toContain("unloaded after 2 unused turns");
   });
 
   it("leaves the history alone while the cache is warm", async () => {

@@ -124,9 +124,11 @@ export type AgentConfig<TOutput = unknown> = {
    * Attach a runtime skills library. Accepts the {@link SkillsContract}
    * returned by `ai.skills(...)` or a raw {@link SkillsConfig} (the agent
    * passes it to `skills()` for you). When set the agent owns the skills
-   * runtime flow at execute time: it prepends the always-injected metadata
-   * catalog (and, under `inject`, the preloaded bodies) in front of the
-   * developer's system prompt, auto-registers the `loadSkill` tool (plus
+   * runtime flow at execute time: it places the always-injected metadata
+   * catalog (and, under `inject`, the preloaded bodies) behind the
+   * developer's system prompt as its own cacheable block
+   * (`catalogPlacement: "before"` restores the older order),
+   * auto-registers the `loadSkill` tool (plus
    * `saveSkill` only when a `review` gate is configured), and threads the
    * run id so `maxLoadsPerRun` is enforced per execution.
    *

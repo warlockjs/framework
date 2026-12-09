@@ -92,7 +92,7 @@ Hashes the system prompt, tools and message prefix per trip (`trip.promptFingerp
 
 ## `agent({ promptComposition: true })` — where the input tokens go
 
-Adds `trip.composition` to every trip: `{ tools, system, history, skills: [{ name, tokens }], total, source }`. Tools and system are counted once per session (the model's own `countTokens` when it has one, else an estimate; `source` says which); history and skill sizes are estimates, so `total` tracks `usage.input` within the estimator's tolerance. `{ charsPerToken }` tunes the estimate. The skills `analytics` `loaded` event carries `tokens`.
+Adds `trip.composition` to every trip: `{ tools, system, history, skills: [{ name, tokens }], total, source }`. Tools and system are counted once per session (the model's own `countTokens` when it has one, else an estimate; `source` says which); history and skill sizes are estimates. `total` covers the whole prompt, cached parts included, so read it against `usage.input` where the provider counts cache tokens inside it and against `usage.input + usage.cachedTokens + usage.cacheWriteTokens` where it does not (`usage.inputIncludesCache === false`, as on Anthropic and Bedrock) — within the estimator's tolerance, never for equality. `{ charsPerToken }` tunes the estimate. The skills `analytics` `loaded` event carries `tokens`.
 
 ## `ai.fallbackModel(models, options?)` — ordered model failover
 

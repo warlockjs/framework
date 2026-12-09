@@ -4,6 +4,13 @@ All notable changes to `@warlock.js/ai-anthropic` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.68.0
+
+### Added
+
+- A tool with `defer: true` is sent with `defer_loading: true` and the request gains a tool-search tool, so its definition costs nothing until the model searches for it. The new `toolSearch` model option picks `"bm25"` (default), `"regex"` or `false`. The tools cache marker moves to the last non-deferred tool (and is omitted when every tool is deferred), deferred tools sort last so the cached prefix stays stable, `tool_search_tool_result` blocks replay with their turn, and the model advertises `capabilities.deferredTools`.
+- When the agent passes `ModelCallOptions.systemBlocks` (the developer prompt, then the skills catalog) and `cacheControl.breakpoints` is set, the system prompt is sent as one text block per part with the cache marker on the first, so a catalog edit keeps the cached system prefix. Blocks whose joined text differs from the system message fall back to the single marked block.
+
 ## 5.62.0 - 2026-11-20
 
 ### Fixed

@@ -80,11 +80,7 @@ import {
   validateContextEditing,
 } from "./context-editing";
 import type { AgentContextEditingConfig } from "./context-editing.type";
-import {
-  composePrompt,
-  countFixedPromptParts,
-  type FixedPromptParts,
-} from "./prompt-composition";
+import { composePrompt, countFixedPromptParts, type FixedPromptParts } from "./prompt-composition";
 import { compactAgentMessages, isUserMessageIndex, validateCompaction } from "./compaction";
 import type { AgentCompactionRecord } from "./compaction.type";
 import type { AgentConfig } from "./agent-config.type";
@@ -700,12 +696,6 @@ class Execution<TOutput> {
    */
   private readonly effectiveTools: ToolContract<unknown, unknown>[];
   /**
-   * The tool catalogue serving `defer: true` tools to a model without native
-   * deferral; `undefined` when nothing is deferred or the model defers
-   * natively.
-   */
-  private readonly toolCatalogue: ReturnType<typeof resolveDeferredTools>["catalogue"];
-  /**
    * `config.contextEditing` with the skills tools added to the clear-exclude
    * list (unless `skills.protectFromClearing` is `false`).
    */
@@ -811,14 +801,14 @@ class Execution<TOutput> {
 
     // Tools marked `defer: true` are withheld behind a catalogue, or passed
     // through (deferred last) when the model defers them natively.
+    // A withheld tool is dispatched through the catalogue's `tool_call`
+    // identity, which `resolveCatalogueCall` already resolves, so the
+    // catalogue itself needs no field here.
     const resolvedTools = resolveDeferredTools([...(config.tools ?? []), ...skillTools], {
-      native:
-        (config.model.capabilities as { deferredTools?: boolean } | undefined)?.deferredTools ===
-        true,
+      native: config.model.capabilities?.deferredTools === true,
     });
 
     this.effectiveTools = resolvedTools.tools as ToolContract<unknown, unknown>[];
-    this.toolCatalogue = resolvedTools.catalogue;
 
     // The skills tools must survive tool-result clearing, or an early skill
     // read is among the first results to go.
@@ -1872,10 +1862,7 @@ class Execution<TOutput> {
     const runOptions = this.runModelOptions();
     const nativeEditing =
       this.contextEditing && this.editsContextNatively()
-        ? nativeContextEditingHint(
-            this.contextEditing,
-            modelContextWindow(this.config.model),
-          )
+        ? nativeContextEditingHint(this.contextEditing, modelContextWindow(this.config.model))
         : undefined;
 
     return {
@@ -1934,7 +1921,21 @@ class Execution<TOutput> {
       charsPerToken,
     );
 
-    this.tripComposition = composePrompt(await this.fixedPromptParts, this.messages, charsPerToken);
+    try {
+      this.tripComposition = composePrompt(
+        await this.fixedPromptParts,
+        this.messages,
+        charsPerToken,
+      );
+    } catch (error) {
+      // A diagnostic never fails a trip: report nothing for it instead.
+      this.fixedPromptParts = undefined;
+      this.tripComposition = undefined;
+      this.logger.debug(LOG_MODULE, "composition.failed", "prompt composition unavailable", {
+        runId: this.runId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
   }
 
   /**

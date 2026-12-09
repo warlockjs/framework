@@ -76,9 +76,7 @@ describe("measure", () => {
     };
 
     expect(await sentWith("catalogue")).toBe("system\n\ncatalogue");
-    expect(await sentWith("catalogue", { catalogPlacement: "before" })).toBe(
-      "catalogue\n\nsystem",
-    );
+    expect(await sentWith("catalogue", { catalogPlacement: "before" })).toBe("catalogue\n\nsystem");
     expect(
       await sentWith({
         catalogPrompt: async () => "catalogue",

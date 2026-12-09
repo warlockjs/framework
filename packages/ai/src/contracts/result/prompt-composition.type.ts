@@ -13,9 +13,12 @@ export type PromptCompositionSkill = {
  * `tools` and `system` are the fixed parts: counted once per session (with
  * the model's own counter when it has one) and repeated on every trip.
  * `history` and `skills` are estimates of that trip's messages. The four
- * parts add up to `total`, which is an estimate of the trip's input tokens,
- * so compare it with `usage.input` (plus cache tokens) within the
- * estimator's tolerance, not exactly.
+ * parts add up to `total`, an estimate of the WHOLE prompt the trip sent,
+ * so compare it with the provider's figure for the whole prompt within the
+ * estimator's tolerance, never exactly: with `usage.input` where the
+ * provider counts cache tokens inside it, and with
+ * `usage.input + usage.cachedTokens + usage.cacheWriteTokens` where it does
+ * not (`usage.inputIncludesCache === false`, as on Anthropic and Bedrock).
  */
 export type PromptComposition = {
   /** Tool definitions, schema-mode applied. */

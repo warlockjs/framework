@@ -213,7 +213,8 @@ function assistantTurnsAfter(messages: Message[], index: number): Message[] {
 
 /** The text an assistant turn can refer to a skill in: its content and tool-call inputs. */
 function assistantText(message: Message, skillToolName: string): string {
-  const content = typeof message.content === "string" ? message.content : JSON.stringify(message.content);
+  const content =
+    typeof message.content === "string" ? message.content : JSON.stringify(message.content);
   const calls = (message.toolCalls ?? [])
     .filter((call) => call.name !== skillToolName)
     .map((call) => JSON.stringify(call.input ?? null));

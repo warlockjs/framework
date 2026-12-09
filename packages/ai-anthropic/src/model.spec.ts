@@ -562,6 +562,7 @@ describe("AnthropicModel.complete()", () => {
       reasoning: true,
       promptCaching: true,
       nativeContextEditing: true,
+      deferredTools: true,
       pdf: true,
     });
   });

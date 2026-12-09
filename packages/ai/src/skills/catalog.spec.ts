@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { firstSentence, renderCatalogPrompt } from "./catalog";
+import type { SkillCatalogEntry } from "./contracts/skill-record.type";
 import { skills } from "./skills";
 import { MockSkillsStore } from "./store/mock-skills-store";
 import { makeSkill, recordingAnalytics } from "./test-support/make-skill";
@@ -127,10 +128,11 @@ describe("catalog — progressive disclosure", () => {
 });
 
 describe("catalog — detail levels", () => {
-  const entries = [
+  const entries: SkillCatalogEntry[] = [
     {
       name: "deploy",
       version: 2,
+      type: "authored",
       description: "Ship a release. Covers rollback, canaries and checks.",
     },
   ];
@@ -158,11 +160,33 @@ describe("catalog — detail levels", () => {
   });
 
   it("applies the catalogDetail option through the library", async () => {
-    const store = new MockSkillsStore([
-      makeSkill({ name: "a", description: "First. Second." }),
-    ]);
+    const store = new MockSkillsStore([makeSkill({ name: "a", description: "First. Second." })]);
     const lib = skills({ name: "b", sources: [{ type: "store", store }], catalogDetail: "names" });
 
     expect(await lib.catalogPrompt()).not.toContain("First");
+  });
+});
+
+describe("catalog — retention validation", () => {
+  const sources = [
+    { type: "store" as const, store: new MockSkillsStore([makeSkill({ name: "a" })]) },
+  ];
+
+  it("refuses an afterTurns below 1 or not an integer", () => {
+    expect(() => skills({ name: "ops", sources, retention: { afterTurns: 0 } })).toThrow(
+      /afterTurns must be an integer of at least 1/,
+    );
+    expect(() => skills({ name: "ops", sources, retention: { afterTurns: 1.5 } })).toThrow(
+      /afterTurns/,
+    );
+  });
+
+  it("refuses a negative cacheTtlMs and accepts a valid rule", () => {
+    expect(() =>
+      skills({ name: "ops", sources, retention: { afterTurns: 2, cacheTtlMs: -1 } }),
+    ).toThrow(/cacheTtlMs/);
+    expect(() =>
+      skills({ name: "ops", sources, retention: { afterTurns: 2, cacheTtlMs: 0 } }),
+    ).not.toThrow();
   });
 });

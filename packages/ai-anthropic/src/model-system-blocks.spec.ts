@@ -1,14 +1,14 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { ai } from "@warlock.js/ai";
+import { ai, MockSkillsStore } from "@warlock.js/ai";
 import { describe, expect, it } from "vitest";
-import type { AnthropicConfig } from "./config.type";
+import type { AnthropicModelConfig } from "./config.type";
 import { AnthropicModel } from "./model";
 
 type CreateParams = Record<string, unknown> & {
   system?: string | Array<Record<string, unknown>>;
 };
 
-function makeModel(config: Partial<AnthropicConfig> = {}) {
+function makeModel(config: Partial<AnthropicModelConfig> = {}) {
   const calls: CreateParams[] = [];
   const create = async (params: CreateParams) => {
     calls.push(params);
@@ -24,10 +24,13 @@ function makeModel(config: Partial<AnthropicConfig> = {}) {
       usage: { input_tokens: 1, output_tokens: 1 },
     };
   };
-  const model = new AnthropicModel({ messages: { create } } as unknown as Anthropic, {
-    name: "claude-sonnet-4-6",
-    ...config,
-  } as AnthropicConfig);
+  const model = new AnthropicModel(
+    { messages: { create } } as unknown as Anthropic,
+    {
+      name: "claude-sonnet-4-6",
+      ...config,
+    } as AnthropicModelConfig,
+  );
 
   return { model, calls };
 }
@@ -36,7 +39,7 @@ const BLOCKS = ["You are a release assistant.", "Available skills: deploy"];
 const SYSTEM = BLOCKS.join("\n\n");
 
 async function sendSystem(
-  config: Partial<AnthropicConfig>,
+  config: Partial<AnthropicModelConfig>,
   options: { systemBlocks?: string[]; breakpoints?: number; system?: string; ttl?: "5m" | "1h" },
 ) {
   const { model, calls } = makeModel(config);
@@ -136,5 +139,56 @@ describe("AnthropicModel system blocks", () => {
     );
 
     expect(calls[0]?.system).toBe(SYSTEM);
+  });
+});
+
+describe("agent skills catalog over the Anthropic adapter", () => {
+  const record = (description: string) => ({
+    name: "deploy",
+    description,
+    version: 1,
+    body: "Step one.",
+    type: "authored" as const,
+  });
+
+  const systemOf = async (description: string) => {
+    const { model, calls } = makeModel({ promptCaching: true });
+
+    await ai
+      .agent({
+        model,
+        systemPrompt: "You are a release assistant.",
+        skills: {
+          name: "ops",
+          sources: [{ type: "store", store: new MockSkillsStore([record(description)]) }],
+        },
+        modelOptions: { cacheControl: { breakpoints: 1 } },
+      })
+      .execute("go");
+
+    return calls[0]!.system as Array<Record<string, unknown>>;
+  };
+
+  it("sends two text blocks with the marker on the developer prompt only", async () => {
+    const system = await systemOf("Ship a release.");
+
+    expect(system).toHaveLength(2);
+    expect(system[0]).toEqual({
+      type: "text",
+      text: "You are a release assistant.",
+      cache_control: { type: "ephemeral" },
+    });
+    expect(String(system[1]?.text)).toContain("Available skills");
+    expect(system[1]).not.toHaveProperty("cache_control");
+  });
+
+  it("keeps the cached first block byte-for-byte when the catalog changes", async () => {
+    const [before, after] = await Promise.all([
+      systemOf("Ship a release."),
+      systemOf("Ship a release safely, with rollback."),
+    ]);
+
+    expect(after[0]).toEqual(before[0]);
+    expect(after[1]?.text).not.toBe(before[1]?.text);
   });
 });

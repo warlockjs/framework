@@ -196,6 +196,29 @@ console.log(
 
 > The dimension has to be on the run when it executes — `sessionId` is the join key Panoptic mirrors onto every span (`gen_ai.conversation.id` in OTel, the session dimension in Langfuse). Pick a scheme that encodes tenant _and_ feature so one filter answers both finance's and engineering's questions. See the [cost per tenant recipe](/v/latest/ai/recipes/cost-aggregate-per-tenant/) for the full ledger.
 
+## Ask what the prompt was made of, not only how big it was
+
+`Usage` says a trip cost 31,000 input tokens. It does not say that 27,000 of them were tool definitions you could have deferred. `agent({ promptComposition: true })` adds that answer to every trip — `report.trips[i].composition` with `tools`, `system`, `history`, one entry per loaded skill, and `total` — counted with the model's own token counter where there is one, estimated otherwise (`composition.source` tells you which).
+
+```ts
+const { report } = await supportAgent.execute(message, { sessionId });
+
+for (const trip of report.trips) {
+  const { tools, system, history, skills, total } = trip.composition!;
+
+  log.debug("ai.agent", "prompt.composition", "what this trip sent", {
+    tripIndex: trip.index,
+    tools,
+    system,
+    history,
+    skills: skills.map((skill) => `${skill.name}:${skill.tokens}`),
+    total,
+  });
+}
+```
+
+Read it against the provider's own figure for the whole prompt: `usage.input` where cache tokens are counted inside it, `usage.input + usage.cachedTokens + usage.cacheWriteTokens` where they are not (`usage.inputIncludesCache === false`, as on Anthropic and Bedrock). A part that dominates every trip and never changes is the one to cache, defer or trim — see [cost and efficiency](/v/latest/ai/best-practices/cost-and-efficiency/).
+
 ## Use the trace tree — children and lineage — for forensics
 
 When a run fails, the flat error tells you _that_ it failed; the trace tree tells you _where_. Every `TraceSpan` carries `parentSpanId` / `traceId` lineage and a `children` array in invocation order, and each span has its own rolled-up `usage` — so you can pinpoint the failing trip or the expensive tool without re-running anything.

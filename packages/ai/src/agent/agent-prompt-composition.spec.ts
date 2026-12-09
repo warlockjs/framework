@@ -17,7 +17,10 @@ class MeteredModel extends MockModel {
     const response = await super.complete(messages, options);
     const input = estimateInputTokens(messages, { tools: options?.tools });
 
-    return { ...response, usage: { ...response.usage, input, total: input + response.usage.output } };
+    return {
+      ...response,
+      usage: { ...response.usage, input, total: input + response.usage.output },
+    };
   }
 }
 
@@ -54,7 +57,7 @@ describe("agent promptComposition", () => {
   it("reports nothing unless the option is set", async () => {
     const result = await setup(new MeteredModel("m", script)).execute("ship it");
 
-    expect(result.trips.every((trip) => trip.composition === undefined)).toBe(true);
+    expect(result.report.trips.every((trip) => trip.composition === undefined)).toBe(true);
   });
 
   it("splits each trip into tools, system, history and loaded skills that sum to its input", async () => {
@@ -62,9 +65,9 @@ describe("agent promptComposition", () => {
       "ship it",
     );
 
-    expect(result.trips).toHaveLength(3);
+    expect(result.report.trips).toHaveLength(3);
 
-    for (const trip of result.trips) {
+    for (const trip of result.report.trips) {
       const composition = trip.composition!;
       const skillTokens = composition.skills.reduce((sum, skill) => sum + skill.tokens, 0);
 
@@ -84,11 +87,11 @@ describe("agent promptComposition", () => {
     const result = await setup(new MeteredModel("m", script), { promptComposition: true }).execute(
       "ship it",
     );
-    const [first, second] = result.trips;
+    const [first, second] = result.report.trips;
 
     expect(first?.composition?.skills).toEqual([]);
     expect(second?.composition?.skills).toEqual([
-      { name: "deploy", tokens: Math.ceil(("Step. ".repeat(200)).length / 4) },
+      { name: "deploy", tokens: Math.ceil("Step. ".repeat(200).length / 4) },
     ]);
     // The body is counted once, under skills, not again under history.
     expect(second!.composition!.history).toBeLessThan(second!.composition!.skills[0]!.tokens);
@@ -104,7 +107,7 @@ describe("agent promptComposition", () => {
 
     const result = await setup(model, { promptComposition: true }).execute("ship it");
     const callsAfterRun = countTokens.mock.calls.length;
-    const [first, second, third] = result.trips.map((trip) => trip.composition!);
+    const [first, second, third] = result.report.trips.map((trip) => trip.composition!);
 
     expect(callsAfterRun).toBeGreaterThan(0);
     expect(first?.source).toBe("native");
@@ -125,7 +128,7 @@ describe("agent promptComposition", () => {
 
     const result = await setup(model, { promptComposition: true }).execute("hi");
 
-    expect(result.trips[0]?.composition?.source).toBe("estimate");
-    expect(result.trips[0]?.composition?.tools).toBeGreaterThan(0);
+    expect(result.report.trips[0]?.composition?.source).toBe("estimate");
+    expect(result.report.trips[0]?.composition?.tools).toBeGreaterThan(0);
   });
 });

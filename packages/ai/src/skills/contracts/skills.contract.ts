@@ -30,7 +30,10 @@ export interface SkillsContract {
    * for future input-aware catalog filtering; it does not narrow today.
    */
   catalog(scopeInput?: string): Promise<SkillCatalogEntry[]>;
-  /** Render the catalog as a system-prompt instruction string, ready to prepend. */
+  /**
+   * Render the catalog as a system-prompt instruction string, ready to sit
+   * behind the developer prompt (see `SkillsConfig.catalogPlacement`).
+   */
   catalogPrompt(scopeInput?: string): Promise<string>;
   /**
    * The skill tools the `skills` agent option auto-registers: `loadSkill`
@@ -40,7 +43,7 @@ export interface SkillsContract {
   tools(runId?: string): AgentToolEntry<any, any>[];
   /**
    * Bodies to inject up front per `inject` — the full `SkillRecord`s the
-   * caller prepends after the catalog. Returns `[]` when `inject` is omitted.
+   * caller adds after the catalog. Returns `[]` when `inject` is omitted.
    */
   preload(input: string): Promise<SkillRecord[]>;
 }

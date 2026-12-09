@@ -4,6 +4,23 @@ All notable changes to `@warlock.js/ai` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.68.0
+
+### Fixed
+
+- **The skills catalog no longer breaks the system-prompt cache.** The catalog (and any preloaded skill bodies) now sits behind the developer's system prompt as its own block, built once per run and frozen for it, instead of in front of it. The agent passes the two parts as the new `ModelCallOptions.systemBlocks`, so an adapter with prompt caching can place the cache breakpoint between them and a catalog edit leaves the cached prefix alone. `skills({ catalogPlacement: "before" })` restores the old order.
+- **Skill bodies survive tool-result clearing.** With a `skills` option, `loadSkill` (and `saveSkill` with a `review` gate) are added to `contextEditing.clearToolResults.exclude` on both the client-side edit and the native hint, merged with the caller's own list rather than replacing it. `skills({ protectFromClearing: false })` opts out.
+- `ai.measure` places the skills catalogue behind the system text, as the agent now sends it; `catalogPlacement` (the option, or the library's setting) restores the catalogue-first order.
+
+### Added
+
+- `defer: true` on a tool (`ToolConfig.defer`) keeps its definition out of the request until the model looks it up. An adapter advertising `capabilities.deferredTools` handles it natively; for every other model `resolveDeferredTools(tools, { native })` withholds the deferred tools and serves them through the `ai.catalogue()` `tool_search` / `tool_call` pair.
+- `agent({ promptComposition: true | { charsPerToken } })` adds `trip.composition` to every trip: `tools`, `system`, `history`, `skills` (`{ name, tokens }` per loaded body), `total` and `source`. Tools and system are counted once per session with the model's own `countTokens` when it has one, estimated otherwise; history and skill sizes are estimates. New types `PromptComposition` and `PromptCompositionSkill`.
+- `skills({ catalogDetail: "full" | "summary" | "names" })` sets how much of each description the catalog carries. Default `"summary"` (the first sentence), which shortens the catalog text for descriptions of more than one sentence; set `"full"` for the previous text.
+- `skills({ retention: { afterTurns, cacheTtlMs? } })`, off by default, replaces a loaded skill body the assistant has not referred to for `afterTurns` turns with a one-line reload note and drops the thinking blocks after the edit. It does nothing while the prompt cache is still warm.
+- The skills `loaded` analytics event carries `tokens`, the estimated size of the body (`SkillAnalyticsEvent.tokens`).
+- `ModelCallOptions.systemBlocks`, `ModelCapabilities.deferredTools`, `SkillsContract.settings`, `withExcludedTools`, `retireUnusedSkillBodies` and the `LOAD_SKILL_TOOL_NAME` / `SAVE_SKILL_TOOL_NAME` constants.
+
 ## 5.65.0 - 2026-11-26
 
 ### Fixed

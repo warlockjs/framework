@@ -155,6 +155,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `docs/scripts/check-mdx-gfm.mjs` - findRawTables, htmlFiles
 - `docs/scripts/check-mdx-in-md.mjs` - here, DOCS_ROOT, CONTENT_DOCS, collectMarkdownFiles, stripFrontmatter, stripFencedCode, stripInlineCode, lineNumberAt
 - `docs/scripts/check-tab-code-fences.mjs` - findCollapsedTabItemFences, packageManagerCommands, findForeignPackageManagerCommands, collectMdxFiles, checkTabCodeFences
+- `docs/scripts/deploy-public-html.sh` - deploy-public-html.sh script
 - `docs/scripts/generate-changelog.mjs` - here, DOCS_ROOT, WORKSPACE_ROOT, PNPM_WORKSPACE, RELEASES_META, OUT_DIR, OUT_FILE, TYPE_ORDER
 - `docs/scripts/generate-release-notes.mjs` - here, DOCS_ROOT, RELEASES_DIR, RELEASES_META, OUT_FILE, buildReleaseNotes, main
 - `docs/scripts/generate-site-llms.mjs` - here, docsRoot, workspaceRoot, publicDir, PACKAGE_ORDER, readWorkspacePackagePaths, workspacePackages, packageDirs
@@ -830,7 +831,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/access/src/utils/index.ts` - access/src/utils/index.ts
 - `packages/access/vitest.config.ts` - access/vitest.config.ts
 
-## packages/ai (237 test files not listed)
+## packages/ai (240 test files not listed)
 
 - `packages/ai/README.md`
 - `packages/ai/scripts/generate-llms.mjs` - ai/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
@@ -877,15 +878,16 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/ai/src/agent/agent-log-event.ts` - AgentLogContext, logAgentEvent
 - `packages/ai/src/agent/agent-stream.ts` - StreamController, PendingRead, createAgentStream
 - `packages/ai/src/agent/agent-to-stream-event.ts` - agentEventToStreamEvent
-- `packages/ai/src/agent/agent.ts` - ResolvedToolCall, DispatchedToolCall, ResolvedAgentConfig, JudgeAgentConfig, InstanceHandlerMap, Execution, isSkillsContract, isAbortLike
+- `packages/ai/src/agent/agent.ts` - ResolvedToolCall, DispatchedToolCall, ResolvedAgentConfig, JudgeAgentConfig, InstanceHandlerMap, Execution, latestMessageTime, isSkillsContract
 - `packages/ai/src/agent/compaction-summarizer.ts` - CompactionSummarizerOptions, CompactionSummarizer, DEFAULT_COMPACTION_INSTRUCTIONS, DEFAULT_COMPACTION_HEADINGS, DEFAULT_COMPACTION_TEMPLATE, summarizeCompaction, renderRequest, estimateTokens
 - `packages/ai/src/agent/compaction.ts` - agent/compaction.ts, validateCompaction, estimateInput, isUserMessageIndex, selectRange, carriesReplay, compactAgentMessages
 - `packages/ai/src/agent/compaction.type.ts` - AgentCompactionContext, AgentCompactionConfig, AgentCompactionRecord
-- `packages/ai/src/agent/context-editing.ts` - validateContextEditing, resolveRule, nativeContextEditingHint, estimate, clearOldToolResults
-- `packages/ai/src/agent/context-editing.type.ts` - ClearToolResultsConfig, AgentContextEditingConfig, ContextEditRecord, DEFAULT_CLEARED_TOOL_RESULT
+- `packages/ai/src/agent/context-editing.ts` - validateContextEditing, resolveRule, withExcludedTools, nativeContextEditingHint, estimate, clearOldToolResults, assistantTurnsAfter, assistantText
+- `packages/ai/src/agent/context-editing.type.ts` - ClearToolResultsConfig, AgentContextEditingConfig, ContextEditRecord, SkillRetentionRecord, DEFAULT_CLEARED_TOOL_RESULT
 - `packages/ai/src/agent/index.ts` - src/agent/index.ts
 - `packages/ai/src/agent/json-stream-guard.ts` - JsonStreamGuardOptions, JsonStreamGuard, safeParseJson, readString, readObject
 - `packages/ai/src/agent/judge-config.type.ts` - JudgeConfig, JUDGE_DEFAULT_REPAIR_ATTEMPTS
+- `packages/ai/src/agent/prompt-composition.ts` - FixedPromptParts, CompositionModel, countFixedPromptParts, loadedSkills, composePrompt
 - `packages/ai/src/agent/prompt-fingerprint.ts` - TripSnapshot, PromptFingerprintOutcome, PromptFingerprintTracker, safeJson, messageText, computePromptFingerprint, snapshot, changedSegments
 - `packages/ai/src/agent/signature.ts` - agent/signature.ts, computeAgentSignature, hash
 - `packages/ai/src/agent/snapshot.ts` - AgentDurableConfig, PersistAgentParams, PersistOutcome, agent/snapshot.ts, resolveSnapshotStore, persistAgentSnapshot, deleteAgentSnapshot, loadAgentSnapshotForResume
@@ -972,6 +974,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/ai/src/contracts/result/model-lifecycle.type.ts` - ModelLifecycleStatus, ModelLifecycle
 - `packages/ai/src/contracts/result/model-pricing.type.ts` - ServerToolPricing, PricingRates, PricingTier, PricingChange, ModelCost, ModelPricing
 - `packages/ai/src/contracts/result/orchestrator-result.type.ts` - OrchestratorReportType, OrchestratorAwaitingStatus, OrchestratorReportStatus, CompactionResult, TurnSnapshot, OrchestratorReport, OrchestratorResult
+- `packages/ai/src/contracts/result/prompt-composition.type.ts` - PromptCompositionSkill, PromptComposition
 - `packages/ai/src/contracts/result/prompt-fingerprint.type.ts` - PromptFingerprint, CacheMissSegment
 - `packages/ai/src/contracts/result/session-send-result.type.ts` - SessionSendResult
 - `packages/ai/src/contracts/result/step-result.type.ts` - StepSnapshot
@@ -1249,16 +1252,16 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/ai/src/session/conversation-session.ts` - RunAgent, Session, MultipartLookup, defaultLocks, defaultLock, emptyRecord, conversationAfterRun, lazyMultipartLookup
 - `packages/ai/src/session/conversation-session.type.ts` - ConversationSessionRecord, ConversationSessionConfig, ConversationSendOptions, ConversationSession
 - `packages/ai/src/session/index.ts` - ai/src/session/index.ts
-- `packages/ai/src/skills/catalog.ts` - EMBEDDER_INSTALL_INSTRUCTIONS, probeEmbedderPeer, resolveEmbedder, buildCatalog, renderCatalogPrompt, loadRecord, semanticPreselect, cosineSimilarity
+- `packages/ai/src/skills/catalog.ts` - EMBEDDER_INSTALL_INSTRUCTIONS, probeEmbedderPeer, resolveEmbedder, buildCatalog, firstSentence, renderCatalogPrompt, loadRecord, semanticPreselect
 - `packages/ai/src/skills/contracts/index.ts` - skills/contracts/index.ts
 - `packages/ai/src/skills/contracts/skill-record.type.ts` - SkillRecord, SkillCatalogEntry, LoadSkillInput
-- `packages/ai/src/skills/contracts/skills-config.type.ts` - SkillSource, SkillInjectMode, SkillReviewGate, SkillAnalyticsEvent, SkillsConfig
+- `packages/ai/src/skills/contracts/skills-config.type.ts` - SkillSource, SkillInjectMode, SkillReviewGate, SkillAnalyticsEvent, SkillCatalogDetail, SkillCatalogPlacement, SkillRetentionConfig, SkillsRuntimeSettings
 - `packages/ai/src/skills/contracts/skills-store.contract.ts` - SkillsStoreContract
 - `packages/ai/src/skills/contracts/skills.contract.ts` - SkillsContract
 - `packages/ai/src/skills/index.ts` - skills/index.ts
-- `packages/ai/src/skills/load-skill-tool.ts` - LoadSkillResult, LoadSkillToolDeps, loadSkillSchema, loadSkillTool
+- `packages/ai/src/skills/load-skill-tool.ts` - LoadSkillResult, LoadSkillToolDeps, LOAD_SKILL_TOOL_NAME, loadSkillSchema, loadSkillTool
 - `packages/ai/src/skills/review-gate.ts` - ReviewOutcome, runReviewGate
-- `packages/ai/src/skills/save-skill-tool.ts` - SaveSkillInput, SaveSkillResult, SaveSkillToolDeps, SAVE_SKILL_LIMITS, limitIssue, saveSkillSchema, saveSkillTool
+- `packages/ai/src/skills/save-skill-tool.ts` - SaveSkillInput, SaveSkillResult, SaveSkillToolDeps, SAVE_SKILL_TOOL_NAME, SAVE_SKILL_LIMITS, limitIssue, saveSkillSchema, saveSkillTool
 - `packages/ai/src/skills/skills.ts` - skills
 - `packages/ai/src/skills/sources/directory-source.ts` - loadFs, directorySource, readDirectory, toCatalogEntry, intersects
 - `packages/ai/src/skills/sources/index.ts` - sources/index.ts, resolveSource
@@ -1310,6 +1313,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/ai/src/testing/register-lazy.ts` - registerAiMatchers
 - `packages/ai/src/tool/catalogue.ts` - LazyCatalogueTool, CatalogueTool, ToolCatalogueOptions, CatalogueSearchInput, CatalogueCallInput, CatalogueSearchResult, ToolCatalogue, CatalogueRoute
 - `packages/ai/src/tool/create-tool-context.ts` - CreateToolContextOptions, createToolContext
+- `packages/ai/src/tool/deferred-tools.ts` - ResolveDeferredToolsOptions, ResolvedDeferredTools, resolveDeferredTools
 - `packages/ai/src/tool/executable-as-tool.ts` - ExecutableEnvelope, ExecutableTool, AgentToolEntry, passthroughSchema, isExecutableTool, executableToTool, normalizeAgentTools
 - `packages/ai/src/tool/index.ts` - tool/index.ts
 - `packages/ai/src/tool/memoize.ts` - MemoEntry, ResolvedMemoize, sessions, resolveToolMemoize, clearToolMemo, sessionEntries, asHit, invokeMemoized
@@ -1369,7 +1373,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/ai/src/workflow/workflow.ts` - workflow, execute, resume, normalizeExecuteArgs, validate, generateRunId
 - `packages/ai/vitest.config.ts` - ai/vitest.config.ts, here
 
-## packages/ai-anthropic (20 test files not listed)
+## packages/ai-anthropic (22 test files not listed)
 
 - `packages/ai-anthropic/scripts/generate-llms.mjs` - ai-anthropic/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
 - `packages/ai-anthropic/skills/SKILL.md` - warlock-js-ai-anthropic - Anthropic Claude adapter for Warlock AI: `AnthropicSDK`, `AnthropicModel`, `AnthropicCall…
@@ -3879,7 +3883,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - i, be, ce, me, ve, xe, ye, C
+- `packages/devtools/ui/dashboard/assets/app.js` - ae, C, ce, ee, ne, oe, re, se
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts

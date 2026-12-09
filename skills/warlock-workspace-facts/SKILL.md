@@ -12,7 +12,7 @@ description: Hard-won operational facts about the Warlock.js framework monorepo 
 | Path                 | What it is                                                                                                                                       |
 | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `packages/<name>`    | One published package each: `@warlock.js/<name>`, plus `create-warlock`.                                                                         |
-| `docs/`              | The documentation site (Astro + Starlight), deployed to warlockjs.dev.                                                                          |
+| `docs/`              | The documentation site (Astro + Starlight), deployed to warlockjs.dev.                                                                           |
 | `tools/release/`     | The release runner (`@mongez/pkgist` + gate scripts). npm-managed with its own `package-lock.json`, deliberately **outside** the pnpm workspace. |
 | `scripts/`           | Workspace-wide checks: `check-spec-coverage.mjs`, `ci/affected-packages.mjs`.                                                                    |
 | `.github/workflows/` | CI, docs, create-warlock and release pipelines.                                                                                                  |

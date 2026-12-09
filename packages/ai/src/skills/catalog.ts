@@ -123,7 +123,7 @@ export function firstSentence(description: string): string {
  * emits for `llms.txt` so the runtime catalog and the docs index read
  * identically. `detail` trims each description (default: its first
  * sentence). Returns an empty string when no skills are in scope so the
- * agent prepends nothing.
+ * agent adds nothing.
  */
 export function renderCatalogPrompt(
   name: string,

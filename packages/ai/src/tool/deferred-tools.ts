@@ -39,7 +39,19 @@ export function resolveDeferredTools(
     return { tools: [...core, ...deferred] };
   }
 
-  // The catalogue serves whole tool contracts; a bare config has no invoke().
+  // The catalogue serves whole tool contracts, so a bare config with no
+  // `invoke` cannot be withheld — say so here rather than failing later
+  // inside the catalogue's dispatch.
+  const bare = [...core, ...deferred].find(
+    (entry) => typeof (entry as ToolContract).invoke !== "function",
+  );
+
+  if (bare) {
+    throw new Error(
+      `Tool "${bare.name}" must be built with ai.tool() before it can be deferred: a bare tool config has no invoke().`,
+    );
+  }
+
   const built = catalogue({
     core: core as ToolContract[],
     searchable: deferred as ToolContract[],

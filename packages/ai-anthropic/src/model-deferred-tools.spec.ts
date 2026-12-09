@@ -2,11 +2,11 @@ import type Anthropic from "@anthropic-ai/sdk";
 import { ai } from "@warlock.js/ai";
 import { describe, expect, it } from "vitest";
 import { AnthropicModel } from "./model";
-import type { AnthropicConfig } from "./config.type";
+import type { AnthropicModelConfig } from "./config.type";
 
 type CreateParams = Record<string, unknown> & { tools?: Array<Record<string, unknown>> };
 
-function makeModel(config: Partial<AnthropicConfig> = {}) {
+function makeModel(config: Partial<AnthropicModelConfig> = {}) {
   const calls: CreateParams[] = [];
   const create = async (params: CreateParams) => {
     calls.push(params);
@@ -22,10 +22,13 @@ function makeModel(config: Partial<AnthropicConfig> = {}) {
       usage: { input_tokens: 1, output_tokens: 1 },
     };
   };
-  const model = new AnthropicModel({ messages: { create } } as unknown as Anthropic, {
-    name: "claude-sonnet-4-6",
-    ...config,
-  } as AnthropicConfig);
+  const model = new AnthropicModel(
+    { messages: { create } } as unknown as Anthropic,
+    {
+      name: "claude-sonnet-4-6",
+      ...config,
+    } as AnthropicModelConfig,
+  );
 
   return { model, calls };
 }
@@ -33,7 +36,7 @@ function makeModel(config: Partial<AnthropicConfig> = {}) {
 const make = (name: string, defer?: boolean) =>
   ai.tool({ name, description: name, ...(defer ? { defer } : {}), execute: async () => name });
 
-const run = (config: Partial<AnthropicConfig>, tools: ReturnType<typeof make>[]) => {
+const run = (config: Partial<AnthropicModelConfig>, tools: ReturnType<typeof make>[]) => {
   const { model, calls } = makeModel(config);
 
   return model.complete([{ role: "user", content: "x" }], { tools }).then(() => calls[0]?.tools);

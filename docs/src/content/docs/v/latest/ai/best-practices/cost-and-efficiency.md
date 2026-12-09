@@ -187,10 +187,12 @@ systemPrompt: ai.systemPrompt()
 
 ## Read where the input tokens go — prompt composition
 
-`agent({ promptComposition: true })` puts a breakdown on every trip (`report.trips[i].composition`): `tools` and `system` (the fixed parts), `history` (the messages so far, without skill bodies), `skills` (`{ name, tokens }` for each skill body `loadSkill` put in the history) and `total`, their sum. The fixed parts are counted once per session, with the model's own counter when it has one (Anthropic's `countTokens` is free) and an estimate otherwise or when counting fails; `composition.source` says which. History and skill sizes are estimates, so `total` matches `usage.input` within the estimator's tolerance, not exactly. Pass `{ charsPerToken }` to tune it (default 4; skill text measured closer to 2.9).
+`agent({ promptComposition: true })` puts a breakdown on every trip (`report.trips[i].composition`): `tools` and `system` (the fixed parts), `history` (the messages so far, without skill bodies), `skills` (`{ name, tokens }` for each skill body `loadSkill` put in the history) and `total`, their sum. The fixed parts are counted once per session, with the model's own counter when it has one (Anthropic's `countTokens` is free) and an estimate otherwise or when counting fails; `composition.source` says which. Pass `{ charsPerToken }` to tune the estimates (default 4; skill text measured closer to 2.9).
+
+`total` covers the **whole** prompt the trip sent, cached parts included, so compare it with the provider's figure for the whole prompt, never for equality: with `usage.input` where the provider counts cache tokens inside it, and with `usage.input + usage.cachedTokens + usage.cacheWriteTokens` where it does not — `usage.inputIncludesCache === false`, as on Anthropic and Bedrock. History and skill sizes are estimates either way, so expect a gap of a few percent.
 
 ```ts
-const report = await agent({ model, tools, skills, promptComposition: true }).execute("go");
+const { report } = await agent({ model, tools, skills, promptComposition: true }).execute("go");
 
 for (const trip of report.trips) {
   const { tools, system, history, skills } = trip.composition!;

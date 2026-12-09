@@ -37,10 +37,28 @@ const lib = ai.skills({
   inject: { select: "semantic", topK: 2, embedder }, // body-injection policy (see below)
   maxLoadsPerRun: 4, // cap on loadSkill calls per run. default 5
   scope: { tags: ["frontend"] }, // only skills whose tags intersect are catalogued
+  catalogDetail: "summary", // "summary" (default) | "full" | "names"
+  catalogPlacement: "after", // "after" (default, behind the system prompt) | "before"
+  protectFromClearing: true, // default: keep skill bodies out of clearToolResults
+  retention: { afterTurns: 3 }, // off by default; retire unused bodies
   review: { approve, store }, // Phase 2 — absent ⇒ saveSkill is NOT exposed
   analytics: (event) => track(event), // optional efficacy sink (errors swallowed)
 });
 ```
+
+### Catalog placement and detail — `catalogPlacement`, `catalogDetail`
+
+The catalog sits **behind** the developer's system prompt as its own block, frozen for the life of a run, so editing a skill never changes the text in front of it and a provider's prompt cache for that prefix survives. The agent passes the two parts as `ModelCallOptions.systemBlocks` (stable prompt first); an adapter with prompt caching emits one text block per part and marks the first (the Anthropic adapter does, with `cacheControl.breakpoints` set). `catalogPlacement: "before"` restores the older catalog-first order and sends no blocks.
+
+`catalogDetail` sets how much of each description the catalog carries: `"summary"` (default, the first sentence), `"full"`, or `"names"` (name and version only). For ten skills the catalog measured 1,191 tokens at full detail, 731 at first sentences, 117 at names only.
+
+### Protecting bodies from clearing — `protectFromClearing`
+
+With `contextEditing.clearToolResults` set, the agent adds `loadSkill` (and `saveSkill` when a `review` gate is set) to the clear-exclude list, merged with the caller's own `exclude`, on both the client-side edit and the native hint, so a loaded body is not cleared and re-read. `protectFromClearing: false` lets those results be cleared like any other.
+
+### Retiring unused bodies — `retention`
+
+`retention: { afterTurns, cacheTtlMs? }` replaces a loaded body the assistant has not referred to for `afterTurns` turns with a one-line reload note, and drops the thinking blocks of the turns after the edit. **Off by default.** A skill counts as used when its name appears in the assistant's text or a tool call's input within the last `afterTurns` turns; a later load of the same skill supersedes the earlier body. Rewriting the history re-pays the prompt-cache write for everything after the edit, so the rule acts only once `cacheTtlMs` (default 300000) has passed since the last model call, and does nothing while the cache is warm; `0` skips the check. The cache age comes from the run's previous trip, else the newest message `timestamp`; with neither, nothing is edited.
 
 ### Sources — `SkillSource` (discriminated by `type`, never `kind`)
 
@@ -71,6 +89,10 @@ interface SkillsContract {
 ```
 
 A `SkillCatalogEntry` is `Pick<SkillRecord, "name"|"description"|"version"|"tags"|"type">` — the **structural omission of `body`** is the type-level guarantee the catalog never carries skill bodies. A `SkillRecord` adds the full `body` plus `type: "authored" | "promoted" | "candidate"`.
+
+The tool names are exported as `LOAD_SKILL_TOOL_NAME` (`"loadSkill"`) and `SAVE_SKILL_TOOL_NAME`
+(`"saveSkill"`), so a `contextEditing` exclude list, a policy or an analytics filter can name them without
+hard-coding a string.
 
 ## `maxLoadsPerRun` — a budget, not a throw
 
@@ -104,7 +126,7 @@ The three interchangeable approve shapes — a policy fn, a validator agent, a h
 
 ## Analytics
 
-The optional `analytics` sink fires `catalogued` / `loaded` / `used` / `saved` / `promoted` / `denied` events `{ type, skill, version, runId?, outcome? }`. Errors from the sink are swallowed (mirroring the agent's `onUsage` / `onComplete`), so analytics never crash a run.
+The optional `analytics` sink fires `catalogued` / `loaded` / `saved` / `promoted` / `denied` events `{ type, skill, version, runId?, tokens?, outcome? }`. `loaded` carries `tokens`, the estimated size of the body. (`used` is on the event union for callers that record a skill's application themselves; the library does not emit it.) Errors from the sink are swallowed (mirroring the agent's `onUsage` / `onComplete`), so analytics never crash a run.
 
 ## See also
 
