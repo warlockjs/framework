@@ -6,7 +6,8 @@ import type Anthropic from "@anthropic-ai/sdk";
  * Uses the shared `extractJsonSchema` helper; Anthropic requires the
  * input schema to be a JSON-Schema object, so a non-object extraction
  * is coerced into an empty-object schema rather than rejected — the
- * tool still registers and the model simply sees no parameters.
+ * tool still registers and the model simply sees no parameters. A tool
+ * with `defer: true` carries `defer_loading: true`.
  *
  * @example
  * const tools = toAnthropicTools([weatherTool, calculatorTool]);
@@ -23,6 +24,8 @@ export function toAnthropicTools(
     name: tool.name,
     description: tool.description,
     input_schema: toInputSchema(tool.input),
+    // Anthropic loads a deferred definition only when tool search finds it.
+    ...(tool.defer ? { defer_loading: true } : {}),
   }));
 }
 

@@ -110,6 +110,21 @@ const fromJson = compactJsonSchema({
 
 `extractJsonSchema` converts a schema once per target and `compact` setting and returns the same object on later calls — every model call sends the same tool schemas, so the conversion is not repeated. Treat the result as read-only; copy it before changing it.
 
+## Defer rarely used tools
+
+Set `defer: true` on a tool to keep its definition out of the request until the model looks it up. One option, two mechanisms: a model with native tool search (Anthropic, `capabilities.deferredTools`) loads the definition on demand; every other model gets the `tool_search` / `tool_call` pair of a catalogue over the deferred tools, built for you.
+
+```ts
+const exportReport = ai.tool({
+  name: "export_report",
+  description: "Export a report as CSV",
+  defer: true,
+  execute: async () => ({ url: "/exports/report.csv" }),
+});
+```
+
+Deferred tools sort after the others on the Anthropic wire, so the cached prefix of the always-sent tools stays stable. `resolveDeferredTools(tools, { native })` is the function that applies the rule; use the catalogue below directly when you want lazy loaders or custom ranking.
+
 ## Discover tools from a stable catalogue
 
 `ai.tools.catalogue({ core, searchable, limit? })` ships in `@warlock.js/ai` itself, alongside `ai.tools.measure`. The named `catalogue` export is the same factory. Give the agent `catalogue.tools`: it advertises the core and two fixed meta-tools, `tool_search` and `tool_call`. Search results carry schemas in tool messages; they never expand the advertised definitions on later trips.

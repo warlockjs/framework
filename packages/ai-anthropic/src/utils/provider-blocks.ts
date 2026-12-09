@@ -25,6 +25,7 @@ const REPLAYABLE_BLOCK_TYPES: ReadonlySet<string> = new Set([
   "server_tool_use",
   "mcp_tool_use",
   "mcp_tool_result",
+  "tool_search_tool_result",
   "container_upload",
   "compaction",
 ]);

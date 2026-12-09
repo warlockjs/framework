@@ -255,6 +255,18 @@ export interface ToolConfig<TInput = unknown, TOutput = unknown> {
    */
   mode?: ToolMode;
   /**
+   * Keep this tool's definition out of the request until the model looks it
+   * up. A model with native tool search (Anthropic) loads the definition on
+   * demand (`defer_loading`); any other model gets the framework's own
+   * `tool_search` / `tool_call` pair, which serves the deferred tools from a
+   * catalogue. Use it for large tool lists where most calls need only a few
+   * tools. Defaults to `false`.
+   *
+   * @example
+   * tool({ name: "export_report", defer: true, execute: exportReport });
+   */
+  defer?: boolean;
+  /**
    * End the agent run after this tool succeeds, without another model call.
    * `true` ends the turn on every successful call; a function decides per
    * call from the validated input and the tool's output. A failed call

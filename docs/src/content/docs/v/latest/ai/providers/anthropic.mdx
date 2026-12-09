@@ -136,6 +136,13 @@ with `continueOnOutputLimit`. See
 - **Streaming** — `stream()` yields text `delta`s, a `tool-call` once a
   `tool_use` block's arguments have fully accumulated, and a terminal
   `done` carrying the final finish reason and usage.
+- **Deferred tools** — a tool with `defer: true` is sent with
+  `defer_loading: true` and the request gains a tool-search tool, so its
+  definition costs no tokens until the model searches for it. `toolSearch`
+  on the model config picks `"bm25"` (default), `"regex"` or `false` (add no
+  search tool). The tools cache marker moves to the last non-deferred tool,
+  because the API rejects `cache_control` on a deferred one; with every tool
+  deferred there is no tools marker.
 - **Structured output** — on by default. A root-object JSON Schema is
   forwarded to Claude's native `output_config.format` (JSON-schema
   structured outputs). Non-object schemas or a `structuredOutput: false`
@@ -167,7 +174,7 @@ Claude bills the most-repeated tokens — tool schemas, the system prompt, the c
 | Marker                  | How you opt in                                                  | What it caches                                                                                                                                                        |
 | ----------------------- | --------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Automatic (request)** | `model({ promptCaching: true })` (per-model)                    | Request-level `cache_control: { type: "ephemeral" }`: Anthropic caches the longest reusable prefix, including the conversation history that grows across agent trips. |
-| **Tool schemas**        | `model({ promptCaching: true })` (per-model)                    | Marks the last tool `cache_control: { type: "ephemeral" }` so multi-trip agents reuse tool definitions at the cache-read rate.                                        |
+| **Tool schemas**        | `model({ promptCaching: true })` (per-model)                    | Marks the last non-deferred tool `cache_control: { type: "ephemeral" }` so multi-trip agents reuse tool definitions at the cache-read rate.                                        |
 | **System prompt**       | `modelOptions: { cacheControl: { breakpoints: 1 } }` (per-call) | Emits the system prompt as a cached `text` block, in addition to the automatic marker (it never replaces it).                                                         |
 
 ```ts

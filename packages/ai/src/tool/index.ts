@@ -25,6 +25,9 @@ export type {
   CatalogueCallInput,
 } from "./catalogue";
 
+export { resolveDeferredTools } from "./deferred-tools";
+export type { ResolveDeferredToolsOptions, ResolvedDeferredTools } from "./deferred-tools";
+
 export {
   describeToolSchema,
   describeToolSchemas,

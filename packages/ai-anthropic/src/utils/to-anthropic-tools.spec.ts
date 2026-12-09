@@ -113,4 +113,14 @@ describe("toAnthropicTools", () => {
 
     expect(tools?.[0].input_schema).toEqual(richSchema);
   });
+
+  it("maps defer: true to defer_loading and leaves other tools alone", () => {
+    const tools = toAnthropicTools([
+      { ...schemaTool("a", { type: "object" }), defer: true },
+      schemaTool("b", { type: "object" }),
+    ]);
+
+    expect(tools?.[0]).toMatchObject({ name: "a", defer_loading: true });
+    expect(tools?.[1]).not.toHaveProperty("defer_loading");
+  });
 });

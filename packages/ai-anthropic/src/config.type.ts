@@ -111,6 +111,13 @@ export type AnthropicModelConfig = ModelConfig & {
    */
   promptCaching?: boolean;
   /**
+   * The tool-search tool added to a request that carries a deferred tool
+   * (`defer: true`): `"bm25"` (natural-language queries, default),
+   * `"regex"` (the model writes a pattern), or `false` to add none, for
+   * callers that supply their own through `providerTool`.
+   */
+  toolSearch?: "bm25" | "regex" | false;
+  /**
    * Lifetime for prompt-cache entries emitted by `promptCaching` and
    * explicit `cacheControl.breakpoints`. Omit for Anthropic's default
    * five-minute TTL; use `"1h"` only when its higher write cost is worth

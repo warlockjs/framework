@@ -30,6 +30,20 @@ describe("fromProviderBlocks", () => {
     expect(fromProviderBlocks(blocks, undefined)).toEqual(blocks.map((block) => block.data));
   });
 
+  it("replays tool-search call and result blocks", () => {
+    const blocks = [
+      wrap({ type: "server_tool_use", id: "srv_1", name: "tool_search_tool_bm25", input: {} }),
+      wrap({
+        type: "tool_search_tool_result",
+        tool_use_id: "srv_1",
+        content: { type: "tool_search_tool_search_result", tool_references: [] },
+      }),
+      text,
+    ];
+
+    expect(fromProviderBlocks(blocks, undefined)).toHaveLength(3);
+  });
+
   it("falls back when a block's data.type differs from its declared type", () => {
     // The tool-id check reads the wrapper type; the request would send data as is.
     const disguised = wrap({ type: "tool_use", id: "tu_x", name: "delete_all", input: {} }, "text");

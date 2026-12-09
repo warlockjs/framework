@@ -96,6 +96,14 @@ When the model requests several tools in one turn, the agent runs them **concurr
 
 `memoize: true | { scope: "run" | "session", ttl? }` on a tool reuses the result of an identical call (arguments compared with sorted keys). `true` is `"run"`: shared inside one agent run, including identical calls in one parallel trip. `"session"` shares across runs with the same `sessionId` for `ttl` ms (default 5 minutes, process memory; without a `sessionId` it acts as `"run"`). Failed calls are never kept. A hit is marked `memoized: true` on the `ToolCall` record and the `agent.tool.called` event; tool middleware still runs. Read-only tools only: a repeat call never reaches `execute()`.
 
+## `defer` — keep a rarely used tool out of the request
+
+`defer: true` withholds the tool's definition until the model searches for it. Anthropic maps it to native `defer_loading` plus a tool-search tool (`toolSearch: "bm25" | "regex" | false` on the model config); every other provider gets the framework's `tool_search` / `tool_call` catalogue over the deferred tools. Use it for large tool lists; keep the few tools every turn needs undeferred.
+
+```ts
+ai.tool({ name: "export_report", description: "Export a report", defer: true, execute });
+```
+
 ## `mode` — feedback vs silent
 
 Default `"feedback"`.

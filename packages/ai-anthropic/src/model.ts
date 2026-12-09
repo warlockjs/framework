@@ -267,6 +267,8 @@ export class AnthropicModel implements ModelContract {
       // `ModelCallOptions.contextEditing.clearToolResults` maps to the
       // `clear_tool_uses` context edit (see `resolveContextManagement`).
       nativeContextEditing: true,
+      // `ToolConfig.defer` maps to `defer_loading` plus a tool-search tool.
+      deferredTools: true,
       // The Messages API accepts PDF/document content blocks
       // (`DocumentBlockParam`) on vision-capable Claude models.
       pdf: true,
@@ -1182,8 +1184,13 @@ export class AnthropicModel implements ModelContract {
       return providerDefined.length > 0 ? { tools: providerDefined } : {};
     }
 
-    if (this.config.promptCaching && mapped.length > 0) {
-      const last = mapped.length - 1;
+    // The API rejects `cache_control` on a deferred tool, so the marker
+    // goes on the last non-deferred one (none when every tool is deferred).
+    // Deferred tools sort last, which keeps the cached prefix stable.
+    mapped.sort((a, b) => Number(a.defer_loading === true) - Number(b.defer_loading === true));
+
+    if (this.config.promptCaching) {
+      const last = mapped.filter((entry) => entry.defer_loading !== true).length - 1;
       const lastTool = mapped[last];
 
       if (lastTool) {
@@ -1191,7 +1198,22 @@ export class AnthropicModel implements ModelContract {
       }
     }
 
-    return { tools: [...providerDefined, ...mapped] };
+    const search = this.toolSearchTool(mapped);
+
+    return { tools: [...providerDefined, ...(search ? [search] : []), ...mapped] };
+  }
+
+  /** The tool-search tool a request needs when any attached tool is deferred. */
+  private toolSearchTool(mapped: Anthropic.Tool[]): Anthropic.ToolUnion | undefined {
+    const choice = this.config.toolSearch ?? "bm25";
+
+    if (choice === false || !mapped.some((entry) => entry.defer_loading === true)) {
+      return undefined;
+    }
+
+    return choice === "regex"
+      ? { type: "tool_search_tool_regex_20251119", name: "tool_search_tool_regex" }
+      : { type: "tool_search_tool_bm25_20251119", name: "tool_search_tool_bm25" };
   }
 
   /**

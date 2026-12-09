@@ -241,6 +241,13 @@ export type ModelCapabilities = {
    */
   nativeContextEditing?: boolean;
   /**
+   * True when the adapter maps `ToolConfig.defer` to a provider-side tool
+   * search (Anthropic `defer_loading`). The agent then sends deferred tools
+   * as they are; when false/absent it withholds them and serves them through
+   * the framework's tool catalogue instead.
+   */
+  deferredTools?: boolean;
+  /**
    * True when the adapter accepts audio `ContentPart` input (A2). The
    * agent gates `{ type: "audio" }` attachments on this flag — when
    * false/absent it throws upfront rather than dropping them at the wire
