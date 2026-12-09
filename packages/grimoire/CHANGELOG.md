@@ -2,7 +2,7 @@
 
 `@warlock.js/grimoire` is new in 5.55.0 and experimental: its file layout, `GR` codes and API may change in any release until it is marked stable.
 
-## 5.68.0
+## 5.68.0 - 2026-12-09
 
 ### Changed
 

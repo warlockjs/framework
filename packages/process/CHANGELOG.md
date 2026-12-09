@@ -1,6 +1,6 @@
 # Changelog — @warlock.js/process
 
-## 5.68.0
+## 5.68.0 - 2026-12-09
 
 ### Changed
 
