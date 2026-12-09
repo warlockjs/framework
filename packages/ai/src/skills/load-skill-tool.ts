@@ -3,6 +3,9 @@ import type { ToolContract } from "../tool/tool";
 import { tool } from "../tool/tool";
 import type { LoadSkillInput, SkillRecord } from "./contracts/skill-record.type";
 
+/** Name the `loadSkill` tool registers under. */
+export const LOAD_SKILL_TOOL_NAME = "loadSkill";
+
 /** Result the `loadSkill` tool feeds back to the model. */
 export type LoadSkillResult = { body: string; name: string; version: number } | { error: string };
 
@@ -74,7 +77,7 @@ export function loadSkillTool(
   let loads = 0;
 
   return tool<LoadSkillInput, LoadSkillResult>({
-    name: "loadSkill",
+    name: LOAD_SKILL_TOOL_NAME,
     description:
       "Load the full instructions of a named skill from the catalog into context. Call it with the skill's `name` (and optional `version`) when you need its detailed procedure.",
     input: loadSkillSchema(),

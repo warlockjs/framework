@@ -3,15 +3,18 @@ import type { ModelCallOptions } from "../contracts/model.contract";
 import { AgentExecutionError } from "../errors";
 import { extractJsonSchema } from "../utils/json-schema";
 import { approximateJsonTokens, approximateTokenCount } from "../utils/token-count";
+import type { SkillRetentionConfig } from "../skills/contracts/skills-config.type";
 import { assertTokenTrigger, isTokenTriggerReached, resolveTokenTrigger } from "./token-trigger";
 import {
   DEFAULT_CLEARED_TOOL_RESULT,
   type AgentContextEditingConfig,
   type ClearToolResultsConfig,
   type ContextEditRecord,
+  type SkillRetentionRecord,
 } from "./context-editing.type";
 
 const DEFAULT_KEEP = 3;
+const DEFAULT_SKILL_CACHE_TTL_MS = 300_000;
 
 export function validateContextEditing(config: AgentContextEditingConfig | undefined): void {
   if (config === undefined) return;
@@ -49,6 +52,25 @@ export function resolveRule(
   if (!rule) return undefined;
 
   return rule === true ? {} : rule;
+}
+
+/**
+ * The config with `names` added to the clear-tool-results `exclude` list,
+ * merged with the caller's own entries. A config with no clearing rule is
+ * returned as is. Feeds both the client-side edit and the native hint.
+ */
+export function withExcludedTools(
+  config: AgentContextEditingConfig | undefined,
+  names: string[],
+): AgentContextEditingConfig | undefined {
+  const rule = resolveRule(config);
+
+  if (!config || !rule || names.length === 0) return config;
+
+  return {
+    ...config,
+    clearToolResults: { ...rule, exclude: [...new Set([...(rule.exclude ?? []), ...names])] },
+  };
 }
 
 /**
@@ -181,5 +203,142 @@ export async function clearOldToolResults(
     clearedResults: candidates.length,
     inputTokens: tokens,
     tokensAfter: Number.isFinite(tokensAfter) && tokensAfter >= 0 ? tokensAfter : tokens,
+  };
+}
+
+/** Assistant turns after `index` (each model trip is one assistant message). */
+function assistantTurnsAfter(messages: Message[], index: number): Message[] {
+  return messages.slice(index + 1).filter((message) => message.role === "assistant");
+}
+
+/** The text an assistant turn can refer to a skill in: its content and tool-call inputs. */
+function assistantText(message: Message, skillToolName: string): string {
+  const content = typeof message.content === "string" ? message.content : JSON.stringify(message.content);
+  const calls = (message.toolCalls ?? [])
+    .filter((call) => call.name !== skillToolName)
+    .map((call) => JSON.stringify(call.input ?? null));
+
+  return [content, ...calls].join("\n");
+}
+
+/** The reload note that replaces a retired skill body. */
+export function skillRetiredNote(
+  name: string,
+  version: number | undefined,
+  afterTurns: number,
+  skillToolName: string,
+): string {
+  const label = version === undefined ? `"${name}"` : `"${name}" (v${version})`;
+
+  return `[skill ${label} unloaded after ${afterTurns} unused turns; call ${skillToolName} with {"name":"${name}"} to load it again]`;
+}
+
+/**
+ * Replace the bodies of loaded skills the assistant has not referred to
+ * for `afterTurns` turns with a one-line reload note, and drop the thinking
+ * blocks of the assistant turns after the first edit (a provider that signs
+ * reasoning against the earlier history rejects them once it changes).
+ *
+ * Does nothing while the prompt cache is warm: rewriting the history makes
+ * the provider write the cache again for everything after the edit, which
+ * only pays off once the cache has expired. `lastCallAt` is the epoch ms of
+ * the previous model call; without it the cache state is unknown and
+ * nothing is edited (unless `cacheTtlMs` is `0`).
+ */
+export function retireUnusedSkillBodies(
+  rule: SkillRetentionConfig,
+  messages: Message[],
+  options: { tripIndex: number; skillToolName: string; lastCallAt?: number; now?: number },
+): SkillRetentionRecord | undefined {
+  const ttl = rule.cacheTtlMs ?? DEFAULT_SKILL_CACHE_TTL_MS;
+
+  if (ttl > 0) {
+    if (options.lastCallAt === undefined) return undefined;
+    if ((options.now ?? Date.now()) - options.lastCallAt < ttl) return undefined;
+  }
+
+  const loads = new Map<string, string>();
+
+  for (const message of messages) {
+    for (const call of message.toolCalls ?? []) {
+      if (call.name !== options.skillToolName) continue;
+
+      const name = (call.input as { name?: unknown } | undefined)?.name;
+
+      if (typeof name === "string") loads.set(call.id, name);
+    }
+  }
+
+  type Load = { index: number; name: string; version?: number };
+
+  const found: Load[] = [];
+
+  messages.forEach((message, index) => {
+    const name = message.toolCallId ? loads.get(message.toolCallId) : undefined;
+
+    if (message.role !== "tool" || !name || typeof message.content !== "string") return;
+
+    try {
+      const parsed = JSON.parse(message.content) as { body?: unknown; version?: unknown };
+
+      if (typeof parsed.body !== "string") return;
+
+      found.push({
+        index,
+        name,
+        ...(typeof parsed.version === "number" ? { version: parsed.version } : {}),
+      });
+    } catch {
+      // Not a skill body (an error result or a stub): leave it alone.
+    }
+  });
+
+  const retire = found.filter((load, position) => {
+    // A later load of the same skill supersedes this one.
+    if (found.slice(position + 1).some((later) => later.name === load.name)) return true;
+
+    const turns = assistantTurnsAfter(messages, load.index);
+
+    if (turns.length < rule.afterTurns) return false;
+
+    return !turns
+      .slice(-rule.afterTurns)
+      .some((turn) => assistantText(turn, options.skillToolName).includes(load.name));
+  });
+
+  if (retire.length === 0) return undefined;
+
+  for (const load of retire) {
+    messages[load.index] = {
+      ...messages[load.index]!,
+      content: skillRetiredNote(load.name, load.version, rule.afterTurns, options.skillToolName),
+    };
+  }
+
+  const firstEdit = Math.min(...retire.map((load) => load.index));
+  let droppedThinkingBlocks = 0;
+
+  for (let index = firstEdit + 1; index < messages.length; index++) {
+    const message = messages[index]!;
+
+    if (message.role !== "assistant" || !message.blocks) continue;
+
+    const kept = message.blocks.filter(
+      (block) => block.type !== "thinking" && block.type !== "redacted_thinking",
+    );
+
+    if (kept.length === message.blocks.length) continue;
+
+    droppedThinkingBlocks += message.blocks.length - kept.length;
+
+    const { blocks: _blocks, ...rest } = message;
+
+    messages[index] = kept.length > 0 ? { ...rest, blocks: kept } : rest;
+  }
+
+  return {
+    tripIndex: options.tripIndex,
+    retired: [...new Set(retire.map((load) => load.name))],
+    droppedThinkingBlocks,
   };
 }

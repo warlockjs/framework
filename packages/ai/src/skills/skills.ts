@@ -73,12 +73,18 @@ export function skills(config: SkillsConfig): SkillsContract {
   return {
     name: config.name,
 
+    settings: {
+      catalogPlacement: config.catalogPlacement,
+      protectFromClearing: config.protectFromClearing,
+      retention: config.retention,
+    },
+
     catalog,
 
     async catalogPrompt(): Promise<string> {
       const entries = await catalog();
 
-      return renderCatalogPrompt(config.name, entries);
+      return renderCatalogPrompt(config.name, entries, config.catalogDetail);
     },
 
     async preload(input: string): Promise<SkillRecord[]> {

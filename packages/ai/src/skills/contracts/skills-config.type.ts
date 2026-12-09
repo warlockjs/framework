@@ -91,6 +91,55 @@ export type SkillAnalyticsEvent = {
 };
 
 /**
+ * How much of each skill's description the catalog carries:
+ *
+ * - `"summary"` (default) — the first sentence of the description.
+ * - `"full"` — the whole description.
+ * - `"names"` — the name and version only.
+ */
+export type SkillCatalogDetail = "full" | "summary" | "names";
+
+/**
+ * Where the catalog (and any preloaded bodies) sits in the system prompt:
+ *
+ * - `"after"` (default) — behind the developer's system prompt, as a
+ *   separate block, so a skill edit never changes the stable prefix.
+ * - `"before"` — in front of the developer's prompt, the order earlier
+ *   releases used.
+ */
+export type SkillCatalogPlacement = "after" | "before";
+
+/**
+ * Retire loaded skill bodies from the history. Off unless set.
+ *
+ * Rewriting the history costs the prompt-cache write price for every
+ * message after the edit, so the rule acts only when the cache has
+ * expired (`cacheTtlMs` since the last model call) and does nothing while
+ * it is still warm.
+ */
+export type SkillRetentionConfig = {
+  /**
+   * A loaded skill whose name has not appeared in the assistant's last
+   * `afterTurns` turns is replaced by a one-line reload note. At least 1.
+   */
+  afterTurns: number;
+  /**
+   * How long after the last model call the prompt cache is assumed warm.
+   * Default 300000 (five minutes). `0` skips the check and always edits.
+   * The age comes from the previous trip of this run, else from the newest
+   * message `timestamp` in the history; with neither, the cache state is
+   * unknown and nothing is edited.
+   */
+  cacheTtlMs?: number;
+};
+
+/** The skills options the agent reads at run time (see {@link SkillsConfig}). */
+export type SkillsRuntimeSettings = Pick<
+  SkillsConfig,
+  "catalogPlacement" | "protectFromClearing" | "retention"
+>;
+
+/**
  * Configuration for the `skills(config)` factory.
  *
  * The metadata **catalog is always injected** (it's cheap); `inject`
@@ -113,6 +162,25 @@ export type SkillsConfig = {
   scope?: { tags?: string[] };
   /** Phase 2 — self-authoring gate. Absent ⇒ the `saveSkill` tool is NOT exposed. */
   review?: SkillReviewGate;
+  /**
+   * How much of each description the catalog carries. Default `"summary"`
+   * (the first sentence). See {@link SkillCatalogDetail}.
+   */
+  catalogDetail?: SkillCatalogDetail;
+  /**
+   * Where the catalog sits in the system prompt. Default `"after"`: behind
+   * the developer's prompt as its own block, frozen for the run. Set
+   * `"before"` for the old order. See {@link SkillCatalogPlacement}.
+   */
+  catalogPlacement?: SkillCatalogPlacement;
+  /**
+   * Keep `loadSkill` (and `saveSkill` with a `review` gate) out of
+   * `contextEditing.clearToolResults`, merged into the caller's `exclude`.
+   * Default `true`; `false` lets the clearing rule remove skill bodies.
+   */
+  protectFromClearing?: boolean;
+  /** Replace unused loaded skill bodies with a reload note. Off by default. */
+  retention?: SkillRetentionConfig;
   /** Optional sink for efficacy analytics (load/use/outcome). */
   analytics?: (event: SkillAnalyticsEvent) => void | Promise<void>;
 };

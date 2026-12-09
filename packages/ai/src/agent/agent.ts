@@ -49,9 +49,11 @@ import { runEval } from "../eval/eval-runner";
 import { runPipeline } from "../middleware";
 import { notifyObservers } from "../observe/resolve-observers";
 import { skills } from "../skills";
+import { LOAD_SKILL_TOOL_NAME } from "../skills/load-skill-tool";
 import type { SkillsContract } from "../skills/contracts/skills.contract";
 import { resolveCatalogueCall } from "../tool/catalogue";
 import { invokeMemoized, resolveToolMemoize, type MemoEntry } from "../tool/memoize";
+import { resolveDeferredTools } from "../tool/deferred-tools";
 import { normalizeAgentTools } from "../tool/executable-as-tool";
 import { isProviderTool } from "../tool/provider-tool";
 import type { ToolContract, ToolInvokeResult } from "../tool/tool";
@@ -72,8 +74,11 @@ import {
   clearOldToolResults,
   nativeContextEditingHint,
   resolveRule,
+  retireUnusedSkillBodies,
+  withExcludedTools,
   validateContextEditing,
 } from "./context-editing";
+import type { AgentContextEditingConfig } from "./context-editing.type";
 import { compactAgentMessages, isUserMessageIndex, validateCompaction } from "./compaction";
 import type { AgentCompactionRecord } from "./compaction.type";
 import type { AgentConfig } from "./agent-config.type";
@@ -162,6 +167,19 @@ type ResolvedAgentConfig<TOutput> = Omit<AgentConfig<TOutput>, "tools" | "skills
    */
   signature: string;
 };
+
+/** Epoch ms of the newest message that carries a timestamp, when any does. */
+function latestMessageTime(messages: Message[]): number | undefined {
+  let latest: number | undefined;
+
+  for (const message of messages) {
+    const time = message.timestamp ? new Date(message.timestamp).getTime() : Number.NaN;
+
+    if (Number.isFinite(time) && (latest === undefined || time > latest)) latest = time;
+  }
+
+  return latest;
+}
 
 /**
  * Duck-type a value as a {@link SkillsContract} (vs a raw `SkillsConfig`).
@@ -675,6 +693,21 @@ class Execution<TOutput> {
    * no skills library is attached this is just `config.tools`.
    */
   private readonly effectiveTools: ToolContract<unknown, unknown>[];
+  /**
+   * The tool catalogue serving `defer: true` tools to a model without native
+   * deferral; `undefined` when nothing is deferred or the model defers
+   * natively.
+   */
+  private readonly toolCatalogue: ReturnType<typeof resolveDeferredTools>["catalogue"];
+  /**
+   * `config.contextEditing` with the skills tools added to the clear-exclude
+   * list (unless `skills.protectFromClearing` is `false`).
+   */
+  private readonly contextEditing?: AgentContextEditingConfig;
+  /** Epoch ms of the last model call this run made, for the skill-retention cache check. */
+  private lastModelCallAt?: number;
+  /** The system prompt split into stable and catalog blocks, when the skills catalog sits behind it. */
+  private systemBlocks?: string[];
   /** Lazily built compact-schema copies of `effectiveTools` — see `toolsForModel`. */
   private compactTools?: ToolContract<unknown, unknown>[];
 
@@ -766,7 +799,26 @@ class Execution<TOutput> {
       ? (normalizeAgentTools(config.skillsLib.tools(this.runId)) ?? [])
       : [];
 
-    this.effectiveTools = [...(config.tools ?? []), ...skillTools];
+    // Tools marked `defer: true` are withheld behind a catalogue, or passed
+    // through (deferred last) when the model defers them natively.
+    const resolvedTools = resolveDeferredTools([...(config.tools ?? []), ...skillTools], {
+      native:
+        (config.model.capabilities as { deferredTools?: boolean } | undefined)?.deferredTools ===
+        true,
+    });
+
+    this.effectiveTools = resolvedTools.tools as ToolContract<unknown, unknown>[];
+    this.toolCatalogue = resolvedTools.catalogue;
+
+    // The skills tools must survive tool-result clearing, or an early skill
+    // read is among the first results to go.
+    this.contextEditing =
+      skillTools.length > 0 && config.skillsLib?.settings?.protectFromClearing !== false
+        ? withExcludedTools(
+            config.contextEditing,
+            skillTools.map((entry) => entry.name),
+          )
+        : config.contextEditing;
 
     const traceOptions = resumeFrom ? undefined : resolveTraceOptions(config.trace);
 
@@ -980,14 +1032,15 @@ class Execution<TOutput> {
   }
 
   /**
-   * Prepend the skills library's contribution to the system prompt — the
-   * always-injected metadata catalog first, then (only under `inject`) the
-   * preloaded skill bodies, then the developer's resolved system prompt.
-   * Never replaces the developer prompt.
+   * Add the skills library's contribution to the system prompt — the
+   * always-injected metadata catalog, then (only under `inject`) the
+   * preloaded skill bodies — behind the developer's resolved system prompt
+   * (in front of it with `catalogPlacement: "before"`). Never replaces the
+   * developer prompt.
    *
    * No-op when no skills library is attached. `catalogPrompt` returns `""`
    * when nothing is in scope and `preload` returns `[]` when `inject` is
-   * omitted (the default), so the prepend is a no-op in those cases too.
+   * omitted (the default), so adding them is a no-op in those cases too.
    *
    * Awaited inside `buildInitialMessages`, which runs inside `runCore`'s
    * try/catch — a source/embedder failure funnels into `this.error` like
@@ -1019,13 +1072,23 @@ class Execution<TOutput> {
       return;
     }
 
-    const prefix = blocks.join("\n\n");
+    const skillsBlock = blocks.join("\n\n");
+    const developerPrompt = this.systemPrompt;
 
-    // Merge in front of the developer's resolved system prompt (captured in
-    // `this.systemPrompt` and mirrored as the leading `role: "system"`
-    // message). When the agent had no system prompt, the skills prefix
-    // becomes the system message.
-    const merged = this.systemPrompt ? `${prefix}\n\n${this.systemPrompt}` : prefix;
+    // Default: the catalog goes behind the developer's prompt as its own
+    // block, so editing a skill leaves the stable prefix (and its cache)
+    // alone. The block is built once here and stays as it is for the whole
+    // run; `placement: "before"` restores the older order.
+    const placement = lib.settings?.catalogPlacement ?? "after";
+    const merged = !developerPrompt
+      ? skillsBlock
+      : placement === "before"
+        ? `${skillsBlock}\n\n${developerPrompt}`
+        : `${developerPrompt}\n\n${skillsBlock}`;
+
+    if (developerPrompt && placement === "after") {
+      this.systemBlocks = [developerPrompt, skillsBlock];
+    }
 
     this.systemPrompt = merged;
 
@@ -1153,6 +1216,7 @@ class Execution<TOutput> {
     // (was missing reasoningTokens / cacheWriteTokens). `response.usage.cost`
     // is computed just above, so the cost lane merges identically.
     mergeUsage(this.usage, response.usage);
+    this.lastModelCallAt = Date.now();
 
     // Fire the `onUsage` hook with a flat, pre-packaged payload so
     // cost-ledger code receives stable identity (runId, model+provider)
@@ -1641,7 +1705,24 @@ class Execution<TOutput> {
    * hooks can recover from provider failures (fallback chain).
    */
   private async runTripThroughPipeline(tripIndex: number): Promise<ModelResponse> {
-    const editing = this.config.contextEditing;
+    const retention = this.config.skillsLib?.settings?.retention;
+
+    if (retention) {
+      const record = retireUnusedSkillBodies(retention, this.messages, {
+        tripIndex,
+        skillToolName: LOAD_SKILL_TOOL_NAME,
+        lastCallAt: this.lastModelCallAt ?? latestMessageTime(this.messages),
+      });
+
+      if (record) {
+        this.logger.debug(LOG_MODULE, "skills.retired", "retired unused skill bodies", {
+          runId: this.runId,
+          ...record,
+        });
+      }
+    }
+
+    const editing = this.contextEditing;
     const editRule = resolveRule(editing);
 
     if (editing && editRule && !this.editsContextNatively()) {
@@ -1741,7 +1822,7 @@ class Execution<TOutput> {
   /** Whether the model edits context itself, so the agent only passes the hint. */
   private editsContextNatively(): boolean {
     return (
-      this.config.contextEditing?.native !== false &&
+      this.contextEditing?.native !== false &&
       this.config.model.capabilities?.nativeContextEditing === true
     );
   }
@@ -1778,15 +1859,16 @@ class Execution<TOutput> {
     const providerTools = this.effectiveTools.filter(isProviderTool);
     const runOptions = this.runModelOptions();
     const nativeEditing =
-      this.config.contextEditing && this.editsContextNatively()
+      this.contextEditing && this.editsContextNatively()
         ? nativeContextEditingHint(
-            this.config.contextEditing,
+            this.contextEditing,
             modelContextWindow(this.config.model),
           )
         : undefined;
 
     return {
       ...(nativeEditing ? { contextEditing: nativeEditing } : {}),
+      ...(this.systemBlocks ? { systemBlocks: [...this.systemBlocks] } : {}),
       ...this.config.modelOptions,
       ...runOptions,
       tools: this.toolsForModel(functionTools),

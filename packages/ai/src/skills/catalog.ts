@@ -1,6 +1,7 @@
 import type { EmbedderContract } from "../contracts/embedder.contract";
 import { EmbeddingVectorCountMismatchError } from "../errors";
 import type { SkillCatalogEntry, SkillRecord } from "./contracts/skill-record.type";
+import type { SkillCatalogDetail } from "./contracts/skills-config.type";
 import type { SkillsStoreContract } from "./contracts/skills-store.contract";
 
 // ============================================================
@@ -108,19 +109,40 @@ export async function buildCatalog(
   return [...merged.values()];
 }
 
+/** The first sentence of a description (the whole text when it has no sentence end). */
+export function firstSentence(description: string): string {
+  const text = description.trim();
+  const match = /^[\s\S]*?[.!?。](?=\s|$)/.exec(text);
+
+  return (match ? match[0] : text).trim();
+}
+
 /**
  * Render the catalog as one line per skill — `name`, `version`,
  * `description` — matching the projection `scripts/generate-llms.mjs`
  * emits for `llms.txt` so the runtime catalog and the docs index read
- * identically. Returns an empty string when no skills are in scope so the
+ * identically. `detail` trims each description (default: its first
+ * sentence). Returns an empty string when no skills are in scope so the
  * agent prepends nothing.
  */
-export function renderCatalogPrompt(name: string, entries: SkillCatalogEntry[]): string {
+export function renderCatalogPrompt(
+  name: string,
+  entries: SkillCatalogEntry[],
+  detail: SkillCatalogDetail = "summary",
+): string {
   if (entries.length === 0) {
     return "";
   }
 
-  const lines = entries.map((entry) => `- ${entry.name} (v${entry.version}): ${entry.description}`);
+  const lines = entries.map((entry) => {
+    const head = `- ${entry.name} (v${entry.version})`;
+
+    if (detail === "names") {
+      return head;
+    }
+
+    return `${head}: ${detail === "full" ? entry.description : firstSentence(entry.description)}`;
+  });
 
   return [
     `# Available skills — "${name}"`,

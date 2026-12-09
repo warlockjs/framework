@@ -75,3 +75,12 @@ export type ContextEditRecord = {
   /** The same measure after the clear. */
   tokensAfter: number;
 };
+
+/** A skill-retention pass that was applied, recorded for logs. */
+export type SkillRetentionRecord = {
+  tripIndex: number;
+  /** Names of the skills whose bodies were replaced by a reload note. */
+  retired: string[];
+  /** Thinking blocks dropped from the assistant turns after the first edit. */
+  droppedThinkingBlocks: number;
+};

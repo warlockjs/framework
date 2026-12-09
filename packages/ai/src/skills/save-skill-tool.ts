@@ -3,6 +3,9 @@ import type { ToolContract } from "../tool/tool";
 import { tool } from "../tool/tool";
 import type { SkillRecord } from "./contracts/skill-record.type";
 
+/** Name the `saveSkill` tool registers under. */
+export const SAVE_SKILL_TOOL_NAME = "saveSkill";
+
 /** Validated input of the `saveSkill` tool. */
 export type SaveSkillInput = {
   name: string;
@@ -145,7 +148,7 @@ export function saveSkillTool(
   deps: SaveSkillToolDeps,
 ): ToolContract<SaveSkillInput, SaveSkillResult> {
   return tool<SaveSkillInput, SaveSkillResult>({
-    name: "saveSkill",
+    name: SAVE_SKILL_TOOL_NAME,
     description:
       "Propose a new reusable skill. The skill is saved as an INERT candidate and is NOT used until a reviewer approves it — it will not affect the current run.",
     input: saveSkillSchema(),

@@ -1,4 +1,5 @@
 import type { AgentToolEntry } from "../../tool/executable-as-tool";
+import type { SkillsRuntimeSettings } from "./skills-config.type";
 import type { SkillCatalogEntry, SkillRecord } from "./skill-record.type";
 
 /**
@@ -17,6 +18,12 @@ import type { SkillCatalogEntry, SkillRecord } from "./skill-record.type";
 export interface SkillsContract {
   /** Stable identifier — surfaced in analytics + the catalog system block. */
   readonly name: string;
+  /**
+   * The options the agent reads at run time (catalog placement, clear
+   * protection, retention). Absent on a hand-built contract, where the
+   * defaults apply.
+   */
+  readonly settings?: SkillsRuntimeSettings;
   /**
    * The always-available catalog — cheap metadata (name/version/description/
    * tags) for every in-scope, non-candidate skill. `scopeInput` is reserved

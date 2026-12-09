@@ -6,10 +6,14 @@ import { MockSDK } from "../mock/mock-sdk";
 import { tool } from "../tool/tool";
 import { approximateJsonTokens, MEDIA_PART_TOKENS } from "../utils/token-count";
 import { agent } from "./agent";
+import { MockSkillsStore } from "../skills/store/mock-skills-store";
+import { makeSkill } from "../skills/test-support/make-skill";
 import {
   clearOldToolResults,
   nativeContextEditingHint,
+  retireUnusedSkillBodies,
   validateContextEditing,
+  withExcludedTools,
 } from "./context-editing";
 import { DEFAULT_CLEARED_TOOL_RESULT } from "./context-editing.type";
 
@@ -291,5 +295,262 @@ describe("agent contextEditing", () => {
     expect(record).toBeUndefined();
     expect(approximateJsonTokens(messages)).toBeLessThan(1_100);
     expect(approximateJsonTokens(messages)).toBeGreaterThanOrEqual(MEDIA_PART_TOKENS);
+  });
+});
+
+function skillHistory(): Message[] {
+  const body = JSON.stringify({ body: "STEPS ".repeat(100), name: "deploy", version: 2 });
+
+  return [
+    { role: "user", content: "go" },
+    {
+      role: "assistant",
+      content: "",
+      toolCalls: [{ id: "s1", name: "loadSkill", input: { name: "deploy" } }],
+    },
+    { role: "tool", toolCallId: "s1", content: body },
+    {
+      role: "assistant",
+      content: "working",
+      blocks: [
+        { provider: "anthropic", type: "thinking", data: { thinking: "x" } },
+        { provider: "anthropic", type: "text", data: { text: "working" } },
+      ],
+    },
+    { role: "assistant", content: "still working" },
+  ];
+}
+
+describe("withExcludedTools", () => {
+  it("merges with the caller's exclude list instead of replacing it", () => {
+    const merged = withExcludedTools({ clearToolResults: { exclude: ["plan"] } }, ["loadSkill"]);
+
+    expect(resolveRuleExclude(merged)).toEqual(["plan", "loadSkill"]);
+  });
+
+  it("turns a bare `true` rule into a rule with the exclusion", () => {
+    expect(resolveRuleExclude(withExcludedTools({ clearToolResults: true }, ["loadSkill"]))).toEqual(
+      ["loadSkill"],
+    );
+  });
+
+  it("leaves a config without a clearing rule alone", () => {
+    expect(withExcludedTools({}, ["loadSkill"])).toEqual({});
+    expect(withExcludedTools(undefined, ["loadSkill"])).toBeUndefined();
+  });
+
+  it("reaches the native hint", () => {
+    const merged = withExcludedTools({ clearToolResults: { keep: 2 } }, ["loadSkill"])!;
+
+    expect(nativeContextEditingHint(merged)?.clearToolResults?.exclude).toEqual(["loadSkill"]);
+  });
+});
+
+function resolveRuleExclude(config: ReturnType<typeof withExcludedTools>): string[] | undefined {
+  const rule = config?.clearToolResults;
+
+  return rule && rule !== true ? rule.exclude : undefined;
+}
+
+describe("retireUnusedSkillBodies", () => {
+  const cold = { tripIndex: 1, skillToolName: "loadSkill", lastCallAt: 0, now: 600_000 };
+
+  it("replaces an unused body with a reload note and drops later thinking blocks", () => {
+    const messages = skillHistory();
+
+    const record = retireUnusedSkillBodies({ afterTurns: 2 }, messages, cold);
+
+    expect(record).toEqual({ tripIndex: 1, retired: ["deploy"], droppedThinkingBlocks: 1 });
+    expect(messages[2]?.content).toBe(
+      '[skill "deploy" (v2) unloaded after 2 unused turns; call loadSkill with {"name":"deploy"} to load it again]',
+    );
+    expect(messages[3]?.blocks).toEqual([
+      { provider: "anthropic", type: "text", data: { text: "working" } },
+    ]);
+    // Pairing stays valid: the result is still there for its call.
+    expect(messages[2]?.toolCallId).toBe("s1");
+  });
+
+  it("keeps a body the assistant referred to within the last turns", () => {
+    const messages = skillHistory();
+
+    messages[4] = { role: "assistant", content: "following the deploy steps" };
+
+    expect(retireUnusedSkillBodies({ afterTurns: 2 }, messages, cold)).toBeUndefined();
+    expect(String(messages[2]?.content)).toContain("STEPS");
+  });
+
+  it("waits for afterTurns turns", () => {
+    expect(retireUnusedSkillBodies({ afterTurns: 3 }, skillHistory(), cold)).toBeUndefined();
+  });
+
+  it("does nothing while the prompt cache is warm", () => {
+    const messages = skillHistory();
+    const before = structuredClone(messages);
+
+    expect(
+      retireUnusedSkillBodies({ afterTurns: 2 }, messages, { ...cold, lastCallAt: 400_000 }),
+    ).toBeUndefined();
+    expect(messages).toEqual(before);
+  });
+
+  it("does nothing when the cache age is unknown, unless cacheTtlMs is 0", () => {
+    const { lastCallAt: _unknown, ...unknownAge } = cold;
+
+    expect(retireUnusedSkillBodies({ afterTurns: 2 }, skillHistory(), unknownAge)).toBeUndefined();
+    expect(
+      retireUnusedSkillBodies({ afterTurns: 2, cacheTtlMs: 0 }, skillHistory(), unknownAge),
+    ).toBeDefined();
+  });
+
+  it("ignores a failed load and is idempotent", () => {
+    const failed = skillHistory();
+
+    failed[2] = { role: "tool", toolCallId: "s1", content: '{"error":"unknown skill: deploy"}' };
+
+    expect(retireUnusedSkillBodies({ afterTurns: 2 }, failed, cold)).toBeUndefined();
+
+    const messages = skillHistory();
+
+    retireUnusedSkillBodies({ afterTurns: 2 }, messages, cold);
+
+    expect(retireUnusedSkillBodies({ afterTurns: 2 }, messages, cold)).toBeUndefined();
+  });
+});
+
+describe("agent skills and context editing", () => {
+  const skillsStore = () =>
+    new MockSkillsStore([makeSkill({ name: "deploy", body: "DEPLOY STEPS ".repeat(30) })]);
+
+  function loadsThenLooksUp() {
+    return [
+      { content: "", toolCalls: [{ id: "s1", name: "loadSkill", input: { name: "deploy" } }] },
+      ...[1, 2, 3].map((id) => ({
+        content: "",
+        toolCalls: [{ id: `t${id}`, name: "lookup", input: {} }],
+      })),
+      { content: "done" },
+    ];
+  }
+
+  function lookup() {
+    return tool<Record<string, unknown>, string>({
+      name: "lookup",
+      description: "Looks something up.",
+      input: anyInput,
+      execute: async () => "big-result-".repeat(40),
+    });
+  }
+
+  it("keeps the loaded skill body when old tool results are cleared", async () => {
+    const model = MockSDK({ responses: loadsThenLooksUp() }).model({ name: "m" });
+
+    await agent({
+      model,
+      tools: [lookup()],
+      skills: { name: "ops", sources: [{ type: "store", store: skillsStore() }] },
+      contextEditing: { clearToolResults: { keep: 1 } },
+    }).execute("go");
+
+    const tools = model.callHistory.at(-1)!.messages.filter((m) => m.role === "tool");
+
+    expect(String(tools[0]?.content)).toContain("DEPLOY STEPS");
+    expect(tools[1]?.content).toBe(DEFAULT_CLEARED_TOOL_RESULT);
+  });
+
+  it("lets the skill body be cleared with protectFromClearing: false", async () => {
+    const model = MockSDK({ responses: loadsThenLooksUp() }).model({ name: "m" });
+
+    await agent({
+      model,
+      tools: [lookup()],
+      skills: {
+        name: "ops",
+        sources: [{ type: "store", store: skillsStore() }],
+        protectFromClearing: false,
+      },
+      contextEditing: { clearToolResults: { keep: 1 } },
+    }).execute("go");
+
+    const tools = model.callHistory.at(-1)!.messages.filter((m) => m.role === "tool");
+
+    expect(tools[0]?.content).toBe(DEFAULT_CLEARED_TOOL_RESULT);
+  });
+
+  it("adds the skills tools to the native hint and keeps the caller's exclude", async () => {
+    const model = MockSDK({
+      capabilities: { nativeContextEditing: true },
+      responses: [{ content: "done" }],
+    }).model({ name: "m" });
+
+    await agent({
+      model,
+      skills: { name: "ops", sources: [{ type: "store", store: skillsStore() }] },
+      contextEditing: { clearToolResults: { keep: 1, exclude: ["plan"] } },
+    }).execute("go");
+
+    expect(model.callHistory.at(-1)!.options?.contextEditing?.clearToolResults?.exclude).toEqual([
+      "plan",
+      "loadSkill",
+    ]);
+  });
+
+  it("adds saveSkill to the exclude list when a review gate is set", async () => {
+    const model = MockSDK({
+      capabilities: { nativeContextEditing: true },
+      responses: [{ content: "done" }],
+    }).model({ name: "m" });
+    const store = skillsStore();
+
+    await agent({
+      model,
+      skills: {
+        name: "ops",
+        sources: [{ type: "store", store }],
+        review: { approve: async () => ({ approve: false }), store },
+      },
+      contextEditing: { clearToolResults: true },
+    }).execute("go");
+
+    expect(model.callHistory.at(-1)!.options?.contextEditing?.clearToolResults?.exclude).toEqual([
+      "loadSkill",
+      "saveSkill",
+    ]);
+  });
+
+  it("retires an unused skill body once the cache is cold", async () => {
+    const model = MockSDK({ responses: loadsThenLooksUp() }).model({ name: "m" });
+
+    await agent({
+      model,
+      tools: [lookup()],
+      skills: {
+        name: "ops",
+        sources: [{ type: "store", store: skillsStore() }],
+        retention: { afterTurns: 2, cacheTtlMs: 0 },
+      },
+    }).execute("go");
+
+    const tools = model.callHistory.at(-1)!.messages.filter((m) => m.role === "tool");
+
+    expect(String(tools[0]?.content)).toContain('unloaded after 2 unused turns');
+  });
+
+  it("leaves the history alone while the cache is warm", async () => {
+    const model = MockSDK({ responses: loadsThenLooksUp() }).model({ name: "m" });
+
+    await agent({
+      model,
+      tools: [lookup()],
+      skills: {
+        name: "ops",
+        sources: [{ type: "store", store: skillsStore() }],
+        retention: { afterTurns: 2 },
+      },
+    }).execute("go");
+
+    const tools = model.callHistory.at(-1)!.messages.filter((m) => m.role === "tool");
+
+    expect(String(tools[0]?.content)).toContain("DEPLOY STEPS");
   });
 });

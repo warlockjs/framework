@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { firstSentence, renderCatalogPrompt } from "./catalog";
 import { skills } from "./skills";
 import { MockSkillsStore } from "./store/mock-skills-store";
 import { makeSkill, recordingAnalytics } from "./test-support/make-skill";
@@ -122,5 +123,46 @@ describe("catalog — progressive disclosure", () => {
 
   it("rejects a config with no sources", () => {
     expect(() => skills({ name: "bad", sources: [] })).toThrow(/at least one source/);
+  });
+});
+
+describe("catalog — detail levels", () => {
+  const entries = [
+    {
+      name: "deploy",
+      version: 2,
+      description: "Ship a release. Covers rollback, canaries and checks.",
+    },
+  ];
+
+  it("defaults to the first sentence of each description", () => {
+    expect(renderCatalogPrompt("ops", entries)).toMatch(/- deploy \(v2\): Ship a release\.$/);
+    expect(renderCatalogPrompt("ops", entries)).not.toContain("rollback");
+  });
+
+  it("keeps the whole description with full", () => {
+    expect(renderCatalogPrompt("ops", entries, "full")).toContain(
+      "- deploy (v2): Ship a release. Covers rollback, canaries and checks.",
+    );
+  });
+
+  it("lists only names and versions with names", () => {
+    const prompt = renderCatalogPrompt("ops", entries, "names");
+
+    expect(prompt).toContain("- deploy (v2)");
+    expect(prompt).not.toContain("Ship a release");
+  });
+
+  it("keeps a description with no sentence end whole", () => {
+    expect(firstSentence("Scaffold a form")).toBe("Scaffold a form");
+  });
+
+  it("applies the catalogDetail option through the library", async () => {
+    const store = new MockSkillsStore([
+      makeSkill({ name: "a", description: "First. Second." }),
+    ]);
+    const lib = skills({ name: "b", sources: [{ type: "store", store }], catalogDetail: "names" });
+
+    expect(await lib.catalogPrompt()).not.toContain("First");
   });
 });

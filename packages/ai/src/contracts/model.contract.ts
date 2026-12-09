@@ -149,6 +149,16 @@ export type ModelCallOptions = {
     };
   };
   /**
+   * The system prompt as ordered blocks, stable part first. Their
+   * `"\n\n"`-joined text equals the leading `system` message; the agent
+   * sets it when a part of the prompt changes more often than the rest (the
+   * skills catalog sits behind the developer's prompt), so an adapter with
+   * prompt caching can emit one block per entry and place the cache
+   * breakpoint after the first. An adapter checks the join against the
+   * system message and falls back to that message when they differ.
+   */
+  systemBlocks?: string[];
+  /**
    * Provider-specific request options, keyed by the adapter's wire format
    * (`anthropic`, `openai`, …). Each adapter reads only its own key and
    * ignores the rest, so one `modelOptions` object can serve a fallback

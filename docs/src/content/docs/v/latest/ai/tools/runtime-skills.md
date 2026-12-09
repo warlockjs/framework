@@ -24,7 +24,7 @@ const agent = ai.agent({
 });
 ```
 
-When `skills` is set the agent owns the runtime flow at execute time: it **prepends the always-injected catalog** (and, under `inject`, the preloaded bodies) in front of your system prompt, auto-registers `loadSkill` (plus `saveSkill` only when a `review` gate is configured), and threads the run id so `maxLoadsPerRun` is enforced per execution. **Omitted ⇒ no skills behaviour; the agent runs byte-for-byte as before.** The option accepts a raw `SkillsConfig` (the agent builds the `SkillsContract` for you) or a pre-built instance.
+When `skills` is set the agent owns the runtime flow at execute time: it adds the always-injected catalog (and, under `inject`, the preloaded bodies) behind your system prompt as a separate block, auto-registers `loadSkill` (plus `saveSkill` only when a `review` gate is configured), and threads the run id so `maxLoadsPerRun` is enforced per execution. **Omitted ⇒ no skills behaviour; the agent runs byte-for-byte as before.** The option accepts a raw `SkillsConfig` (the agent builds the `SkillsContract` for you) or a pre-built instance.
 
 ## Factory config — `SkillsConfig`
 
@@ -57,6 +57,43 @@ The metadata catalog is **always** injected (it's cheap). `inject` controls whet
 - **omitted** (default) — inject NO bodies; the model pulls them via `loadSkill`. Pure progressive disclosure.
 - `"all"` — inject every body up front (small libraries only).
 - `{ select: "semantic", topK, embedder?, threshold? }` — embed the run input, rank the catalog by cosine similarity, and inject the top-`topK` bodies. Needs an embedder (passed here, or lazily auto-resolved). This is the **semantic preload**: it front-loads the skills the input is most likely to need, while still leaving the rest pullable on demand.
+
+### Catalog placement and detail
+
+The catalog sits **behind** your system prompt as its own block, built once at the start of a run and left as it is for every later trip. Editing a skill therefore never changes the prompt text in front of it, so a provider's prompt cache for your own prompt stays valid. An adapter with prompt caching receives the two parts as `ModelCallOptions.systemBlocks` (stable prompt first) and can put the cache breakpoint between them; the system message itself still carries the joined text.
+
+```ts
+ai.skills({
+  name: "build-skills",
+  sources: [{ type: "directory", path: "./agent-skills" }],
+  catalogDetail: "summary", // "summary" (default, first sentence) | "full" | "names"
+  catalogPlacement: "after", // "after" (default) | "before" (the earlier order: catalog in front)
+});
+```
+
+`catalogDetail` sets how much of each description the catalog carries. For a library of ten skills the catalog measured 1,191 tokens per call with full descriptions, 731 with first sentences and 117 with names only. `"names"` suits descriptions that are long or that the model rarely needs to choose between.
+
+### Protecting skill bodies from tool-result clearing
+
+With `contextEditing.clearToolResults` set, the agent adds `loadSkill` (and `saveSkill` when a `review` gate is set) to the clear-exclude list, merged with any `exclude` you pass, on both the client-side edit and the native hint. A loaded skill body is not cleared and re-read. Set `protectFromClearing: false` to let those results be cleared like any other.
+
+### Retiring unused skill bodies — `retention`
+
+A loaded body is resent on every later trip. `retention` replaces a body the assistant has not referred to for `afterTurns` turns with a one-line note naming the skill and how to load it again, and drops the thinking blocks of the turns after the edit (a provider that signs reasoning against the earlier history rejects them once it changes). It is **off by default**.
+
+```ts
+ai.skills({
+  name: "build-skills",
+  sources,
+  retention: { afterTurns: 3, cacheTtlMs: 300_000 },
+});
+```
+
+A skill counts as used when its name appears in the assistant's text or in the input of a tool call within the last `afterTurns` turns; a later load of the same skill supersedes an earlier body at once.
+
+Rewriting the history makes the provider write its prompt cache again for everything after the edit, so the rule does nothing while the cache is warm: it acts only when more than `cacheTtlMs` (default five minutes) has passed since the last model call. The age comes from the previous trip of the run, else from the newest message `timestamp` in the history you pass in; with neither the cache state is unknown and nothing is edited. `cacheTtlMs: 0` skips the check.
+
+The break-even is about `19 x H / S` later calls, where `H` is the tokens of history after the skill and `S` the skill's tokens: with `S` = 3,750 and `H` = 2,000 the rewrite pays for itself after about ten calls, with a larger `H` it takes longer. Illustration on a four-turn run (not a benchmark): a 3,750-token body loaded on trip 1 and never referred to is resent on trips 2 to 4, 11,250 tokens; retired before trip 3 on a cold cache, it costs about 40 tokens on trips 3 and 4.
 
 ### Scoping — `scope`
 

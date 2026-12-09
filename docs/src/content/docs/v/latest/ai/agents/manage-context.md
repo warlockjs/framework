@@ -37,6 +37,8 @@ const worker = ai.agent({
 
 `clearToolResults: true` uses the defaults (keep 3, no size threshold).
 
+When the agent has a `skills` option, `loadSkill` (and `saveSkill` with a `review` gate) are added to `exclude` by default, merged with your own list, on the client-side edit and the native hint, so a loaded skill body is not cleared. Set `protectFromClearing: false` on the skills config to clear them too. To drop skill bodies the assistant has stopped using, see `retention` in [runtime skills](/v/latest/ai/tools/runtime-skills/).
+
 Token estimates (this rule's, and compaction's) count each image, PDF or audio part as a fixed 1,000 tokens, not by its base64 length.
 
 `clearAtLeast` keeps a small clear from rewriting the prompt cache: when the
