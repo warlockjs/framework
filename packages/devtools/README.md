@@ -33,7 +33,7 @@ warlock dev
 5. Open `https://<your-app><DEVTOOLS_PATH>/` and sign in.
 
 Without `production.enabled`, nothing is mounted and nothing is captured. The app refuses to start when the monitor
-is enabled but misconfigured. Full guide: https://warlock.js.org/v/latest/devtools/production/
+is enabled but misconfigured. Full guide: https://warlockjs.dev/v/latest/devtools/production/
 
 Optional: set `production.share.enabled` to let an admin give a read-only, expiring, revocable link to a panel that
 declares a shared view (such as the Grimoire product map). The token is stored hashed; see the production guide.

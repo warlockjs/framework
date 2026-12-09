@@ -63,14 +63,14 @@ console.log("Tokens:", result.usage.total);
 
 ## Documentation
 
-Full docs live on the Warlock site: **<https://warlock.js.org/v/latest/ai/>**
+Full docs live on the Warlock site: **<https://warlockjs.dev/v/latest/ai/>**
 
-- [Your first agent](https://warlock.js.org/v/latest/ai/getting-started/04-your-first-agent/) — five-minute walkthrough
-- [Run agent](https://warlock.js.org/v/latest/ai/the-basics/run-agent/) — execute, stream, attachments, structured output, repair
-- [Define tools](https://warlock.js.org/v/latest/ai/the-basics/define-tools/) — typed validated functions the model can call
-- [Run a workflow](https://warlock.js.org/v/latest/ai/digging-deeper/run-workflow/) — durable, resumable pipelines
-- [Run a supervisor](https://warlock.js.org/v/latest/ai/digging-deeper/run-supervisor/) — multi-intent routing
-- [Reference](https://warlock.js.org/v/latest/ai/reference/api/) — every public export
+- [Your first agent](https://warlockjs.dev/v/latest/ai/getting-started/04-your-first-agent/) — five-minute walkthrough
+- [Run agent](https://warlockjs.dev/v/latest/ai/the-basics/run-agent/) — execute, stream, attachments, structured output, repair
+- [Define tools](https://warlockjs.dev/v/latest/ai/the-basics/define-tools/) — typed validated functions the model can call
+- [Run a workflow](https://warlockjs.dev/v/latest/ai/digging-deeper/run-workflow/) — durable, resumable pipelines
+- [Run a supervisor](https://warlockjs.dev/v/latest/ai/digging-deeper/run-supervisor/) — multi-intent routing
+- [Reference](https://warlockjs.dev/v/latest/ai/reference/api/) — every public export
 
 ## License
 

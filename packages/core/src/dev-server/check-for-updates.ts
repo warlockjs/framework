@@ -17,7 +17,7 @@ import {
 const CORE_PACKAGE = "@warlock.js/core";
 
 /** Where developers can read what changed between releases. */
-const CHANGELOG_URL = "https://warlock.js.org/changelog/";
+const CHANGELOG_URL = "https://warlockjs.dev/changelog/";
 
 /** The key that applies the update without leaving the dev server. */
 const UPDATE_SHORTCUT_KEY = "u";

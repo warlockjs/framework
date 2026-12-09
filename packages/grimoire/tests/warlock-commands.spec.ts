@@ -428,7 +428,7 @@ describe("registerGrimoireCommands", () => {
     expect(explain?.("gr2001")).toMatchObject({
       code: "GR2001",
       area: "links",
-      docs: "https://warlock.js.org/v/latest/grimoire/guides/04-check/#gr2001",
+      docs: "https://warlockjs.dev/v/latest/grimoire/guides/04-check/#gr2001",
     });
     expect(explain?.("WL3001")).toBeUndefined();
   });

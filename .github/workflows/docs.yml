@@ -1,14 +1,13 @@
 name: Docs
 
 # Builds the Astro/Starlight site in docs/ on every change that can alter it,
-# and publishes it to GitHub Pages (warlock.js.org) from main.
+# and checks it builds. The live site (warlockjs.dev) is deployed from the server
+# with docs/scripts/deploy-public-html.sh, not from this workflow.
 #
 # In the monorepo the build sees every package, so the changelog page is
 # regenerated from packages/*/CHANGELOG.md on each build instead of relying on
 # a copy committed from a developer machine.
 #
-# Deployment runs only when the repository variable DEPLOY_DOCS is "true", so
-# a fork, or this repository before Pages is enabled, builds without failing.
 
 on:
   pull_request:
@@ -66,25 +65,3 @@ jobs:
       - name: Build site
         working-directory: docs
         run: pnpm run build
-
-      - name: Upload Pages artifact
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: docs/dist
-
-  deploy:
-    name: Deploy
-    needs: build
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && vars.DEPLOY_DOCS == 'true'
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -72,7 +72,7 @@ export type ErrorCodeDefinition = {
 };
 
 /** Base URL of the error-code reference; each code is an anchor on that page. */
-export const ERROR_CODES_DOCS_URL = "https://warlock.js.org/v/latest/core/cli/error-codes/";
+export const ERROR_CODES_DOCS_URL = "https://warlockjs.dev/v/latest/core/cli/error-codes/";
 
 /** The registry, keyed by code. */
 export const ERROR_CODES = {

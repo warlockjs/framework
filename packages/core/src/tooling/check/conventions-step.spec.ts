@@ -129,7 +129,7 @@ describe("convention checks", () => {
         line: 2,
         column: 1,
         skill: "warlock-conventions",
-        docs: "https://warlock.js.org/v/latest/core/cli/error-codes/#wl9006",
+        docs: "https://warlockjs.dev/v/latest/core/cli/error-codes/#wl9006",
       }),
       expect.objectContaining({ code: "WL9010", severity: "warning", line: 4, column: 3 }),
     ]);

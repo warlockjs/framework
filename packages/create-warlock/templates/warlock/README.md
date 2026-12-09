@@ -1,9 +1,9 @@
 # Warlock.js app
 
-A [Warlock.js](https://warlock.js.org) application — a TypeScript framework for
+A [Warlock.js](https://warlockjs.dev) application — a TypeScript framework for
 building APIs and, optionally, server-rendered React pages on the same server.
 
-Full documentation: [warlock.js.org](https://warlock.js.org).
+Full documentation: [warlockjs.dev](https://warlockjs.dev).
 
 ## Requirements
 
@@ -168,8 +168,8 @@ This project ships instructions and skills for AI coding agents:
 
 ## Learn more
 
-- [Documentation](https://warlock.js.org)
-- [Changelog](https://warlock.js.org/changelog)
+- [Documentation](https://warlockjs.dev)
+- [Changelog](https://warlockjs.dev/changelog)
 
 ## TypeScript 7 in 5.32
 

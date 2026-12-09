@@ -37,7 +37,7 @@ Entries:
 - `@warlock.js/grimoire/vitest`: a Vitest reporter that records which acceptance criteria pass.
 - `@warlock.js/grimoire/devtools`: the Grimoire tab of the devtools dashboard.
 
-Docs: https://warlock.js.org/v/latest/grimoire/
+Docs: https://warlockjs.dev/v/latest/grimoire/
 
 ## Who writes what
 

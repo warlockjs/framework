@@ -2,6 +2,12 @@
 
 `@warlock.js/grimoire` is new in 5.55.0 and experimental: its file layout, `GR` codes and API may change in any release until it is marked stable.
 
+## 5.67.1 - 2026-12-08
+
+### Changed
+
+- Grimoire code links (`GRIMOIRE_CODES_DOCS_URL`) and the package homepage point at `https://warlockjs.dev`.
+
 ## 5.65.0 - 2026-11-26
 
 ### Added

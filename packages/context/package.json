@@ -23,7 +23,7 @@
   "bugs": {
     "url": "https://github.com/warlockjs/framework/issues"
   },
-  "homepage": "https://warlock.js.org",
+  "homepage": "https://warlockjs.dev",
   "engines": {
     "node": ">=18.0.0"
   },

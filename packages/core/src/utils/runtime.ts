@@ -24,7 +24,7 @@ export type JavaScriptRuntime = {
 
 /** Where the supported-runtimes matrix is documented. */
 export const SUPPORTED_RUNTIMES_DOCS_URL =
-  "https://warlock.js.org/v/latest/core/digging-deeper/supported-runtimes/";
+  "https://warlockjs.dev/v/latest/core/digging-deeper/supported-runtimes/";
 
 const RUNTIME_LABELS: Record<JavaScriptRuntimeName, string> = {
   node: "Node.js",

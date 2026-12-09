@@ -1,5 +1,11 @@
 # Changelog — @warlock.js/process
 
+## 5.67.1 - 2026-12-08
+
+### Changed
+
+- The package homepage and README point at `https://warlockjs.dev`.
+
 ## 5.53.1 - 2026-11-12
 
 ### Changed

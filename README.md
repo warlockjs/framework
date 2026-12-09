@@ -1,6 +1,6 @@
 <div align="center">
 
-<a href="https://warlock.js.org">
+<a href="https://warlockjs.dev">
   <img src="docs/public/logo.png" alt="Warlock.js" width="120" height="120" />
 </a>
 
@@ -9,13 +9,13 @@
 **The full-stack TypeScript framework for server-rendered React, typed HTTP and data, and production-ready AI agents — in one application.**
 
 [![CI](https://github.com/warlockjs/framework/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/warlockjs/framework/actions/workflows/ci.yml)
-[![Docs](https://github.com/warlockjs/framework/actions/workflows/docs.yml/badge.svg?branch=main)](https://warlock.js.org)
+[![Docs](https://github.com/warlockjs/framework/actions/workflows/docs.yml/badge.svg?branch=main)](https://warlockjs.dev)
 [![npm](https://img.shields.io/npm/v/@warlock.js/core?label=%40warlock.js%2Fcore&color=f5b400)](https://www.npmjs.com/package/@warlock.js/core)
 [![Node](https://img.shields.io/badge/node-%E2%89%A522.13-339933?logo=node.js&logoColor=white)](https://nodejs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178c6?logo=typescript&logoColor=white)](tsconfig.base.json)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
-[Documentation](https://warlock.js.org) · [Getting started](#getting-started) · [Packages](#packages) · [Contributing](#contributing) · [Changelog](https://warlock.js.org/changelog/)
+[Documentation](https://warlockjs.dev) · [Getting started](#getting-started) · [Packages](#packages) · [Contributing](#contributing) · [Changelog](https://warlockjs.dev/changelog/)
 
 </div>
 
@@ -41,7 +41,7 @@ cd my-app
 npm run dev
 ```
 
-The wizard asks what you are building (full-stack web or API only), which database driver to use and which optional features to include — SSR pages, authorization, mail, storage, queues, notifications, AI providers and more — then generates a typed, ready-to-run project. Read the [getting-started guide](https://warlock.js.org) for a full walkthrough.
+The wizard asks what you are building (full-stack web or API only), which database driver to use and which optional features to include — SSR pages, authorization, mail, storage, queues, notifications, AI providers and more — then generates a typed, ready-to-run project. Read the [getting-started guide](https://warlockjs.dev) for a full walkthrough.
 
 ### A taste
 
@@ -134,7 +134,7 @@ framework/
 │   ├── web/
 │   ├── cascade/
 │   └── …
-├── docs/                the documentation site (Astro + Starlight) → warlock.js.org
+├── docs/                the documentation site (Astro + Starlight) → warlockjs.dev
 ├── tools/release/       the release runner: gate, publish and confirm the family
 ├── scripts/             workspace-wide checks (spec coverage, CI package selection)
 ├── skills/              agent playbooks for working in this repository

@@ -44,7 +44,7 @@ feature that needs it:
 
 ## Documentation
 
-Full documentation is available at the [official documentation](https://warlock.js.org).
+Full documentation is available at the [official documentation](https://warlockjs.dev).
 
 For an application moving from 5.29, use the shipped
 [upgrade skill](skills/upgrade-from-5-29/SKILL.md). It covers logger delivery,

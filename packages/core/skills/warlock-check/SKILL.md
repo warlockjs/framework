@@ -38,7 +38,7 @@ npx warlock check --skip tests        # steps: environment, typecheck, lint, tes
   "message": "Error: connect ECONNREFUSED 127.0.0.1:6379",
   "hint": "Start the service named in the message (database, Redis, ...) or point the config at a running one.",
   "skill": "warlock-check",
-  "docs": "https://warlock.js.org/v/latest/core/cli/error-codes/#wl8003",
+  "docs": "https://warlockjs.dev/v/latest/core/cli/error-codes/#wl8003",
   "rule": "publish caches the post"
 }
 ```

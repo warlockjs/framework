@@ -23,8 +23,8 @@ describe("webSearchTool", () => {
     const fetchMock = vi.fn().mockResolvedValue(
       jsonResponse({
         results: [
-          { title: "Warlock", url: "https://warlock.js.org", content: "The framework", score: 0.9 },
-          { title: "Docs", url: "https://warlock.js.org/docs", content: "Guides", score: 0.7 },
+          { title: "Warlock", url: "https://warlockjs.dev", content: "The framework", score: 0.9 },
+          { title: "Docs", url: "https://warlockjs.dev/docs", content: "Guides", score: 0.7 },
         ],
       }),
     );
@@ -35,8 +35,8 @@ describe("webSearchTool", () => {
 
     expect(error).toBeUndefined();
     expect(data?.results).toEqual([
-      { title: "Warlock", url: "https://warlock.js.org", snippet: "The framework", score: 0.9 },
-      { title: "Docs", url: "https://warlock.js.org/docs", snippet: "Guides", score: 0.7 },
+      { title: "Warlock", url: "https://warlockjs.dev", snippet: "The framework", score: 0.9 },
+      { title: "Docs", url: "https://warlockjs.dev/docs", snippet: "Guides", score: 0.7 },
     ]);
     expect(fetchMock).toHaveBeenCalledOnce();
     expect(fetchMock.mock.calls[0]?.[0]).toBe("https://api.tavily.com/search");

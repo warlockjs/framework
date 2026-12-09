@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.0.1",
   "private": true,
-  "description": "Warlock.js framework docs site \u2014 Starlight + Tailwind, deployed to warlock.js.org.",
+  "description": "Warlock.js framework docs site \u2014 Starlight + Tailwind, deployed to warlockjs.dev.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/warlockjs/framework.git",

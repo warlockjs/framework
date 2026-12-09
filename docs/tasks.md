@@ -12,7 +12,13 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - Parked until an app asks: T-171, T-196, the streaming half of T-183. Windows-only items (T-100, T-180, T-120) need a
   Windows machine or Windows CI runs.
 
+- T-254: the `warlock.js.org` redirect needs a Cloudflare rule (see the entry); say who has Cloudflare access for that zone.
+
 ## Next release
+
+- 5.68.0 (minor, in progress): one release carrying everything open — T-254 (domain move to warlockjs.dev, code already
+  in the tree) and T-256..T-260 (the 2026-12-09 token-overhead findings). Owner asked for a single release and a mail when
+  it is out (2026-12-09). 5.67.1 was dropped in favour of this one.
 
 - 5.67.0 shipped T-246..T-251 (`request.path` pathname only; app findings F1-F5), see `tasks.completed.md`; T-252 and
   T-253 below stay open.
@@ -63,6 +69,104 @@ follow.
 - Acceptance: a real build of a fixture with a public and a member page sharing a module keeps that module out of the
   public page's chunks; the build guide documents the option.
 - Status: open.
+
+## From the 2026-12-09 token-overhead findings page (5.66.0)
+
+Source: https://claude.ai/artifact/Pe2wjUCiMPiDxHByNB4DFu (an agent app's Bureau Runner on 5.66.0, 2026-12-09). It measured
+8 calls totalling 277,675 prompt tokens, 79.1% of it tool definitions (one call: 27,463 of ~31,000, 88.4%). Counts came from
+Anthropic's token counter and matched the provider's usage on all 8 calls. The findings were reviewed against this checkout on
+2026-12-09; the verification notes are in each entry.
+
+### T-256 [feature] `defer` on a tool, carried to Anthropic's native tool search
+
+- Source: finding 1 of the page above. Verified: `packages/ai-anthropic/src/utils/to-anthropic-tools.ts:22` sends only
+  `name`, `description`, `input_schema` per tool, so no tool can be deferred; `@anthropic-ai/sdk` 0.129.0 (the installed
+  version) carries `Tool.defer_loading` and `tool_search_tool_bm25` / `tool_search_tool_regex` on the **GA** Messages API
+  (`resources/messages/messages.d.mts:2524,2697`), so no `betas` flag is needed.
+- What: a per-tool `defer` option on `ai.tool()` / `ToolConfig`, as one vendor-neutral switch:
+  - Anthropic: map `defer: true` to `defer_loading: true` and add a tool-search tool (`bm25` default, `regex` opt-in) when
+    any attached tool is deferred.
+  - Every other adapter: deferred tools are withheld from the request and served through the framework's own
+    `ai.catalogue()` search/call pair (`packages/ai/src/tool/catalogue.ts`), which already exists and already hides tools
+    behind `tool_search` / `tool_call`. The option becomes the single front door; the catalogue stays for callers that want
+    lazy loaders and custom ranking.
+- Watch out: Anthropic rejects `cache_control` on a deferred tool, and `packages/ai-anthropic/src/model.ts:1190` puts the
+  tools cache marker on the **last** mapped tool. The marker must move to the last non-deferred tool, and deferred tools must
+  sort after the non-deferred ones so the cached prefix stays stable. `server_tool_use` / `*_tool_result` replay already
+  handles search blocks (`packages/ai-anthropic/src/utils/provider-blocks.ts`); `tool_search_tool_result` needs to join the
+  known block types.
+- Acceptance: specs for the mapping, the marker placement and the non-Anthropic fallback; the reporting app's 87-tool list
+  measures at or below its 23-listed-tool figure; `define-ai-tool` and `use-web-and-http-tools` skills plus the tools guide
+  document `defer`; CHANGELOG entry.
+- Status: open (owner approved the unified-option shape, 2026-12-09).
+
+### T-257 [bug] The skills catalog is prepended to the system prompt, breaking the cache
+
+- Source: finding 2 of the page above. Verified: `packages/ai/src/agent/agent.ts:1021-1038` (`injectSkills`) builds
+  `${catalog + preloaded bodies}\n\n${systemPrompt}` and rewrites the leading system message, so the catalog sits in front of
+  the developer prompt. `packages/ai-anthropic/src/model.ts:1016-1022` emits the system prompt as **one** text block with one
+  `cache_control` marker, so any catalog edit invalidates the whole system prefix (and the thinking after it on models that
+  keep thinking blocks). Measured cost: 1,191 tokens per call for 10 skills at full description, 731 with first sentences,
+  117 with names only.
+- What:
+  - Put the catalog **after** the developer's system prompt (new default, opt-out for the old order), and emit the stable
+    prompt and the catalog as two blocks so the cache breakpoint lands between them.
+  - Freeze the catalog for the life of a run; deliver later changes as a message at the end of the conversation rather than
+    a prefix rewrite.
+  - A `catalogDetail: "full" | "summary" | "names"` option on `SkillsConfig`
+    (`packages/ai/src/skills/contracts/skills-config.type.ts`), default `"summary"` (first sentence).
+- Acceptance: specs for placement, the frozen catalog and the three detail levels; a cache spec showing a catalog edit no
+  longer changes the system prefix before the breakpoint; skills guide and CHANGELOG updated.
+- Status: open.
+
+### T-258 [feature] Retire a loaded skill's body from the history
+
+- Source: finding 3 of the page above. Verified: a `loadSkill` result is an ordinary tool message and is resent on every
+  later trip; two skills loaded on call 5 cost 17,720 tokens over calls 5-8 (679 and 3,751 tokens per later call). The
+  framework already owns history rewriting — `packages/ai/src/agent/context-editing.ts` replaces old tool results with a
+  placeholder and keeps an `exclude` list — so this is ours to do.
+- What: a retention rule under the `skills` option: drop a skill body that has not been used for N turns, replace it with a
+  one-line note naming the skill and how to reload it, and drop the thinking blocks after the edit point (Anthropic's rule).
+- Watch out: the economics only work when the cache has already expired — rewriting history pays the cache-write price for
+  everything after the edit. The page's break-even is about 19 x H / S later calls (H = history tokens after the skill,
+  S = skill tokens), so the rule must be off by default and must check the cache age before editing, exactly as the existing
+  context editing does with its token trigger.
+- Acceptance: specs for the trigger, the stub text, the thinking drop and the "cache still warm ⇒ do nothing" case; a
+  measured before/after on a 4-turn fixture in the skills guide; CHANGELOG entry.
+- Status: open.
+
+### T-259 [bug] Tool-result clearing can delete a loaded skill's body
+
+- Source: finding 4 of the page above. Verified: `packages/ai/src/agent/context-editing.ts:110,130` honours
+  `clearToolResults.exclude`, and `nativeContextEditingHint` (line 78) forwards it to Anthropic's `clear_tool_uses`
+  `excludeTools`, but nothing adds `loadSkill` to that list, so an early skill read is among the first results cleared and
+  the member has to read the skill again.
+- What: when the `skills` option is set, add the skills library's tool names (`loadSkill`, and `saveSkill` when a review
+  gate is set) to the clear-exclude list by default, both for the framework edit and the native hint. A caller's explicit
+  `exclude` is merged, not replaced; an opt-out flag for callers that want skills cleared.
+- Acceptance: a spec per path (framework edit, native hint) showing `loadSkill` survives clearing; the context-editing guide
+  states the default; CHANGELOG entry.
+- Status: open.
+
+### T-260 [feature] Prompt composition in the run report
+
+- Source: finding 5 of the page above. Verified: reports carry input / output / cache-read / cache-write per trip and no
+  breakdown; `ai.measure` can count the parts but needs the inputs rebuilt by hand, and the skills `loaded` / `used`
+  analytics events carry no size (`packages/ai/src/skills/contracts/skills-config.type.ts`, `SkillAnalyticsEvent`).
+- What: an option that counts the fixed parts (tool definitions, system prompt) once per session and reports them, plus the
+  per-trip history size and the name and token size of each loaded skill. Anthropic's token counter is free, and the adapter
+  already exposes `countTokens` (`packages/ai-anthropic/src/model.ts:450`).
+- Acceptance: a spec asserting the breakdown sums to the reported input tokens within the estimator's tolerance; devtools AI
+  section and the observability guide show the composition; `loaded` / `used` events carry `tokens`; CHANGELOG entry.
+- Status: open.
+
+### Other observations from the same page (no task yet)
+
+- Anthropic's `web_search` definition costs 2,530 tokens and `web_fetch` 760 — about a third of that app's default tool list.
+  Nothing to fix in the framework; T-256 is the lever.
+- One MCP server with 15 tools added 5,623 tokens, and the next call wrote 44,722 cache tokens and read none. Worth a repro
+  on our side once T-256 lands (deferred MCP toolsets).
+- Skill text measured about one token per 2.9 characters, useful as the estimator's constant.
 
 ## From the 2026-11-27 go-to-market plan
 
@@ -439,3 +543,36 @@ Design: `findings/5.58/ARCHITECTURE.md` (decisions D1–D28); work-package brief
   20 consecutive Windows runs, or waits on the update event instead of a fixed timeout; the identifiers checks wait for
   hydration before reading `dataset` values.
 - Status: 5.64.0: the test waits for React hydration (`__reactProps$`) before clicking and reading `dataset`, polls the server for the new revision before the browser wait, and `windows.yml` uploads `.warlock/e2e` on failure. Not yet checked on Windows: watch the next Windows runs (20 green runs closes it).
+
+### T-254 [chore] Move the documentation site to warlockjs.dev
+
+- Source: owner, 2026-12-08.
+- What: every `warlock.js.org` address in this repository now reads `warlockjs.dev` (docs config, create-warlock final
+  success note and starter app, core release-notes URL and trusted host, grimoire codes link, package homepages, READMEs,
+  skills). The site builds with `pnpm run build` in `docs/` and is copied into `/home/warlockjs/public_html` by
+  `docs/scripts/deploy-public-html.sh`. The GitHub Pages deploy job and `docs/public/CNAME` were removed.
+- Owner decision (2026-12-09): **no redirect for now.** `warlock.js.org` stays as it is and keeps serving its last
+  build; the js.org zone is not ours to manage and the owner wants the new domain proven first. Revisit only when the
+  owner asks. Consequence, accepted: the Pages deploy job is gone, so `warlock.js.org/release-notes.json` freezes at
+  5.67.0 and `npx warlock release-notes` on cores up to 5.67.0 stops seeing newer releases. Cores from this release on
+  read the new domain.
+- Still open:
+  - Update the repository homepage link on GitHub to the new domain (the issue template's contact link already reads
+    `https://warlockjs.dev/`).
+  - `.github/workflows/release.yml:119,288` still set `git config user.email "release@warlock.js.org"`. Left alone on
+    purpose while the old domain stays alive — it is only the release commit's author identity and is never delivered.
+- Acceptance: `npm create warlock` ends with `https://warlockjs.dev`; the site renders from `public_html`; no
+  `warlock.js.org` address in shipped code or docs (historical CHANGELOG text excepted).
+- Status: code and CHANGELOGs changed, site deployed from `public_html`, shipping in 5.68.0.
+
+### T-255 [feature] Rebuild the docs site on our own framework with a new design (later)
+
+- Source: owner, 2026-12-08. Do not start until the owner says so.
+- What: the docs site is Astro + Starlight. Rebuild it on Warlock.js itself (the framework's web layer, SSR/static output
+  served from `public_html` or the app server), with a new, modern design, and keep every URL (`/v/latest/...`, `/v/v4/...`,
+  `llms*.txt`, `release-notes.json`, `og.png`, changelog) working.
+- Next step: inventory what Starlight provides today (search, versions, sidebar, MDX components, mermaid, llms generation,
+  changelog generator) and decide which become framework features; design mock-ups for the owner; migration plan for
+  `docs/src/content`.
+- Acceptance: written plan and design approved by the owner before any code.
+- Status: open, later.

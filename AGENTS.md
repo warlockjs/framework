@@ -6,7 +6,7 @@ agent-kit derives each agent's guide (CLAUDE.md, etc.) from this file.
 ## Layout
 
 - `packages/<name>` — one published package each (`@warlock.js/<name>`, plus `create-warlock`).
-- `docs/` — the documentation site (Astro + Starlight), deployed to warlock.js.org.
+- `docs/` — the documentation site (Astro + Starlight), deployed to warlockjs.dev.
 - `tools/release/` — the release runner (npm-managed, outside the pnpm workspace).
 - `scripts/` — workspace-wide checks. `skills/` — playbooks for this repository.
 - `code-map/` — generated map of the code and docs (`FILE_INDEX.md`: which file holds what;

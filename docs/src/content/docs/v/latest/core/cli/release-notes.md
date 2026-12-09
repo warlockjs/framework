@@ -11,7 +11,7 @@ sidebar:
 upgrade notes of one release. It needs no booted app, so it works before an upgrade, in CI and for
 an AI agent.
 
-By default it also checks `https://warlock.js.org/release-notes.json` for releases **newer than the
+By default it also checks `https://warlockjs.dev/release-notes.json` for releases **newer than the
 installed one**, so an app on an older version can see what later releases changed or fixed. Pass
 `--offline` to skip that check and read only the bundled summaries.
 
@@ -51,7 +51,7 @@ follow in full, oldest first. A release with no breaking changes adds nothing to
 - The check is fail-soft. On a network error, a timeout (5 seconds), a bad response or a response
   over 2 MB, the bundled result is printed with one line saying why the check failed, and the exit
   code is unchanged. With `--json` the reason is in an `onlineError` field instead.
-- It contacts only `https://warlock.js.org`, over HTTPS, and treats the response as text to print.
+- It contacts only `https://warlockjs.dev`, over HTTPS, and treats the response as text to print.
 
 The site builds `release-notes.json` from the same `releases/<version>-summary.md` files the package
 bundles.

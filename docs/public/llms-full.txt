@@ -1,6 +1,6 @@
 # Warlock.js — Full documentation
 
-> Concatenated llms-full.txt for every @warlock.js package. Source: https://warlock.js.org
+> Concatenated llms-full.txt for every @warlock.js package. Source: https://warlockjs.dev
 
 
 ================================================================================
@@ -9368,7 +9368,7 @@ description: 'Keep a project current with `warlock update` — bump every `@warl
 Before upgrading, run `npx warlock release-notes --from <current>` (the version in
 `package.json`, e.g. `5.36`). It prints the summary of every release after it, oldest
 first, led by a combined list of breaking changes, from files shipped in the installed
-`@warlock.js/core`. It also checks warlock.js.org for releases newer than the installed one
+`@warlock.js/core`. It also checks warlockjs.dev for releases newer than the installed one
 (without `--to` the range runs to the latest release; `--offline` skips the check, and a
 failed check only adds one warning line). It needs no booted app; `--json` prints the same as
 data, with `installedVersion`, `latestVersion` and per release `installed` and `source`.
@@ -9469,7 +9469,7 @@ On start, `warlock dev` checks npm for a newer `@warlock.js/core` and prints a o
 ```
   ⚡ A new version of Warlock.js is available  4.8.2 → 4.9.0
      Press u to update all @warlock.js packages and restart
-     Changelog  https://warlock.js.org/changelog/
+     Changelog  https://warlockjs.dev/changelog/
 ```
 
 Core's version stands in for the whole family (lockstep), so a single lookup is enough. The check is **best-effort and non-blocking** — it runs fire-and-forget after the server is ready, never delays or breaks startup, and stays silent on any failure (offline, registry down, timeout). Its abort budget is 5s, much shorter than the `warlock update` command's, so a hanging network leaves nothing behind.
@@ -13138,7 +13138,7 @@ npx warlock check --skip tests        # steps: environment, typecheck, lint, tes
   "message": "Error: connect ECONNREFUSED 127.0.0.1:6379",
   "hint": "Start the service named in the message (database, Redis, ...) or point the config at a running one.",
   "skill": "warlock-check",
-  "docs": "https://warlock.js.org/v/latest/core/cli/error-codes/#wl8003",
+  "docs": "https://warlockjs.dev/v/latest/core/cli/error-codes/#wl8003",
   "rule": "publish caches the post"
 }
 ```
@@ -13670,7 +13670,7 @@ npx warlock explain WL1001
       "code": "WL1001",
       "hint": "Add the missing file under src/config/ (for example src/config/app.ts) exporting the section.",
       "skill": "configure-app",
-      "docs": "https://warlock.js.org/v/latest/core/cli/error-codes/#wl1001"
+      "docs": "https://warlockjs.dev/v/latest/core/cli/error-codes/#wl1001"
     }
   ],
   "summary": { "ok": 0, "warn": 0, "fail": 1 },
@@ -16091,7 +16091,7 @@ Per-invocation callbacks fire first, then use-case-level, then globals. The retu
 
 Don't reach for `useCase` for a 5-line service — the ceremony outweighs the benefit.
 
-For the plain-function flavour (`warlock generate.use-case <module>/<verb-noun>`) shared by a page action and a controller, see the guide [One use-case, two adapters](https://warlock.js.org/v/latest/core/guides/one-use-case-two-adapters/).
+For the plain-function flavour (`warlock generate.use-case <module>/<verb-noun>`) shared by a page action and a controller, see the guide [One use-case, two adapters](https://warlockjs.dev/v/latest/core/guides/one-use-case-two-adapters/).
 
 ## Gotchas
 
@@ -31338,7 +31338,7 @@ try {
   read-only list source, discovered only in development. No stop endpoint ships.
 
 Platform source references and delegation details:
-https://warlock.js.org/v/latest/process/.
+https://warlockjs.dev/v/latest/process/.
 
 ## Configuration validation and guardian credentials
 
@@ -40746,7 +40746,7 @@ The allowance reserves money; pair it with provider controls (Anthropic
 verified search limit cannot promise that allowance is a hard spending bound.
 Google's exported per-query fee is only for Gemini 3+: older models bill per
 prompt. Official verified rates and sources:
-https://warlock.js.org/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees
+https://warlockjs.dev/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees
 
 
 ## define-ai-tool  `@warlock.js/ai/skills/define-ai-tool/SKILL.md`
@@ -41125,7 +41125,7 @@ agents aggregate them through the existing tool accounting boundary. Basic,
 Pro and Fetch have separate namespaced counters and prices. Qwen's flag still
 has no verified billing counter mapped. xAI's hosted search uses Responses and
 is rejected by the current Chat Completions XaiSDK. Full shapes and official
-sources: https://warlock.js.org/v/latest/ai/providers/openai-compatible/
+sources: https://warlockjs.dev/v/latest/ai/providers/openai-compatible/
 
 ## Stable discovery catalogue
 
@@ -47552,12 +47552,12 @@ tokens at model rates. Non-reasoning `web_search_preview` has a different fee
 and needs an explicit override. These prices were verified on 2026-10-18 from
 [OpenAI pricing](https://developers.openai.com/api/docs/pricing#built-in-tools);
 see the [official search output schema](https://developers.openai.com/api/docs/guides/tools-web-search)
-and [cost tracking](https://warlock.js.org/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees).
+and [cost tracking](https://warlockjs.dev/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees).
 Chat Completions does not map hosted-search billing counters.
 
 Qwen's `enableSearch` flag and Kimi's standalone `kimiSearchTool()` /
 `kimiFetchTool()` have separate controls; Kimi's legacy builtin retires on
-20 October 2026 and is unsupported; see [OpenAI-compatible native search](https://warlock.js.org/v/latest/ai/providers/openai-compatible/).
+20 October 2026 and is unsupported; see [OpenAI-compatible native search](https://warlockjs.dev/v/latest/ai/providers/openai-compatible/).
 
 ```ts
 import { OPENAI_SERVER_TOOL_PRICING } from "@warlock.js/ai-openai";
@@ -48162,8 +48162,8 @@ The [search fee](https://platform.claude.com/docs/en/agents-and-tools/tool-use/w
 is $0.01 per search; [fetch](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool#usage-and-pricing)
 has no additional request fee (verified 2026-10-18). Tokens remain additional.
 No code-execution request count is inferred from blocks. See
-[hosted-tool costs](https://warlock.js.org/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees)
-and [fee reservations](https://warlock.js.org/v/latest/ai/recipes/cost-budgets-and-slo/#reserve-hosted-search-fees).
+[hosted-tool costs](https://warlockjs.dev/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees)
+and [fee reservations](https://warlockjs.dev/v/latest/ai/recipes/cost-budgets-and-slo/#reserve-hosted-search-fees).
 
 ## List models
 
@@ -48536,7 +48536,7 @@ model family. Gemini 2.5 and older bill per grounded prompt; their query count
 is not a billable-prompt count, so leave this fee unpriced or account for it
 outside this per-query table. Free allowances are not subtracted locally.
 No web-fetch/code-execution count is inferred from result parts. See
-[cost tracking](https://warlock.js.org/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees).
+[cost tracking](https://warlockjs.dev/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees).
 
 ```ts
 import { GOOGLE_SERVER_TOOL_PRICING } from "@warlock.js/ai-google";

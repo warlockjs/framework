@@ -1,6 +1,6 @@
 # Create Warlock
 
-This package is used to generate a [Warlock.js](https://warlock.js.org) project.
+This package is used to generate a [Warlock.js](https://warlockjs.dev) project.
 
 ## Usage
 

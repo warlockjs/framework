@@ -345,9 +345,9 @@ describe("fetchRemoteReleaseNotes", () => {
     });
   });
 
-  it("contacts only https://warlock.js.org and times out", async () => {
+  it("contacts only https://warlockjs.dev and times out", async () => {
     const fetcher = site(PUBLISHED);
-    for (const url of ["http://warlock.js.org/a.json", "https://evil.example/a.json"]) {
+    for (const url of ["http://warlockjs.dev/a.json", "https://evil.example/a.json"]) {
       expect((await fetchRemoteReleaseNotes({ url, fetch: fetcher })).ok).toBe(false);
     }
     expect(fetcher).not.toHaveBeenCalled();

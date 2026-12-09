@@ -60,10 +60,10 @@ Importing the package also registers `ai.cli` on the shared `ai` object. There i
 
 ## Documentation
 
-- [Run coding CLIs as agents](https://warlock.js.org/v/latest/ai/cli-agents/run-cli-agents/)
-- [Vendor adapters](https://warlock.js.org/v/latest/ai/cli-agents/vendors/) — flags, stream formats and verification per CLI
-- [Security and platforms](https://warlock.js.org/v/latest/ai/cli-agents/security-and-platforms/)
-- [Write an adapter](https://warlock.js.org/v/latest/ai/cli-agents/custom-adapter/)
+- [Run coding CLIs as agents](https://warlockjs.dev/v/latest/ai/cli-agents/run-cli-agents/)
+- [Vendor adapters](https://warlockjs.dev/v/latest/ai/cli-agents/vendors/) — flags, stream formats and verification per CLI
+- [Security and platforms](https://warlockjs.dev/v/latest/ai/cli-agents/security-and-platforms/)
+- [Write an adapter](https://warlockjs.dev/v/latest/ai/cli-agents/custom-adapter/)
 
 ## License
 

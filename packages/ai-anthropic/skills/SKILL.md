@@ -498,8 +498,8 @@ The [search fee](https://platform.claude.com/docs/en/agents-and-tools/tool-use/w
 is $0.01 per search; [fetch](https://platform.claude.com/docs/en/agents-and-tools/tool-use/web-fetch-tool#usage-and-pricing)
 has no additional request fee (verified 2026-10-18). Tokens remain additional.
 No code-execution request count is inferred from blocks. See
-[hosted-tool costs](https://warlock.js.org/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees)
-and [fee reservations](https://warlock.js.org/v/latest/ai/recipes/cost-budgets-and-slo/#reserve-hosted-search-fees).
+[hosted-tool costs](https://warlockjs.dev/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees)
+and [fee reservations](https://warlockjs.dev/v/latest/ai/recipes/cost-budgets-and-slo/#reserve-hosted-search-fees).
 
 ## List models
 

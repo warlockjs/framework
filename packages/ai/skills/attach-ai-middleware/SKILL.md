@@ -356,4 +356,4 @@ The allowance reserves money; pair it with provider controls (Anthropic
 verified search limit cannot promise that allowance is a hard spending bound.
 Google's exported per-query fee is only for Gemini 3+: older models bill per
 prompt. Official verified rates and sources:
-https://warlock.js.org/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees
+https://warlockjs.dev/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees

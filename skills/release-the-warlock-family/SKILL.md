@@ -129,7 +129,7 @@ required reviewer, by owner choice: a green gate authorises the publish.
    run `node docs/scripts/generate-changelog.mjs` and
    `node docs/scripts/check-changelog-freshness.mjs` from the repository root,
    commit and push. The docs workflow publishes it; check that
-   `https://warlock.js.org/changelog/` shows the version.
+   `https://warlockjs.dev/changelog/` shows the version.
 6. Write the release summary, then post to the embassy rooms.
 
 ### The release cycle an agent runs end to end
@@ -326,8 +326,8 @@ untouched.
   by scanning for `@warlock.js/*` silently omits it — that omission is exactly
   how the v5.2 release broke.
 - **`@warlock.js/docs` is `private: true` and is NEVER published to npm.** It
-  is the warlock.js.org site and deploys to GitHub Pages through GH Actions
-  (warlock.js.org is hosted under js.org). Excluded from the npm set — but
+  is the warlockjs.dev site and deploys to GitHub Pages through GH Actions
+  (warlockjs.dev is hosted under js.org). Excluded from the npm set — but
   **not** excluded from the release, see "Docs are part of the release" below.
 - `tools/release/` (`warlock-release-runner`) is private and never published.
 
@@ -679,7 +679,7 @@ that gate passes, and do not run this work in parallel with publication.
    version the registry gate did not accept.
 
 3. Inspect the exact docs diff, commit it (only `docs/` paths) and push `main`,
-   then verify that the rendered warlock.js.org changelog serves
+   then verify that the rendered warlockjs.dev changelog serves
    `<exact-version>`. This is a GitHub Pages deploy, not a pkgist release, so a
    hand commit of `docs/` is intended; the never-commit-by-hand rule below
    applies to the release edits (package manifests).

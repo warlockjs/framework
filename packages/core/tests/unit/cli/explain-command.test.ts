@@ -36,7 +36,7 @@ describe("warlock explain", () => {
       "  Area:     environment (this machine)",
       `  Fix:      ${ERROR_CODES.WL8004.fix}`,
       "  Skill:    run-app",
-      "  Docs:     https://warlock.js.org/v/latest/core/cli/error-codes/#wl8004",
+      "  Docs:     https://warlockjs.dev/v/latest/core/cli/error-codes/#wl8004",
       "  Thrown as: PortInUseError",
     ]);
   });
@@ -57,7 +57,7 @@ describe("warlock explain", () => {
 
     expect(JSON.parse(lines.join("\n"))).toEqual({
       ...ERROR_CODES.WL7101,
-      docs: "https://warlock.js.org/v/latest/core/cli/error-codes/#wl7101",
+      docs: "https://warlockjs.dev/v/latest/core/cli/error-codes/#wl7101",
     });
   });
 

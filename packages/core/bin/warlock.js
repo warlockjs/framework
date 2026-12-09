@@ -33,7 +33,7 @@ if (foreignRuntimeName && process.argv[2] === "dev") {
       "  Run it with Node.js 22.15 or newer: npx warlock dev",
       `  ${foreignRuntimeName} can run the production build: build it with Node (npx warlock build),`,
       `  then start it with ${start}.`,
-      "  Supported runtimes: https://warlock.js.org/v/latest/core/digging-deeper/supported-runtimes/",
+      "  Supported runtimes: https://warlockjs.dev/v/latest/core/digging-deeper/supported-runtimes/",
     ].join("\n"),
   );
   process.exit(1);

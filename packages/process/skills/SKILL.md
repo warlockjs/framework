@@ -150,7 +150,7 @@ try {
   read-only list source, discovered only in development. No stop endpoint ships.
 
 Platform source references and delegation details:
-https://warlock.js.org/v/latest/process/.
+https://warlockjs.dev/v/latest/process/.
 
 ## Configuration validation and guardian credentials
 

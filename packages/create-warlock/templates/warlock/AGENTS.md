@@ -10,7 +10,7 @@
 
 ## Project overview
 
-This is a [Warlock.js](https://warlock.js.org) application — a full-stack
+This is a [Warlock.js](https://warlockjs.dev) application — a full-stack
 TypeScript, Node.js framework: APIs plus server-rendered React pages. The
 framework and its companion libraries ship under the `@warlock.js/*` scope
 (`core`, `web`, `cascade`, `cache`, `seal`, `auth`, `logger`, `fs`,

@@ -42,7 +42,7 @@ npx warlock explain WL1001
       "code": "WL1001",
       "hint": "Add the missing file under src/config/ (for example src/config/app.ts) exporting the section.",
       "skill": "configure-app",
-      "docs": "https://warlock.js.org/v/latest/core/cli/error-codes/#wl1001"
+      "docs": "https://warlockjs.dev/v/latest/core/cli/error-codes/#wl1001"
     }
   ],
   "summary": { "ok": 0, "warn": 0, "fail": 1 },

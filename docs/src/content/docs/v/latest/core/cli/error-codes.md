@@ -20,7 +20,7 @@ WL3001  A route name is already taken
   Area:     routing (your code)
   Fix:      Rename one of the two routes with the "name" route option; pages and API routes share one namespace.
   Skill:    register-route
-  Docs:     https://warlock.js.org/v/latest/core/cli/error-codes/#wl3001
+  Docs:     https://warlockjs.dev/v/latest/core/cli/error-codes/#wl3001
   Thrown as: RouteNameTakenError
 ```
 

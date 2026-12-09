@@ -372,7 +372,7 @@ agents aggregate them through the existing tool accounting boundary. Basic,
 Pro and Fetch have separate namespaced counters and prices. Qwen's flag still
 has no verified billing counter mapped. xAI's hosted search uses Responses and
 is rejected by the current Chat Completions XaiSDK. Full shapes and official
-sources: https://warlock.js.org/v/latest/ai/providers/openai-compatible/
+sources: https://warlockjs.dev/v/latest/ai/providers/openai-compatible/
 
 ## Stable discovery catalogue
 

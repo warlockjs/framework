@@ -56,5 +56,5 @@ adopts only identities selected by `keep`; by default it stops verified orphans.
 `stopAll` permanently closes the supervisor. The installer wires recovery on
 startup, shutdown cleanup and a read-only devtools Processes panel.
 
-See [the complete documentation](https://warlock.js.org/v/latest/process/) for
+See [the complete documentation](https://warlockjs.dev/v/latest/process/) for
 platform limits, delegation, PID reuse limitations, recovery and terminal APIs.

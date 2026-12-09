@@ -2,7 +2,7 @@ import { compareVersions, parseVersion } from "../upgrade/version";
 import { parseReleaseNote, type ReleaseNote } from "./release-notes";
 
 /** Where the documentation site publishes the release summaries. The only host the command contacts. */
-export const RELEASE_NOTES_URL = "https://warlock.js.org/release-notes.json";
+export const RELEASE_NOTES_URL = "https://warlockjs.dev/release-notes.json";
 
 /** Longest response body accepted, in bytes. */
 export const RELEASE_NOTES_MAX_BYTES = 2 * 1024 * 1024;
@@ -34,16 +34,16 @@ export type FetchRemoteReleaseNotesOptions = {
   maxBytes?: number;
   /** The fetch implementation (default: the global `fetch`). */
   fetch?: FetchLike;
-  /** The address to read (default: the documentation site's). Must be an HTTPS warlock.js.org address. */
+  /** The address to read (default: the documentation site's). Must be an HTTPS warlockjs.dev address. */
   url?: string;
 };
 
-/** Whether an address is HTTPS on warlock.js.org. */
+/** Whether an address is HTTPS on warlockjs.dev. */
 function isTrustedUrl(url: string): boolean {
   try {
     const parsed = new URL(url);
 
-    return parsed.protocol === "https:" && parsed.hostname === "warlock.js.org";
+    return parsed.protocol === "https:" && parsed.hostname === "warlockjs.dev";
   } catch {
     return false;
   }
@@ -139,7 +139,7 @@ export async function fetchRemoteReleaseNotes(
 ): Promise<RemoteReleaseNotesResult> {
   const url = options.url ?? RELEASE_NOTES_URL;
 
-  if (!isTrustedUrl(url)) return { ok: false, reason: "address is not https://warlock.js.org" };
+  if (!isTrustedUrl(url)) return { ok: false, reason: "address is not https://warlockjs.dev" };
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
@@ -148,7 +148,7 @@ export async function fetchRemoteReleaseNotes(
     const response = await (options.fetch ?? fetch)(url, {
       signal: controller.signal,
       headers: { accept: "application/json" },
-      // A redirect could leave warlock.js.org, so it counts as a failed check.
+      // A redirect could leave warlockjs.dev, so it counts as a failed check.
       redirect: "error",
     });
 

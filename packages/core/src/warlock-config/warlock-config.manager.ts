@@ -167,7 +167,7 @@ export class WarlockConfigManager {
       // any application — the warning would be silently dropped exactly when
       // the user most needs it.
       console.warn(
-        "warlock.config.ts is missing — create it at the project root (see https://warlock.js.org/docs for the config reference)",
+        "warlock.config.ts is missing — create it at the project root (see https://warlockjs.dev/docs for the config reference)",
       );
       return;
     }

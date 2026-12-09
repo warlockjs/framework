@@ -8,7 +8,7 @@ import { GRIMOIRE_CODES, GRIMOIRE_CODE_LIST, type GrimoireCode } from "./codes";
 export { GRIMOIRE_CODES, GRIMOIRE_CODE_LIST, type GrimoireCode };
 
 /** Base URL of the code reference; each code is an anchor on that page. */
-export const GRIMOIRE_CODES_DOCS_URL = "https://warlock.js.org/v/latest/grimoire/guides/04-check/";
+export const GRIMOIRE_CODES_DOCS_URL = "https://warlockjs.dev/v/latest/grimoire/guides/04-check/";
 
 /** Whether `value` is a registered Grimoire code. */
 export function isGrimoireCode(value: unknown): value is GrimoireCode {

@@ -85,7 +85,7 @@ describe("error code registry", () => {
     expect(isWarlockErrorCode("WL3001")).toBe(true);
     expect(isWarlockErrorCode("EADDRINUSE")).toBe(false);
     expect(errorCodeDocsUrl("WL3001")).toBe(
-      "https://warlock.js.org/v/latest/core/cli/error-codes/#wl3001",
+      "https://warlockjs.dev/v/latest/core/cli/error-codes/#wl3001",
     );
   });
 });

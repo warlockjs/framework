@@ -38,7 +38,7 @@ Look at the project's `package.json > scripts` to see the local shortcuts. Under
 
 ## What changed in a release
 
-[`warlock release-notes`](./release-notes.md) prints the release summaries shipped inside `@warlock.js/core`: the installed version by default, `--from <version>` for every release since one, with the breaking changes first. It also checks warlock.js.org for newer releases (`--offline` skips that) and needs no booted app.
+[`warlock release-notes`](./release-notes.md) prints the release summaries shipped inside `@warlock.js/core`: the installed version by default, `--from <version>` for every release since one, with the breaking changes first. It also checks warlockjs.dev for newer releases (`--offline` skips that) and needs no booted app.
 
 ## Reporting issues
 
@@ -117,7 +117,7 @@ On start, `warlock dev` also checks npm for a newer `@warlock.js/core` release a
 ```
   ⚡ A new version of Warlock.js is available  4.8.2 → 4.9.0
      Press u to update all @warlock.js packages and restart
-     Changelog  https://warlock.js.org/changelog/
+     Changelog  https://warlockjs.dev/changelog/
 ```
 
 Press **`u`** and the dev server does the whole upgrade for you: it rewrites every `@warlock.js/*` dependency to latest, runs your package manager install, then shuts down and relaunches itself on the new version. If the registry can't be reached, nothing changes and `u` stays available to retry; if the install fails, `package.json` keeps the new versions and you finish it by hand.

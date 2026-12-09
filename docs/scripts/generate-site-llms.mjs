@@ -1,4 +1,4 @@
-// Generate site-level llms.txt + llms-full.txt for warlock.js.org, plus a
+// Generate site-level llms.txt + llms-full.txt for warlockjs.dev, plus a
 // per-package pair for each package.
 //
 // - llms.txt              → an index: framework overview, then one line per
@@ -17,7 +17,7 @@
 //   node scripts/generate-site-llms.mjs
 //
 // Output lands in `public/` so Astro copies it verbatim to the dist root, making
-// it resolve at https://warlock.js.org/llms.txt and /<pkg>/llms.txt.
+// it resolve at https://warlockjs.dev/llms.txt and /<pkg>/llms.txt.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
@@ -27,7 +27,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const docsRoot = join(here, "..");
 const workspaceRoot = join(docsRoot, "..");
 const publicDir = join(docsRoot, "public");
-const SITE = "https://warlock.js.org";
+const SITE = "https://warlockjs.dev";
 
 // Preferred reading order: foundations first, then subsystems, then AI, then
 // tooling. Package membership itself comes from the workspace manifest below,

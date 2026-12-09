@@ -13,7 +13,7 @@ Background jobs for Warlock.js with [BullMQ](https://docs.bullmq.io), durable lo
 
 **BullMQ (the default)** stores jobs in Redis (5.0 or newer; any Redis-compatible server BullMQ supports, such as Valkey or Dragonfly, also works). This package does not start or bundle Redis.
 
-Select `driver: "local"` for SQLite on Node >= 22.15 (built-in `node:sqlite`, no flags; experimental in 22.15), or `driver: "memory"` for tests. Both use the same `defineJob` API. See the [local queues guide](https://warlock.js.org/v/latest/queue/guides/local-queues/) for leases, crash recovery, shutdown, and cancellation.
+Select `driver: "local"` for SQLite on Node >= 22.15 (built-in `node:sqlite`, no flags; experimental in 22.15), or `driver: "memory"` for tests. Both use the same `defineJob` API. See the [local queues guide](https://warlockjs.dev/v/latest/queue/guides/local-queues/) for leases, crash recovery, shutdown, and cancellation.
 
 ## Not the same as core's `Queue`
 

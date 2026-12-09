@@ -137,7 +137,7 @@ router.post("/webhooks/billing", billingWebhookController, { middleware: [verify
       "message": "Type 'string' is not assignable to type 'number'.",
       "hint": "Fix the type error at the reported position; the TypeScript code (TS1234) is in `rule`.",
       "skill": "warlock-check",
-      "docs": "https://warlock.js.org/v/latest/core/cli/error-codes/#wl7101",
+      "docs": "https://warlockjs.dev/v/latest/core/cli/error-codes/#wl7101",
       "rule": "TS2322"
     }
   ],

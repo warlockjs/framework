@@ -6,7 +6,7 @@ export const homePageController: RequestHandler = async ({ response }) => {
   return response.success({
     message: "Welcome to Warlock 🧙 — your app is up and running!",
     version: Application.version,
-    docs: "https://warlock.js.org",
+    docs: "https://warlockjs.dev",
   });
 };
 

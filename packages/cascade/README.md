@@ -95,4 +95,4 @@ Outputs something similar to:
 
 ## Documentation
 
-To see the full documentation, please visit [Cascade Documentation](https://warlock.js.org/docs/cascade/getting-started/introduction)
+To see the full documentation, please visit [Cascade Documentation](https://warlockjs.dev/docs/cascade/getting-started/introduction)

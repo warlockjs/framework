@@ -93,7 +93,7 @@ Show a celebratory completion banner:
   💡 Pro tip: Install the Generator Z extension in VSCode
      for helpful code snippets and productivity boosters!
 
-  📚 Docs: https://warlock.js.org
+  📚 Docs: https://warlockjs.dev
   ⭐ Star us: https://github.com/warlock-js/warlock
 ```
 

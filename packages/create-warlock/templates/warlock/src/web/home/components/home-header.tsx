@@ -10,7 +10,7 @@ export function HomeHeader() {
       <nav className="warlock-nav-links" aria-label="Primary navigation">
         <a href="#features">Features</a>
         <a href="#packages">Packages</a>
-        <a href="https://warlock.js.org/v/latest/core/" target="_blank" rel="noreferrer">
+        <a href="https://warlockjs.dev/v/latest/core/" target="_blank" rel="noreferrer">
           Docs
         </a>
       </nav>

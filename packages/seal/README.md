@@ -255,7 +255,7 @@ v.date()
 
 ## 📚 Documentation
 
-For complete documentation, visit: **[https://warlock.js.org/seal](https://warlock.js.org/seal)**
+For complete documentation, visit: **[https://warlockjs.dev/seal](https://warlockjs.dev/seal)**
 
 ### Available Validators
 
@@ -402,16 +402,16 @@ await v.validate(seal, data);     // Verify with the seal
 
 ## 📖 Full Documentation
 
-For complete documentation, visit: **[https://warlock.js.org/seal](https://warlock.js.org/seal)**
+For complete documentation, visit: **[https://warlockjs.dev/seal](https://warlockjs.dev/seal)**
 
 The documentation includes:
 
-- 📘 [Getting Started Guide](https://warlock.js.org/seal/getting-started/introduction)
-- 🎯 [Core Concepts](https://warlock.js.org/seal/concepts/three-layer-architecture)
-- 📝 [Validator Reference](https://warlock.js.org/seal/base-validator)
-- 🔍 [All Validation Rules](https://warlock.js.org/seal/string-validator)
-- 🔌 [Plugin System](https://warlock.js.org/seal/advanced/plugins)
-- 🎨 [Custom Rules](https://warlock.js.org/seal/advanced/custom-rules)
+- 📘 [Getting Started Guide](https://warlockjs.dev/seal/getting-started/introduction)
+- 🎯 [Core Concepts](https://warlockjs.dev/seal/concepts/three-layer-architecture)
+- 📝 [Validator Reference](https://warlockjs.dev/seal/base-validator)
+- 🔍 [All Validation Rules](https://warlockjs.dev/seal/string-validator)
+- 🔌 [Plugin System](https://warlockjs.dev/seal/advanced/plugins)
+- 🎨 [Custom Rules](https://warlockjs.dev/seal/advanced/custom-rules)
 
 ---
 

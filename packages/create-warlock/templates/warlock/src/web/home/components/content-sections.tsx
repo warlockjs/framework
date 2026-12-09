@@ -40,7 +40,7 @@ export function ContentSections({ capabilities, packages }: ContentSectionsProps
             today, then add persistence, jobs, access control, or agents without replacing the
             foundation.
           </p>
-          <a href="https://warlock.js.org/#packages" target="_blank" rel="noreferrer">
+          <a href="https://warlockjs.dev/#packages" target="_blank" rel="noreferrer">
             Browse every package <span aria-hidden="true">→</span>
           </a>
         </div>

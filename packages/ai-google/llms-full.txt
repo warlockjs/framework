@@ -356,7 +356,7 @@ model family. Gemini 2.5 and older bill per grounded prompt; their query count
 is not a billable-prompt count, so leave this fee unpriced or account for it
 outside this per-query table. Free allowances are not subtracted locally.
 No web-fetch/code-execution count is inferred from result parts. See
-[cost tracking](https://warlock.js.org/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees).
+[cost tracking](https://warlockjs.dev/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees).
 
 ```ts
 import { GOOGLE_SERVER_TOOL_PRICING } from "@warlock.js/ai-google";

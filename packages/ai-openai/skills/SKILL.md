@@ -363,12 +363,12 @@ tokens at model rates. Non-reasoning `web_search_preview` has a different fee
 and needs an explicit override. These prices were verified on 2026-10-18 from
 [OpenAI pricing](https://developers.openai.com/api/docs/pricing#built-in-tools);
 see the [official search output schema](https://developers.openai.com/api/docs/guides/tools-web-search)
-and [cost tracking](https://warlock.js.org/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees).
+and [cost tracking](https://warlockjs.dev/v/latest/ai/recipes/cost-tracking/#hosted-tool-request-fees).
 Chat Completions does not map hosted-search billing counters.
 
 Qwen's `enableSearch` flag and Kimi's standalone `kimiSearchTool()` /
 `kimiFetchTool()` have separate controls; Kimi's legacy builtin retires on
-20 October 2026 and is unsupported; see [OpenAI-compatible native search](https://warlock.js.org/v/latest/ai/providers/openai-compatible/).
+20 October 2026 and is unsupported; see [OpenAI-compatible native search](https://warlockjs.dev/v/latest/ai/providers/openai-compatible/).
 
 ```ts
 import { OPENAI_SERVER_TOOL_PRICING } from "@warlock.js/ai-openai";

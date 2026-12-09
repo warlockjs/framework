@@ -72,7 +72,7 @@ describe("toDoctorJson", () => {
     expect(json.results[1]).toMatchObject({
       code: "WL1001",
       skill: "configure-app",
-      docs: "https://warlock.js.org/v/latest/core/cli/error-codes/#wl1001",
+      docs: "https://warlockjs.dev/v/latest/core/cli/error-codes/#wl1001",
     });
     expect(json.results[1]?.hint).toContain("src/config/");
   });

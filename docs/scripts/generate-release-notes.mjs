@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * Generate https://warlock.js.org/release-notes.json from the repository's
+ * Generate https://warlockjs.dev/release-notes.json from the repository's
  * `releases/<version>-summary.md` files: the same markdown `@warlock.js/core`
  * bundles, so `warlock release-notes` can show an app releases newer than the
  * one it has installed.

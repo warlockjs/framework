@@ -167,7 +167,7 @@ export function getSuccessScreen(
       indent,
       segments: [
         { text: "📚 Docs: ", style: colors.dim },
-        { text: "https://warlock.js.org", style: colors.cyan },
+        { text: "https://warlockjs.dev", style: colors.cyan },
       ],
     },
     {

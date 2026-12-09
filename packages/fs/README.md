@@ -69,7 +69,7 @@ const digest = await hashFileAsync("./build/manifest.json");
 
 ## Full documentation
 
-The complete guide — getting started, essentials, task guides, recipes, and API reference — lives at **[warlock.js.org](https://warlock.js.org/v/latest/fs/)**.
+The complete guide — getting started, essentials, task guides, recipes, and API reference — lives at **[warlockjs.dev](https://warlockjs.dev/v/latest/fs/)**.
 
 ## Tests
 

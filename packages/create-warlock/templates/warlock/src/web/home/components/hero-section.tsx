@@ -23,7 +23,7 @@ export function HeroSection({ statusMessage }: HeroSectionProps) {
           <div className="warlock-hero-actions">
             <a
               className="warlock-button warlock-button-primary"
-              href="https://warlock.js.org/v/latest/core/getting-started/02-installation/"
+              href="https://warlockjs.dev/v/latest/core/getting-started/02-installation/"
               target="_blank"
               rel="noreferrer"
             >

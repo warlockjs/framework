@@ -1141,7 +1141,7 @@ export default function HomePage(_props: PageProps) {
 
       <main className="wk-home" dir={locale === "ar" ? "rtl" : "ltr"}>
         <nav className="wk-links" aria-label="Starter links">
-          <a href="https://warlock.js.org" target="_blank" rel="noreferrer">
+          <a href="https://warlockjs.dev" target="_blank" rel="noreferrer">
             Docs
           </a>
           <Link href="/" aria-current="page">

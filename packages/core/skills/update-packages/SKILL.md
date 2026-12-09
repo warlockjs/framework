@@ -12,7 +12,7 @@ description: 'Keep a project current with `warlock update` — bump every `@warl
 Before upgrading, run `npx warlock release-notes --from <current>` (the version in
 `package.json`, e.g. `5.36`). It prints the summary of every release after it, oldest
 first, led by a combined list of breaking changes, from files shipped in the installed
-`@warlock.js/core`. It also checks warlock.js.org for releases newer than the installed one
+`@warlock.js/core`. It also checks warlockjs.dev for releases newer than the installed one
 (without `--to` the range runs to the latest release; `--offline` skips the check, and a
 failed check only adds one warning line). It needs no booted app; `--json` prints the same as
 data, with `installedVersion`, `latestVersion` and per release `installed` and `source`.
@@ -113,7 +113,7 @@ On start, `warlock dev` checks npm for a newer `@warlock.js/core` and prints a o
 ```
   ⚡ A new version of Warlock.js is available  4.8.2 → 4.9.0
      Press u to update all @warlock.js packages and restart
-     Changelog  https://warlock.js.org/changelog/
+     Changelog  https://warlockjs.dev/changelog/
 ```
 
 Core's version stands in for the whole family (lockstep), so a single lookup is enough. The check is **best-effort and non-blocking** — it runs fire-and-forget after the server is ready, never delays or breaks startup, and stays silent on any failure (offline, registry down, timeout). Its abort budget is 5s, much shorter than the `warlock update` command's, so a hanging network leaves nothing behind.

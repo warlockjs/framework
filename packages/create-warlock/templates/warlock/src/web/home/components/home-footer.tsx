@@ -24,7 +24,7 @@ export function HomeFooter() {
         </div>
         <p>Backend, web, and AI on the same typed primitives.</p>
         <div>
-          <a href="https://warlock.js.org" target="_blank" rel="noreferrer">
+          <a href="https://warlockjs.dev" target="_blank" rel="noreferrer">
             Documentation
           </a>
           <a href="https://github.com/warlockjs" target="_blank" rel="noreferrer">
