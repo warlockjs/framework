@@ -187,4 +187,8 @@ const measured = await ai.measure({ model, tools: surface.tools });
 console.log(measured.parts.tools.tokens);
 ```
 
+A tool marked `defer: true` needs no catalogue of its own: the agent withholds it and serves it through this same
+search pair, or hands it to the provider's native tool search where one exists (Anthropic). Reach for `ai.tools.catalogue`
+directly when you want lazy loaders, custom ranking or your own search names.
+
 The core plus `tool_search` / `tool_call` stays advertised. Hidden calls still traverse target policy, approval, validation, accounting and tracing. The `define-ai-tool` topic covers lazy descriptors, ranking and measurement comparisons. Native provider tools stay alongside the catalogue; eager ones included in its lists pass through unchanged and are excluded from discovery.
