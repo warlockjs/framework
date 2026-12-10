@@ -484,11 +484,24 @@ details.cl-row > summary::before { content: none !important; }
   text-decoration: none;
 }
 .cl-row-ver:hover { color: var(--sl-color-text-accent); }
-.cl-row-count {
-  font-size: 0.78rem;
+.cl-row-counts { margin-inline-start: auto; }
+/* The date reads as a small line of its own above the version: in the middle of
+ * the row it sat between the version and the counts and looked like a stray
+ * chip. `order` puts it first whatever the markup order. */
+.cl-row-date {
+  order: -1;
+  flex-basis: 100%;
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  margin-bottom: 0.15rem;
+  font-family: var(--sl-font-mono);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
   color: var(--sl-color-gray-3);
-  margin-inline-start: auto;
 }
+.cl-row-date svg { color: var(--sl-color-text-accent); opacity: 0.75; }
 .cl-row-more {
   display: inline-block;
   margin-top: 0.55rem;
