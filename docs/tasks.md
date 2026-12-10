@@ -50,6 +50,26 @@ Open work for the framework repository. Finished entries move to `tasks.complete
      cPanel-level change on a shared host and was deliberately not made from a session.
   2. Split the changelog into one page per major or per release range (`docs/scripts/generate-changelog.mjs` and the
      changelog page), so no single page approaches 1 MiB. This also helps the page's load time: 2.4 MB of HTML.
+- Measured 2026-12-10 (built page 2,368 KiB, data `docs/src/data/changelog.json` 1,780 KiB):
+  - 127 `<details>` blocks (one per release) are **98.4%** of the page; mean 18 KiB each, biggest 176 KiB (5.65.0).
+  - The weight is `releases[].packages[].items[].html` — every package's every changelog bullet for every release:
+    **1,284 of 1,440 KiB (89%)** of the release data. Release summaries are only 69 KiB, highlights 34 KiB,
+    headlines 6 KiB, upgrade notes 12 KiB.
+  - **Splitting v4 off is not enough on its own:** the 32 v4 releases are 263 KiB (18%) against 1,178 KiB for the 94
+    5.x releases, so the page would still be about 2.0 MB — over the limit, and growing by ~18 KiB per release.
+  - `class` attributes alone are 645 KiB (27%, 20,421 of them): the repeated per-bullet markup, not the prose.
+  - Per-year pagination is awkward: `date` is a display string ("August 2026"), not an ISO date.
+- Preferred route (not yet decided): one page per release (`/changelog/<version>/`) plus a light index of version,
+  date, headline, highlights and upgrade notes — about 45 KiB of data, so roughly 150-250 KiB of HTML that grows by one
+  row per release, with each release page at the 18 KiB mean. It also gives every release its own URL (126 indexable
+  pages instead of one) and a fast first load. If the single page must stay, fetch each release's package bullets when
+  its `<details>` opens (about 200 KiB initially; the filter then needs a small per-release index of package names and
+  change types).
+- Worth asking either way: whether every package's every bullet belongs on the site at all, since each package ships
+  its own CHANGELOG. Dropping them from the index removes 89% of the weight by itself.
+- Not a route: the site is behind Cloudflare, but ModSecurity runs at the origin, so no edge setting avoids it.
+  Compression does not help either — the limit is checked against the uncompressed body (a 3.1 MB `llms-full.txt`
+  serves fine because the filter applies to HTML, not to that path).
 - Acceptance: `/changelog/` returns 200 and shows the newest version; a release check that fails when any built page
   exceeds the host's limit.
 - Status: open, needs the owner's decision between the two routes.
