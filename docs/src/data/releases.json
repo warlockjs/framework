@@ -1,4 +1,21 @@
 {
+  "5.68.0": {
+    "publishedAt": "2026-12-09T09:43:37.685Z",
+    "matrix": "none",
+    "headline": "A tool definition can stay out of the request until the model asks for it, the skills catalog no longer breaks the cached system prompt, and every trip can report what its input was made of.",
+    "highlights": [
+      "`defer: true` on a tool keeps its definition out of the request until the model looks it up: native tool search where the provider has it (Anthropic), the framework's own `tool_search` / `tool_call` pair everywhere else.",
+      "The skills catalog now sits behind your system prompt as its own cacheable block, frozen for the run, so editing a skill no longer invalidates the cached prompt in front of it; `catalogPlacement: \"before\"` restores the old order.",
+      "`catalogDetail: \"full\" | \"summary\" | \"names\"` sets how much of each skill description the catalog carries; the default is now the first sentence.",
+      "A loaded skill body is kept out of `contextEditing.clearToolResults` by default (merged with your own `exclude`), and the new `retention` rule can replace an unused body with a one-line reload note once the prompt cache has expired.",
+      "`agent({ promptComposition: true })` reports each trip's tool, system, history and per-skill token sizes, and the skills `loaded` analytics event carries the body's size.",
+      "The documentation site moved to `https://warlockjs.dev`; `warlock release-notes` reads its release feed from the new domain."
+    ],
+    "upgradeNotes": [
+      "With a `skills` library, the catalog moves from in front of your system prompt to behind it, and carries the first sentence of each description instead of the whole text. Set `catalogPlacement: \"before\"` and `catalogDetail: \"full\"` to keep the previous prompt text.",
+      "`warlock.js.org` is not redirected: a project on 5.67.0 or earlier keeps reading its release notes from the old domain, which no longer receives new releases."
+    ]
+  },
   "5.67.0": {
     "publishedAt": "2026-12-06T23:31:20.928Z",
     "matrix": "none",

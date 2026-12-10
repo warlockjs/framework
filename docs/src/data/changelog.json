@@ -140,6 +140,172 @@
   ],
   "releases": [
     {
+      "version": "5.68.0",
+      "id": "v5-68-0",
+      "date": "December 9, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "A tool definition can stay out of the request until the model asks for it, the skills catalog no longer breaks the cached system prompt, and every trip can report what its input was made of.",
+      "highlights": [
+        "<code>defer: true</code> on a tool keeps its definition out of the request until the model looks it up: native tool search where the provider has it (Anthropic), the framework's own <code>tool_search</code> / <code>tool_call</code> pair everywhere else.",
+        "The skills catalog now sits behind your system prompt as its own cacheable block, frozen for the run, so editing a skill no longer invalidates the cached prompt in front of it; <code>catalogPlacement: \"before\"</code> restores the old order.",
+        "<code>catalogDetail: \"full\" | \"summary\" | \"names\"</code> sets how much of each skill description the catalog carries; the default is now the first sentence.",
+        "A loaded skill body is kept out of <code>contextEditing.clearToolResults</code> by default (merged with your own <code>exclude</code>), and the new <code>retention</code> rule can replace an unused body with a one-line reload note once the prompt cache has expired.",
+        "<code>agent({ promptComposition: true })</code> reports each trip's tool, system, history and per-skill token sizes, and the skills <code>loaded</code> analytics event carries the body's size.",
+        "The documentation site moved to <code>https://warlockjs.dev</code>; <code>warlock release-notes</code> reads its release feed from the new domain."
+      ],
+      "upgradeNotes": [
+        "With a <code>skills</code> library, the catalog moves from in front of your system prompt to behind it, and carries the first sentence of each description instead of the whole text. Set <code>catalogPlacement: \"before\"</code> and <code>catalogDetail: \"full\"</code> to keep the previous prompt text.",
+        "<code>warlock.js.org</code> is not redirected: a project on 5.67.0 or earlier keeps reading its release notes from the old domain, which no longer receives new releases."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.68.0-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/ai",
+          "slug": "ai",
+          "total": 9,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 6
+            },
+            {
+              "type": "Fixed",
+              "n": 3
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>defer: true</code> on a tool (<code>ToolConfig.defer</code>) keeps its definition out of the request until the model looks it up. An adapter advertising <code>capabilities.deferredTools</code> handles it natively; for every other model <code>resolveDeferredTools(tools, { native })</code> withholds the deferred tools and serves them through the <code>ai.catalogue()</code> <code>tool_search</code> / <code>tool_call</code> pair."
+            },
+            {
+              "type": "Added",
+              "html": "<code>agent({ promptComposition: true | { charsPerToken } })</code> adds <code>trip.composition</code> to every trip: <code>tools</code>, <code>system</code>, <code>history</code>, <code>skills</code> (<code>{ name, tokens }</code> per loaded body), <code>total</code> and <code>source</code>. Tools and system are counted once per session with the model's own <code>countTokens</code> when it has one, estimated otherwise; history and skill sizes are estimates. New types <code>PromptComposition</code> and <code>PromptCompositionSkill</code>."
+            },
+            {
+              "type": "Added",
+              "html": "<code>skills({ catalogDetail: \"full\" | \"summary\" | \"names\" })</code> sets how much of each description the catalog carries. Default <code>\"summary\"</code> (the first sentence), which shortens the catalog text for descriptions of more than one sentence; set <code>\"full\"</code> for the previous text."
+            },
+            {
+              "type": "Added",
+              "html": "<code>skills({ retention: { afterTurns, cacheTtlMs? } })</code>, off by default, replaces a loaded skill body the assistant has not referred to for <code>afterTurns</code> turns with a one-line reload note and drops the thinking blocks after the edit. It does nothing while the prompt cache is still warm."
+            },
+            {
+              "type": "Added",
+              "html": "The skills <code>loaded</code> analytics event carries <code>tokens</code>, the estimated size of the body (<code>SkillAnalyticsEvent.tokens</code>)."
+            },
+            {
+              "type": "Added",
+              "html": "<code>ModelCallOptions.systemBlocks</code>, <code>ModelCapabilities.deferredTools</code>, <code>SkillsContract.settings</code>, <code>withExcludedTools</code>, <code>retireUnusedSkillBodies</code> and the <code>LOAD_SKILL_TOOL_NAME</code> / <code>SAVE_SKILL_TOOL_NAME</code> constants."
+            },
+            {
+              "type": "Fixed",
+              "html": "<strong>The skills catalog no longer breaks the system-prompt cache.</strong> The catalog (and any preloaded skill bodies) now sits behind the developer's system prompt as its own block, built once per run and frozen for it, instead of in front of it. The agent passes the two parts as the new <code>ModelCallOptions.systemBlocks</code>, so an adapter with prompt caching can place the cache breakpoint between them and a catalog edit leaves the cached prefix alone. <code>skills({ catalogPlacement: \"before\" })</code> restores the old order."
+            },
+            {
+              "type": "Fixed",
+              "html": "<strong>Skill bodies survive tool-result clearing.</strong> With a <code>skills</code> option, <code>loadSkill</code> (and <code>saveSkill</code> with a <code>review</code> gate) are added to <code>contextEditing.clearToolResults.exclude</code> on both the client-side edit and the native hint, merged with the caller's own list rather than replacing it. <code>skills({ protectFromClearing: false })</code> opts out."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>ai.measure</code> places the skills catalogue behind the system text, as the agent now sends it; <code>catalogPlacement</code> (the option, or the library's setting) restores the catalogue-first order."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/ai-anthropic",
+          "slug": "ai-anthropic",
+          "total": 2,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 2
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "A tool with <code>defer: true</code> is sent with <code>defer_loading: true</code> and the request gains a tool-search tool, so its definition costs nothing until the model searches for it. The new <code>toolSearch</code> model option picks <code>\"bm25\"</code> (default), <code>\"regex\"</code> or <code>false</code>. The tools cache marker moves to the last non-deferred tool (and is omitted when every tool is deferred), deferred tools sort last so the cached prefix stays stable, <code>tool_search_tool_result</code> blocks replay with their turn, and the model advertises <code>capabilities.deferredTools</code>."
+            },
+            {
+              "type": "Added",
+              "html": "When the agent passes <code>ModelCallOptions.systemBlocks</code> (the developer prompt, then the skills catalog) and <code>cacheControl.breakpoints</code> is set, the system prompt is sent as one text block per part with the cache marker on the first, so a catalog edit keeps the cached system prefix. Blocks whose joined text differs from the system message fall back to the single marked block."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Changed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Changed",
+              "html": "The documentation site moved to <code>https://warlockjs.dev</code>. <code>warlock release-notes</code> reads <code>https://warlockjs.dev/release-notes.json</code> and trusts only that host, and the CLI, error-code and doctor messages link to the new address."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/grimoire",
+          "slug": "grimoire",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Changed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Changed",
+              "html": "Grimoire code links (<code>GRIMOIRE_CODES_DOCS_URL</code>) and the package homepage point at <code>https://warlockjs.dev</code>."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/process",
+          "slug": "process",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Changed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Changed",
+              "html": "The package homepage and README point at <code>https://warlockjs.dev</code>."
+            }
+          ]
+        },
+        {
+          "name": "create-warlock",
+          "slug": "create-warlock",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Changed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Changed",
+              "html": "The final success note of <code>create-warlock</code> prints <code>https://warlockjs.dev</code> as the docs address, and the starter app's links, README and <code>AGENTS.md</code> point at the new documentation site."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.67.0",
       "id": "v5-67-0",
       "date": "December 6, 2026",

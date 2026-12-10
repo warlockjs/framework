@@ -2,6 +2,109 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.68.0 (2026-12-09)
+
+Sources: owner request for the documentation domain move (T-254, 2026-12-08) and the 2026-12-09 token-overhead findings
+page https://claude.ai/artifact/Pe2wjUCiMPiDxHByNB4DFu (an agent app on 5.66.0: 8 calls, 277,675 prompt tokens, 79.1% of
+them tool definitions). Shipped in release v5.68.0 (implementation commits a14c6e560, 75c2dabbe, 5c24637f3, c249e11f4,
+bd7aa738c; review fixes 12d16b947; release commit and tag `v5.68.0` on efb81e985; gate run 48265055484 and publish run
+48268243942 both green first try; on npm 2026-12-09 09:43 UTC, all 34 packages). Verification on the final tree: one
+typecheck of every package (green), one full test pass of all 35 package suites (25,057 passed, 44 skipped, 0 failed),
+the docs typecheck and site build (952 pages, GFM table guard clean), oxfmt, oxlint, public-text, spec-coverage,
+release-notes sync, the strictness ratchet, the skill-snippet, skill-path, skill-coverage and devtools-UI gates, the
+release-tool script tests (384 passed) and core's release-hygiene gate; then the release gate itself (every package's
+own typecheck and tests, the packed local-registry install and the blog check on the tarballs) and the registry blog
+check after the publish.
+
+### T-254 [chore] Move the documentation site to warlockjs.dev
+
+- What: every `warlock.js.org` address in the repository now reads `warlockjs.dev` — docs config and metadata, the
+  `create-warlock` success note and starter app, `warlock release-notes` (URL and trusted host), Grimoire code links,
+  package homepages, READMEs and skills. The GitHub Pages deploy job and `docs/public/CNAME` were removed; the site is
+  built in `docs/` and copied into the web root by `docs/scripts/deploy-public-html.sh`.
+- Owner decision (2026-12-09): no redirect on `warlock.js.org`. It keeps serving its last build, so a project on 5.67.0
+  or earlier stops seeing new release notes; cores from 5.68.0 read the new domain.
+- Review fixes: the root copy of `releases/5.34.1-summary.md` still carried the old domain, which left it out of step
+  with the copy `@warlock.js/core` ships and made the release-notes sync check refuse the tree; the docs workflow also
+  kept an empty comment line from the removed Pages deploy.
+- Verified: no `warlock.js.org` address left in shipped code, docs or release summaries (historical CHANGELOG text and
+  the release workflow's commit-author e-mail excepted, the latter on purpose); the site builds and renders from the web
+  root; `release-notes.json` is served from the new domain.
+- Status: shipped in 5.68.0.
+- Still open, outside this release: the repository homepage link on GitHub still points at the old domain (owner action).
+
+### T-256 [feature] `defer` on a tool, carried to Anthropic's native tool search
+
+- What: `ToolConfig.defer` keeps a tool's definition out of the request until the model looks it up. An adapter that
+  advertises `capabilities.deferredTools` handles it natively — the Anthropic adapter sends `defer_loading: true` and
+  adds a tool-search tool, chosen with the new `toolSearch` model option (`"bm25"` default, `"regex"`, or `false`) —
+  and every other model is served by `resolveDeferredTools`, which withholds the deferred tools and fronts them with
+  the framework's own `tool_search` / `tool_call` catalogue pair.
+- Also: the tools cache marker moved to the last non-deferred tool (the API rejects `cache_control` on a deferred one)
+  and is omitted when every tool is deferred, deferred tools sort last so the cached prefix of the others stays stable,
+  and `tool_search_tool_result` blocks replay with their turn.
+- Verified: specs for the mapping, both search-tool choices and the opt-out, the marker placement, the all-deferred
+  case, and the non-Anthropic fallback; an end-to-end agent run that dispatches a withheld tool through `tool_call`
+  (added in review — nobody had one) and one that keeps the deferred definition for a native adapter; the regex
+  search-tool literal typechecks against the installed SDK's `ToolUnion`. `resolveDeferredTools` now refuses a bare
+  tool config with no `invoke` instead of failing later inside the catalogue. The app-side measurement of its 87-tool
+  list is the app's to run on 5.68.0; it was not re-measured here.
+- Status: shipped in 5.68.0.
+
+### T-257 [bug] The skills catalog was prepended to the system prompt, breaking the cache
+
+- What: the catalog (and any preloaded bodies) now sits behind the developer's system prompt as its own block, built
+  once per run and frozen for it. The agent passes the two parts as the new `ModelCallOptions.systemBlocks`; the
+  Anthropic adapter emits one text block per part with the cache marker on the first, so a catalog edit leaves the
+  cached prefix — and the thinking after it — alone. `catalogPlacement: "before"` restores the old order, and
+  `catalogDetail` (`"full" | "summary" | "names"`, default `"summary"`) sets how much of each description is carried.
+- Verified: placement, the frozen catalog across trips, the three detail levels, and two cross-package specs added in
+  review that run a real agent with a skills library over the Anthropic adapter — two text blocks with the marker on
+  the developer prompt only, and the first block byte-for-byte unchanged when the catalog changes. The join-equality
+  fallback is covered both ways: a rewritten prompt or a run with no blocks falls back to the single marked block, and
+  a request without a breakpoint still sends the plain string.
+- Status: shipped in 5.68.0.
+
+### T-258 [feature] Retire a loaded skill's body from the history
+
+- What: `skills({ retention: { afterTurns, cacheTtlMs? } })`, off by default, replaces a loaded body the assistant has
+  not referred to for `afterTurns` turns with a one-line reload note and drops the thinking blocks of the turns after
+  the edit. Because rewriting history re-pays the prompt-cache write for everything after the edit, it acts only once
+  `cacheTtlMs` (default five minutes) has passed since the last model call, and does nothing while the cache is warm.
+- Verified: specs for the trigger, the stub text, the dropped thinking blocks, the warm-cache and unknown-cache-age
+  cases, a referenced body being kept, idempotence, and tool_use/tool_result pairing surviving the edit; plus agent-level
+  specs for a cold and a warm cache. `afterTurns` and `cacheTtlMs` are now validated when the library is built (added
+  in review).
+- Status: shipped in 5.68.0. The measured before/after on a four-turn fixture that its acceptance asked for was not
+  done — the guide carries a labelled arithmetic illustration instead, and the measurement is item 1 of T-261.
+
+### T-259 [bug] Tool-result clearing could delete a loaded skill's body
+
+- What: with a `skills` option, `loadSkill` (and `saveSkill` when a `review` gate is set) are added to
+  `contextEditing.clearToolResults.exclude` by default, merged with the caller's own list rather than replacing it, on
+  both the client-side edit and the native provider hint. `protectFromClearing: false` opts out.
+- Verified: one spec per path showing a caller's `exclude` kept alongside the skills tools, the body surviving a clear,
+  the opt-out clearing it, and `saveSkill` added only under a review gate.
+- Status: shipped in 5.68.0.
+
+### T-260 [feature] Prompt composition in the run report
+
+- What: `agent({ promptComposition: true | { charsPerToken } })` puts a breakdown on every trip — tool definitions,
+  system prompt, history, one entry per loaded skill body, their sum and whether the fixed parts came from the model's
+  own token counter. The fixed parts are counted once per session; the skills `loaded` analytics event carries the
+  body's estimated size.
+- Verified: specs for the option being off by default, the parts summing to the trip's input within the estimator's
+  tolerance, each loaded skill being named with its size, the fixed parts being counted once for a whole run, and the
+  fallback to estimates when the model's counter fails; plus the `loaded` event's `tokens`. In review the diagnostic
+  was made unable to fail a trip (a counting failure now reports nothing and logs), and the documentation was corrected:
+  the sum covers the whole prompt, so it is read against `usage.input` only where the provider counts cache tokens
+  inside it, and against `usage.input + usage.cachedTokens + usage.cacheWriteTokens` where it does not (Anthropic,
+  Bedrock — `usage.inputIncludesCache === false`). The `used` analytics event was confirmed dead: it exists on the event
+  union and nothing in the framework emits it, which the type and the skills guide now say.
+- Status: shipped in 5.68.0. The devtools AI section and the observability guide were only partly done: the
+  observability guide now shows the composition, the devtools panel does not read it yet (a devtools UI change needs the
+  owner's preview review first) — item 2 of T-261.
+
 ## 5.67.0 (2026-12-07)
 
 Sources: an app findings page, https://claude.ai/artifact/3775LgaWC1QPCv7tbdr7yb (F1-F5, app on 5.66.0, re-run on the

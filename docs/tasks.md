@@ -8,16 +8,19 @@ Open work for the framework repository. Finished entries move to `tasks.complete
   for Postiz Cloud + Hashnode Pro from 2027-01-04; the Show HN slot (Mon 2027-01-25 02:05 Cairo or Tue 01-26 16:00);
   the owner's top 10 Facebook groups and a native Arabic reviewer by 2026-12-10.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
+- T-262: the changelog page is refused by the web host's ModSecurity output filter (any response over 1 MiB). Either raise
+  that limit for this site (host/server change, owner's call) or split the page; say which.
 - Next-major items (T-007, T-009, T-033, and the 6.0 halves of T-042 and T-047) wait for 6.0.
 - Parked until an app asks: T-171, T-196, the streaming half of T-183. Windows-only items (T-100, T-180, T-120) need a
   Windows machine or Windows CI runs.
 
 ## Next release
 
-- 5.68.0 (minor, in progress): one release carrying everything open — T-254 (domain move to warlockjs.dev, code already
-  in the tree) and T-256..T-260 (the 2026-12-09 token-overhead findings). Owner asked for a single release and a mail when
-  it is out (2026-12-09). 5.67.1 was dropped in favour of this one.
+- Nothing staged yet. T-261 (the 5.68.0 token-overhead follow-ups) is the next candidate, with T-252 and T-253.
 
+- 5.68.0 shipped T-254 (docs on warlockjs.dev) and T-256..T-260 (the 2026-12-09 token-overhead findings): deferred tool
+  definitions, the skills catalog behind the system prompt, skill-body retention and clear protection, and prompt
+  composition per trip (see `tasks.completed.md`). 5.67.1 was dropped in favour of it. T-261 is the follow-up left open.
 - 5.67.0 shipped T-246..T-251 (`request.path` pathname only; app findings F1-F5), see `tasks.completed.md`; T-252 and
   T-253 below stay open.
 - 5.66.0 shipped T-244 (page cache namespace on shared drivers) and T-245 (production stylesheet order); see
@@ -31,6 +34,25 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - 5.63.1 shipped T-204 (PostgreSQL `date` columns). 5.63.0 shipped T-188..T-195, T-197 (closed), T-198..T-200, T-202, T-203 (closed).
 - 5.62.0 shipped T-185, T-186 and T-187 (see `tasks.completed.md`).
 - 5.61.0 shipped T-142, T-143, T-146, T-149, T-151, T-169 and T-178 (see `tasks.completed.md`).
+
+### T-262 [bug] `/changelog/` returns 500 on warlockjs.dev (response over the host's 1 MiB limit)
+
+- Source: the 5.68.0 release deploy, 2026-12-10. Found while checking the release skill's "the changelog page shows the
+  version" step.
+- What: `https://warlockjs.dev/changelog/` answers 500. The page is one document of about 2.4 MB and the host's
+  ModSecurity output filter refuses any response body over 1 MiB:
+  `ModSecurity: Output filter: Content-Length (2426730) over the limit (1048576) [uri "/changelog/index.html"]`.
+  Every other page on the site is fine (home, docs pages, `release-notes.json`, which carries 5.68.0). The page was
+  served by GitHub Pages before the 2026-12-08 move to our own web root (T-254), where no such limit applied, so this
+  arrived with the move rather than with this release.
+- Two ways out, owner's call:
+  1. Raise `SecResponseBodyLimit` (or turn response-body inspection off for that path) for this site. It is a server or
+     cPanel-level change on a shared host and was deliberately not made from a session.
+  2. Split the changelog into one page per major or per release range (`docs/scripts/generate-changelog.mjs` and the
+     changelog page), so no single page approaches 1 MiB. This also helps the page's load time: 2.4 MB of HTML.
+- Acceptance: `/changelog/` returns 200 and shows the newest version; a release check that fails when any built page
+  exceeds the host's limit.
+- Status: open, needs the owner's decision between the two routes.
 
 ## From the 2026-12-03/06 findings pages (5.66.0)
 
