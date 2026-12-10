@@ -47,7 +47,7 @@ jobs:
       # before Node 22.13. Warlock requires Node 22.15 or newer. On Node 20 it prints its version requirement as a WARN
       # and then dies on ERR_UNKNOWN_BUILTIN_MODULE, which names neither pnpm nor
       # the Node version. Move one of these two and you must move the other.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
@@ -108,7 +108,7 @@ jobs:
       # before Node 22.13. Warlock requires Node 22.15 or newer. On Node 20 it prints its version requirement as a WARN
       # and then dies on ERR_UNKNOWN_BUILTIN_MODULE, which names neither pnpm nor
       # the Node version. Move one of these two and you must move the other.
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
 
