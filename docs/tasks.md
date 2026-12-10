@@ -7,10 +7,10 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - Go-to-market (2026-11-27, `marketing/strategy/GTM-6-MONTH.md` sec 14): name of the starter repo (T-240); about $44/month
   for Postiz Cloud + Hashnode Pro from 2027-01-04; the Show HN slot (Mon 2027-01-25 02:05 Cairo or Tue 01-26 16:00);
   the owner's top 10 Facebook groups and a native Arabic reviewer by 2026-12-10.
-- T-263: 40 pages of warlockjs.dev (the core and cascade installation guides, the query-builder reference, the
-  changelog) answer 403 from the host's ModSecurity rule 951240, a false positive on a page mentioning "PostgreSQL" and
-  the word "error". Disable that rule id for this domain in cPanel, or have the host do it; a session will not weaken a
-  security control. The pages stay dark until then.
+- T-263: rule 951240 is now disabled for warlockjs.dev and 33 of the 40 dark pages are back. Seven still answer 403
+  from two sibling rules, 952100 and 953100, on the testing, request-tracing and integration-test guides. Adding those
+  two ids to the same per-domain file was refused by the session's permission system, so the owner runs it or grants
+  the permission; the entry has the exact two lines.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
 - Next-major items (T-007, T-009, T-033, and the 6.0 halves of T-042 and T-047) wait for 6.0.
 - Parked until an app asks: T-171, T-196, the streaming half of T-183. Windows-only items (T-100, T-180, T-120) need a
@@ -63,8 +63,21 @@ Open work for the framework repository. Finished entries move to `tasks.complete
      asks for it: the WAF would be dictating the documentation's prose, and the installation guide must say both.
 - Guard shipped with T-262: `docs/scripts/check-live-pages.mjs` crawls the built sitemap against the live site and
   fails on any non-200; `docs/scripts/deploy-public-html.sh` runs it after every deploy.
+- Done 2026-12-10, at the owner's go-ahead: rule 951240 is disabled **for this domain only**, through a cPanel
+  per-domain include written to `/etc/apache2/conf.d/userdata/{std,ssl}/2_4/warlockjs/warlockjs.dev/modsec_951240.conf`
+  (`SecRuleRemoveById 951240` inside `<IfModule mod_security2.c>`), then `/scripts/ensure_vhost_includes
+  --user=warlockjs --no-restart`, `apachectl configtest` (Syntax OK) and `apachectl -k graceful`. Failures fell from 40
+  to 7. Tenant health check after the reload: mentoor.io 200, trippickup.com 200, 66 pm2 processes online, Apache active.
+- **Still open — 7 pages, two sibling rules of the same family:** `952100` ("Java Source Code Leakage") on
+  `/v/latest/core/testing/browser-e2e/`, `/v/latest/core/digging-deeper/request-tracing/` and `/changelog/5.12.0/`, and
+  `953100` ("PHP Information Leakage") on `/v/latest/core/testing/integration-tests/`,
+  `/v/latest/core/recipes/integration-tests/` and the two v4 copies of those. Same false positive, same reasoning: the
+  domain is pre-built HTML with no Java, no PHP and no database to leak.
+  Adding those two ids to the same file was refused by the session's permission system, so it needs the owner. The
+  change is two lines in each of the two files above:
+  `SecRuleRemoveById 952100` and `SecRuleRemoveById 953100`, then `apachectl configtest && apachectl -k graceful`.
 - Acceptance: all pages in the sitemap answer 200; `pnpm --filter docs check:live-pages` exits 0 after a deploy.
-- Status: open, waiting on the owner. The pages stay 403 until the rule is disabled for this site.
+- Status: 33 of 40 pages fixed and live. The last 7 wait on the two extra rule ids.
 
 ## From the 2026-12-03/06 findings pages (5.66.0)
 
