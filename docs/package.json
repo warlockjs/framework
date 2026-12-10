@@ -30,7 +30,9 @@
     "sync:skills": "node scripts/generate-skills.mjs",
     "test:skills": "node --test scripts/generate-skills.test.mjs",
     "check:page-size": "node scripts/check-page-size.mjs",
-    "test:page-size": "node --test scripts/check-page-size.test.mjs"
+    "test:page-size": "node --test scripts/check-page-size.test.mjs",
+    "check:live-pages": "node scripts/check-live-pages.mjs",
+    "test:live-pages": "node --test scripts/check-live-pages.test.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "7.3.2",

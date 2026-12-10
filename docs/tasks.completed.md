@@ -2,6 +2,28 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.68.0 docs (2026-12-10)
+
+### T-262 [bug] `/changelog/` returned 500 on warlockjs.dev (response over the host's 1 MiB limit) — FIXED
+
+- Shipped 2026-12-10 in the docs site (commit `5773eaeee`), no package release needed: the changelog is docs-only.
+- What it was: the changelog rendered every package's every change line for every release in one document — 2.4 MB,
+  98.4% of it the 127 release blocks, and `releases[].packages[].items[].html` was 89% of the data. The host refuses a
+  response body over 1 MiB, so the page answered 500 from the 2026-12-08 move to our own web root (T-254).
+- What shipped: `/changelog/` is now an index of version, date, headline, highlights and upgrade notes per release,
+  linking to `/changelog/<version>/`, which carries that release's changes package by package. Anchors (`#v5-68-0`)
+  still land on the right row; the package filter narrows releases on the index and lines on a release page. The
+  shared styles moved to a real stylesheet — as scoped styles Astro stamped a class onto every element, which on a few
+  thousand change lines cost more than the prose.
+- Measured: index 2,368 -> 187 KiB; largest release page 50 KiB; largest page on the whole site 445 KiB (was 2,426).
+  Splitting v4 off would have saved only 18% and was rejected for that reason.
+- Guards added: `docs/scripts/check-page-size.mjs` fails the build at 900 KiB (under the host's 1 MiB), and
+  `docs/scripts/check-live-pages.mjs` crawls the deployed sitemap and fails on any non-200; the deploy script runs it.
+- Verified: docs build and typecheck green, 55 script tests pass, 1,115 pages all under 900 KiB, site deployed, and
+  `/changelog/5.68.0/` and `/changelog/5.67.0/` answer 200 live. The index and 18 release pages still answer 403 for a
+  different reason, found by the new crawl and tracked as T-263 (ModSecurity rule 951240) — the size fault itself is
+  gone.
+
 ## 5.68.0 (2026-12-09)
 
 Sources: owner request for the documentation domain move (T-254, 2026-12-08) and the 2026-12-09 token-overhead findings

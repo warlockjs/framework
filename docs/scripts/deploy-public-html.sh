@@ -14,3 +14,8 @@ rsync -a --delete \
   --exclude='cgi-bin' --exclude='.well-known' --exclude='.htaccess.bak' \
   "$here/dist/" "$target/"
 echo "docs deployed to $target"
+
+# A green build says nothing about what the host will actually serve: the 1 MiB
+# response limit and the ModSecurity SQL-leakage rule both answer with an error
+# for pages that built perfectly. Crawl what is live and say so loudly.
+node "$here/scripts/check-live-pages.mjs" "${DOCS_SITE_URL:-https://warlockjs.dev}"

@@ -7,9 +7,11 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - Go-to-market (2026-11-27, `marketing/strategy/GTM-6-MONTH.md` sec 14): name of the starter repo (T-240); about $44/month
   for Postiz Cloud + Hashnode Pro from 2027-01-04; the Show HN slot (Mon 2027-01-25 02:05 Cairo or Tue 01-26 16:00);
   the owner's top 10 Facebook groups and a native Arabic reviewer by 2026-12-10.
+- T-263: 40 pages of warlockjs.dev (the core and cascade installation guides, the query-builder reference, the
+  changelog) answer 403 from the host's ModSecurity rule 951240, a false positive on a page mentioning "PostgreSQL" and
+  the word "error". Disable that rule id for this domain in cPanel, or have the host do it; a session will not weaken a
+  security control. The pages stay dark until then.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
-- T-262: the changelog page is refused by the web host's ModSecurity output filter (any response over 1 MiB). Either raise
-  that limit for this site (host/server change, owner's call) or split the page; say which.
 - Next-major items (T-007, T-009, T-033, and the 6.0 halves of T-042 and T-047) wait for 6.0.
 - Parked until an app asks: T-171, T-196, the streaming half of T-183. Windows-only items (T-100, T-180, T-120) need a
   Windows machine or Windows CI runs.
@@ -35,44 +37,34 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - 5.62.0 shipped T-185, T-186 and T-187 (see `tasks.completed.md`).
 - 5.61.0 shipped T-142, T-143, T-146, T-149, T-151, T-169 and T-178 (see `tasks.completed.md`).
 
-### T-262 [bug] `/changelog/` returns 500 on warlockjs.dev (response over the host's 1 MiB limit)
+### T-263 [bug] 40 pages on warlockjs.dev answer 403 (ModSecurity rule 951240)
 
-- Source: the 5.68.0 release deploy, 2026-12-10. Found while checking the release skill's "the changelog page shows the
-  version" step.
-- What: `https://warlockjs.dev/changelog/` answers 500. The page is one document of about 2.4 MB and the host's
-  ModSecurity output filter refuses any response body over 1 MiB:
-  `ModSecurity: Output filter: Content-Length (2426730) over the limit (1048576) [uri "/changelog/index.html"]`.
-  Every other page on the site is fine (home, docs pages, `release-notes.json`, which carries 5.68.0). The page was
-  served by GitHub Pages before the 2026-12-08 move to our own web root (T-254), where no such limit applied, so this
-  arrived with the move rather than with this release.
-- Two ways out, owner's call:
-  1. Raise `SecResponseBodyLimit` (or turn response-body inspection off for that path) for this site. It is a server or
-     cPanel-level change on a shared host and was deliberately not made from a session.
-  2. Split the changelog into one page per major or per release range (`docs/scripts/generate-changelog.mjs` and the
-     changelog page), so no single page approaches 1 MiB. This also helps the page's load time: 2.4 MB of HTML.
-- Measured 2026-12-10 (built page 2,368 KiB, data `docs/src/data/changelog.json` 1,780 KiB):
-  - 127 `<details>` blocks (one per release) are **98.4%** of the page; mean 18 KiB each, biggest 176 KiB (5.65.0).
-  - The weight is `releases[].packages[].items[].html` — every package's every changelog bullet for every release:
-    **1,284 of 1,440 KiB (89%)** of the release data. Release summaries are only 69 KiB, highlights 34 KiB,
-    headlines 6 KiB, upgrade notes 12 KiB.
-  - **Splitting v4 off is not enough on its own:** the 32 v4 releases are 263 KiB (18%) against 1,178 KiB for the 94
-    5.x releases, so the page would still be about 2.0 MB — over the limit, and growing by ~18 KiB per release.
-  - `class` attributes alone are 645 KiB (27%, 20,421 of them): the repeated per-bullet markup, not the prose.
-  - Per-year pagination is awkward: `date` is a display string ("August 2026"), not an ISO date.
-- Preferred route (not yet decided): one page per release (`/changelog/<version>/`) plus a light index of version,
-  date, headline, highlights and upgrade notes — about 45 KiB of data, so roughly 150-250 KiB of HTML that grows by one
-  row per release, with each release page at the 18 KiB mean. It also gives every release its own URL (126 indexable
-  pages instead of one) and a fast first load. If the single page must stay, fetch each release's package bullets when
-  its `<details>` opens (about 200 KiB initially; the filter then needs a small per-release index of package names and
-  change types).
-- Worth asking either way: whether every package's every bullet belongs on the site at all, since each package ships
-  its own CHANGELOG. Dropping them from the index removes 89% of the weight by itself.
-- Not a route: the site is behind Cloudflare, but ModSecurity runs at the origin, so no edge setting avoids it.
-  Compression does not help either — the limit is checked against the uncompressed body (a 3.1 MB `llms-full.txt`
-  serves fine because the filter applies to HTML, not to that path).
-- Acceptance: `/changelog/` returns 200 and shows the newest version; a release check that fails when any built page
-  exceeds the host's limit.
-- Status: open, needs the owner's decision between the two routes.
+- Source: found while fixing T-262, 2026-12-10, by crawling every page of the deployed site.
+- What: the host's ModSecurity runs the OWASP CRS rule **951240 "postgres SQL Information Leakage"** against every
+  response body. Its pattern includes `(?i)PostgreSQL.*ERROR`, so **any page that mentions PostgreSQL and, anywhere
+  later, the word "error"** is refused with 403. On a documentation site that is ordinary prose, not a leak.
+- Evidence (`/usr/local/apache/logs/error_log`, 2026-12-10 16:43):
+  `ModSecurity: Access denied with code 403 (phase 4). Pattern match "(?i)(?:PostgreSQL query failed:|...|PostgreSQL.*ERROR|...)"
+  at RESPONSE_BODY. [id "951240"] [msg "postgres SQL Information Leakage"] [uri "/changelog/index.html"]`.
+  Rule 951240 is the only rule firing; 40 of 1,077 pages are affected.
+- Affected pages include the getting-started installation guides for core and cascade, the cascade query-builder
+  reference, migrations, transactions, accessors, validation, aggregates, the core cache and request-tracing guides,
+  the testing guides, `create-warlock`, `devtools/production`, the changelog index and 18 release pages. Run
+  `node scripts/check-live-pages.mjs` in `docs/` for the current list.
+- Since when: the 2026-12-08 move off GitHub Pages to our own web root (T-254). GitHub Pages ran no WAF. The pages
+  have been dark since then; nothing checked what the host actually served, which is why T-262 was found first and
+  only on the changelog.
+- Fix, owner's call (both are host-side; a session must not weaken a security control):
+  1. **Disable rule 951240 for this domain** in cPanel (ModSecurity Tools -> Disable rule by id), or ask the host to.
+     It is a documented false positive on technical documentation. Narrowest option; nothing else changes.
+  2. Ask the host to raise the PCRE match limit as well — the same log shows `PCRE limits exceeded (-47)` on two
+     earlier rules in the same file, so that rule set is already failing to evaluate cleanly on our larger pages.
+  3. Last resort, ours: stop writing "PostgreSQL" within the same page as the word "error". Rejected unless the owner
+     asks for it: the WAF would be dictating the documentation's prose, and the installation guide must say both.
+- Guard shipped with T-262: `docs/scripts/check-live-pages.mjs` crawls the built sitemap against the live site and
+  fails on any non-200; `docs/scripts/deploy-public-html.sh` runs it after every deploy.
+- Acceptance: all pages in the sitemap answer 200; `pnpm --filter docs check:live-pages` exits 0 after a deploy.
+- Status: open, waiting on the owner. The pages stay 403 until the rule is disabled for this site.
 
 ## From the 2026-12-03/06 findings pages (5.66.0)
 
