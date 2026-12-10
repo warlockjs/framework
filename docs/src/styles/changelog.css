@@ -425,13 +425,14 @@ details.cl-rel > summary::before { content: none !important; }
 }
 
 /* ---- index rows (/changelog/) -------------------------------------------
- * The index carries one row per release: version, date, headline, highlights
- * and upgrade notes. The per-package change lines live on the release page,
- * so the index stays a fixed small page however many releases ship.
+ * One row per release: the collapsed row carries version, date and the release's
+ * one-line headline, so the page reads as a scannable list; opening it shows the
+ * highlights and upgrade notes. The newest release starts open, the rest closed.
+ * The per-package change lines live on the release page, so the index stays a
+ * fixed small page however many releases ship.
  */
 .cl-row {
   display: block;
-  padding: 1.1rem 0 1.25rem;
   border-top: 1px solid var(--sl-color-hairline-light);
 }
 .cl-row:first-child { border-top: none; }
@@ -441,6 +442,37 @@ details.cl-rel > summary::before { content: none !important; }
   align-items: center;
   gap: 0.75rem;
   flex-wrap: wrap;
+  cursor: pointer;
+  list-style: none;
+  padding: 1.05rem 0;
+}
+.cl-row-head::-webkit-details-marker { display: none; }
+.cl-row-head::marker { content: ""; display: none; }
+/* Belt-and-braces: hide whatever Starlight's global summary styling adds. */
+details.cl-row > summary { list-style: none !important; }
+details.cl-row > summary::before { content: none !important; }
+.cl-row-head:focus-visible {
+  outline: 2px solid var(--sl-color-text-accent);
+  outline-offset: -2px;
+  border-radius: 0.4rem;
+}
+.cl-row-chevron {
+  margin-inline-start: 0.1rem;
+  color: var(--sl-color-gray-3);
+  flex-shrink: 0;
+  transition: transform 0.18s ease;
+}
+.cl-row[open] .cl-row-chevron { transform: rotate(180deg); }
+.cl-row-headline {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.5;
+  color: var(--sl-color-gray-2);
+}
+.cl-row-body { padding-bottom: 1.25rem; }
+@media (prefers-reduced-motion: reduce) {
+  .cl-row-chevron { transition: none; }
 }
 .cl-row-ver {
   display: inline-flex;
