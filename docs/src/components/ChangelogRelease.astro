@@ -1,0 +1,246 @@
+---
+/**
+ * One release's changes, package by package — the detail half of the changelog
+ * (`/changelog/<version>/`). The index (ChangelogIndex.astro) lists releases
+ * with their headline, highlights and upgrade notes and links here.
+ *
+ * A package dropdown + `?package=<slug>` deep link narrows the lines to a
+ * single package, as the one-page changelog used to do.
+ *
+ * The page title (H1) comes from StarlightPage; this component does not render
+ * its own. Presentation only — the data is the source of truth.
+ */
+import "../styles/changelog.css";
+
+type ChangeLine = { type: string; html: string };
+type PackageBlock = {
+  name: string;
+  slug: string;
+  total: number;
+  counts: { type: string; n: number }[];
+  items: ChangeLine[];
+};
+type Release = {
+  version: string;
+  id: string;
+  date: string | null;
+  headlineHtml?: string;
+  summaryHtml?: string;
+  highlights?: string[];
+  upgradeNotes?: string[];
+  notesUrl?: string;
+  mode: string;
+  packages: PackageBlock[];
+};
+
+type Props = { release: Release; newer?: string | null; older?: string | null };
+
+const { release, newer = null, older = null } = Astro.props;
+const packages = release.packages ?? [];
+---
+
+<div class="cl">
+  <a class="cl-back" href="/changelog/">← All releases</a>
+
+  <div class="cl-rel-page-head">
+    {release.date && (
+      <span class="cl-rel-date">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2" /><path d="M16 2v4M8 2v4M3 10h18" />
+        </svg>
+        {release.date}
+      </span>
+    )}
+
+    {
+      packages.length > 1 && (
+        <div class="cl-filter" data-cl-filter>
+          <span class="cl-filter-eyebrow">
+            <svg class="cl-filter-funnel" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 4h18l-7 8v7l-4-2v-5L3 4Z" /></svg>
+            Filter
+          </span>
+          <button type="button" class="cl-filter-trigger" aria-haspopup="listbox" aria-expanded="false" aria-controls="cl-filter-popover" data-cl-trigger>
+            <span class="cl-filter-current" data-cl-current>All packages</span>
+            <svg class="cl-filter-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+          <div id="cl-filter-popover" class="cl-filter-popover" role="listbox" aria-label="Filter changes by package" data-cl-popover hidden>
+            <button type="button" role="option" aria-selected="true" class="cl-filter-option is-active" data-filter="all" data-label="All packages">
+              <span class="cl-filter-option-name">All packages</span>
+              <svg class="cl-filter-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
+            </button>
+            {packages.map((pkg) => (
+              <button type="button" role="option" aria-selected="false" class="cl-filter-option" data-filter={pkg.slug} data-label={pkg.name}>
+                <span class="cl-filter-option-name">{pkg.name}</span>
+                <svg class="cl-filter-check" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12 5 5L20 7" /></svg>
+              </button>
+            ))}
+          </div>
+        </div>
+      )
+    }
+  </div>
+
+  {release.headlineHtml && <p class="cl-rel-summary" set:html={release.headlineHtml} />}
+  {release.summaryHtml && <p class="cl-rel-summary" set:html={release.summaryHtml} />}
+
+  {release.highlights?.length > 0 && (
+    <ul class="cl-rel-highlights">
+      {release.highlights.map((h) => <li set:html={h} />)}
+    </ul>
+  )}
+
+  {release.upgradeNotes?.length > 0 && (
+    <div class="cl-rel-upgrade">
+      <strong>Upgrade notes</strong>
+      <ul>
+        {release.upgradeNotes.map((n) => <li set:html={n} />)}
+      </ul>
+    </div>
+  )}
+
+  {release.notesUrl && (
+    <p class="cl-rel-notes">
+      <a href={release.notesUrl}>Full release notes</a>
+      {" "}or run <code>npx warlock release-notes</code>.
+    </p>
+  )}
+
+  {
+    packages.map((pkg) => {
+      const slash = pkg.name.lastIndexOf("/");
+      const scope = slash === -1 ? "" : pkg.name.slice(0, slash + 1);
+      const name = slash === -1 ? pkg.name : pkg.name.slice(slash + 1);
+      return (
+        <div class="cl-pkg" data-changelog-package={pkg.slug}>
+          <div class="cl-pkg-head">
+            <span class="cl-pkg-name" role="heading" aria-level="2"
+              >{scope && <span class="cl-pkg-scope">{scope}</span>}{name}</span
+            >
+            <span class="cl-pkg-counts">
+              {pkg.counts.map((c) => (
+                <span class="cl-pkg-count" data-type={c.type}>
+                  {c.type} <b>{c.n}</b>
+                </span>
+              ))}
+            </span>
+          </div>
+          <ul class="cl-pkg-items">
+            {pkg.items.map((it) => (
+              <li class="cl-line" data-type={it.type}>
+                <span class="cl-line-type">{it.type}</span>
+                <span class="cl-line-text" set:html={it.html} />
+              </li>
+            ))}
+          </ul>
+        </div>
+      );
+    })
+  }
+
+  {packages.length === 0 && (
+    <p class="cl-empty">
+      This release carried no package-level changes. Its notes are above.
+    </p>
+  )}
+
+  <p class="cl-empty cl-no-match" data-cl-empty hidden>No changes recorded for this package in this release.</p>
+
+  <nav class="cl-nav">
+    {newer ? <a href={`/changelog/${newer}/`}>← {newer}</a> : <span />}
+    {older ? <a href={`/changelog/${older}/`}>{older} →</a> : <span />}
+  </nav>
+</div>
+
+<script>
+  // Package filter for this release's lines (button + popover) + the
+  // `?package=<slug>` deep link, matching the index's control.
+  function initChangelogRelease() {
+    const root = document.querySelector<HTMLElement>("[data-cl-filter]");
+    if (!root || root.dataset.clInit === "1") return;
+    root.dataset.clInit = "1";
+
+    const trigger = root.querySelector<HTMLButtonElement>("[data-cl-trigger]");
+    const popover = root.querySelector<HTMLElement>("[data-cl-popover]");
+    const current = root.querySelector<HTMLElement>("[data-cl-current]");
+    if (!trigger || !popover || !current) return;
+
+    const options = Array.from(popover.querySelectorAll<HTMLButtonElement>("[data-filter]"));
+    const blocks = Array.from(document.querySelectorAll<HTMLElement>("[data-changelog-package]"));
+    const empty = document.querySelector<HTMLElement>("[data-cl-empty]");
+    let activeIndex = 0;
+
+    const open = () => {
+      popover.hidden = false;
+      trigger.setAttribute("aria-expanded", "true");
+      root.classList.add("is-open");
+      requestAnimationFrame(() => options[activeIndex]?.focus());
+    };
+    const close = () => {
+      popover.hidden = true;
+      trigger.setAttribute("aria-expanded", "false");
+      root.classList.remove("is-open");
+    };
+    const toggle = () => (popover.hidden ? open() : close());
+
+    function applyFilter(slug: string, label: string) {
+      current.textContent = label;
+      options.forEach((o, i) => {
+        const on = o.dataset.filter === slug;
+        o.classList.toggle("is-active", on);
+        o.setAttribute("aria-selected", on ? "true" : "false");
+        if (on) activeIndex = i;
+      });
+
+      let total = 0;
+      blocks.forEach((b) => {
+        const match = slug === "all" || b.dataset.changelogPackage === slug;
+        b.hidden = !match;
+        if (match) total++;
+      });
+      if (empty) empty.hidden = total > 0;
+
+      const url = new URL(window.location.href);
+      if (slug === "all") url.searchParams.delete("package");
+      else url.searchParams.set("package", slug);
+      window.history.replaceState(null, "", url);
+    }
+
+    options.forEach((opt, i) => {
+      opt.addEventListener("click", () => {
+        applyFilter(opt.dataset.filter || "all", opt.dataset.label || "All packages");
+        close();
+        trigger.focus();
+      });
+      opt.addEventListener("keydown", (e) => {
+        if (e.key === "ArrowDown") {
+          e.preventDefault();
+          options[(i + 1) % options.length].focus();
+        } else if (e.key === "ArrowUp") {
+          e.preventDefault();
+          options[(i - 1 + options.length) % options.length].focus();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          close();
+          trigger.focus();
+        }
+      });
+    });
+
+    trigger.addEventListener("click", (e) => {
+      e.stopPropagation();
+      toggle();
+    });
+    document.addEventListener("click", (e) => {
+      if (!root.contains(e.target as Node)) close();
+    });
+
+    const requested = new URL(window.location.href).searchParams.get("package");
+    if (requested) {
+      const opt = options.find((o) => o.dataset.filter === requested);
+      if (opt) applyFilter(requested, opt.dataset.label || requested);
+    }
+  }
+
+  initChangelogRelease();
+  document.addEventListener("astro:page-load", initChangelogRelease);
+</script>

@@ -3,7 +3,7 @@
   "type": "module",
   "version": "0.0.1",
   "private": true,
-  "description": "Warlock.js framework docs site \u2014 Starlight + Tailwind, deployed to warlockjs.dev.",
+  "description": "Warlock.js framework docs site — Starlight + Tailwind, deployed to warlockjs.dev.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/warlockjs/framework.git",
@@ -22,13 +22,15 @@
     "prebuild": "node scripts/check-mdx-in-md.mjs && node scripts/check-tab-code-fences.mjs && node scripts/generate-changelog.mjs && node scripts/check-changelog-freshness.mjs && node scripts/generate-skills.mjs && node scripts/generate-site-llms.mjs && node scripts/generate-release-notes.mjs",
     "dev": "astro dev",
     "start": "astro dev",
-    "build": "astro build && node scripts/check-mdx-gfm.mjs",
+    "build": "astro build && node scripts/check-mdx-gfm.mjs && node scripts/check-page-size.mjs",
     "preview": "astro preview",
     "astro": "astro",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test:gfm-check": "node --test scripts/check-mdx-gfm.test.mjs",
     "sync:skills": "node scripts/generate-skills.mjs",
-    "test:skills": "node --test scripts/generate-skills.test.mjs"
+    "test:skills": "node --test scripts/generate-skills.test.mjs",
+    "check:page-size": "node scripts/check-page-size.mjs",
+    "test:page-size": "node --test scripts/check-page-size.test.mjs"
   },
   "dependencies": {
     "@astrojs/markdown-remark": "7.3.2",

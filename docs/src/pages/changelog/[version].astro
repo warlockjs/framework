@@ -1,0 +1,47 @@
+---
+/**
+ * One page per release: `/changelog/5.68.0/`.
+ *
+ * The changelog index used to render every package's every change line for
+ * every release in one document. That page reached 2.4 MB and the web host
+ * refuses a response body over 1 MiB, so it answered 500. The index now lists
+ * releases and links here, and each release page carries its own changes —
+ * a fixed size per page however many releases ship.
+ */
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import ChangelogRelease from "../../components/ChangelogRelease.astro";
+import data from "../../data/changelog.json";
+
+export function getStaticPaths() {
+  const releases = (data.releases ?? []).filter((rel) =>
+    /^\d+\.\d+\.\d+$/.test(rel.version),
+  );
+
+  return releases.map((release, i) => ({
+    params: { version: release.version },
+    props: {
+      release,
+      // Newest first in the data, so the previous entry is the newer release.
+      newer: releases[i - 1]?.version ?? null,
+      older: releases[i + 1]?.version ?? null,
+    },
+  }));
+}
+
+const { release, newer, older } = Astro.props;
+const changes = release.packages.reduce((n, pkg) => n + pkg.total, 0);
+const description = changes
+  ? `Warlock.js ${release.version}: ${changes} change${changes === 1 ? "" : "s"} across ${release.packages.length} package${release.packages.length === 1 ? "" : "s"}.`
+  : `Warlock.js ${release.version} release notes.`;
+---
+
+<StarlightPage
+  frontmatter={{
+    title: `Warlock.js ${release.version}`,
+    description,
+    template: "splash",
+    tableOfContents: false,
+  }}
+>
+  <ChangelogRelease release={release} newer={newer} older={older} />
+</StarlightPage>
