@@ -10,7 +10,13 @@ type ChunkModules = Record<string, { id: string; bytes: number }[]>;
 const MODULE_REPORT = ".vite/budget-modules.json";
 const posix = (value: string) => value.split(path.sep).join("/");
 
-/** Rollup's renderedLength is an attribution estimate, not compressed transfer size. */
+/**
+ * Per-module sizes are the gzip size of each module's rendered code on its own,
+ * the same unit as page totals and budgets. A module gzipped alone compresses a
+ * little worse than inside its chunk, so the sum can exceed the chunk's gzip
+ * size; it is a ranking, not an exact share. Rollup's `renderedLength` (raw
+ * bytes) is not used: it is not comparable with the gzip budget.
+ */
 export function clientBudgetModules(appRoot: string): Plugin {
   return {
     name: "warlock-client-budget-modules",
@@ -20,7 +26,7 @@ export function clientBudgetModules(appRoot: string): Plugin {
         if (output.type !== "chunk") continue;
         chunks[output.fileName] = Object.entries(output.modules).map(([id, module]) => ({
           id: path.isAbsolute(id) ? posix(path.relative(appRoot, id)) : id,
-          bytes: module.renderedLength,
+          bytes: module.code ? gzipSync(module.code).length : 0,
         }));
       }
       this.emitFile({ type: "asset", fileName: MODULE_REPORT, source: JSON.stringify(chunks) });
@@ -153,7 +159,13 @@ export async function measureClientBudgets(options: {
         .slice(0, 10),
     });
   }
-  return { version: 1 as const, compression: "gzip" as const, pages, violations: [] };
+  return {
+    version: 1 as const,
+    compression: "gzip" as const,
+    moduleCompression: "gzip" as const,
+    pages,
+    violations: [],
+  };
 }
 
 export async function writeClientBudgetReport(options: {

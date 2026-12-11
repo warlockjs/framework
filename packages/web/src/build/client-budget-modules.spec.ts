@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { build, type Rollup } from "vite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { clientBudgetModules } from "./client-budget-report";
@@ -54,6 +55,11 @@ describe("clientBudgetModules on the installed bundler", () => {
 
     expect(modules.map((module) => module.id).sort()).toEqual(["src/entry.ts", "src/feature.ts"]);
     for (const module of modules) expect(module.bytes).toBeGreaterThan(0);
-    expect(modules.find((module) => module.id === "src/feature.ts")?.bytes).toBeGreaterThan(400);
+    // Gzip, not raw: 400 repeated characters compress far below their length.
+    const feature = modules.find((module) => module.id === "src/feature.ts")?.bytes ?? 0;
+    expect(feature).toBeLessThan(200);
+    const chunk = output.output.find((file) => file.fileName === "entry.js") as Rollup.OutputChunk;
+    const code = Object.entries(chunk.modules).find(([id]) => id.endsWith("feature.ts"))?.[1].code;
+    expect(feature).toBe(gzipSync(code ?? "").length);
   });
 });

@@ -1,5 +1,6 @@
 import {
   evaluateBuildBudgets,
+  markBuildBudgetReportFailed,
   readBuildBudgetReport,
   writeBuildBudgetReport,
   formatBuildBudgets,
@@ -194,7 +195,10 @@ export class ProductionBuilder {
     await this.initializeOptions();
 
     const finalOutDir = this.options.outdir!;
-    const previousBudgetReport = await readBuildBudgetReport(finalOutDir);
+    // A failed attempt's report is not a baseline for deltas.
+    const lastBudgetReport = await readBuildBudgetReport(finalOutDir);
+    const previousBudgetReport =
+      lastBudgetReport?.build?.status === "failed" ? undefined : lastBudgetReport;
     const tempOutDir = createTempOutputDir(finalOutDir);
 
     // Set once the temp directory has been renamed onto `finalOutDir`. Its
@@ -254,6 +258,7 @@ export class ProductionBuilder {
         this.options.budgets,
         previousBudgetReport,
       );
+      this.budgetReport.build = { status: "passed", at: new Date().toISOString() };
       if (clientReport) await writeBuildBudgetReport(finalOutDir, this.budgetReport);
       if (this.budgetReport.pages.length > 0) console.log(formatBuildBudgets(this.budgetReport));
       if (this.budgetReport.violations.length > 0) {
@@ -275,6 +280,17 @@ export class ProductionBuilder {
         // The promotion already happened; put the previous build back and
         // take this half-finished one out of `outdir`.
         await rollbackDistAsync(staged);
+        // The rollback just brought back the previous release's
+        // `build-budgets.json`. Overwrite it with this attempt's report,
+        // marked failed, so a tool reading it sees the pages that failed
+        // rather than a stale report that looks current. A first build has no
+        // previous dist to restore, so nothing is written there.
+        if (this.budgetReport) {
+          this.budgetReport = markBuildBudgetReportFailed(this.budgetReport, error);
+          if (staged.previousDir) {
+            await writeBuildBudgetReport(finalOutDir, this.budgetReport).catch(() => undefined);
+          }
+        }
       } else {
         // Nothing this build produced ever reached `outdir` — discard the
         // temp directory and leave `outdir` exactly as it was.

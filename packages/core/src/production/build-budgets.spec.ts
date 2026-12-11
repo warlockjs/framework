@@ -6,6 +6,7 @@ import {
   evaluateBuildBudgets,
   formatBudgetViolations,
   formatBuildBudgets,
+  markBuildBudgetReportFailed,
   parseBudgetSize,
   readBuildBudgetReport,
   writeBuildBudgetReport,
@@ -68,6 +69,79 @@ describe("build budgets", () => {
       const report = evaluateBuildBudgets([page]);
       await writeBuildBudgetReport(directory, report);
       expect(await readBuildBudgetReport(directory)).toEqual(report);
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
+  });
+  it("resolves overLightestRoute against the lightest route and records floor and limits", () => {
+    const pages = [
+      { ...page, page: "/", js: 1000, css: 100 },
+      { ...page, page: "/a", js: 1900, css: 100 },
+      { ...page, page: "/b", js: 2100, css: 100 },
+    ];
+    const report = evaluateBuildBudgets(pages, { page: { js: { overLightestRoute: "1000b" } } });
+    expect(report.floor).toEqual({ js: 1000, css: 100 });
+    expect(report.violations.map((entry) => [entry.page, entry.budget])).toEqual([["/b", 2000]]);
+    expect(report.pages.find((entry) => entry.page === "/a")?.limit).toEqual({ js: 2000 });
+    expect(formatBuildBudgets(report)).toContain("Lightest route (gzip): JS 0.98kb");
+  });
+  it("tracks a growing floor while an absolute budget stays fixed", () => {
+    const at = (floor: number) => [
+      { ...page, page: "/", js: floor },
+      { ...page, page: "/heavy", js: floor + 900 },
+    ];
+    const relative = { page: { js: { overLightestRoute: "1000b" } } };
+    expect(evaluateBuildBudgets(at(5000), relative).violations).toEqual([]);
+    expect(evaluateBuildBudgets(at(9000), relative).violations).toEqual([]);
+    expect(evaluateBuildBudgets(at(9000), { page: { js: "6000b" } }).violations).toHaveLength(2);
+  });
+  it("lets routes override a relative budget with an absolute one and vice versa", () => {
+    const pages = [
+      { ...page, page: "/", js: 1000 },
+      { ...page, page: "/x", js: 5000 },
+    ];
+    const report = evaluateBuildBudgets(pages, {
+      page: { js: { overLightestRoute: "500b" } },
+      pages: { "/x": { js: "6000b" } },
+    });
+    expect(report.violations).toEqual([]);
+    expect(report.pages.find((entry) => entry.page === "/x")?.limit).toEqual({ js: 6000 });
+  });
+  it("validates relative budgets, including overrides for unmatched routes", () => {
+    const bad = [
+      { overLightestRoute: "bad" },
+      { overLightestRoute: 5 },
+      { overLightestRoute: "1kb", extra: "1kb" },
+      {},
+    ];
+    for (const js of bad)
+      expect(() =>
+        evaluateBuildBudgets([], { pages: { "/unused": { js: js as never } } }),
+      ).toThrow("Invalid build budget");
+  });
+  it("labels the module unit in the report and the table", () => {
+    const report = evaluateBuildBudgets([page]);
+    expect(report.moduleCompression).toBe("gzip");
+    expect(formatBuildBudgets(report)).toContain("Largest modules (gzip bytes)");
+    const old = { ...report, moduleCompression: undefined };
+    expect(formatBuildBudgets(old)).toContain("raw rendered bytes, not gzip");
+  });
+  it("describes a failed gate as failed and round-trips it from disk", async () => {
+    const directory = await mkdtemp(path.join(os.tmpdir(), "warlock-budgets-"));
+    try {
+      const previous = evaluateBuildBudgets([{ ...page, page: "/old" }]);
+      previous.build = { status: "passed", at: "2026-01-01T00:00:00.000Z" };
+      await writeBuildBudgetReport(directory, previous); // the restored previous release
+      const failed = markBuildBudgetReportFailed(
+        evaluateBuildBudgets([page], { page: { js: "1kb" } }),
+        new Error("Page /products/one: JS budget\nsecond line"),
+      );
+      await writeBuildBudgetReport(directory, failed); // written after rollback
+      const onDisk = await readBuildBudgetReport(directory);
+      expect(onDisk?.build?.status).toBe("failed");
+      expect(onDisk?.build?.error).toBe("Page /products/one: JS budget");
+      expect(onDisk?.violations.map((entry) => entry.page)).toEqual(["/products/one"]);
+      expect(onDisk?.pages.map((entry) => entry.page)).toEqual(["/products/one"]);
     } finally {
       await rm(directory, { recursive: true, force: true });
     }

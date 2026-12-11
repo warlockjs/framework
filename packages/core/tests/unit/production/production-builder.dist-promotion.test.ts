@@ -372,7 +372,19 @@ describe("production budget enforcement and baseline rollback", () => {
         }
         expect(esbuildBuild.mock.calls.at(-1)?.[0]).not.toHaveProperty("budgets");
         expect(builder.budgetReport?.violations).toHaveLength(1);
-        expect(writeBudgetReport).toHaveBeenCalledTimes(1);
+        // The error build writes twice: the gate's report into the promoted
+        // build, then (after rollback) the failed report over the restored one.
+        expect(writeBudgetReport).toHaveBeenCalledTimes(mode === "error" ? 2 : 1);
+        if (mode === "error") {
+          const calls = writeBudgetReport.mock.calls as unknown as [string, any][];
+          expect(calls[0]?.[1].build.status).toBe("passed");
+          expect(calls[1]?.[1].build.status).toBe("failed");
+          expect(calls[1]?.[1].build.error).toContain("JS budget 1.00kb");
+          expect(calls[1]?.[1].violations).toHaveLength(1);
+          expect(builder.budgetReport?.build?.status).toBe("failed");
+        } else {
+          expect(builder.budgetReport?.build?.status).toBe("passed");
+        }
       } finally {
         warning.mockRestore();
         budgetState.mode = undefined;

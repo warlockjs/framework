@@ -48,6 +48,9 @@ describe("client budget manifest traversal", () => {
       css: bytes(["assets/other.css", "assets/chart.css"]),
     });
     expect(page?.modules[0]).toEqual({ id: "feature.ts", bytes: 600 });
+    // Module bytes are gzip, the same unit as the page totals; the report says so.
+    expect(report.compression).toBe("gzip");
+    expect(report.moduleCompression).toBe("gzip");
     expect(readAsset.mock.calls.filter(([file]) => file === "assets/shared.css")).toHaveLength(1);
     expect(page?.js).toBeLessThan(asset("assets/entry.js").length);
   });
