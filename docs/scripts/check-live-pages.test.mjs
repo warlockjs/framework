@@ -61,7 +61,6 @@ test("reports non-200 pages and reads each body", async () => {
 
 test("a thrown request is a failure, not a crash", async () => {
   const failures = await failingPages("https://example.com", ["/"], {
-    // @ts-expect-error — a stub standing in for fetch
     fetchImpl: async () => {
       throw new Error("timed out");
     },

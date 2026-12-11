@@ -38,7 +38,7 @@ test("reports an oversized page, nested, largest first, and ignores non-HTML", a
     over.map((entry) => entry.path),
     [join("nested", "deep", "index.html"), join("nested", "index.html")],
   );
-  assert.ok(over[0].bytes > over[1].bytes);
+  assert.ok((over[0]?.bytes ?? 0) > (over[1]?.bytes ?? 0));
 });
 
 test("a page exactly at the limit counts as oversized", async () => {

@@ -48,7 +48,8 @@ export async function sitemapPaths(distDir) {
     }
 
     for (const match of xml.matchAll(/<loc>([^<]+)<\/loc>/g)) {
-      paths.push(new URL(match[1]).pathname);
+      const location = match[1];
+      if (location !== undefined) paths.push(new URL(location).pathname);
     }
   }
 
@@ -73,6 +74,7 @@ export async function failingPages(base, paths, options = {}) {
   async function worker() {
     while (next < paths.length) {
       const path = paths[next++];
+      if (path === undefined) break;
 
       try {
         const response = await get(new URL(path, base), {

@@ -100,11 +100,13 @@ async function main() {
   const sizes = await Promise.all(
     files.map(async (file) => ({ file, bytes: (await stat(file)).size })),
   );
-  const largest = sizes.sort((a, b) => b.bytes - a.bytes)[0];
+  const [largest] = sizes.sort((a, b) => b.bytes - a.bytes);
+  const biggest = largest
+    ? `(largest ${relative(distDir, largest.file)} at ${kib(largest.bytes)})`
+    : "(no pages)";
 
   console.log(
-    `check-page-size: ${files.length} page(s), all under ${kib(MAX_PAGE_BYTES)} ` +
-      `(largest ${relative(distDir, largest.file)} at ${kib(largest.bytes)}).`,
+    `check-page-size: ${files.length} page(s), all under ${kib(MAX_PAGE_BYTES)} ${biggest}.`,
   );
 }
 
