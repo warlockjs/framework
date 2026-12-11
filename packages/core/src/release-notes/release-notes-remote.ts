@@ -4,6 +4,12 @@ import { parseReleaseNote, type ReleaseNote } from "./release-notes";
 /** Where the documentation site publishes the release summaries. The only host the command contacts. */
 export const RELEASE_NOTES_URL = "https://warlockjs.dev/release-notes.json";
 
+/** The environment variable that points the command at another host (the `--host` flag wins over it). */
+export const RELEASE_NOTES_HOST_ENV = "WARLOCK_RELEASE_NOTES_URL";
+
+/** The npm package whose published files carry the fallback summaries. */
+export const NPM_PACKAGE = "@warlock.js/core";
+
 /** Longest response body accepted, in bytes. */
 export const RELEASE_NOTES_MAX_BYTES = 2 * 1024 * 1024;
 
@@ -36,6 +42,11 @@ export type FetchRemoteReleaseNotesOptions = {
   fetch?: FetchLike;
   /** The address to read (default: the documentation site's). Must be an HTTPS warlockjs.dev address. */
   url?: string;
+  /**
+   * A host the operator chose (`--host` or `WARLOCK_RELEASE_NOTES_URL`) that
+   * replaces `url`. Any HTTPS address is accepted, because the operator typed it.
+   */
+  host?: string;
 };
 
 /** Whether an address is HTTPS on warlockjs.dev. */
@@ -44,6 +55,15 @@ function isTrustedUrl(url: string): boolean {
     const parsed = new URL(url);
 
     return parsed.protocol === "https:" && parsed.hostname === "warlockjs.dev";
+  } catch {
+    return false;
+  }
+}
+
+/** Whether an address is HTTPS (any host). */
+function isHttpsUrl(url: string): boolean {
+  try {
+    return new URL(url).protocol === "https:";
   } catch {
     return false;
   }
@@ -137,9 +157,13 @@ export function parseRemoteReleaseNotes(json: unknown): RemoteReleaseNotesResult
 export async function fetchRemoteReleaseNotes(
   options: FetchRemoteReleaseNotesOptions = {},
 ): Promise<RemoteReleaseNotesResult> {
-  const url = options.url ?? RELEASE_NOTES_URL;
+  const url = options.host ?? options.url ?? RELEASE_NOTES_URL;
 
-  if (!isTrustedUrl(url)) return { ok: false, reason: "address is not https://warlockjs.dev" };
+  if (options.host !== undefined) {
+    if (!isHttpsUrl(url)) return { ok: false, reason: "the configured host is not an https address" };
+  } else if (!isTrustedUrl(url)) {
+    return { ok: false, reason: "address is not https://warlockjs.dev" };
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
@@ -167,6 +191,60 @@ export async function fetchRemoteReleaseNotes(
     }
 
     return parseRemoteReleaseNotes(json);
+  } catch (error) {
+    return {
+      ok: false,
+      reason: controller.signal.aborted
+        ? "timed out"
+        : error instanceof Error
+          ? error.message
+          : "network error",
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Where the npm-published summary of a version is read: the file inside the published package, through jsDelivr. */
+export function npmReleaseNoteUrl(version: string): string {
+  return `https://cdn.jsdelivr.net/npm/${NPM_PACKAGE}@${version}/releases/${version}-summary.md`;
+}
+
+export type NpmReleaseNoteResult = { ok: true; note: ReleaseNote } | { ok: false; reason: string };
+
+/**
+ * Read one release summary from the published `@warlock.js/core` package on
+ * npm (`releases/<version>-summary.md`), so a project on an older core can read
+ * notes for a release the configured host does not list. Never throws.
+ */
+export async function fetchNpmReleaseNote(
+  version: string,
+  options: Pick<FetchRemoteReleaseNotesOptions, "timeoutMs" | "maxBytes" | "fetch"> = {},
+): Promise<NpmReleaseNoteResult> {
+  if (!/^\d+\.\d+\.\d+$/.test(version) || !parseVersion(version)) {
+    return { ok: false, reason: "not a full version" };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+
+  try {
+    const response = await (options.fetch ?? fetch)(npmReleaseNoteUrl(version), {
+      signal: controller.signal,
+      redirect: "error",
+    });
+
+    if (response.status === 404) {
+      return { ok: false, reason: `${NPM_PACKAGE}@${version} has no release summary on npm` };
+    }
+
+    if (!response.ok) return { ok: false, reason: `HTTP ${response.status}` };
+
+    const body = await readCapped(response, options.maxBytes ?? RELEASE_NOTES_MAX_BYTES);
+
+    if (body === undefined) return { ok: false, reason: "response too large" };
+
+    return { ok: true, note: parseReleaseNote(version, body) };
   } catch (error) {
     return {
       ok: false,

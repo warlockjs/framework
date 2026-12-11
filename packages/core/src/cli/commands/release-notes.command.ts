@@ -44,6 +44,12 @@ export const releaseNotesCommand = command({
       type: "boolean",
     },
     {
+      text: "--host",
+      description:
+        "Read the published release notes from this https address instead of https://warlockjs.dev/release-notes.json (or set WARLOCK_RELEASE_NOTES_URL). A version it lacks is read from the npm-published @warlock.js/core",
+      type: "string",
+    },
+    {
       text: "--json, -j",
       description:
         "Print { installedVersion, latestVersion, versions: [{ version, date, breaking, markdown, installed, source }] } as JSON",

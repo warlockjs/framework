@@ -23,6 +23,7 @@ warlock release-notes --version 5.35.0    # one release
 warlock release-notes --list              # the versions that have a summary, with dates
 warlock release-notes --from 5.36 --json  # data for a script or an agent
 warlock release-notes --offline           # bundled summaries only, no network
+warlock release-notes --version 5.69.0 --host https://notes.example.com/release-notes.json
 ```
 
 | Flag         | Description                                                                                                                                                                                                                                                                                                |
@@ -30,9 +31,10 @@ warlock release-notes --offline           # bundled summaries only, no network
 | `--from`     | Print every release after this version (the version itself is not included), oldest first. Accepts `5.36` or `5.36.0`.                                                                                                                                                                                     |
 | `--to`       | With `--from`: the last release to include. Default: the latest release, or the installed one with `--offline` or when the online check fails.                                                                                                                                                             |
 | `--offline`  | Skip the online check. Only the summaries shipped in the installed package are read.                                                                                                                                                                                                                       |
+| `--host`     | Read the published release notes from this HTTPS address instead of `https://warlockjs.dev/release-notes.json`. The `WARLOCK_RELEASE_NOTES_URL` environment variable does the same; the flag wins when both are set.                                                                                  |
 | `--version`  | Print the summary of this one version.                                                                                                                                                                                                                                                                     |
 | `--list`     | List the versions that have a summary, with their release dates.                                                                                                                                                                                                                                           |
-| `--json, -j` | Print `{ installedVersion, latestVersion, versions: [{ version, date, breaking, markdown, installed, source }] }`. `breaking` has one line per breaking change; `markdown` is the full summary; `installed` is `true` when the installed core includes the release; `source` is `"bundled"` or `"remote"`. |
+| `--json, -j` | Print `{ installedVersion, latestVersion, versions: [{ version, date, breaking, markdown, installed, source }] }`. `breaking` has one line per breaking change; `markdown` is the full summary; `installed` is `true` when the installed core includes the release; `source` is `"bundled"`, `"remote"` (the release host) or `"npm"` (the npm-published package). |
 
 With `--from`, the output starts with a combined **Breaking changes** list taken from each
 summary's breaking-changes section, one line per change and prefixed by its release. The summaries
@@ -52,6 +54,24 @@ follow in full, oldest first. A release with no breaking changes adds nothing to
   over 2 MB, the bundled result is printed with one line saying why the check failed, and the exit
   code is unchanged. With `--json` the reason is in an `onlineError` field instead.
 - It contacts only `https://warlockjs.dev`, over HTTPS, and treats the response as text to print.
+
+## An older core, another host and the npm fallback
+
+The host baked into an installed core is the one that core was released with, so an app on an
+older core can still read the current notes: it asks the host for them, and the notes do not
+depend on the installed version.
+
+- **Another host.** Pass `--host <https address>` or set `WARLOCK_RELEASE_NOTES_URL` (the flag wins).
+  The address must be HTTPS and serve the same JSON shape as `release-notes.json`. Without either,
+  the command reads `https://warlockjs.dev/release-notes.json`.
+- **npm fallback.** When a version asked for with `--version` (or the installed version's own
+  summary) is in neither the installed package nor the configured host, or the host cannot be
+  reached, the command reads `releases/<version>-summary.md` from the published
+  `@warlock.js/core@<version>` package on npm (served by `https://cdn.jsdelivr.net`). Such a
+  release has `source: "npm"` in `--json`. `--offline` skips the host and npm.
+- **When nothing has it.** The command exits 1 and names every source it tried: the installed
+  package, the host address with the reason it had nothing, and the npm address with its reason,
+  then points at the release page and at `--host` / `WARLOCK_RELEASE_NOTES_URL`.
 
 The site builds `release-notes.json` from the same `releases/<version>-summary.md` files the package
 bundles.

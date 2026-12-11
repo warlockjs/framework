@@ -8,7 +8,11 @@ import {
   type ReleaseNote,
 } from "./release-notes";
 import {
+  fetchNpmReleaseNote,
   fetchRemoteReleaseNotes,
+  npmReleaseNoteUrl,
+  RELEASE_NOTES_HOST_ENV,
+  RELEASE_NOTES_URL,
   type FetchRemoteReleaseNotesOptions,
 } from "./release-notes-remote";
 
@@ -21,14 +25,18 @@ type Overrides = {
   installed?: string;
   /** How the online check is made (default: the documentation site, 5 second timeout). */
   remote?: FetchRemoteReleaseNotesOptions;
+  /** How the npm fallback is made (default: jsDelivr, sharing `remote.fetch` when given). */
+  npm?: Pick<FetchRemoteReleaseNotesOptions, "timeoutMs" | "maxBytes" | "fetch">;
+  /** The environment to read `WARLOCK_RELEASE_NOTES_URL` from (default: `process.env`). */
+  env?: Record<string, string | undefined>;
 };
 
 /** A release as the command reports it. */
 type Entry = ReleaseNote & {
   /** Whether the installed `@warlock.js/core` includes this release. */
   installed: boolean;
-  /** `bundled` comes from the installed package, `remote` from the documentation site. */
-  source: "bundled" | "remote";
+  /** `bundled` comes from the installed package, `remote` from the host, `npm` from the published package. */
+  source: "bundled" | "remote" | "npm";
 };
 
 function text(value: string | boolean | number | undefined): string | undefined {
@@ -76,10 +84,19 @@ export async function runReleaseNotesCommand(
     process.exitCode = 1;
     return 1;
   };
-  const missing = (version: string): number =>
-    fail(
-      `No release summary for ${version} ships with the installed @warlock.js/core. Read it at ${releaseUrl(version)}`,
+  let hostUsed = RELEASE_NOTES_URL;
+  let hostReason: string | undefined;
+  let npmReason: string | undefined;
+  const missing = (version: string): number => {
+    const bundledText = `the installed @warlock.js/core (no summary for ${version})`;
+    const tried = offline
+      ? `Offline, so only ${bundledText} was read.`
+      : `Tried: ${bundledText}; the release host ${hostUsed} (${hostReason ?? `no entry for ${version}`}); npm ${npmReleaseNoteUrl(version)} (${npmReason ?? "not checked"}).`;
+
+    return fail(
+      `No release notes for ${version}. ${tried} Read the release page at ${releaseUrl(version)}${offline ? ", or drop --offline" : ", or point --host / " + RELEASE_NOTES_HOST_ENV + " at a host that lists it"}.`,
     );
+  };
 
   try {
     const installed = overrides.installed ?? installedCoreVersion(directory);
@@ -94,18 +111,45 @@ export async function runReleaseNotesCommand(
     let latest: string | undefined;
     let onlineError: string | undefined;
     const remoteNotes: ReleaseNote[] = [];
+    const env = overrides.env ?? process.env;
+    const host = text(options.host) ?? (env[RELEASE_NOTES_HOST_ENV] || undefined);
+
+    if (host !== undefined) hostUsed = host;
 
     if (!offline) {
-      const result = await fetchRemoteReleaseNotes(overrides.remote);
+      const result = await fetchRemoteReleaseNotes({
+        ...overrides.remote,
+        ...(host !== undefined ? { host } : {}),
+      });
 
       if (result.ok) {
         latest = result.data.latest;
         remoteNotes.push(...result.data.releases);
       } else {
         onlineError = result.reason;
+        hostReason = result.reason;
       }
     }
 
+    // The configured host has nothing for this version: read the npm-published summary.
+    const fromNpm = async (wanted: string): Promise<boolean> => {
+      if (offline) return false;
+
+      const result = await fetchNpmReleaseNote(wanted, {
+        ...overrides.npm,
+        fetch: overrides.npm?.fetch ?? overrides.remote?.fetch,
+      });
+
+      if (!result.ok) {
+        npmReason = result.reason;
+        return false;
+      }
+
+      remoteNotes.push(result.note);
+      npmVersions.add(result.note.version);
+      return true;
+    };
+    const npmVersions = new Set<string>();
     const isInstalled = (note: string) =>
       installed !== undefined && compareVersions(note, installed) <= 0;
     const bundledVersions = listReleaseVersions(directory);
@@ -121,7 +165,7 @@ export async function runReleaseNotesCommand(
         ...bundledVersions.map((v) => entry(readReleaseNote(v, directory)!, "bundled")),
         ...remoteNotes
           .filter((note) => !bundled.has(note.version))
-          .map((note) => entry(note, "remote")),
+          .map((note) => entry(note, npmVersions.has(note.version) ? "npm" : "remote")),
       ].sort((a, b) => compareVersions(a.version, b.version));
 
     const show = (notes: Entry[], markdown: string): number => {
@@ -167,7 +211,11 @@ export async function runReleaseNotesCommand(
 
     if (version !== undefined) {
       const wanted = normalizeVersion(version);
-      const note = available().find((candidate) => candidate.version === wanted);
+      let note = available().find((candidate) => candidate.version === wanted);
+
+      if (!note && (await fromNpm(wanted))) {
+        note = available().find((candidate) => candidate.version === wanted);
+      }
 
       return note ? show([note], note.markdown.trimEnd()) : missing(wanted);
     }
@@ -200,9 +248,14 @@ export async function runReleaseNotesCommand(
       );
     }
 
-    const current = available().find((note) => note.version === normalizeVersion(installed));
+    const installedVersion = normalizeVersion(installed);
+    let current = available().find((note) => note.version === installedVersion);
 
-    if (!current) return missing(normalizeVersion(installed));
+    if (!current && (await fromNpm(installedVersion))) {
+      current = available().find((note) => note.version === installedVersion);
+    }
+
+    if (!current) return missing(installedVersion);
 
     const newer = available().filter((note) => !note.installed);
 
