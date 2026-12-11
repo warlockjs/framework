@@ -125,88 +125,84 @@ function assertUniqueNames(pages: readonly DiscoveredRoutablePage[]): void {
 }
 
 /**
- * One entry's `load`.
+ * One module reference as the factory consumes it: `[() => import("m")]`, or
+ * `[() => import("m"), () => import("m?warlock-setup-register")]` when a setup
+ * module's `register` is merged over the module (see {@link sharedFactorySource}).
  *
- * It memoises NOTHING and holds no one-shot state: the runtime calls it again
- * on re-navigation to the same route, and a loader that works once and returns
- * undefined the second time is a silent blank page. Dynamic `import()` is
- * already module-cached by the bundler, so the correct implementation is to
- * let the cache do the caching.
+ * The thunks are the point. Every specifier stays a LITERAL string inside its
+ * own `import()` call, which is what lets the bundler analyse it, split the
+ * chunk and emit preloads. A table of specifier strings fed to one dynamic
+ * `import(variable)` would be smaller still and would destroy all three.
  */
-function loadSource(
-  page: DiscoveredRoutablePage,
+function moduleSource(
+  file: string,
+  setupFile: string | undefined,
+  toImportSpecifier: (file: string) => string,
+): string {
+  const thunks = [`() => import(${quote(toImportSpecifier(file))})`];
+
+  if (setupFile !== undefined) {
+    thunks.push(
+      `() => import(${quote(`${toImportSpecifier(setupFile)}?warlock-setup-register`)})`,
+    );
+  }
+
+  return `[${thunks.join(", ")}]`;
+}
+
+/**
+ * The factory every entry's `load` comes from, emitted ONCE above the registry
+ * instead of once per page.
+ *
+ * `load` memoises NOTHING and holds no one-shot state: the runtime calls it
+ * again on re-navigation to the same route, and a loader that works once and
+ * returns undefined the second time is a silent blank page. Dynamic `import()`
+ * is already module-cached by the bundler, so the correct implementation is to
+ * let the cache do the caching.
+ *
+ * The resolved modules are the REAL namespace objects returned by import():
+ * the client lifecycle registers exports on those namespaces before the tree
+ * builder extracts their default components. Only a module with a setup file
+ * becomes a plain merged object, exactly as before.
+ *
+ * `App` is OMITTED, never emitted as `App: undefined`: the runtime validator
+ * reads an own `App` key as a promise that a module namespace is behind it.
+ * The error and forbidden pages are NOT imported here: a page that renders
+ * fine never needs them, so their chunks load only when an error is shown.
+ * Whether they are referenced is decided at generation time, so the emitted
+ * factory is plain JavaScript with no conditionals about them.
+ */
+function sharedFactorySource(
   errorPageFile: string | undefined,
   forbiddenPageFile: string | undefined,
-  toImportSpecifier: (file: string) => string,
 ): string[] {
-  // These bindings deliberately retain the REAL module namespace objects
-  // returned by import(). The client lifecycle registers exports on those
-  // namespaces before the tree builder extracts their default components.
-  const bindings = ["PageModule"];
-  const specifiers = [toImportSpecifier(page.pageFile)];
-
-  if (page.setupFile !== undefined) {
-    bindings.push("PageSetupModule");
-    specifiers.push(`${toImportSpecifier(page.setupFile)}?warlock-setup-register`);
-  }
-
-  // Outermost first, exactly as discovery enumerated the chain — the order IS
-  // the nesting, so reordering it would silently reparent the page.
-  //
-  // Emitted VERBATIM, including the empty chain discovery reports for the
-  // not-found page (`./discover-pages.ts`), which is what keeps hydration
-  // rendering the same `App(Page)` the installers SSR'd. The not-found case is
-  // NOT re-detected here: a second rule about which page gets layouts is a
-  // second convention waiting to disagree with the server's, which is the same
-  // reason `routePath` below is not re-composed either.
-  const layoutBindings = page.layouts.map((layoutFile, index) => {
-    bindings.push(`layoutModule${index}`);
-    specifiers.push(toImportSpecifier(layoutFile));
-
-    const setupFile = page.layoutSetupFiles?.[index];
-    if (setupFile === undefined) return `layoutModule${index}`;
-
-    bindings.push(`layoutSetupModule${index}`);
-    specifiers.push(`${toImportSpecifier(setupFile)}?warlock-setup-register`);
-    return `{ ...layoutModule${index}, ...(layoutSetupModule${index}.register === undefined ? {} : { register: layoutSetupModule${index}.register }) }`;
-  });
-
-  let appModule = "";
-  if (page.appFile !== undefined) {
-    bindings.push("AppModule");
-    specifiers.push(toImportSpecifier(page.appFile));
-    if (page.appSetupFile !== undefined) {
-      bindings.push("AppSetupModule");
-      specifiers.push(`${toImportSpecifier(page.appSetupFile)}?warlock-setup-register`);
-      appModule =
-        "{ ...AppModule, ...(AppSetupModule.register === undefined ? {} : { register: AppSetupModule.register }) }";
-    } else {
-      appModule = "AppModule";
-    }
-  }
-
-  // `App` is OMITTED, never emitted as `App: undefined`: the runtime validator
-  // reads an own `App` key as a promise that a module namespace is behind it.
-  const app = page.appFile === undefined ? "" : `, App: ${appModule}`;
-  // The error and forbidden pages are NOT imported here: a page that renders
-  // fine never needs them, so their chunks load only when an error is shown.
   const errorPage = errorPageFile === undefined ? "" : ", loadErrorPage: loadErrorPageModule";
   const forbiddenPage =
     forbiddenPageFile === undefined ? "" : ", loadForbiddenPage: loadForbiddenPageModule";
 
-  const pageModule =
-    page.setupFile === undefined
-      ? "PageModule"
-      : "{ ...PageModule, ...(PageSetupModule.register === undefined ? {} : { register: PageSetupModule.register }) }";
-
   return [
-    "    load: async () => {",
-    `      const [${bindings.join(", ")}] = await Promise.all([`,
-    ...specifiers.map((specifier) => `        import(${quote(specifier)}),`),
-    "      ]);",
+    "const loadModule = ([load, loadSetup]) =>",
+    "  loadSetup === undefined",
+    "    ? load()",
+    "    : Promise.all([load(), loadSetup()]).then(([module, setup]) => ({",
+    "        ...module,",
+    "        ...(setup.register === undefined ? {} : { register: setup.register }),",
+    "      }));",
+    "const createEntry = (name, path, pageSource, layoutSources, appSource) => ({",
+    '  type: "page",',
+    "  name,",
+    "  path,",
+    "  load: async () => {",
+    "    const [Page, layouts, App] = await Promise.all([",
+    "      loadModule(pageSource),",
+    "      Promise.all(layoutSources.map(loadModule)),",
+    "      appSource === undefined ? undefined : loadModule(appSource),",
+    "    ]);",
     "",
-    `      return { Page: ${pageModule}, layouts: [${layoutBindings.join(", ")}]${app}${errorPage}${forbiddenPage} };`,
-    "    },",
+    `    return { Page, layouts, ...(appSource === undefined ? {} : { App })${errorPage}${forbiddenPage} };`,
+    "  },",
+    "});",
+    "",
   ];
 }
 
@@ -253,22 +249,37 @@ function specialPageLoaderSource(
 
 function entrySource(
   page: DiscoveredRoutablePage,
-  errorPageFile: string | undefined,
-  forbiddenPageFile: string | undefined,
   toImportSpecifier: (file: string) => string,
-): string[] {
-  return [
-    "  {",
-    '    type: "page",',
+): string {
+  // Outermost first, exactly as discovery enumerated the chain — the order IS
+  // the nesting, so reordering it would silently reparent the page.
+  //
+  // Emitted VERBATIM, including the empty chain discovery reports for the
+  // not-found page (`./discover-pages.ts`), which is what keeps hydration
+  // rendering the same `App(Page)` the installers SSR'd. The not-found case is
+  // NOT re-detected here: a second rule about which page gets layouts is a
+  // second convention waiting to disagree with the server's, which is the same
+  // reason `routePath` below is not re-composed either.
+  const layouts = page.layouts.map((layoutFile, index) =>
+    moduleSource(layoutFile, page.layoutSetupFiles?.[index], toImportSpecifier),
+  );
+
+  const args = [
     // Verbatim from discovery, both of them. `routePath` in particular is NOT
     // re-derived or re-normalised here: discovery already composed the layout
     // prefix with the declared route, and a second composition is a second
     // convention waiting to disagree with the server's.
-    `    name: ${quote(page.routeName)},`,
-    `    path: ${quote(page.routePath)},`,
-    ...loadSource(page, errorPageFile, forbiddenPageFile, toImportSpecifier),
-    "  },",
+    quote(page.routeName),
+    quote(page.routePath),
+    moduleSource(page.pageFile, page.setupFile, toImportSpecifier),
+    `[${layouts.join(", ")}]`,
   ];
+
+  if (page.appFile !== undefined) {
+    args.push(moduleSource(page.appFile, page.appSetupFile, toImportSpecifier));
+  }
+
+  return `  createEntry(${args.join(", ")}),`;
 }
 
 /**
@@ -320,10 +331,9 @@ export function generateClientRegistry(options: GenerateClientRegistryOptions): 
             forbiddenSetupFile,
             toImportSpecifier,
           ),
+          ...sharedFactorySource(errorPageFile, forbiddenPageFile),
           `${declaration} [`,
-          ...routablePages.flatMap((page) =>
-            entrySource(page, errorPageFile, forbiddenPageFile, toImportSpecifier),
-          ),
+          ...routablePages.map((page) => entrySource(page, toImportSpecifier)),
           "];",
         ];
 

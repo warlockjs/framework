@@ -296,4 +296,109 @@ describe("generateClientRegistry", () => {
     expect(contents).toContain('"name":"platform.home","path":"/dashboard","site":"platform"');
     expect(contents).not.toContain('C:/app/src/web/main/home.page.tsx"),\n        import');
   });
+
+  describe("shared load factory", () => {
+    /** A stub whose url survives the `?warlock-setup-register` suffix: the suffix lands in a trailing comment. */
+    function commentTerminatedSpecifier(absoluteFilePath: string): string {
+      return (
+        "data:text/javascript," +
+        encodeURIComponent(
+          `export const sourceFile = ${JSON.stringify(absoluteFilePath)};\n` +
+            "export default function Component() {}\n" +
+            "//",
+        )
+      );
+    }
+
+    function manyPages(count: number): DiscoveredRoutablePage[] {
+      return Array.from({ length: count }, (_, index) =>
+        aPage({
+          routeName: `main.page${index}`,
+          routePath: `/page-${index}`,
+          pageFile: `C:/app/src/web/main/page${index}/index.page.tsx`,
+          setupFile: `C:/app/src/web/main/page${index}/index.setup.ts`,
+          layouts: [
+            "C:/app/src/web/main/layout.tsx",
+            "C:/app/src/web/main/section/layout.tsx",
+            `C:/app/src/web/main/page${index}/layout.tsx`,
+          ],
+          layoutSetupFiles: [undefined, "C:/app/src/web/main/section/layout.setup.ts", undefined],
+          appFile: index % 2 === 0 ? "C:/app/src/web/root.tsx" : undefined,
+        }),
+      );
+    }
+
+    it("emits the load body once, not once per page", () => {
+      const contents = generate(manyPages(12));
+
+      expect(contents.match(/load: async/g)).toHaveLength(1);
+      expect(contents.match(/const loadModule/g)).toHaveLength(1);
+      expect(contents.match(/createEntry\(/g)).toHaveLength(12);
+    });
+
+    it("grows by little more than each page's own literals", () => {
+      const sizeOf = (count: number) => generate(manyPages(count)).length;
+      // A page's marginal cost is its name, path and import literals plus a
+      // short call; a repeated closure body (~300 bytes of boilerplate) fails.
+      const perPage = (sizeOf(40) - sizeOf(20)) / 20;
+      const literals = manyPages(1)
+        .flatMap((page) => [page.pageFile, page.setupFile!, ...page.layouts])
+        .join("").length;
+
+      expect(perPage).toBeLessThan(literals + 400);
+      expect(sizeOf(40)).toBeLessThan(sizeOf(20) * 2);
+    });
+
+    it("keeps every import() specifier a string literal", () => {
+      const contents = generateClientRegistry({
+        pages: manyPages(6),
+        toImportSpecifier: (file) => `/@fs/${file}`,
+      });
+      const calls = contents.match(/import\(/g) ?? [];
+      const literalCalls = contents.match(/import\("(?:[^"\\]|\\.)*"\)/g) ?? [];
+
+      // Every dynamic import (the type-only static one has no `(`) is `import("…")`.
+      expect(calls.length).toBeGreaterThan(0);
+      expect(literalCalls).toHaveLength(calls.length);
+    });
+
+    it("resolves every entry to the modules, layout order and App its page asked for", async () => {
+      const pages = manyPages(8);
+      const contents = generateClientRegistry({
+        pages,
+        toImportSpecifier: commentTerminatedSpecifier,
+      });
+      const entries = await evaluate(contents);
+
+      expect(entries.map(({ name, path }) => ({ name, path }))).toEqual(
+        pages.map((page) => ({ name: page.routeName, path: page.routePath })),
+      );
+
+      for (const [index, entry] of entries.entries()) {
+        const composition = await entry.load();
+        const page = pages[index]!;
+
+        expect(composition.Page.sourceFile).toBe(page.pageFile);
+        expect(composition.layouts.map((layout) => layout.sourceFile)).toEqual(page.layouts);
+        expect(Object.prototype.hasOwnProperty.call(composition, "App")).toBe(
+          page.appFile !== undefined,
+        );
+        expect(composition.App?.sourceFile).toBe(page.appFile);
+      }
+    });
+
+    it("stays non-memoising across the shared factory", async () => {
+      const [entry] = await evaluate(
+        generate(
+          manyPages(1).map((page) => ({
+            ...page,
+            setupFile: undefined,
+            layoutSetupFiles: undefined,
+          })),
+        ),
+      );
+
+      expect(sourceFilesOf(await entry!.load())).toEqual(sourceFilesOf(await entry!.load()));
+    });
+  });
 });
