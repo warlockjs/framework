@@ -41,23 +41,6 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - 5.62.0 shipped T-185, T-186 and T-187 (see `tasks.completed.md`).
 - 5.61.0 shipped T-142, T-143, T-146, T-149, T-151, T-169 and T-178 (see `tasks.completed.md`).
 
-### T-274 [chore] Deploy the 5.69.0 docs site to warlockjs.dev
-
-- Source: the 5.69.0 release, 2026-12-11. The release itself is published (npm, tag `v5.69.0`), and the site's data
-  is committed (`docs/src/data/releases.json` and `changelog.json`, commit 8df79915e), but the live site still
-  serves the 5.68.0 build: `https://warlockjs.dev/changelog/5.69.0/` answers 404 and
-  `https://warlockjs.dev/release-notes.json` still reports `latest: 5.68.0`.
-- Why it is open: the `Docs` workflow only builds; the live site is copied from this server by
-  `docs/scripts/deploy-public-html.sh`, which rsyncs with `--delete` into `/home/warlockjs/public_html`. The release
-  session's permission system refused that command, so the owner (or a session allowed to run it) finishes it.
-- What to run, from the repository root: `/root/.claude/bin/heavy-run pnpm --filter @warlock.js/docs build` (already
-  green: 1,079 pages, every page under 900 KiB, largest 445 KiB) then `bash docs/scripts/deploy-public-html.sh`. The
-  script ends with the live-page crawl, which will still report the seven 403s tracked as T-263.
-- Acceptance: `https://warlockjs.dev/changelog/5.69.0/` answers 200 and `release-notes.json` reports
-  `latest: 5.69.0` — which is also what lets an app on an older core read the 5.69.0 notes from the host rather than
-  from the npm fallback.
-- Status: open, nothing else in the release waits on it.
-
 ### T-273 [bug] Windows CI: the first `fixture.spec.ts` test times out at vitest's 30 s default
 
 - Source: the 5.69.0 release, 2026-12-11. Windows run 48809972169 on commit 8df79915e (a docs-only commit: the

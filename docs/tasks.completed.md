@@ -4,6 +4,29 @@ Newest first. Each entry records the release that shipped it and how it was veri
 
 ## 5.69.0 (2026-12-11)
 
+### T-274 [chore] Deploy the 5.69.0 docs site to warlockjs.dev
+
+- Source: the 5.69.0 release, 2026-12-11. The release itself is published (npm, tag `v5.69.0`), and the site's data
+  is committed (`docs/src/data/releases.json` and `changelog.json`, commit 8df79915e), but the live site still
+  serves the 5.68.0 build: `https://warlockjs.dev/changelog/5.69.0/` answers 404 and
+  `https://warlockjs.dev/release-notes.json` still reports `latest: 5.68.0`.
+- Why it is open: the `Docs` workflow only builds; the live site is copied from this server by
+  `docs/scripts/deploy-public-html.sh`, which rsyncs with `--delete` into `/home/warlockjs/public_html`. The release
+  session's permission system refused that command, so the owner (or a session allowed to run it) finishes it.
+- What to run, from the repository root: `/root/.claude/bin/heavy-run pnpm --filter @warlock.js/docs build` (already
+  green: 1,079 pages, every page under 900 KiB, largest 445 KiB) then `bash docs/scripts/deploy-public-html.sh`. The
+  script ends with the live-page crawl, which will still report the seven 403s tracked as T-263.
+- Acceptance: `https://warlockjs.dev/changelog/5.69.0/` answers 200 and `release-notes.json` reports
+  `latest: 5.69.0` — which is also what lets an app on an older core read the 5.69.0 notes from the host rather than
+  from the npm fallback.
+- Shipped: 2026-12-11, deployed from the repository root with `bash docs/scripts/deploy-public-html.sh` (the 5.69.0
+  `docs/dist` was already built and green, so no rebuild was needed).
+- Verified: `https://warlockjs.dev/changelog/5.69.0/` answers 200, `release-notes.json` reports `latest: 5.69.0`
+  (generated 2026-12-11T15:18:59Z), the home page answers 200, and the script's own crawl served 1,071 of 1,078
+  pages. The seven that answer 403 are exactly the ModSecurity pages already tracked as T-263 (rules 952100 and
+  953100): `/changelog/5.12.0/`, the request-tracing guide, and the latest and v4 integration-test and
+  browser-e2e testing guides. No new failures.
+
 Source: the 2026-12-11 mentoor.io app report against `@warlock.js/core@5.68.0` (seven findings, each verified against
 this checkout before the work started), plus T-269, found in this repository while checking their finding 4.
 Implementation commits d0f4d6688 (T-264/T-265/T-266), ffb034069 (T-270), e7030f781 (T-267/T-268/T-269) and 24a2c2d4d
