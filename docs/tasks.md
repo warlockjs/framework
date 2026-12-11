@@ -41,6 +41,43 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - 5.62.0 shipped T-185, T-186 and T-187 (see `tasks.completed.md`).
 - 5.61.0 shipped T-142, T-143, T-146, T-149, T-151, T-169 and T-178 (see `tasks.completed.md`).
 
+### T-274 [chore] Deploy the 5.69.0 docs site to warlockjs.dev
+
+- Source: the 5.69.0 release, 2026-12-11. The release itself is published (npm, tag `v5.69.0`), and the site's data
+  is committed (`docs/src/data/releases.json` and `changelog.json`, commit 8df79915e), but the live site still
+  serves the 5.68.0 build: `https://warlockjs.dev/changelog/5.69.0/` answers 404 and
+  `https://warlockjs.dev/release-notes.json` still reports `latest: 5.68.0`.
+- Why it is open: the `Docs` workflow only builds; the live site is copied from this server by
+  `docs/scripts/deploy-public-html.sh`, which rsyncs with `--delete` into `/home/warlockjs/public_html`. The release
+  session's permission system refused that command, so the owner (or a session allowed to run it) finishes it.
+- What to run, from the repository root: `/root/.claude/bin/heavy-run pnpm --filter @warlock.js/docs build` (already
+  green: 1,079 pages, every page under 900 KiB, largest 445 KiB) then `bash docs/scripts/deploy-public-html.sh`. The
+  script ends with the live-page crawl, which will still report the seven 403s tracked as T-263.
+- Acceptance: `https://warlockjs.dev/changelog/5.69.0/` answers 200 and `release-notes.json` reports
+  `latest: 5.69.0` — which is also what lets an app on an older core read the 5.69.0 notes from the host rather than
+  from the npm fallback.
+- Status: open, nothing else in the release waits on it.
+
+### T-273 [bug] Windows CI: the first `fixture.spec.ts` test times out at vitest's 30 s default
+
+- Source: the 5.69.0 release, 2026-12-11. Windows run 48809972169 on commit 8df79915e (a docs-only commit: the
+  changelog data for the release), job "core (Windows)".
+- What: `packages/core/src/e2e/fixture.spec.ts` "copies app files without dotenv/symlinks and owns build, data, env
+  and an actual port-0 server" took 33,611 ms and failed with `Test timed out in 30000ms`. It has no explicit
+  timeout, unlike the four "build and startup budgets" tests below it (20_000 each, which the runner honours). The
+  rest of the suite passed (5,865 passed, 60 skipped, 1 failed).
+- Not caused by this release: the same job passed on 20356278b (run 48798154392) and a08039cbe (run 48795289881),
+  which carry all of the 5.69.0 code, and the commit it failed on changes only `docs/src/data`. The test's `build`
+  command is a one-line `node -e`, so the new `buildTimeoutMs` default plays no part; what is slow on a Windows
+  runner is the app-copy and the port-0 handshake.
+- Fix: give the test an explicit timeout sized for a Windows runner (the neighbouring tests use 20_000; this one
+  needs about 60_000), or split the copy assertions from the running-server assertions so neither needs 30 s. Do not
+  raise the global `testTimeout`.
+- Acceptance: the test states its own budget and passes on the Windows runner across several consecutive runs.
+- Re-run of the same job passed (2026-12-11), which confirms a timing flake rather than a regression, and is why it
+  is hardening rather than a release blocker.
+- Status: open. Separate from T-120 (the development e2e hot-update timeout on Windows).
+
 ### T-272 [decision] The e2e whole-run budget hides the new build budget at its default
 
 - Source: found in the 5.69.0 review, 2026-12-11, while checking T-264's new default.
