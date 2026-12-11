@@ -160,10 +160,20 @@ export class OwnedProcess {
       signal?.throwIfAborted();
       await delay(25);
     }
-    if (!this.finished)
-      throw new Error(
-        `${this.record.role} timed out after ${timeoutMs}ms\n${this.output.slice(-8000)}`,
+    if (!this.finished) {
+      // A process that printed a success line and kept running is not "failed":
+      // say so, so the report does not read as a contradiction.
+      const reportedSuccess = /(?:completed|built|compiled|finished)\s+successfully/i.test(
+        this.output,
       );
+      throw new Error(
+        `${this.record.role} timed out after ${timeoutMs}ms; the ${this.record.role} process was still running when the budget ran out` +
+          (reportedSuccess
+            ? ` (its output had already reported success, but the process had not exited)`
+            : "") +
+          `\n${this.output.slice(-8000)}`,
+      );
+    }
     if (this.finished.code !== 0)
       throw new Error(
         `${this.record.role} failed: ${JSON.stringify(this.finished)}\n${this.output.slice(-8000)}`,

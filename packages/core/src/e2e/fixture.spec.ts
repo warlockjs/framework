@@ -126,6 +126,87 @@ describe("owned app fixture", () => {
     expect(report.processes[0].stopped).toBe(true);
   });
 
+  describe("build and startup budgets", () => {
+    const readyServer = [
+      process.execPath,
+      "-e",
+      "require('node:http').createServer((_q,r)=>r.end('ok')).listen(Number(process.env.PORT),'127.0.0.1')",
+    ];
+    const sleepingBuild = (ms: number, message = "") => [
+      process.execPath,
+      "-e",
+      `${message ? `console.log(${JSON.stringify(message)});` : ""}setTimeout(()=>{},${ms})`,
+    ];
+    async function begin() {
+      const source = await tempDirectory();
+      await writeFile(join(source, "entry.txt"), "fixture");
+      const fixture = await AppFixture.create(evidence());
+      cleanups.push(() => fixture.stop());
+      return { source, fixture };
+    }
+
+    it("a slow build no longer eats the readiness budget", async () => {
+      const { source, fixture } = await begin();
+      const context = await fixture.start(
+        {
+          directory: source,
+          build: [process.execPath, "-e", "setTimeout(()=>{},1500)"],
+          start: readyServer,
+          buildTimeoutMs: 10_000,
+          startupTimeoutMs: 1_000,
+        },
+        {},
+      );
+      expect(context.url).toMatch(/^http:\/\/127\.0\.0\.1:/);
+    }, 20_000);
+
+    it("names the build phase and says the build process was still running", async () => {
+      const { source, fixture } = await begin();
+      await expect(
+        fixture.start(
+          {
+            directory: source,
+            build: sleepingBuild(5_000, "build completed successfully (28569ms)"),
+            start: readyServer,
+            buildTimeoutMs: 600,
+          },
+          {},
+        ),
+      ).rejects.toThrow(
+        /build timed out after 600ms; the build process was still running.*already reported success/s,
+      );
+    }, 20_000);
+
+    it("names the startup phase when readiness runs out", async () => {
+      const { source, fixture } = await begin();
+      await expect(
+        fixture.start(
+          {
+            directory: source,
+            start: [process.execPath, "-e", "setTimeout(()=>{},5000)"],
+            startupTimeoutMs: 400,
+          },
+          {},
+        ),
+      ).rejects.toThrow(/App readiness timed out after 400ms \(startupTimeoutMs/);
+    }, 20_000);
+
+    it("keeps startupTimeoutMs as the build budget when buildTimeoutMs is unset", async () => {
+      const { source, fixture } = await begin();
+      await expect(
+        fixture.start(
+          {
+            directory: source,
+            build: sleepingBuild(5_000),
+            start: readyServer,
+            startupTimeoutMs: 500,
+          },
+          {},
+        ),
+      ).rejects.toThrow(/build timed out after 500ms/);
+    }, 20_000);
+  });
+
   it("prepends fake binary directories without inheriting service secrets", () => {
     vi.stubEnv("PRIVATE_AMBIENT", "secret");
     const env = isolatedEnvironment("/owned", { ONLY_FIXTURE: "yes" }, ["/owned/fakes"]);

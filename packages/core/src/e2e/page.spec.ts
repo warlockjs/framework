@@ -125,6 +125,66 @@ describe("browser page over a fake CDP endpoint", () => {
     );
   });
 
+  it("never centres a click target: scrollIntoView uses nearest, so a visible target keeps the scroll", async () => {
+    let probeSource = "";
+    const { page } = await setup((expression) => {
+      if (expression.includes("scrollIntoView")) {
+        probeSource = expression;
+        return stable;
+      }
+      return true;
+    });
+    await page.click("#save", 100);
+    expect(probeSource).toContain('block: "nearest"');
+    expect(probeSource).not.toContain('"center"');
+
+    // Run the real probe source against a small fake document whose
+    // scrollIntoView follows the "nearest" contract.
+    const run = async (top: number) => {
+      let scrollY = 300;
+      const height = 520;
+      class FakeElement {
+        isConnected = true;
+        scrollIntoView(options: { block: string }) {
+          if (options.block === "center") scrollY = Math.max(0, scrollY + top - height / 2);
+          else if (top < 0) scrollY += top;
+          else if (top + 40 > height) scrollY += top + 40 - height;
+        }
+        getBoundingClientRect() {
+          return { x: 10, y: top, width: 80, height: 40 };
+        }
+        matches() {
+          return false;
+        }
+        closest() {
+          return null;
+        }
+        contains() {
+          return true;
+        }
+      }
+      const element = new FakeElement();
+      vi.stubGlobal("HTMLElement", FakeElement);
+      vi.stubGlobal("SVGElement", class {});
+      vi.stubGlobal("document", {
+        querySelector: () => element,
+        elementFromPoint: () => element,
+      });
+      vi.stubGlobal("requestAnimationFrame", (callback: () => void) => callback());
+      vi.stubGlobal("getComputedStyle", () => ({ visibility: "visible", display: "block", opacity: "1" }));
+      vi.stubGlobal("innerWidth", 1280);
+      vi.stubGlobal("innerHeight", height);
+      try {
+        await (0, eval)(probeSource);
+      } finally {
+        vi.unstubAllGlobals();
+      }
+      return scrollY;
+    };
+    expect(await run(12)).toBe(300); // fully visible (sticky header): scroll untouched
+    expect(await run(900)).toBeGreaterThan(300); // off screen: still scrolled into view
+  });
+
   it("compares dimensions as well as centers for layout stability", () => {
     expect(boxesStable(stable, { ...stable, width: 101 })).toBe(false);
     expect(boxesStable(stable, { ...stable, x: 50.1 })).toBe(true);
@@ -200,6 +260,25 @@ describe("browser page over a fake CDP endpoint", () => {
     ).rejects.toThrow(/448.*TABLE/);
     expect(evidence.screenshots[0].viewport.width).toBe(390);
     expect(await readFile(join(directory, evidence.screenshots[0].file), "utf8")).toBe("fake png");
+  });
+
+  it("re-applies the viewport after switching emulation so the switch is deterministic", async () => {
+    const { page, endpoint } = await setup(() => 390);
+    await page.setViewport({ name: "phone", width: 390, height: 844, mobile: true });
+    const overrides = endpoint.commands.filter(
+      ({ method }) => method === "Emulation.setDeviceMetricsOverride",
+    );
+    expect(overrides).toHaveLength(2);
+    expect(overrides[1].params).toMatchObject({ width: 390, height: 844, mobile: true });
+  });
+
+  it("fails loudly when a phone viewport still reports a wider layout width", async () => {
+    const { page } = await setup((expression) =>
+      expression.includes("clientWidth") ? 980 : true,
+    );
+    await expect(
+      page.setViewport({ name: "phone", width: 390, height: 844, mobile: true }),
+    ).rejects.toThrow(/phone requested 390px but the document reports a 980px layout width/);
   });
 
   it("records errors, HTTP failures and canceled requests; allowlists retain evidence", async () => {

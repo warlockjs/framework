@@ -44,7 +44,9 @@ function clickProbe(selector: string): Promise<ClickBox> {
     const element = document.querySelector(selector);
     if (!(element instanceof HTMLElement || element instanceof SVGElement))
       return empty("target is missing or is not an HTML/SVG element");
-    element.scrollIntoView({ block: "center", inline: "center", behavior: "instant" });
+    // "nearest" is a no-op for an element already fully in view, so a target in
+    // a sticky header never scrolls the document before the click.
+    element.scrollIntoView({ block: "nearest", inline: "nearest", behavior: "instant" });
     await new Promise<void>((resolve) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
     );
@@ -439,9 +441,24 @@ export class BrowserPage {
         mobile: viewport.mobile ?? false,
       });
       this.viewport = { ...viewport };
+      // Re-apply once the emulation is active so an already-loaded document
+      // relays out at the requested width instead of keeping an earlier one.
+      await this.cdp.command("Emulation.setDeviceMetricsOverride", {
+        width: viewport.width,
+        height: viewport.height,
+        deviceScaleFactor: 1,
+        mobile: viewport.mobile ?? false,
+      });
       await this.evaluate(
         "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
       );
+      if (viewport.mobile) {
+        const layoutWidth = await this.evaluate<number>("document.documentElement.clientWidth");
+        if (layoutWidth > viewport.width)
+          throw new Error(
+            `Viewport ${viewport.name} requested ${viewport.width}px but the document reports a ${layoutWidth}px layout width after switching emulation`,
+          );
+      }
     });
   }
 

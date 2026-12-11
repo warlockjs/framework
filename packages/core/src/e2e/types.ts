@@ -46,6 +46,18 @@ export type AppFixtureOptions = {
   readyPath?: string;
   /** If true, await portFile instead of using the preallocated port. */
   portFromFile?: boolean;
+  /**
+   * How long the production build may run before it is reported as timed out.
+   * Falls back to `startupTimeoutMs` when only that is set, so apps written
+   * before this option keep their behavior.
+   * @default 120_000
+   */
+  buildTimeoutMs?: number;
+  /**
+   * How long the app may take to answer the readiness request after it starts.
+   * The build has its own `buildTimeoutMs`; this budget starts after the build.
+   * @default 30_000
+   */
   startupTimeoutMs?: number;
 };
 export type BrowserOptions = {

@@ -286,7 +286,9 @@ export class AppFixture {
           .join("\n") + "\n",
         { mode: 0o600 },
       );
-      const timeoutMs = options.startupTimeoutMs ?? 30_000;
+      // `startupTimeoutMs` alone keeps its old meaning: it also bounds the build.
+      const buildTimeoutMs = options.buildTimeoutMs ?? options.startupTimeoutMs ?? 120_000;
+      const startupTimeoutMs = options.startupTimeoutMs ?? 30_000;
       if (options.build) {
         const command =
           typeof options.build === "function" ? options.build(context) : options.build;
@@ -299,7 +301,7 @@ export class AppFixture {
           this.evidence.processes,
           (owned) => this.processes.push(owned),
         );
-        await build.wait(timeoutMs, runOptions.signal);
+        await build.wait(buildTimeoutMs, runOptions.signal);
         await build.stop();
       }
       await reservation.release();
@@ -317,7 +319,8 @@ export class AppFixture {
         this.evidence.processes,
         (owned) => this.processes.push(owned),
       );
-      const deadline = Date.now() + timeoutMs;
+      // The readiness budget starts when the app starts, after the build.
+      const deadline = Date.now() + startupTimeoutMs;
       let reason = "No successful readiness response";
       while (Date.now() < deadline) {
         runOptions.signal?.throwIfAborted();
@@ -351,7 +354,7 @@ export class AppFixture {
         }
         await delay(50);
       }
-      throw new Error(`App readiness timed out: ${reason}\n${app.logs().slice(-8000)}`);
+      throw new Error(`App readiness timed out after ${startupTimeoutMs}ms (startupTimeoutMs; the build phase had finished): ${reason}\n${app.logs().slice(-8000)}`);
     } finally {
       await reservation.release().catch(() => {});
     }
