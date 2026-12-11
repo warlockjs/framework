@@ -131,6 +131,8 @@ export async function runReleaseNotesCommand(
       }
     }
 
+    /** Versions whose note came from npm, so `--json` can say `source: "npm"`. */
+    const npmVersions = new Set<string>();
     // The configured host has nothing for this version: read the npm-published summary.
     const fromNpm = async (wanted: string): Promise<boolean> => {
       if (offline) return false;
@@ -149,7 +151,6 @@ export async function runReleaseNotesCommand(
       npmVersions.add(result.note.version);
       return true;
     };
-    const npmVersions = new Set<string>();
     const isInstalled = (note: string) =>
       installed !== undefined && compareVersions(note, installed) <= 0;
     const bundledVersions = listReleaseVersions(directory);

@@ -2,6 +2,24 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
+## 5.69.0 - 2026-12-11
+
+### Changed
+
+- Per-module `bytes` in the client budget report are the gzip size of each module's own rendered
+  code, the same unit as the page totals and the budgets, instead of Rollup's raw `renderedLength`.
+  Reading a module size against a page budget is now comparing like with like. The report says so
+  (`moduleCompression: "gzip"`), and gzipping each module adds under half a second to a build with
+  thousands of client modules.
+- The generated client page registry emits one shared loader factory instead of a hand-written
+  `load` closure per page, so each page becomes a short call carrying only its own name, path and
+  import specifiers. On a graph of 81 routes with layouts, setup files and an app root the generated
+  module drops from about 103 kb to 49 kb of raw source; because those closures were near-identical,
+  the transferred, compressed size falls by only about 0.3 kb, so this is a smaller build artifact
+  and less code to parse, not a page-weight improvement. Every `import()` keeps a literal specifier,
+  so code splitting and preloading are unchanged, and `ClientPageEntry` and the object `load()`
+  resolves to are identical, module namespaces included.
+
 ## 5.67.0 - 2026-12-07
 
 ### Added

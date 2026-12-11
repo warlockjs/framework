@@ -2,6 +2,132 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.69.0 (2026-12-11)
+
+Source: the 2026-12-11 mentoor.io app report against `@warlock.js/core@5.68.0` (seven findings, each verified against
+this checkout before the work started), plus T-269, found in this repository while checking their finding 4.
+Implementation commits d0f4d6688 (T-264/T-265/T-266), ffb034069 (T-270), e7030f781 (T-267/T-268/T-269) and 24a2c2d4d
+(T-271); the review pass that followed rejected part of T-268 and part of T-264 (see those entries), fixed five specs
+that had never been executed and two pre-existing unformatted docs files, and prepared the release.
+
+Verification on the final tree: one typecheck of every package (34 packages, green) and one full test pass of all 35
+package suites (25,085 passed, 52 skipped, 0 failed); oxfmt clean on every tracked file, oxlint with no errors, and
+public-text, release-notes sync, spec-coverage and the 28 workspace script tests green. The first full typecheck and
+the first full test run were RED, which is what this pass was for: `fixture.spec.ts` did not typecheck (its command
+helpers were `string[]`, not the `Command` tuple), and `page-registry-plugin.spec.ts` failed twice because T-271
+changed the emitted registry shape in a file outside its author's area. Earlier in the pass three more new specs
+failed on first execution (two in `generate-client-registry.spec.ts`, one in `release-notes.spec.ts`) and one new
+lint error (`no-eval` in `page.spec.ts`) was raised. All were fixed and re-run green.
+
+### T-271 [chore] The emitted client page registry is larger than it needs to be — DONE
+
+- What shipped: `generateClientRegistry` emits one shared loader factory (`loadModule` + `createEntry`) above the
+  registry instead of a hand-written `load` closure per page; each page is now a short call carrying only its own
+  name, path and import specifiers (`packages/web/src/build/generate-client-registry.ts`).
+- Measured: on a graph of 81 routes with layouts, setup files and an app root, the generated module falls from about
+  103 kb to 49 kb of raw source (~52%). Those closures were near-identical and gzipped about 17:1, so the transferred
+  size falls by only ~0.3 kb — a smaller build artifact and less code to parse, not a page-weight win, and the
+  CHANGELOG says so.
+- Invariants verified by running the emitted module, not by grepping it: every `import()` specifier a literal, layout
+  order verbatim, `App` omitted (not `undefined`) when a page has no app root, real module namespaces preserved,
+  `register` taken from a setup module and nothing else (spec added in review), no memoisation across the shared
+  factory, and per-page growth bounded by each page's own literals.
+- Verified: `packages/web/src/build/generate-client-registry.spec.ts` (21 tests, all green). Two of the four specs
+  written for this task were wrong and were fixed in review: the growth spec measured base64 stub modules instead of
+  the emitted literals, and the literal-`import()` spec counted the word `import()` in the header comment.
+
+### T-270 [feature] `warlock release-notes` cannot reach notes for releases newer than the installed core — DONE
+
+- What shipped: `--host <https address>` and `WARLOCK_RELEASE_NOTES_URL` (the flag wins) point the command at another
+  host serving the same JSON; any HTTPS address is accepted because the operator typed it, while the default remains
+  `https://warlockjs.dev/release-notes.json` and is still the only host accepted without an override. When the
+  configured host has no entry for a version asked for with `--version`, or cannot be reached, the command reads
+  `releases/<version>-summary.md` from the published `@warlock.js/core@<version>` package (`source: "npm"` in
+  `--json`). When no source has it, the error names each source it tried with its reason and the next step.
+- Dependency decision recorded in review: the npm fallback fetches from `https://cdn.jsdelivr.net`, a third-party CDN
+  the CLI did not contact before. It is kept (the registry JSON carries no file contents and a tarball would need
+  extracting) and is called out in the CHANGELOG and the release summary. `--offline` skips the host and npm, and a
+  `--from` range is never filled from npm — both documented.
+- Verified: `packages/core/src/release-notes/release-notes.spec.ts` (36 tests) — the flag and the environment
+  variable, the flag winning, the non-https refusal without a fetch, the fallback when the host lacks a version and
+  when the host is unreachable, the error naming both sources, and `--offline` never touching the network. One of the
+  new specs asserted the wrong breaking-change text and was fixed in review.
+
+### T-269 [bug] `build-budgets.json` mixes raw and gzip bytes with no unit on either — DONE
+
+- What shipped: per-module `bytes` is the gzip size of each module's own rendered code
+  (`packages/web/src/build/client-budget-report.ts`), the same unit as the page totals and the budgets, instead of
+  Rollup's raw `renderedLength`. The report states the unit (`moduleCompression: "gzip"`) and carries the caveat with
+  it (`moduleSizeNote`, added in review, because tools read the report and not the documentation): a module gzipped
+  alone compresses slightly worse than inside its chunk, so module sizes are a ranking, not an exact share. The table
+  and violation messages name the unit; a report without `moduleCompression` is labelled as raw bytes.
+- Build cost measured in review (the concern that gzipping every module might be slow): 6,000 modules and 22 MB of
+  source gzip in 478 ms, so the per-module gzip stays noise against a production build. No fallback needed.
+- Verified: `client-budget-modules.spec.ts` (module bytes equal `gzipSync(module.code).length` on the installed
+  bundler), `client-budget-report.spec.ts` (the declared units) and `build-budgets.spec.ts` (the unit in the report
+  and the table, the caveat in the file).
+- Retires the app team's finding 4: the page table they read as ~91% of a 124.75 kb page floor is about 5% in
+  comparable units.
+
+### T-268 [bug] A failed budget gate restores the previous build's budget report — DONE
+
+- What shipped, and what was rejected in review: the implementation as committed ran the rollback and then wrote the
+  failed attempt's report OVER the restored `dist/build-budgets.json`, which destroys the budget report of the
+  release still being served — the thing the rollback exists to protect — and it rewrote the documented guarantee to
+  match. That was reverted. `build-budgets.json` now always describes the build that is in `dist` (after a rollback,
+  the previous release's), and the failed attempt is written beside it as `dist/build-budgets.failed.json`
+  (`BUILD_BUDGET_FAILED_REPORT_FILE`), so the pages that failed are inspectable AND no report ever describes a build
+  that is not there. A build that passes deletes the file, so its presence always means the last attempt failed.
+- Both reports carry `build: { status: "passed" | "failed", at, error? }` (`error` is the first line of the failure),
+  and a report marked `failed` is never used as a delta baseline. A first build that fails leaves no `dist`, so there
+  is no directory to write into; `--json` still carries the attempted report, and that is documented.
+- Files: `packages/core/src/production/build-budgets.ts`, `production-builder.ts`.
+- Verified: `build-budgets.spec.ts` "keeps a failed attempt beside the serving build's report, not over it" (the
+  serving report untouched, the attempt readable, the clear on success, a clear with no file not an error) and
+  `tests/unit/production/production-builder.dist-promotion.test.ts` (the gate's passed report into the promoted
+  build, the failed report written only to the failed file name, and the clear called on a build that passes).
+
+### T-267 [feature] Page budgets can only be absolute sizes, so they drift as the baseline grows — DONE
+
+- Owner decision taken as recommended: the key is `overLightestRoute`. A limit is an absolute size string or
+  `{ overLightestRoute: "25kb" }` (exactly one key, a size string), in `build.budgets.page` and `build.budgets.pages`,
+  for `js` and `css`; the two forms mix freely and absolute budgets are unchanged.
+- It resolves at every build to the smallest first-visit total of that type across every built route plus the margin.
+  Each type is measured on its own, so the lightest JS route and the lightest CSS route need not be the same route —
+  the report's line reads "Lightest route per type" after review for that reason. `build-budgets.json` records the
+  measured `floor` and each page's resolved `limit`.
+- Files: `packages/core/src/production/build-budgets.ts` (`BudgetSize`, `parseBudgetLimit`, `floor`, `limit`).
+- Verified: `build-budgets.spec.ts` — resolution against the measured floor, a growing floor tracked where a fixed
+  absolute limit fails, per-route overrides in either direction, and validation of the object form including rules
+  that match no current route.
+
+### T-265 [bug] Every e2e click centres its target, scrolling the page before the click — DONE
+
+- What shipped: `clickProbe` scrolls with `block: "nearest", inline: "nearest"` (`packages/core/src/e2e/page.ts`), a
+  no-op for an element already fully in view, so a click on a sticky-header button leaves the document scroll where it
+  was; an off-screen target is still scrolled into view. The probe's two-paint stability checks are untouched.
+- Verified: `page.spec.ts` runs the probe's real source against a fake document — a visible target leaves the scroll
+  at 300, an off-screen one moves it. The spec's string assertions on the probe's own source text were dropped in
+  review: a generated-source match proves only that the file says what the file says, and it would fail on harmless
+  rewording.
+
+### T-264 [bug] One e2e timeout covers both the production build and app startup — DONE
+
+- What shipped: `buildTimeoutMs` bounds the build (default 120 s) and `startupTimeoutMs` bounds only the wait for the
+  readiness response (default 30 s) and starts when the app starts. An app that sets only `startupTimeoutMs` keeps its
+  old behaviour, that value bounding both phases. The error names the phase that ran out. **Default change:** the
+  build phase is more permissive than the single 30 s budget it replaces; it is called out in the CHANGELOG, the
+  release summary and the guide.
+- A build timeout says the build process was still running when the budget ran out, which is all the runner knows: as
+  the task entry's own correction records, the `build completed successfully` line came from the app's build script,
+  not from the framework. A regex over the app's build output (`/(completed|built|compiled|finished)\s+successfully/i`)
+  was written during implementation and REMOVED in review: the framework cannot know what an app's build prints, and
+  the guess would mislead whenever an app's wording differs or coincides.
+- Files: `packages/core/src/e2e/fixture.ts`, `types.ts`, `owned-process.ts`.
+- Verified: `fixture.spec.ts` "build and startup budgets" — a slow build no longer eating the readiness budget, each
+  phase named in its own timeout error, and `startupTimeoutMs` alone still bounding the build. The spec did not
+  typecheck as written (its command helpers were `string[]`, not the `Command` tuple) and was fixed in review.
+
 ## 5.68.0 docs (2026-12-10)
 
 ### T-262 [bug] `/changelog/` returned 500 on warlockjs.dev (response over the host's 1 MiB limit) — FIXED

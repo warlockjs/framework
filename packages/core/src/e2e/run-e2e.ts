@@ -6,6 +6,9 @@ import { BrowserPage } from "./page";
 import { errorMessage, type E2EEvidence, type E2ESpec, type RunE2EOptions } from "./types";
 
 export type E2EResult = { outputDirectory: string; evidenceFile: string; evidence: E2EEvidence };
+
+/** Budget for a whole run when the spec sets no `timeoutMs`. */
+const DEFAULT_RUN_TIMEOUT_MS = 120_000;
 export class E2ERunError extends Error {
   constructor(readonly result: E2EResult) {
     super(
@@ -54,9 +57,19 @@ export async function runE2E(spec: E2ESpec, options: RunE2EOptions = {}): Promis
   const onTerminate = () => abort.abort(new Error("Browser e2e interrupted (SIGTERM)"));
   process.on("SIGINT", onInterrupt);
   process.on("SIGTERM", onTerminate);
+  // The WHOLE run: the fixture's build and start, the browser, and the spec
+  // body. It is not a phase budget, and it bounds the phase budgets from above:
+  // a `buildTimeoutMs` larger than this one is never reached, so the message
+  // says what to raise.
+  const runTimeoutMs = spec.timeoutMs ?? DEFAULT_RUN_TIMEOUT_MS;
   const timeout = setTimeout(
-    () => abort.abort(new Error(`Browser e2e timed out after ${spec.timeoutMs ?? 120_000}ms`)),
-    spec.timeoutMs ?? 120_000,
+    () =>
+      abort.abort(
+        new Error(
+          `Browser e2e timed out after ${runTimeoutMs}ms — the budget for the whole run (the app's build and start, the browser, and the spec body), not for one phase. Raise \`timeoutMs\` on the spec; \`buildTimeoutMs\` and \`startupTimeoutMs\` cannot exceed it.`,
+        ),
+      ),
+    runTimeoutMs,
   );
   const aborted = new Promise<never>((_resolve, reject) => {
     if (abort.signal.aborted) reject(abort.signal.reason);

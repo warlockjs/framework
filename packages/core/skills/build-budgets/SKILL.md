@@ -21,14 +21,36 @@ export default defineConfig({
 
 Run `npx warlock build` for the sorted table, or `npx warlock build --json`
 for `{ success, budgets, error? }`. Progress goes to stderr in JSON mode.
-`budgets` contains `version: 1`, `compression: "gzip"`, `pages` and
-`violations`. API-only builds report an empty page list.
+`budgets` contains `version: 1`, `compression: "gzip"`,
+`moduleCompression: "gzip"`, `moduleSizeNote`, `floor`, `pages`, `violations`
+and `build`. API-only builds report an empty page list.
 
 Page limits cover the hydration entry, page, layouts, root, setup registrations
 and error boundary, plus their transitive static imports. Files are counted once
 per page and gzipped individually. Dynamic imports beyond those required roots
 are reported separately and do not consume the budget. Shared files count in
 each page's first visit. This measures emitted JS/CSS, not HTML, fonts or images.
+
+A limit is an absolute size string or a margin over the lightest route, which
+resolves at every build to that route's first-visit total of the same type plus
+the margin, so the limit follows the shared baseline instead of drifting as it
+grows:
+
+```ts title="warlock.config.ts"
+import { defineConfig } from "@warlock.js/core";
+
+export default defineConfig({
+  build: {
+    budgets: {
+      page: { js: { overLightestRoute: "25kb" }, css: "50kb" },
+      pages: { "/admin/**": { js: "220kb" } },
+    },
+  },
+});
+```
+
+Each type is measured on its own; the report records the measured `floor` and
+each page's resolved `limit`. Mix the two forms freely.
 
 `pages` keys match route paths with `*` (within a segment), `**` (across
 segments), or `?` (one non-slash character). Defaults apply first; matching rules
@@ -39,13 +61,21 @@ syntax fails with an actionable error. Units are case-insensitive `b`, `kb` and
 Existing apps without budgets receive a report only. Configured budgets default
 to `mode: "error"`; `"warn"` logs violations and completes. New project templates
 configure 150kb JS / 50kb CSS. A failure names the page, limit, actual size and
-the ten largest rendered modules. Those module sizes are Rollup attribution
-estimates in uncompressed rendered bytes, not gzip shares; compression is not
-additive across modules inside a file.
+the ten largest modules. Module sizes are gzip bytes — each module's rendered
+code gzipped on its own — so they read against the budget in the same unit.
+Compression is not additive, so a page's modules can add up to more than the
+page total: read them as a ranking, not an exact share
+(`moduleCompression: "gzip"`, `moduleSizeNote`). Reports from before 5.69.0
+hold raw rendered bytes and carry neither field.
 
 The successful build stores `build-budgets.json` in `build.outdir` (normally
-`dist`). Preserve that directory before rebuilding to obtain deltas. A failed
-build rolls back to the previous artifact and baseline. JSON output still
-contains its attempted report. Changing output directories or deleting dist
+`dist`), stamped `build: { status: "passed", at }`. Preserve that directory
+before rebuilding to obtain deltas. A failed build rolls back to the previous
+artifact, and `build-budgets.json` rolls back with it — it describes what is in
+`dist`. The failed attempt is written beside it as `build-budgets.failed.json`
+(`status: "failed"` with the first line of the error), which is where to look
+for the pages that failed; a build that passes deletes it. A first build that
+fails leaves no `dist`, so read `--json` there. A report marked `failed` is
+never used as a delta baseline. Changing output directories or deleting dist
 starts a fresh baseline; new routes display no delta. Vite's private
 `client/.vite/budget-modules.json` contains the full module attribution.

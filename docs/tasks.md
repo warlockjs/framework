@@ -11,6 +11,8 @@ Open work for the framework repository. Finished entries move to `tasks.complete
   from two sibling rules, 952100 and 953100, on the testing, request-tracing and integration-test guides. Adding those
   two ids to the same per-domain file was refused by the session's permission system, so the owner runs it or grants
   the permission; the entry has the exact two lines.
+- T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
+  Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
 - Next-major items (T-007, T-009, T-033, and the 6.0 halves of T-042 and T-047) wait for 6.0.
 - Parked until an app asks: T-171, T-196, the streaming half of T-183. Windows-only items (T-100, T-180, T-120) need a
@@ -18,7 +20,9 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 
 ## Next release
 
-- Nothing staged yet. T-261 (the 5.68.0 token-overhead follow-ups) is the next candidate, with T-252 and T-253.
+- 5.69.0 shipped T-264, T-265 and T-267..T-271 (the 2026-12-11 mentoor.io app findings plus T-269 found while
+  checking them); see `tasks.completed.md`. T-266 stays open below: only its loud assertion shipped, the cause is
+  still unconfirmed. T-261, T-252 and T-253 did not ride along and stay open.
 
 - 5.68.0 shipped T-254 (docs on warlockjs.dev) and T-256..T-260 (the 2026-12-09 token-overhead findings): deferred tool
   definitions, the skills catalog behind the system prompt, skill-body retention and clear protection, and prompt
@@ -36,6 +40,47 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - 5.63.1 shipped T-204 (PostgreSQL `date` columns). 5.63.0 shipped T-188..T-195, T-197 (closed), T-198..T-200, T-202, T-203 (closed).
 - 5.62.0 shipped T-185, T-186 and T-187 (see `tasks.completed.md`).
 - 5.61.0 shipped T-142, T-143, T-146, T-149, T-151, T-169 and T-178 (see `tasks.completed.md`).
+
+### T-272 [decision] The e2e whole-run budget hides the new build budget at its default
+
+- Source: found in the 5.69.0 review, 2026-12-11, while checking T-264's new default.
+- What: `spec.timeoutMs` (`packages/core/src/e2e/types.ts`, read at `packages/core/src/e2e/run-e2e.ts:61`) aborts the
+  WHOLE run — build, app start, browser, spec body — and defaults to 120_000, the same number `buildTimeoutMs` now
+  defaults to. So at the defaults a build timeout can never be reported: the run aborts first, with a message about
+  the run rather than the phase.
+- Done in 5.69.0: the run-timeout message now says the budget covers the whole run and that the phase budgets cannot
+  exceed it, and `timeoutMs`, `buildTimeoutMs`, the guide and the `test-browser` skill say the same. No default was
+  changed.
+- Owner decision needed: leave it documented (today's behaviour), or make the default run budget derive from the phase
+  budgets when the spec sets no `timeoutMs` (for example `buildTimeoutMs + startupTimeoutMs + 120_000`). The second
+  removes the trap but makes a hung app with a build fail after ~4 minutes instead of 2, for every app that never set
+  `timeoutMs`. Recommendation: derive it, since the phase budgets are the numbers an app author sets deliberately.
+- Acceptance: with only `buildTimeoutMs` raised, a slow build reports a build timeout naming the phase.
+- Status: open, needs the owner's decision before any default changes.
+
+### T-266 [bug] Phone viewport can report a 980 px layout width (unconfirmed)
+
+- Source: mentoor.io app report, 2026-12-11 (their finding 6). UNCONFIRMED - cause unknown.
+- What: eleven of their specs failed a phone-width check with a 980 px layout width. Suspected cause:
+  `captureViewports` (`packages/core/src/e2e/page.ts:562`, called from `run-e2e.ts:101`) switches to mobile emulation
+  without reloading or navigating, so an already-loaded document keeps its old layout width. A later run passed, and
+  they could not reproduce it.
+- Possible trigger named in the report: a final page with no viewport meta tag, such as a JSON response or `about:blank`.
+- Fix (hardening, not a proven fix): re-navigate or reload after switching emulation, and assert the resulting layout
+  width so a regression fails loudly instead of flakily.
+- Acceptance: a spec that switches to a phone viewport on an already-loaded document reports the phone layout width; the
+  assertion fails the run rather than producing a silent 980 px.
+- Shipped in 5.69.0 (partial, hardening only): `page.setViewport` now fails the step when a mobile viewport's
+  document still reports a wider layout width, naming both widths and the fix
+  (`packages/core/src/e2e/page.ts`, spec `page.spec.ts` "fails loudly when a phone viewport still reports a wider
+  layout width"). The re-navigation/reload the entry suggests was deliberately NOT added: nothing confirms the cause,
+  and reloading inside a viewport switch would change what every existing spec measures. A duplicate
+  `Emulation.setDeviceMetricsOverride` written during implementation was removed in review — sending one CDP command
+  twice has no defined effect.
+- Status: OPEN. This is hardening, not a fix: it does not explain or fix their eleven failures, and the 980 px cause
+  is still unknown. Next step: when a run reproduces it, capture the final document (a JSON response or
+  `about:blank` is the suspected trigger) and decide between re-navigating after the switch and documenting that a
+  spec must navigate itself. Do not claim it fixes their eleven failures.
 
 ### T-263 [bug] 40 pages on warlockjs.dev answer 403 (ModSecurity rule 951240)
 

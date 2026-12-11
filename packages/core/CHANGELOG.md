@@ -6,6 +6,63 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > ⚠ **Versioning: `@warlock.js/*` does not follow SemVer strictly — breaking changes may ship in a minor.** This is a deliberate decision, not an oversight: the framework is pre-adoption and the cost of a major per behaviour fix currently outweighs the benefit. **Pin an exact version or a tilde range (`~4.13.0`) if you need to opt into changes rather than receive them.** Every breaking change is marked **BREAKING** in its entry and summarised in an _Upgrading_ section at the top of the release. **This policy will change once the framework has consumers beyond its author.**
 
+## 5.69.0 - 2026-12-11
+
+### Added
+
+- Browser e2e: `buildTimeoutMs` bounds the production build on its own, separately from
+  `startupTimeoutMs`, which now bounds only the wait for the readiness response and starts when the
+  app starts. An app that sets only `startupTimeoutMs` keeps its old behaviour, that value bounding
+  both phases. **The build phase is more permissive by default:** `buildTimeoutMs` defaults to 120
+  seconds, where the single budget defaulted to 30. A timeout error now names the phase it ran out
+  in.
+- Page budgets accept a limit relative to the lightest route: `{ overLightestRoute: "10kb" }` next to
+  an absolute `"150kb"`, in `build.budgets.page` and `build.budgets.pages`, for `js` and `css`. It
+  resolves at every build to the smallest first-visit total of that type across all built routes plus
+  the margin, so a limit written as "the shared baseline plus 10kb" stays that as the baseline grows.
+  `build-budgets.json` records the measured `floor` and each page's resolved `limit`.
+- `build-budgets.json` carries the outcome of the build that wrote it, as `build: { status: "passed"
+  | "failed", at, error? }`. A failed build's own report is written beside the restored one as
+  `dist/build-budgets.failed.json`, so the pages that failed are inspectable while
+  `build-budgets.json` keeps describing the build that is actually in `dist`. A build that passes
+  deletes a previous attempt's file, and a report marked `failed` is never used as a delta baseline.
+- `warlock release-notes` reads releases newer than the installed core. `--host <https address>` (or
+  `WARLOCK_RELEASE_NOTES_URL`; the flag wins) points it at another host serving the same JSON. When
+  the configured host has no entry for a version asked for with `--version`, or cannot be reached,
+  the command reads that release's summary from the published `@warlock.js/core` package
+  (`source: "npm"` in `--json`). **That fallback fetches from a third-party CDN,
+  `https://cdn.jsdelivr.net`, which the CLI did not contact before**; `--offline` skips the host and
+  npm, and a `--from` range is never filled from npm. When no source has the version, the error names
+  each one it tried, with its reason, and what to do next.
+
+### Changed
+
+- The ten largest modules in `build-budgets.json` are gzip bytes, the same unit as the page totals
+  and the budgets, instead of raw rendered bytes — the mixed units are what made a module look like
+  most of a page it was a few percent of. The report states the unit (`moduleCompression: "gzip"`)
+  and carries the caveat with it (`moduleSizeNote`): a module gzipped on its own compresses slightly
+  worse than inside its chunk, so module sizes are a ranking, not an exact share. The budget table
+  and violation messages name the unit too. A report written before this release has no
+  `moduleCompression` and holds raw bytes.
+
+- Browser e2e: the whole-run timeout error (the spec's `timeoutMs`, default 120 seconds) says that the budget covers
+  the build, the app start, the browser and the spec body, and that the phase budgets cannot exceed it. The option is
+  documented the same way: an app with a slow build raises `timeoutMs` as well as `buildTimeoutMs`.
+
+### Fixed
+
+- Browser e2e: `page.click` no longer scrolls the page before clicking a target that is already
+  fully visible. It scrolls with `block: "nearest"`, so a button in a sticky header leaves the
+  document scroll untouched, while an off-screen target is still scrolled into view. Any check on
+  scroll position around a click was unreliable before this.
+- Browser e2e: a mobile viewport whose document still reports a wider layout width after the switch
+  fails the step, naming both widths and why (a document loaded before the switch, or one with no
+  viewport meta tag, keeps its old layout width), instead of being asserted and screenshotted at the
+  wrong width.
+- Browser e2e: a build or startup timeout says the process was still running when the budget ran
+  out, rather than reporting a failure, which read as a contradiction next to an app build script
+  that had printed its own success line first.
+
 ## 5.68.0 - 2026-12-09
 
 ### Changed

@@ -604,14 +604,36 @@ export default defineConfig({
 
 Run `npx warlock build` for the sorted table, or `npx warlock build --json`
 for `{ success, budgets, error? }`. Progress goes to stderr in JSON mode.
-`budgets` contains `version: 1`, `compression: "gzip"`, `pages` and
-`violations`. API-only builds report an empty page list.
+`budgets` contains `version: 1`, `compression: "gzip"`,
+`moduleCompression: "gzip"`, `moduleSizeNote`, `floor`, `pages`, `violations`
+and `build`. API-only builds report an empty page list.
 
 Page limits cover the hydration entry, page, layouts, root, setup registrations
 and error boundary, plus their transitive static imports. Files are counted once
 per page and gzipped individually. Dynamic imports beyond those required roots
 are reported separately and do not consume the budget. Shared files count in
 each page's first visit. This measures emitted JS/CSS, not HTML, fonts or images.
+
+A limit is an absolute size string or a margin over the lightest route, which
+resolves at every build to that route's first-visit total of the same type plus
+the margin, so the limit follows the shared baseline instead of drifting as it
+grows:
+
+```ts title="warlock.config.ts"
+import { defineConfig } from "@warlock.js/core";
+
+export default defineConfig({
+  build: {
+    budgets: {
+      page: { js: { overLightestRoute: "25kb" }, css: "50kb" },
+      pages: { "/admin/**": { js: "220kb" } },
+    },
+  },
+});
+```
+
+Each type is measured on its own; the report records the measured `floor` and
+each page's resolved `limit`. Mix the two forms freely.
 
 `pages` keys match route paths with `*` (within a segment), `**` (across
 segments), or `?` (one non-slash character). Defaults apply first; matching rules
@@ -622,14 +644,22 @@ syntax fails with an actionable error. Units are case-insensitive `b`, `kb` and
 Existing apps without budgets receive a report only. Configured budgets default
 to `mode: "error"`; `"warn"` logs violations and completes. New project templates
 configure 150kb JS / 50kb CSS. A failure names the page, limit, actual size and
-the ten largest rendered modules. Those module sizes are Rollup attribution
-estimates in uncompressed rendered bytes, not gzip shares; compression is not
-additive across modules inside a file.
+the ten largest modules. Module sizes are gzip bytes — each module's rendered
+code gzipped on its own — so they read against the budget in the same unit.
+Compression is not additive, so a page's modules can add up to more than the
+page total: read them as a ranking, not an exact share
+(`moduleCompression: "gzip"`, `moduleSizeNote`). Reports from before 5.69.0
+hold raw rendered bytes and carry neither field.
 
 The successful build stores `build-budgets.json` in `build.outdir` (normally
-`dist`). Preserve that directory before rebuilding to obtain deltas. A failed
-build rolls back to the previous artifact and baseline. JSON output still
-contains its attempted report. Changing output directories or deleting dist
+`dist`), stamped `build: { status: "passed", at }`. Preserve that directory
+before rebuilding to obtain deltas. A failed build rolls back to the previous
+artifact, and `build-budgets.json` rolls back with it — it describes what is in
+`dist`. The failed attempt is written beside it as `build-budgets.failed.json`
+(`status: "failed"` with the first line of the error), which is where to look
+for the pages that failed; a build that passes deletes it. A first build that
+fails leaves no `dist`, so read `--json` there. A report marked `failed` is
+never used as a delta baseline. Changing output directories or deleting dist
 starts a fresh baseline; new routes display no delta. Vite's private
 `client/.vite/budget-modules.json` contains the full module attribution.
 
@@ -7743,7 +7773,14 @@ export default defineE2E({
 For an existing app, replace `prepare` and `start`; default start is
 `[process.execPath, "dist/app.js"]`. Optional
 `build: [process.execPath, "node_modules/@warlock.js/core/bin/warlock.js", "build"]`
-builds inside the copy. The app runs with `WARLOCK_E2E=1`. Supply app-specific test service variables via `env` and
+builds inside the copy; `buildTimeoutMs` (default 120 seconds) bounds it, separately from the
+app's `startupTimeoutMs` (default 30 seconds), which bounds only the wait for the readiness
+response and starts after the build. Setting only `startupTimeoutMs` keeps bounding both. A timeout
+error names the phase, and a build timeout says the build process was still running when the budget
+ran out — an app build script that prints its own success line and does not exit still times out.
+The spec's own `timeoutMs` (default 120 seconds) is the budget for the whole run (build, app start,
+browser, spec body) and bounds both phase budgets from above: raise it too for a slow build.
+The app runs with `WARLOCK_E2E=1`. Supply app-specific test service variables via `env` and
 exclude production data directories with `exclude: ["storage", "data"]`.
 By default the fixture supplies an OS-assigned `PORT`/`HTTP_PORT`. Prefer the
 port-file handshake above when the app supports binding `0` itself.
@@ -7751,7 +7788,9 @@ port-file handshake above when the app supports binding `0` itself.
 ## Interaction and evidence
 
 - Use `page.click` for scrolling, settled boxes and hit testing, including a fresh
-  check after hover. Do not replace it with `element.click()` or fixed sleeps.
+  check after hover. Do not replace it with `element.click()` or fixed sleeps. It scrolls a target
+  into view only when it is not already fully visible, so a click on a sticky header or any pinned
+  control leaves the document scroll where it was and a criterion about scroll position holds.
 - `fill` clears editable content, then sends CDP text input; `type` appends Unicode
   text. Values do not appear in step names. `type` does not simulate shortcuts.
 - `waitFor({ selector, text, url, timeoutMs })` combines conditions. Arm navigation
@@ -7759,7 +7798,10 @@ port-file handshake above when the app supports binding `0` itself.
 - `setViewport({ name, width, height, mobile })`, `assertViewport()` and
   `screenshot(name)` are available independently. `captureViewports(name)` checks
   and captures 1280×800 desktop and 390×844 phone by default, restoring the
-  original viewport. `viewports` overrides the list. Final captures are automatic.
+  original viewport. `viewports` overrides the list. Final captures are automatic. A mobile
+  viewport whose document still reports a wider layout width after the switch fails the step: a
+  document loaded before the switch, or one without a viewport meta tag (a JSON response or
+  `about:blank`), keeps its old layout width, so navigate or reload after switching.
 - Overflow compares document/body scrollWidth **and innerWidth** against the
   requested width, so a phone that expands to 448 px fails. Keep the viewport meta
   tag; inspect the reported widest element IDs, classes and dimensions.
@@ -9362,7 +9404,11 @@ first, led by a combined list of breaking changes, from files shipped in the ins
 `@warlock.js/core`. It also checks warlockjs.dev for releases newer than the installed one
 (without `--to` the range runs to the latest release; `--offline` skips the check, and a
 failed check only adds one warning line). It needs no booted app; `--json` prints the same as
-data, with `installedVersion`, `latestVersion` and per release `installed` and `source`.
+data, with `installedVersion`, `latestVersion` and per release `installed` and `source`
+(`"bundled"`, `"remote"` or `"npm"`). An older core still reads current notes: it asks the release
+host, and `--version <v>` falls back to the summary published inside `@warlock.js/core@<v>` on npm
+when the host has nothing or cannot be reached. `--host <https address>` or
+`WARLOCK_RELEASE_NOTES_URL` points it at another host.
 Run `npx warlock release-notes --json` before upgrading and before reporting a framework
 bug: a newer release may already have fixed it. Read it, then run `warlock update` or `warlock upgrade`. Both end with a
 `What's new:` line naming the command.

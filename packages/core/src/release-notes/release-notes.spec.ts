@@ -13,7 +13,11 @@ import {
   readReleaseRange,
   releasesDirectory,
 } from "./release-notes";
-import { fetchNpmReleaseNote, fetchRemoteReleaseNotes, npmReleaseNoteUrl } from "./release-notes-remote";
+import {
+  fetchNpmReleaseNote,
+  fetchRemoteReleaseNotes,
+  npmReleaseNoteUrl,
+} from "./release-notes-remote";
 import { runReleaseNotesCommand } from "./release-notes-command.action";
 
 const roots: string[] = [];
@@ -399,7 +403,11 @@ describe("warlock release-notes host override and npm fallback", () => {
     }) as unknown as typeof fetch;
     const base = { directory, remote: { fetch: fetcher } };
     const sink = { log: () => {}, error: () => {} };
-    await runReleaseNotesCommand({ list: true }, { ...base, env: { WARLOCK_RELEASE_NOTES_URL: MIRROR } }, sink);
+    await runReleaseNotesCommand(
+      { list: true },
+      { ...base, env: { WARLOCK_RELEASE_NOTES_URL: MIRROR } },
+      sink,
+    );
     await runReleaseNotesCommand(
       { list: true, host: "https://other.example.com/n.json" },
       { ...base, env: { WARLOCK_RELEASE_NOTES_URL: MIRROR } },
@@ -412,9 +420,13 @@ describe("warlock release-notes host override and npm fallback", () => {
   it("refuses a non-https host without fetching it", async () => {
     const directory = packageWith(FILES);
     const fetcher = routed({});
-    const { out, err } = await run({ list: true, host: "http://notes.example.com/n.json" }, directory, {
-      fetch: fetcher,
-    });
+    const { out, err } = await run(
+      { list: true, host: "http://notes.example.com/n.json" },
+      directory,
+      {
+        fetch: fetcher,
+      },
+    );
     expect(fetcher).not.toHaveBeenCalled();
     expect(out).toContain("5.38.0");
     expect(err).toContain("not an https address");
@@ -424,7 +436,11 @@ describe("warlock release-notes host override and npm fallback", () => {
     const directory = packageWith(FILES);
     const fetcher = routed({
       [SITE]: JSON.stringify(PUBLISHED),
-      [npmReleaseNoteUrl("5.41.0")]: summary("5.41.0", "2026-11-09", "- **Something moved.** Update it."),
+      [npmReleaseNoteUrl("5.41.0")]: summary(
+        "5.41.0",
+        "2026-11-09",
+        "- **Something moved.** Update it.",
+      ),
     });
     const { code, out } = await run({ version: "5.41.0" }, directory, { fetch: fetcher });
     expect(code).toBe(0);
@@ -433,7 +449,7 @@ describe("warlock release-notes host override and npm fallback", () => {
     expect(JSON.parse(json.out).versions[0]).toMatchObject({
       version: "5.41.0",
       source: "npm",
-      breaking: ["Something moved."],
+      breaking: ["Something moved"],
     });
   });
 
@@ -450,7 +466,10 @@ describe("warlock release-notes host override and npm fallback", () => {
 
   it("names both sources and the next step when neither has the version", async () => {
     const directory = packageWith(FILES);
-    const fetcher = routed({ [SITE]: JSON.stringify(PUBLISHED), [npmReleaseNoteUrl("5.99.0")]: 404 });
+    const fetcher = routed({
+      [SITE]: JSON.stringify(PUBLISHED),
+      [npmReleaseNoteUrl("5.99.0")]: 404,
+    });
     const { code, err } = await run({ version: "5.99.0" }, directory, { fetch: fetcher });
     expect(code).toBe(1);
     expect(err).toContain("No release notes for 5.99.0");
@@ -464,7 +483,9 @@ describe("warlock release-notes host override and npm fallback", () => {
   it("never reads npm with --offline", async () => {
     const directory = packageWith(FILES);
     const fetcher = routed({});
-    const { code, err } = await run({ version: "5.99.0", offline: true }, directory, { fetch: fetcher });
+    const { code, err } = await run({ version: "5.99.0", offline: true }, directory, {
+      fetch: fetcher,
+    });
     expect(code).toBe(1);
     expect(fetcher).not.toHaveBeenCalled();
     expect(err).toContain("Offline");
@@ -474,7 +495,9 @@ describe("warlock release-notes host override and npm fallback", () => {
 describe("fetchNpmReleaseNote and the host option", () => {
   it("reads and parses the published file, and fails soft", async () => {
     const ok = await fetchNpmReleaseNote("5.41.0", {
-      fetch: routed({ [npmReleaseNoteUrl("5.41.0")]: summary("5.41.0", "2026-11-09", "- **A.** b") }),
+      fetch: routed({
+        [npmReleaseNoteUrl("5.41.0")]: summary("5.41.0", "2026-11-09", "- **A.** b"),
+      }),
     });
     expect(ok).toMatchObject({ ok: true, note: { version: "5.41.0", date: "2026-11-09" } });
     expect(await fetchNpmReleaseNote("5.41.0", { fetch: routed({ "https://": 500 }) })).toEqual({
@@ -487,6 +510,8 @@ describe("fetchNpmReleaseNote and the host option", () => {
   it("accepts any https host for the operator's host option only", async () => {
     const fetcher = site(PUBLISHED);
     expect((await fetchRemoteReleaseNotes({ host: MIRROR, fetch: fetcher })).ok).toBe(true);
-    expect((await fetchRemoteReleaseNotes({ host: "http://x.example/a.json", fetch: fetcher })).ok).toBe(false);
+    expect(
+      (await fetchRemoteReleaseNotes({ host: "http://x.example/a.json", fetch: fetcher })).ok,
+    ).toBe(false);
   });
 });

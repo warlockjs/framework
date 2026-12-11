@@ -299,14 +299,14 @@ describe("generateClientRegistry", () => {
 
   describe("shared load factory", () => {
     /** A stub whose url survives the `?warlock-setup-register` suffix: the suffix lands in a trailing comment. */
+    function commentTerminatedBody(body: string): string {
+      return "data:text/javascript," + encodeURIComponent(`${body}\n//`);
+    }
+
     function commentTerminatedSpecifier(absoluteFilePath: string): string {
-      return (
-        "data:text/javascript," +
-        encodeURIComponent(
-          `export const sourceFile = ${JSON.stringify(absoluteFilePath)};\n` +
-            "export default function Component() {}\n" +
-            "//",
-        )
+      return commentTerminatedBody(
+        `export const sourceFile = ${JSON.stringify(absoluteFilePath)};\n` +
+          "export default function Component() {}",
       );
     }
 
@@ -337,13 +337,24 @@ describe("generateClientRegistry", () => {
     });
 
     it("grows by little more than each page's own literals", () => {
-      const sizeOf = (count: number) => generate(manyPages(count)).length;
+      // The specifier mapper is the IDENTITY here on purpose: `stubSpecifier`
+      // emits a whole base64 module per specifier, which would swamp the very
+      // thing being measured.
+      const sizeOf = (count: number) =>
+        generateClientRegistry({ pages: manyPages(count), toImportSpecifier: (file) => file })
+          .length;
       // A page's marginal cost is its name, path and import literals plus a
       // short call; a repeated closure body (~300 bytes of boilerplate) fails.
       const perPage = (sizeOf(40) - sizeOf(20)) / 20;
-      const literals = manyPages(1)
-        .flatMap((page) => [page.pageFile, page.setupFile!, ...page.layouts])
-        .join("").length;
+      const page = manyPages(1)[0]!;
+      const literals = [
+        page.routeName,
+        page.routePath,
+        page.pageFile,
+        page.setupFile!,
+        ...page.layouts,
+        ...page.layoutSetupFiles!.filter((file) => file !== undefined),
+      ].join("").length;
 
       expect(perPage).toBeLessThan(literals + 400);
       expect(sizeOf(40)).toBeLessThan(sizeOf(20) * 2);
@@ -354,8 +365,13 @@ describe("generateClientRegistry", () => {
         pages: manyPages(6),
         toImportSpecifier: (file) => `/@fs/${file}`,
       });
-      const calls = contents.match(/import\(/g) ?? [];
-      const literalCalls = contents.match(/import\("(?:[^"\\]|\\.)*"\)/g) ?? [];
+      // Comment lines are not code: the header's own prose names `import()`.
+      const code = contents
+        .split("\n")
+        .filter((line) => !line.trimStart().startsWith("//"))
+        .join("\n");
+      const calls = code.match(/import\(/g) ?? [];
+      const literalCalls = code.match(/import\("(?:[^"\\]|\\.)*"\)/g) ?? [];
 
       // Every dynamic import (the type-only static one has no `(`) is `import("…")`.
       expect(calls.length).toBeGreaterThan(0);
@@ -385,6 +401,39 @@ describe("generateClientRegistry", () => {
         );
         expect(composition.App?.sourceFile).toBe(page.appFile);
       }
+    });
+
+    it("takes only `register` from a setup module, and nothing when it exports none", async () => {
+      const bodies: Record<string, string> = {
+        "C:/app/src/web/account.page.tsx":
+          'export const sourceFile = "page";\nexport const register = "page register";\nexport default function P() {}',
+        "C:/app/src/web/account.setup.ts":
+          'export const register = "setup register";\nexport const sourceFile = "setup";',
+        "C:/app/src/web/layout.tsx":
+          'export const sourceFile = "layout";\nexport const register = "layout register";\nexport default function L() {}',
+        "C:/app/src/web/layout.setup.ts": 'export const sourceFile = "layout setup";',
+      };
+      const [entry] = await evaluate(
+        generateClientRegistry({
+          pages: [
+            aPage({
+              pageFile: "C:/app/src/web/account.page.tsx",
+              setupFile: "C:/app/src/web/account.setup.ts",
+              layouts: ["C:/app/src/web/layout.tsx"],
+              layoutSetupFiles: ["C:/app/src/web/layout.setup.ts"],
+            }),
+          ],
+          toImportSpecifier: (file) => commentTerminatedBody(bodies[file]!),
+        }),
+      );
+      const composition = await entry!.load();
+
+      // `register` is the ONLY export the setup module contributes.
+      expect(composition.Page.register).toBe("setup register");
+      expect(composition.Page.sourceFile).toBe("page");
+      // A setup module without `register` leaves the module's own in place.
+      expect(composition.layouts[0]!.register).toBe("layout register");
+      expect(composition.layouts[0]!.sourceFile).toBe("layout");
     });
 
     it("stays non-memoising across the shared factory", async () => {

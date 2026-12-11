@@ -15,7 +15,11 @@ first, led by a combined list of breaking changes, from files shipped in the ins
 `@warlock.js/core`. It also checks warlockjs.dev for releases newer than the installed one
 (without `--to` the range runs to the latest release; `--offline` skips the check, and a
 failed check only adds one warning line). It needs no booted app; `--json` prints the same as
-data, with `installedVersion`, `latestVersion` and per release `installed` and `source`.
+data, with `installedVersion`, `latestVersion` and per release `installed` and `source`
+(`"bundled"`, `"remote"` or `"npm"`). An older core still reads current notes: it asks the release
+host, and `--version <v>` falls back to the summary published inside `@warlock.js/core@<v>` on npm
+when the host has nothing or cannot be reached. `--host <https address>` or
+`WARLOCK_RELEASE_NOTES_URL` points it at another host.
 Run `npx warlock release-notes --json` before upgrading and before reporting a framework
 bug: a newer release may already have fixed it. Read it, then run `warlock update` or `warlock upgrade`. Both end with a
 `What's new:` line naming the command.

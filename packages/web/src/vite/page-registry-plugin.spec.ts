@@ -184,7 +184,8 @@ describe("clientPageRegistry — virtual module id contract", () => {
     expect(importCount).toBe(2);
 
     // Two pages, two entries, in discovery order (POSIX source-path sort).
-    const paths = [...source.matchAll(/path: "([^"]+)"/g)].map((match) => match[1]);
+    // Each entry is a `createEntry(name, path, …)` call on the shared factory.
+    const paths = [...source.matchAll(/createEntry\("[^"]*", "([^"]+)"/g)].map((match) => match[1]);
     expect(paths).toEqual(["/blog/article", "/shop/item"]);
 
     // Absolute POSIX specifiers — never relative, because the importer is a
@@ -345,8 +346,10 @@ describe("invalidateClientPageRegistry", () => {
       pageSource("/deleted", "export default function Deleted() {\n  return null;\n}\n"),
     );
     const before = callHook<string>(plugin, "load", RESOLVED_CLIENT_PAGE_REGISTRY_ID);
-    expect(before).toContain(`path: "/deleted"`);
-    expect(before).not.toContain(`path: "/added"`);
+    // The registry entry itself, not the route table: `createEntry(name, path, …)`.
+    const entryFor = (route: string) => new RegExp(`createEntry\\("[^"]*", ${route}`);
+    expect(before).toMatch(entryFor('"/deleted"'));
+    expect(before).not.toMatch(entryFor('"/added"'));
 
     fs.unlinkSync(deletedPage);
     writeFile(
@@ -356,8 +359,8 @@ describe("invalidateClientPageRegistry", () => {
     invalidateClientPageRegistry(vite);
 
     const after = callHook<string>(plugin, "load", RESOLVED_CLIENT_PAGE_REGISTRY_ID);
-    expect(after).toContain(`path: "/added"`);
-    expect(after).not.toContain(`path: "/deleted"`);
+    expect(after).toMatch(entryFor('"/added"'));
+    expect(after).not.toMatch(entryFor('"/deleted"'));
     expect(invalidateModule).toHaveBeenCalledWith(registryNode);
     expect(send).toHaveBeenCalledWith({ type: "full-reload", path: "*" });
   });

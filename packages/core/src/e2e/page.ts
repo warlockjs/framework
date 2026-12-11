@@ -441,22 +441,19 @@ export class BrowserPage {
         mobile: viewport.mobile ?? false,
       });
       this.viewport = { ...viewport };
-      // Re-apply once the emulation is active so an already-loaded document
-      // relays out at the requested width instead of keeping an earlier one.
-      await this.cdp.command("Emulation.setDeviceMetricsOverride", {
-        width: viewport.width,
-        height: viewport.height,
-        deviceScaleFactor: 1,
-        mobile: viewport.mobile ?? false,
-      });
       await this.evaluate(
         "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
       );
+      // A document already loaded without a viewport meta tag can keep a wider
+      // layout width after the switch to mobile emulation, which silently
+      // screenshots and asserts the wrong layout. Nothing here can relayout
+      // such a document, so the switch fails loudly instead of continuing.
       if (viewport.mobile) {
         const layoutWidth = await this.evaluate<number>("document.documentElement.clientWidth");
         if (layoutWidth > viewport.width)
           throw new Error(
-            `Viewport ${viewport.name} requested ${viewport.width}px but the document reports a ${layoutWidth}px layout width after switching emulation`,
+            `Viewport ${viewport.name} requested ${viewport.width}px but the document reports a ${layoutWidth}px layout width after switching emulation. ` +
+              "A document loaded before the switch, or one without a viewport meta tag (a JSON response or about:blank, say), keeps its old layout width: navigate or reload after switching.",
           );
       }
     });

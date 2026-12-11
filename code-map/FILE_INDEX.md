@@ -149,11 +149,13 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `docs/tasks.completed.md`
 - `docs/tasks.md`
 
-## docs/scripts (6 test files not listed)
+## docs/scripts (8 test files not listed)
 
 - `docs/scripts/check-changelog-freshness.mjs` - FreshnessDataError, FreshnessUnreachableError, errorMessage, isValidSemver, here, DOCS_ROOT, DEFAULT_CHANGELOG_PATH, parseArgs
+- `docs/scripts/check-live-pages.mjs` - here, DOCS_ROOT, sitemapPaths, failingPages, worker, parseArgs, main
 - `docs/scripts/check-mdx-gfm.mjs` - findRawTables, htmlFiles
 - `docs/scripts/check-mdx-in-md.mjs` - here, DOCS_ROOT, CONTENT_DOCS, collectMarkdownFiles, stripFrontmatter, stripFencedCode, stripInlineCode, lineNumberAt
+- `docs/scripts/check-page-size.mjs` - here, DOCS_ROOT, HOST_LIMIT_BYTES, MAX_PAGE_BYTES, htmlFiles, oversizedPages, kib, main
 - `docs/scripts/check-tab-code-fences.mjs` - findCollapsedTabItemFences, packageManagerCommands, findForeignPackageManagerCommands, collectMdxFiles, checkTabCodeFences
 - `docs/scripts/deploy-public-html.sh` - deploy-public-html.sh script
 - `docs/scripts/generate-changelog.mjs` - here, DOCS_ROOT, WORKSPACE_ROOT, PNPM_WORKSPACE, RELEASES_META, OUT_DIR, OUT_FILE, TYPE_ORDER
@@ -176,9 +178,13 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 
 - `docs/src/components/Banner.astro` - isV4
 
-## docs/src/components/Changelog.astro
+## docs/src/components/ChangelogIndex.astro
 
-- `docs/src/components/Changelog.astro` - initChangelog, applyFilter
+- `docs/src/components/ChangelogIndex.astro` - pageHref, TYPE_ORDER, rank, countsByType, initChangelogIndex, applyFilter
+
+## docs/src/components/ChangelogRelease.astro
+
+- `docs/src/components/ChangelogRelease.astro` - ChangeLine, PackageBlock, Release, Props, initChangelogRelease, applyFilter
 
 ## docs/src/components/CodeShowcase.astro
 
@@ -788,6 +794,10 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `docs/src/content/docs/v/latest/web/guides/05-multiple-sites-in-one-app.mdx` - Multiple sites in one app - Serve several fixed and tenant-resolved domains from one Warlock Web application, with an…
 - `docs/src/content/docs/v/latest/web/guides/06-read-the-page-graph.mdx` - Read the page graph - Read the pages, setup files, sites and layout chains the web build sees, without starting…
 - `docs/src/content/docs/v/latest/web/index.mdx` - @warlock.js/web - Server-rendered React pages for Warlock apps, with hydration, typed loaders, filesystem r…
+
+## docs/src/pages/changelog
+
+- `docs/src/pages/changelog/[version].astro` - getStaticPaths, changes
 
 ## docs/src/route-middleware.ts
 
@@ -2908,7 +2918,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/production/assert-dist-ready-to-start.ts` - DistReadiness, checkDistReadyToStartAsync
 - `packages/core/src/production/assert-generated-imports.ts` - UndeclaredImport, GeneratedFile, UndeclaredGeneratedImportError, extractSpecifiers, resolvePackageName, findUndeclaredImports, assertGeneratedImportsAreDeclared
 - `packages/core/src/production/build-app-production.ts` - buildAppProduction
-- `packages/core/src/production/build-budgets.ts` - PageBudget, PayloadBudget, BuildBudgets, BudgetPage, BudgetViolation, BuildBudgetReport, BUILD_BUDGET_REPORT_FILE, parseBudgetSize
+- `packages/core/src/production/build-budgets.ts` - BudgetSize, PageBudget, PayloadBudget, BuildBudgets, BudgetPage, BudgetViolation, BuildBudgetOutcome, BuildBudgetReport
 - `packages/core/src/production/build-contributions.ts` - ErrorWithCauseConstructor, GenerateContributionsResult, ErrorWithCause, ALLOWED_CONTRIBUTION_KEYS, assertClosedContribution, runGenerateContributions, runEmitContributions, runTypingsContributions
 - `packages/core/src/production/bundle-framework-dependencies.ts` - packageNameOfSpecifier, isBareSpecifier, findOwningDependencies, isAppOwnedFile, bundleFrameworkDependencies, isAliased, declaredDependenciesOf
 - `packages/core/src/production/dist-build-manifest.ts` - DistBuildManifest, DIST_BUILD_MANIFEST_FILE_NAME, writeDistBuildManifestAsync, readDistBuildManifestAsync
@@ -2935,7 +2945,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/react/README.md`
 - `packages/core/src/react/index.ts` - ErrorWithCauseConstructor, react/index.ts, REACT_INSTALL_INSTRUCTIONS, ErrorWithCause, isModuleMissing, requireModule, resolveReactModules, renderReact
 - `packages/core/src/release-notes/release-notes-command.action.ts` - Output, Overrides, Entry, text, formatRange, newerFooter, runReleaseNotesCommand
-- `packages/core/src/release-notes/release-notes-remote.ts` - RemoteReleaseNotes, RemoteReleaseNotesResult, FetchLike, FetchRemoteReleaseNotesOptions, RELEASE_NOTES_URL, RELEASE_NOTES_MAX_BYTES, isTrustedUrl, readCapped
+- `packages/core/src/release-notes/release-notes-remote.ts` - RemoteReleaseNotes, RemoteReleaseNotesResult, FetchLike, FetchRemoteReleaseNotesOptions, NpmReleaseNoteResult, RELEASE_NOTES_URL, RELEASE_NOTES_HOST_ENV, NPM_PACKAGE
 - `packages/core/src/release-notes/release-notes.ts` - ReleaseNote, releaseUrl, releasesDirectory, installedCoreVersion, plain, itemTitle, extractBreaking, parseReleaseNote
 - `packages/core/src/release/activate.ts` - PreflightCheck, ActivateOptions, ActivationResult, RollbackResult, runPreflight, restart, activateRelease, rollbackRelease
 - `packages/core/src/release/candidate.ts` - CandidateOptions, LOCKFILES, shellQuote, exists, git, createCandidate
@@ -3883,7 +3893,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - ae, C, ce, ee, ne, oe, re, se
+- `packages/devtools/ui/dashboard/assets/app.js` - be, me, pe, ve, xe, ye, ae, C
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts

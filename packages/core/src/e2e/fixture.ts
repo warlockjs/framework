@@ -354,7 +354,9 @@ export class AppFixture {
         }
         await delay(50);
       }
-      throw new Error(`App readiness timed out after ${startupTimeoutMs}ms (startupTimeoutMs; the build phase had finished): ${reason}\n${app.logs().slice(-8000)}`);
+      throw new Error(
+        `App readiness timed out after ${startupTimeoutMs}ms (startupTimeoutMs, which starts when the app starts): ${reason}\n${app.logs().slice(-8000)}`,
+      );
     } finally {
       await reservation.release().catch(() => {});
     }

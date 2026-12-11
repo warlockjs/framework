@@ -1,6 +1,7 @@
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Connector, ConnectorBuildContext } from "../../../src/connectors/types";
+import { BUILD_BUDGET_FAILED_REPORT_FILE } from "../../../src/production/build-budgets";
 
 /**
  * `ProductionBuilder.build()`'s own orchestration of the temp-and-promote
@@ -98,10 +99,12 @@ const FINAL_OUT_DIR = vi.hoisted(() => "/app/dist");
 const budgetState = vi.hoisted(() => ({ mode: undefined as "error" | "warn" | undefined }));
 const readBudgetReport = vi.hoisted(() => vi.fn());
 const writeBudgetReport = vi.hoisted(() => vi.fn(async () => undefined));
+const removeFailedBudgetReport = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock("../../../src/production/build-budgets", async (importOriginal) => ({
   ...(await importOriginal<typeof import("../../../src/production/build-budgets")>()),
   readBuildBudgetReport: readBudgetReport,
   writeBuildBudgetReport: writeBudgetReport,
+  removeBuildBudgetFailedReport: removeFailedBudgetReport,
 }));
 
 vi.mock("../../../src/production/resolve-build-config", () => ({
@@ -353,6 +356,7 @@ describe("production budget enforcement and baseline rollback", () => {
       readBudgetReport.mockReset();
       readBudgetReport.mockResolvedValueOnce(undefined).mockResolvedValueOnce(report);
       writeBudgetReport.mockClear();
+      removeFailedBudgetReport.mockClear();
       renameFileAsync.mockClear();
       putJsonFileAsync.mockClear();
       removeDirectoryAsync.mockClear();
@@ -373,11 +377,14 @@ describe("production budget enforcement and baseline rollback", () => {
         expect(esbuildBuild.mock.calls.at(-1)?.[0]).not.toHaveProperty("budgets");
         expect(builder.budgetReport?.violations).toHaveLength(1);
         // The error build writes twice: the gate's report into the promoted
-        // build, then (after rollback) the failed report over the restored one.
+        // build, then — after the rollback restored the previous release — the
+        // failed attempt BESIDE it, never over `build-budgets.json`.
         expect(writeBudgetReport).toHaveBeenCalledTimes(mode === "error" ? 2 : 1);
+        const calls = writeBudgetReport.mock.calls as unknown as [string, any, string?][];
+        expect(calls[0]?.[2]).toBeUndefined();
+        expect(calls[0]?.[1].build.status).toBe("passed");
         if (mode === "error") {
-          const calls = writeBudgetReport.mock.calls as unknown as [string, any][];
-          expect(calls[0]?.[1].build.status).toBe("passed");
+          expect(calls[1]?.[2]).toBe(BUILD_BUDGET_FAILED_REPORT_FILE);
           expect(calls[1]?.[1].build.status).toBe("failed");
           expect(calls[1]?.[1].build.error).toContain("JS budget 1.00kb");
           expect(calls[1]?.[1].violations).toHaveLength(1);
@@ -385,6 +392,8 @@ describe("production budget enforcement and baseline rollback", () => {
         } else {
           expect(builder.budgetReport?.build?.status).toBe("passed");
         }
+        // Either way the passing write clears any attempt left by an earlier build.
+        expect(removeFailedBudgetReport).toHaveBeenCalledWith(FINAL_OUT_DIR);
       } finally {
         warning.mockRestore();
         budgetState.mode = undefined;

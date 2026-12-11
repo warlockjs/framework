@@ -50,9 +50,10 @@ first-visit total of that type (JS or CSS) across all built routes plus 25kb.
 Each field is either an absolute size string or this object, and you can mix
 them; `pages` overrides replace a field whichever form it uses. The object takes
 exactly one key, a size string. The lightest route is measured over every
-route, not only the ones a rule matches. `build-budgets.json` records the
-measured `floor` (`{ js, css }`) and each page's resolved `limit`, so you can see
-what the rule came to.
+route, not only the ones a rule matches, and each type is measured on its own:
+the lightest JS route and the lightest CSS route need not be the same route.
+`build-budgets.json` records the measured `floor` (`{ js, css }`) and each page's
+resolved `limit`, so you can see what the rule came to.
 
 Configured budgets default to `mode: "error"`, which fails the build and
 restores the previous dist. `"warn"` prints violations and completes normally.
@@ -145,8 +146,10 @@ each module's rendered code on its own, the same unit as the page totals and the
 budgets, so a module's size reads directly against a limit. A module gzipped
 alone compresses slightly worse than inside its chunk, so the module sizes can
 add up to more than the chunk's gzip size: treat them as a ranking, not an exact
-share. The report states the unit as `moduleCompression: "gzip"`; reports from
-before 5.69.0 lack it and hold raw rendered bytes.
+share. The report states the unit as `moduleCompression: "gzip"` and carries that
+caveat in a `moduleSizeNote` field, so a tool reading the file sees it without
+reading this page; reports from before 5.69.0 lack both and hold raw rendered
+bytes.
 
 ## Deltas and machine-readable output
 
@@ -154,20 +157,27 @@ The table sorts by combined JS and CSS size, descending, with route names
 breaking ties. Deltas compare the same route and source path with the previous
 successful build's `build-budgets.json` in `build.outdir` (normally `dist`).
 Keep that output directory between builds to retain the baseline. First builds
-and new pages display no delta. A failed build does not become the baseline:
-the next build compares with the last report from a build that passed, or shows
-no delta when the file was last written by a failed build.
+and new pages display no delta. A failed build never becomes the baseline: it
+does not touch `build-budgets.json`, and a report that carries
+`build.status: "failed"` is ignored as a baseline wherever one comes from.
 
 ### The report after a failed build
 
-A failed build restores the previous `dist`, which would bring back the previous
-release's `build-budgets.json`. `warlock build` writes the failed attempt's
-report over it after the rollback, so `dist/build-budgets.json` always describes
-the latest attempt. Its `build` field says which: `{ status: "passed" | "failed",
-at, error? }`, where `error` is the first line of the failure message. `"failed"`
-covers a budget gate that threw and any later failure that rolled the build
-back. A report without a `build` field predates 5.69.0 and may be stale. A first
-build that fails leaves no `dist`, so no file is written; use `--json` there.
+A failed build restores the previous `dist`, and `build-budgets.json` is restored
+with it: that file describes the artifacts that are in `dist`, which after a
+rollback are the previous release's. So the failed attempt is written **beside**
+it, as `dist/build-budgets.failed.json`. Reading which pages failed never means
+reading a report that describes a build that is not there, and the release still
+being served keeps its own numbers.
+
+Both files carry a `build` field saying which they are: `{ status: "passed" |
+"failed", at, error? }`, where `error` is the first line of the failure message.
+`"failed"` covers a budget gate that threw and any later failure that rolled the
+build back. A build that passes deletes any `build-budgets.failed.json` left by
+an earlier attempt, so the file's presence always means the last attempt failed.
+A report without a `build` field was written before 5.69.0. A first build that
+fails leaves no `dist` at all, so there is no directory to write into; use
+`--json` there.
 
 ```bash
 npx warlock build --json > build-report.json
@@ -175,7 +185,8 @@ npx warlock build --json > build-report.json
 
 Stdout contains one JSON object: `{ success, budgets, error? }`; progress is
 sent to stderr. `budgets` contains `version: 1`, `compression: "gzip"`,
-`moduleCompression: "gzip"`, `floor`, `pages`, `violations` and `build`. Each page records its route (`page`), `source`, byte totals
+`moduleCompression: "gzip"`, `moduleSizeNote`, `floor`, `pages`, `violations` and
+`build`. Each page records its route (`page`), `source`, byte totals
 (`js`, `css`), `dynamic` totals, `files`, `modules` (`bytes` is gzip), the
 resolved `limit` and optional `delta`.
 Violations contain `page`, `type`, numeric `budget` and `actual`, and `modules`.

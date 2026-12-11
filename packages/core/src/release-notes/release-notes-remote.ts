@@ -160,7 +160,8 @@ export async function fetchRemoteReleaseNotes(
   const url = options.host ?? options.url ?? RELEASE_NOTES_URL;
 
   if (options.host !== undefined) {
-    if (!isHttpsUrl(url)) return { ok: false, reason: "the configured host is not an https address" };
+    if (!isHttpsUrl(url))
+      return { ok: false, reason: "the configured host is not an https address" };
   } else if (!isTrustedUrl(url)) {
     return { ok: false, reason: "address is not https://warlockjs.dev" };
   }

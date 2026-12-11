@@ -142,9 +142,7 @@ function moduleSource(
   const thunks = [`() => import(${quote(toImportSpecifier(file))})`];
 
   if (setupFile !== undefined) {
-    thunks.push(
-      `() => import(${quote(`${toImportSpecifier(setupFile)}?warlock-setup-register`)})`,
-    );
+    thunks.push(`() => import(${quote(`${toImportSpecifier(setupFile)}?warlock-setup-register`)})`);
   }
 
   return `[${thunks.join(", ")}]`;

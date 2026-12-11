@@ -125,7 +125,7 @@ describe("browser page over a fake CDP endpoint", () => {
     );
   });
 
-  it("never centres a click target: scrollIntoView uses nearest, so a visible target keeps the scroll", async () => {
+  it("never centres a click target: a fully visible target keeps the page scroll", async () => {
     let probeSource = "";
     const { page } = await setup((expression) => {
       if (expression.includes("scrollIntoView")) {
@@ -135,10 +135,10 @@ describe("browser page over a fake CDP endpoint", () => {
       return true;
     });
     await page.click("#save", 100);
-    expect(probeSource).toContain('block: "nearest"');
-    expect(probeSource).not.toContain('"center"');
 
-    // Run the real probe source against a small fake document whose
+    // The probe's own source is RUN, not grepped: a string match on generated
+    // source proves only that the file says what the file says. Run it against
+    // a small fake document whose
     // scrollIntoView follows the "nearest" contract.
     const run = async (top: number) => {
       let scrollY = 300;
@@ -171,10 +171,17 @@ describe("browser page over a fake CDP endpoint", () => {
         elementFromPoint: () => element,
       });
       vi.stubGlobal("requestAnimationFrame", (callback: () => void) => callback());
-      vi.stubGlobal("getComputedStyle", () => ({ visibility: "visible", display: "block", opacity: "1" }));
+      vi.stubGlobal("getComputedStyle", () => ({
+        visibility: "visible",
+        display: "block",
+        opacity: "1",
+      }));
       vi.stubGlobal("innerWidth", 1280);
       vi.stubGlobal("innerHeight", height);
       try {
+        // The probe only exists as the source string the browser evaluates, so
+        // the only way to test its behaviour is to evaluate that same string.
+        // eslint-disable-next-line no-eval
         await (0, eval)(probeSource);
       } finally {
         vi.unstubAllGlobals();
@@ -262,20 +269,18 @@ describe("browser page over a fake CDP endpoint", () => {
     expect(await readFile(join(directory, evidence.screenshots[0].file), "utf8")).toBe("fake png");
   });
 
-  it("re-applies the viewport after switching emulation so the switch is deterministic", async () => {
+  it("applies the requested metrics once and accepts a matching layout width", async () => {
     const { page, endpoint } = await setup(() => 390);
     await page.setViewport({ name: "phone", width: 390, height: 844, mobile: true });
     const overrides = endpoint.commands.filter(
       ({ method }) => method === "Emulation.setDeviceMetricsOverride",
     );
-    expect(overrides).toHaveLength(2);
-    expect(overrides[1].params).toMatchObject({ width: 390, height: 844, mobile: true });
+    expect(overrides).toHaveLength(1);
+    expect(overrides[0].params).toMatchObject({ width: 390, height: 844, mobile: true });
   });
 
   it("fails loudly when a phone viewport still reports a wider layout width", async () => {
-    const { page } = await setup((expression) =>
-      expression.includes("clientWidth") ? 980 : true,
-    );
+    const { page } = await setup((expression) => (expression.includes("clientWidth") ? 980 : true));
     await expect(
       page.setViewport({ name: "phone", width: 390, height: 844, mobile: true }),
     ).rejects.toThrow(/phone requested 390px but the document reports a 980px layout width/);

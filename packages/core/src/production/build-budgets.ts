@@ -1,4 +1,4 @@
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 
 /**
@@ -76,6 +76,11 @@ export type BuildBudgetReport = {
    * reports written before 5.69.0, where module sizes were raw rendered bytes.
    */
   moduleCompression?: "gzip";
+  /**
+   * The caveat that goes WITH the module sizes, in the file itself: tools read
+   * the report, not the documentation.
+   */
+  moduleSizeNote?: string;
   /** Lightest route's first-visit totals (gzip bytes); what `overLightestRoute` budgets add to. */
   floor?: { js: number; css: number };
   pages: BudgetPage[];
@@ -83,7 +88,24 @@ export type BuildBudgetReport = {
   /** Set by `warlock build`; a report without it predates 5.69.0 and may be stale. */
   build?: BuildBudgetOutcome;
 };
+/** Printed in every report next to the module sizes; see `moduleSizeNote`. */
+export const MODULE_SIZE_NOTE =
+  "Each module's bytes are its rendered code gzipped on its own, so one page's modules can add up to more than the page total: read them as a ranking, not an exact share.";
+
 export const BUILD_BUDGET_REPORT_FILE = "build-budgets.json";
+/**
+ * Where a FAILED attempt's report goes, beside the report of the build that is
+ * actually in `outdir`.
+ *
+ * A failed build is rolled back, and the whole point of the rollback is that
+ * the release still being served is left exactly as it was — including its
+ * `build-budgets.json`, which describes the artifacts on disk. So the failed
+ * attempt gets its own file instead of overwriting it: the attempt stays
+ * inspectable AND `build-budgets.json` never describes a build that is not
+ * there. A successful build deletes this file, so its presence always means
+ * "the last attempt failed".
+ */
+export const BUILD_BUDGET_FAILED_REPORT_FILE = "build-budgets.failed.json";
 
 export function parseBudgetSize(size: string): number {
   const match = /^(\d+(?:\.\d+)?)\s*(b|kb|mb)$/i.exec(size.trim());
@@ -193,6 +215,7 @@ export function evaluateBuildBudgets(
     version: 1,
     compression: "gzip",
     moduleCompression: "gzip",
+    moduleSizeNote: MODULE_SIZE_NOTE,
     floor,
     pages: result,
     violations,
@@ -201,10 +224,11 @@ export function evaluateBuildBudgets(
 
 export async function readBuildBudgetReport(
   outdir: string,
+  fileName: string = BUILD_BUDGET_REPORT_FILE,
 ): Promise<BuildBudgetReport | undefined> {
   try {
     const report: BuildBudgetReport = JSON.parse(
-      await readFile(path.join(outdir, BUILD_BUDGET_REPORT_FILE), "utf8"),
+      await readFile(path.join(outdir, fileName), "utf8"),
     );
     if (
       !report ||
@@ -234,7 +258,7 @@ export function formatBuildBudgets(report: BuildBudgetReport): string {
   return [
     "First-visit client assets (gzip); dynamic imports excluded from budgets",
     ...(report.floor
-      ? [`Lightest route (gzip): JS ${kb(report.floor.js)}, CSS ${kb(report.floor.css)}`]
+      ? [`Lightest route per type (gzip): JS ${kb(report.floor.js)}, CSS ${kb(report.floor.css)}`]
       : []),
     `Page | JS | Δ JS | CSS | Δ CSS | Dynamic JS | Dynamic CSS | Largest modules (${moduleUnit(report)})`,
     ...report.pages.map(
@@ -269,9 +293,12 @@ export function markBuildBudgetReportFailed(
 export async function writeBuildBudgetReport(
   outdir: string,
   report: BuildBudgetReport,
+  fileName: string = BUILD_BUDGET_REPORT_FILE,
 ): Promise<void> {
-  await writeFile(
-    path.join(outdir, BUILD_BUDGET_REPORT_FILE),
-    `${JSON.stringify(report, null, 2)}\n`,
-  );
+  await writeFile(path.join(outdir, fileName), `${JSON.stringify(report, null, 2)}\n`);
+}
+
+/** Drop a previous attempt's failed report; a build that passed must not leave one behind. */
+export async function removeBuildBudgetFailedReport(outdir: string): Promise<void> {
+  await rm(path.join(outdir, BUILD_BUDGET_FAILED_REPORT_FILE), { force: true });
 }

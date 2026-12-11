@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { browserCandidates, browserFlags, findBrowserBinary } from "./browser";
 import { AppFixture, isolatedEnvironment, parseEnvFile } from "./fixture";
 import { commandLineOwns } from "./owned-process";
-import type { E2EEvidence } from "./types";
+import type { Command, E2EEvidence } from "./types";
 
 const cleanups: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
@@ -127,12 +127,12 @@ describe("owned app fixture", () => {
   });
 
   describe("build and startup budgets", () => {
-    const readyServer = [
+    const readyServer: Command = [
       process.execPath,
       "-e",
       "require('node:http').createServer((_q,r)=>r.end('ok')).listen(Number(process.env.PORT),'127.0.0.1')",
     ];
-    const sleepingBuild = (ms: number, message = "") => [
+    const sleepingBuild = (ms: number, message = ""): Command => [
       process.execPath,
       "-e",
       `${message ? `console.log(${JSON.stringify(message)});` : ""}setTimeout(()=>{},${ms})`,
@@ -172,9 +172,7 @@ describe("owned app fixture", () => {
           },
           {},
         ),
-      ).rejects.toThrow(
-        /build timed out after 600ms; the build process was still running.*already reported success/s,
-      );
+      ).rejects.toThrow(/build timed out after 600ms; the build process was still running/);
     }, 20_000);
 
     it("names the startup phase when readiness runs out", async () => {

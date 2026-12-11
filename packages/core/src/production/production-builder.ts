@@ -1,7 +1,9 @@
 import {
+  BUILD_BUDGET_FAILED_REPORT_FILE,
   evaluateBuildBudgets,
   markBuildBudgetReportFailed,
   readBuildBudgetReport,
+  removeBuildBudgetFailedReport,
   writeBuildBudgetReport,
   formatBuildBudgets,
   formatBudgetViolations,
@@ -195,7 +197,8 @@ export class ProductionBuilder {
     await this.initializeOptions();
 
     const finalOutDir = this.options.outdir!;
-    // A failed attempt's report is not a baseline for deltas.
+    // A report marked `failed` is never a delta baseline: it describes an
+    // attempt whose artifacts are not the ones on disk.
     const lastBudgetReport = await readBuildBudgetReport(finalOutDir);
     const previousBudgetReport =
       lastBudgetReport?.build?.status === "failed" ? undefined : lastBudgetReport;
@@ -259,7 +262,11 @@ export class ProductionBuilder {
         previousBudgetReport,
       );
       this.budgetReport.build = { status: "passed", at: new Date().toISOString() };
-      if (clientReport) await writeBuildBudgetReport(finalOutDir, this.budgetReport);
+      if (clientReport) {
+        await writeBuildBudgetReport(finalOutDir, this.budgetReport);
+        // This build passed, so an earlier attempt's failed report is history.
+        await removeBuildBudgetFailedReport(finalOutDir).catch(() => undefined);
+      }
       if (this.budgetReport.pages.length > 0) console.log(formatBuildBudgets(this.budgetReport));
       if (this.budgetReport.violations.length > 0) {
         const message = formatBudgetViolations(this.budgetReport);
@@ -280,15 +287,21 @@ export class ProductionBuilder {
         // The promotion already happened; put the previous build back and
         // take this half-finished one out of `outdir`.
         await rollbackDistAsync(staged);
-        // The rollback just brought back the previous release's
-        // `build-budgets.json`. Overwrite it with this attempt's report,
-        // marked failed, so a tool reading it sees the pages that failed
-        // rather than a stale report that looks current. A first build has no
-        // previous dist to restore, so nothing is written there.
+        // The rollback put the previous release back, `build-budgets.json`
+        // included — and that report is the true description of what is now in
+        // `outdir`, so it is left alone. This attempt's report goes beside it
+        // under `build-budgets.failed.json`, where a tool can read which pages
+        // failed without any report ever describing a build that is not there.
+        // A first build has no previous dist to restore, so there is no
+        // directory to write into; `--json` still carries the report.
         if (this.budgetReport) {
           this.budgetReport = markBuildBudgetReportFailed(this.budgetReport, error);
           if (staged.previousDir) {
-            await writeBuildBudgetReport(finalOutDir, this.budgetReport).catch(() => undefined);
+            await writeBuildBudgetReport(
+              finalOutDir,
+              this.budgetReport,
+              BUILD_BUDGET_FAILED_REPORT_FILE,
+            ).catch(() => undefined);
           }
         }
       } else {

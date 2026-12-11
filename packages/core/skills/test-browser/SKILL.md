@@ -73,7 +73,14 @@ export default defineE2E({
 For an existing app, replace `prepare` and `start`; default start is
 `[process.execPath, "dist/app.js"]`. Optional
 `build: [process.execPath, "node_modules/@warlock.js/core/bin/warlock.js", "build"]`
-builds inside the copy. The app runs with `WARLOCK_E2E=1`. Supply app-specific test service variables via `env` and
+builds inside the copy; `buildTimeoutMs` (default 120 seconds) bounds it, separately from the
+app's `startupTimeoutMs` (default 30 seconds), which bounds only the wait for the readiness
+response and starts after the build. Setting only `startupTimeoutMs` keeps bounding both. A timeout
+error names the phase, and a build timeout says the build process was still running when the budget
+ran out — an app build script that prints its own success line and does not exit still times out.
+The spec's own `timeoutMs` (default 120 seconds) is the budget for the whole run (build, app start,
+browser, spec body) and bounds both phase budgets from above: raise it too for a slow build.
+The app runs with `WARLOCK_E2E=1`. Supply app-specific test service variables via `env` and
 exclude production data directories with `exclude: ["storage", "data"]`.
 By default the fixture supplies an OS-assigned `PORT`/`HTTP_PORT`. Prefer the
 port-file handshake above when the app supports binding `0` itself.
@@ -81,7 +88,9 @@ port-file handshake above when the app supports binding `0` itself.
 ## Interaction and evidence
 
 - Use `page.click` for scrolling, settled boxes and hit testing, including a fresh
-  check after hover. Do not replace it with `element.click()` or fixed sleeps.
+  check after hover. Do not replace it with `element.click()` or fixed sleeps. It scrolls a target
+  into view only when it is not already fully visible, so a click on a sticky header or any pinned
+  control leaves the document scroll where it was and a criterion about scroll position holds.
 - `fill` clears editable content, then sends CDP text input; `type` appends Unicode
   text. Values do not appear in step names. `type` does not simulate shortcuts.
 - `waitFor({ selector, text, url, timeoutMs })` combines conditions. Arm navigation
@@ -89,7 +98,10 @@ port-file handshake above when the app supports binding `0` itself.
 - `setViewport({ name, width, height, mobile })`, `assertViewport()` and
   `screenshot(name)` are available independently. `captureViewports(name)` checks
   and captures 1280×800 desktop and 390×844 phone by default, restoring the
-  original viewport. `viewports` overrides the list. Final captures are automatic.
+  original viewport. `viewports` overrides the list. Final captures are automatic. A mobile
+  viewport whose document still reports a wider layout width after the switch fails the step: a
+  document loaded before the switch, or one without a viewport meta tag (a JSON response or
+  `about:blank`), keeps its old layout width, so navigate or reload after switching.
 - Overflow compares document/body scrollWidth **and innerWidth** against the
   requested width, so a phone that expands to 448 px fails. Keep the viewport meta
   tag; inspect the reported widest element IDs, classes and dimensions.

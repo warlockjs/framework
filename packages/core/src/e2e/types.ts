@@ -50,6 +50,10 @@ export type AppFixtureOptions = {
    * How long the production build may run before it is reported as timed out.
    * Falls back to `startupTimeoutMs` when only that is set, so apps written
    * before this option keep their behavior.
+   *
+   * The spec's own `timeoutMs` bounds this from above: it is the budget for the
+   * WHOLE run, so a build budget larger than it is never reached. Raise both
+   * for an app with a slow build.
    * @default 120_000
    */
   buildTimeoutMs?: number;
@@ -182,6 +186,12 @@ export type E2ESpec = {
   allowNetworkFailures?: NetworkAllowance[];
   /** Long-lived HTTP requests excluded from the final network-idle barrier. */
   allowPendingRequests?: Pattern[];
+  /**
+   * Budget for the WHOLE run: the app fixture's build and start, the browser,
+   * and the spec body. Not a phase budget — it bounds `app.buildTimeoutMs` and
+   * `app.startupTimeoutMs` from above, so raise it too for a slow build.
+   * @default 120_000
+   */
   timeoutMs?: number;
   run: (context: E2EContext) => Promise<void>;
 };

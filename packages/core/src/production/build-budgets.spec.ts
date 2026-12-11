@@ -3,12 +3,14 @@ import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
+  BUILD_BUDGET_FAILED_REPORT_FILE,
   evaluateBuildBudgets,
   formatBudgetViolations,
   formatBuildBudgets,
   markBuildBudgetReportFailed,
   parseBudgetSize,
   readBuildBudgetReport,
+  removeBuildBudgetFailedReport,
   writeBuildBudgetReport,
   type BudgetPage,
 } from "./build-budgets";
@@ -83,7 +85,7 @@ describe("build budgets", () => {
     expect(report.floor).toEqual({ js: 1000, css: 100 });
     expect(report.violations.map((entry) => [entry.page, entry.budget])).toEqual([["/b", 2000]]);
     expect(report.pages.find((entry) => entry.page === "/a")?.limit).toEqual({ js: 2000 });
-    expect(formatBuildBudgets(report)).toContain("Lightest route (gzip): JS 0.98kb");
+    expect(formatBuildBudgets(report)).toContain("Lightest route per type (gzip): JS 0.98kb");
   });
   it("tracks a growing floor while an absolute budget stays fixed", () => {
     const at = (floor: number) => [
@@ -115,18 +117,20 @@ describe("build budgets", () => {
       {},
     ];
     for (const js of bad)
-      expect(() =>
-        evaluateBuildBudgets([], { pages: { "/unused": { js: js as never } } }),
-      ).toThrow("Invalid build budget");
+      expect(() => evaluateBuildBudgets([], { pages: { "/unused": { js: js as never } } })).toThrow(
+        "Invalid build budget",
+      );
   });
   it("labels the module unit in the report and the table", () => {
     const report = evaluateBuildBudgets([page]);
     expect(report.moduleCompression).toBe("gzip");
+    // The caveat travels in the file, not only in the documentation.
+    expect(report.moduleSizeNote).toContain("add up to more than the page total");
     expect(formatBuildBudgets(report)).toContain("Largest modules (gzip bytes)");
     const old = { ...report, moduleCompression: undefined };
     expect(formatBuildBudgets(old)).toContain("raw rendered bytes, not gzip");
   });
-  it("describes a failed gate as failed and round-trips it from disk", async () => {
+  it("keeps a failed attempt beside the serving build's report, not over it", async () => {
     const directory = await mkdtemp(path.join(os.tmpdir(), "warlock-budgets-"));
     try {
       const previous = evaluateBuildBudgets([{ ...page, page: "/old" }]);
@@ -136,12 +140,25 @@ describe("build budgets", () => {
         evaluateBuildBudgets([page], { page: { js: "1kb" } }),
         new Error("Page /products/one: JS budget\nsecond line"),
       );
-      await writeBuildBudgetReport(directory, failed); // written after rollback
-      const onDisk = await readBuildBudgetReport(directory);
-      expect(onDisk?.build?.status).toBe("failed");
-      expect(onDisk?.build?.error).toBe("Page /products/one: JS budget");
-      expect(onDisk?.violations.map((entry) => entry.page)).toEqual(["/products/one"]);
-      expect(onDisk?.pages.map((entry) => entry.page)).toEqual(["/products/one"]);
+      await writeBuildBudgetReport(directory, failed, BUILD_BUDGET_FAILED_REPORT_FILE);
+
+      // The report of the build actually on disk is untouched by the attempt.
+      const serving = await readBuildBudgetReport(directory);
+      expect(serving?.build?.status).toBe("passed");
+      expect(serving?.pages.map((entry) => entry.page)).toEqual(["/old"]);
+
+      const attempt = await readBuildBudgetReport(directory, BUILD_BUDGET_FAILED_REPORT_FILE);
+      expect(attempt?.build?.status).toBe("failed");
+      expect(attempt?.build?.error).toBe("Page /products/one: JS budget");
+      expect(attempt?.violations.map((entry) => entry.page)).toEqual(["/products/one"]);
+      expect(attempt?.pages.map((entry) => entry.page)).toEqual(["/products/one"]);
+
+      // A build that passes clears the stale attempt.
+      await removeBuildBudgetFailedReport(directory);
+      expect(
+        await readBuildBudgetReport(directory, BUILD_BUDGET_FAILED_REPORT_FILE),
+      ).toBeUndefined();
+      await removeBuildBudgetFailedReport(directory); // absent is not an error
     } finally {
       await rm(directory, { recursive: true, force: true });
     }
