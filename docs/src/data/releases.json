@@ -1,4 +1,24 @@
 {
+  "5.69.0": {
+    "publishedAt": "2026-12-11T14:59:15.687Z",
+    "matrix": "none",
+    "headline": "Browser e2e stops spending one timeout on two phases and stops scrolling the page before a click, page budgets can be written as a margin over the shared baseline, and the budget report finally reports one unit.",
+    "highlights": [
+      "`buildTimeoutMs` bounds an e2e production build on its own (default 120 seconds); `startupTimeoutMs` (default 30 seconds) now bounds only the wait for readiness and starts after the build. An app that sets only `startupTimeoutMs` is unaffected.",
+      "`page.click` scrolls with `block: \"nearest\"`, so clicking a target that is already fully visible — a sticky-header button, say — no longer moves the document and no longer invalidates checks on scroll position.",
+      "A page budget can be a margin over the lightest route: `{ overLightestRoute: \"25kb\" }` resolves at every build to the smallest first-visit total of that type plus the margin, and `build-budgets.json` records the measured `floor` and each page's resolved `limit`.",
+      "Per-module sizes in `build-budgets.json` are gzip bytes, the same unit as the page totals and the budgets, with the unit and the summing caveat stated in the file itself.",
+      "A failed build no longer overwrites the budget report of the release still being served: `build-budgets.json` keeps describing what is in `dist`, and the failed attempt is written beside it as `build-budgets.failed.json`, with `build: { status, at, error? }` on both.",
+      "`warlock release-notes` reads releases newer than your installed core: `--host <https address>` or `WARLOCK_RELEASE_NOTES_URL` for another host, and a fallback to the summary published inside `@warlock.js/core@<version>` on npm when the host has nothing.",
+      "The generated client page registry emits one shared loader factory instead of a closure per page: about half the raw bytes on a large route graph (~0.3 kb gzip), with every `import()` specifier still a literal."
+    ],
+    "upgradeNotes": [
+      "Module sizes in `build-budgets.json` changed unit: `modules[].bytes` is now each module's rendered code gzipped on its own, not Rollup's raw rendered length. A tool that compared those numbers with raw sizes will read smaller figures; the report states the unit as `moduleCompression: \"gzip\"`.",
+      "The e2e build phase is more permissive by default (`buildTimeoutMs` 120 seconds, where the single budget defaulted to 30). The spec-level `timeoutMs` still bounds the whole run and defaults to 120 seconds, so raise it as well for an app with a slow build.",
+      "`warlock release-notes` may now fetch from `https://cdn.jsdelivr.net` when the release host has no entry for a version asked for with `--version`. `--offline` skips the host and npm as before."
+    ],
+    "featured": ["@warlock.js/core", "@warlock.js/web"]
+  },
   "5.68.0": {
     "publishedAt": "2026-12-09T09:43:37.685Z",
     "matrix": "none",
