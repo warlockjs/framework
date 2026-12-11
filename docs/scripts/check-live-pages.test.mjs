@@ -73,7 +73,12 @@ test("a thrown request is a failure, not a crash", async () => {
 test("an all-200 site reports no failures", async () => {
   const failures = await failingPages("https://example.com", ["/", "/v/latest/"], {
     // @ts-expect-error — a stub standing in for fetch
-    fetchImpl: async () => ({ status: 200, async arrayBuffer() { return new ArrayBuffer(0); } }),
+    fetchImpl: async () => ({
+      status: 200,
+      async arrayBuffer() {
+        return new ArrayBuffer(0);
+      },
+    }),
   });
 
   assert.deepEqual(failures, []);

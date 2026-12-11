@@ -123,7 +123,8 @@ async function main() {
 
   if (failures.length > 0) {
     console.error(`check-live-pages: ${failures.length} of ${paths.length} page(s) not served:`);
-    for (const { path, status } of failures) console.error(`  ${String(status).padStart(7)}  ${path}`);
+    for (const { path, status } of failures)
+      console.error(`  ${String(status).padStart(7)}  ${path}`);
     console.error(
       "A 500 is usually the host's 1 MiB response limit; a 403 is usually a ModSecurity " +
         "false positive (check the site's error log for the rule id).",
