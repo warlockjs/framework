@@ -36,6 +36,7 @@ import {
   DATA_RESPONSE_CONTENT_TYPE,
   isDataRequest,
   WARLOCK_DATA_REQUEST_HEADER,
+  WARLOCK_DOCUMENT_RESPONSE_HEADER,
 } from "../routing/data-request";
 import { guardActionOrigin } from "./action-origin-guard";
 import { isCrawlerRequest } from "./detect-crawler";
@@ -74,6 +75,7 @@ import { applyCommit } from "./page-route-handler/apply-commit";
 import { resolvePageCacheHitOrMiss } from "./page-route-handler/serve-page-cache-hit";
 import { storePageCacheAfterRender } from "./page-route-handler/store-page-cache-after-render";
 import { sendPageDataResponse } from "./page-route-handler/send-page-data-response";
+import { pageRefreshGeneration } from "./page-refresh-response";
 import { writePageFailureResponse } from "./page-route-handler/write-page-failure-response";
 import { assertSafeRedirectUrl } from "../routing/safe-redirect-url";
 import { normalizePageModule } from "./normalize-page-module";
@@ -179,6 +181,8 @@ export type PageRouteHandlerOptions = {
    * not a module identity, and must never enter `registerModules`' WeakSet.
    */
   loadRegistrationLayouts?: () => Promise<readonly RegisterableModuleNamespace[]>;
+  /** Serve an HTML-only page with native document navigation. */
+  hydrate?: false;
   /** Browser module appended after the server-rendered document. */
   hydrationClientModuleUrl?: string;
   /** `modulepreload` URLs for the entry's own static imports (card 53f8647e). */
@@ -302,7 +306,10 @@ export type PageRouteHandlerOptions = {
   mode?: "action";
 };
 
-export type PageRouteHandler = (context: HttpContext) => Promise<void | Response>;
+export type PageRouteHandler = (
+  context: HttpContext,
+  fallback?: { readonly htmlOnly: boolean },
+) => Promise<void | Response>;
 
 /** An action reply is about one visitor's write: never shared, never stored. */
 const ACTION_CACHE_CONTROL = "private, no-store";
@@ -414,6 +421,7 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
     loadComposedLayout,
     loadErrorPage,
     loadRegistrationLayouts,
+    hydrate,
     hydrationClientModuleUrl,
     hydrationClientModulePreloadUrls,
     stylesheetUrls,
@@ -464,8 +472,20 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
     ensureSetCookieCacheFloorHook(httpServer);
   }
 
-  const handlePageRequest = async (context: HttpContext) => {
+  const handlePageRequest: PageRouteHandler = async (context, fallback) => {
     const { request, response } = context;
+    const htmlOnly = hydrate === false || fallback?.htmlOnly === true;
+    const dataRequested = isDataRequest(request.header(WARLOCK_DATA_REQUEST_HEADER, undefined));
+    const wantsData = !htmlOnly && dataRequested;
+
+    if (htmlOnly && !actionMode && dataRequested) {
+      // A speculative or older client can still ask for page data. Let it retry as a document.
+      response.header("Cache-Control", "private, no-store");
+      response.header("Vary", WARLOCK_DATA_REQUEST_HEADER);
+      response.header(WARLOCK_DOCUMENT_RESPONSE_HEADER, "1");
+      await response.send(undefined, 204);
+      return;
+    }
 
     // Bind the normal page source before any middleware or loader can render.
     // The resolver is request-local and never mutates @mongez/localization's registry.
@@ -507,8 +527,6 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
       throw thrown;
     }
 
-    const wantsData = isDataRequest(request.header(WARLOCK_DATA_REQUEST_HEADER, undefined));
-
     // Opt-in (`web.earlyHints`): tell the browser which entry and stylesheets
     // this document needs before the loaders run, so it fetches them while the
     // server is still working. A document request only.
@@ -517,11 +535,12 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
         request,
         response,
         earlyHintLinks({
-          hydrationClientModuleUrl: hydrationClientUrlForRequest(hydrationClientModuleUrl, request),
-          hydrationClientModulePreloadUrls: hydrationClientModulePreloadUrlsForRequest(
-            hydrationClientModulePreloadUrls,
-            request,
-          ),
+          hydrationClientModuleUrl: htmlOnly
+            ? undefined
+            : hydrationClientUrlForRequest(hydrationClientModuleUrl, request),
+          hydrationClientModulePreloadUrls: htmlOnly
+            ? undefined
+            : hydrationClientModulePreloadUrlsForRequest(hydrationClientModulePreloadUrls, request),
           stylesheetUrls,
         }),
       );
@@ -685,6 +704,7 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
           cache,
           credentialedRequest,
           pageCacheVariant,
+          htmlOnly,
           translationsRevision: routeTranslations?.revision,
           middlewareGate: () =>
             runPageMiddlewareGate({
@@ -733,6 +753,24 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
         pageFile,
         getRouteTranslations,
         dataRequest: wantsData,
+        pageRefresh:
+          pageModule.refresh !== undefined &&
+          !actionMode &&
+          !(wantsData && attemptStorageAfterRender)
+            ? {
+                options: pageModule.refresh,
+                generation: pageRefreshGeneration([
+                  rawAppModule,
+                  ...(registrationLayouts.length > 0
+                    ? registrationLayouts
+                    : layoutFile
+                      ? [layoutModule]
+                      : []),
+                  rawPageModule,
+                ]),
+              }
+            : undefined,
+        htmlOnly,
         // Stage 2 slice S3: a plain data request (no `x-ndjson` in `Accept`)
         // awaits every deferred settlement and inlines it — the NDJSON
         // request keeps `deferredKeys`/`deferredSettlements` on the bundle
@@ -888,7 +926,7 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
       if (!wantsData && shortCircuit?.stage === "loaders" && shortCircuit.kind === "notFound") {
         const notFoundHandler = renderNotFound?.();
 
-        if (notFoundHandler !== undefined) return notFoundHandler(context);
+        if (notFoundHandler !== undefined) return notFoundHandler(context, { htmlOnly });
 
         applyResponseCacheFloor(response, {
           authDerived: authDerivedState,
@@ -902,7 +940,9 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
 
       applyResponseCacheFloor(response, {
         authDerived: authDerivedState,
-        cache,
+        // A failed HTML-only render, including a timed-out Suspense
+        // boundary, must not be cached as the route's public document.
+        cache: htmlOnly && status >= 500 ? undefined : cache,
         requestLooksAuthenticated,
       });
 
@@ -1154,7 +1194,7 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
 
   // One error scope per request: the page file, route and site every failure
   // report of this request is located with (`page-error-scope.ts`).
-  return (context: HttpContext) =>
+  return (context, fallback) =>
     runInPageErrorScope(
       {
         file: pageFile,
@@ -1162,6 +1202,6 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
         routeName: name,
         site: context.request.site?.key,
       },
-      () => handlePageRequest(context),
+      () => handlePageRequest(context, fallback),
     );
 }

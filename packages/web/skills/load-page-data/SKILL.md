@@ -639,3 +639,22 @@ export async function getProduct() {
   return { id: "42", title: "Anvil" };
 }
 ```
+
+## Keep the loader and refresh cost proportional to the view
+
+See the `optimize-client-performance` topic for the full checklist and verification steps.
+
+Unless the developer requests a different approach, return only the fields displayed.
+Page, filter and sort at the data source. Window large lists when profiling shows
+the DOM is expensive, preserving focus, keyboard navigation and meaningful row counts.
+Use `defer()` for independent, noncritical page data in hydrated views. Consider
+`web.loaders = "parallel"` only after checking independence across every affected
+route. Keep guards in middleware and trace the result.
+
+For frequent updates, opt a page into `config.refresh = { keys: ["stock"] }`
+and await `refresh({ keys: ["stock"] })`. Each key must be a top-level page
+data field. The transport can fall back to the full result whenever retained
+data changes. Enable `unchanged: true` in the same config object on a live page
+to avoid rebuilding identical results. Middleware and loaders still run.
+Measure response bytes, server work and renders separately. Include all loader
+dependencies in `config.live.tags`, including those shared with other pages.

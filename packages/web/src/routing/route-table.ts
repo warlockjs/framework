@@ -48,6 +48,8 @@ export type RouteTableEntry = {
   readonly actions?: readonly string[];
   /** `"user"` for a statically guarded page; same dev-writer-only purpose as `actions`. */
   readonly guard?: "user";
+  /** An HTML-only route reached through native document navigation. */
+  readonly hydrate?: false;
 };
 
 /** Public, browser-safe subset of `web.sites` needed to make a cross-site URL. */
@@ -290,6 +292,11 @@ export function resetRouteTable(): void {
  */
 export function isRouteName(name: string): name is RuntimeRouteName {
   return readSlot()?.table.has(name) ?? false;
+}
+
+/** True when a published named route uses native document navigation. */
+export function isHtmlOnlyRoute(name: string): boolean {
+  return readSlot()?.table.get(name)?.hydrate === false;
 }
 
 /** The published names, for diagnostics. Empty when nothing is published. */

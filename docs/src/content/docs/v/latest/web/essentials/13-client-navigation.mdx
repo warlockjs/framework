@@ -26,6 +26,13 @@ The app's error and forbidden pages are separate lazy chunks. A route's bundle
 does not carry them: the browser fetches the error page the first time a
 failure needs it, or when the server rendered the document with it.
 
+Once the server confirms the route, Warlock fetches its translation table
+alongside its client modules. The active navigation installs both before the
+page renders. Data responses keep the route tables, locale, site and page
+metadata, while the initial document owns its nonce, stylesheets, fonts,
+module hints and alternate links. A literal URL in `<Link>` checks the route
+map directly for a conflicting route name.
+
 ## Prefetch on interaction
 
 `<Link prefetch>` fetches the destination's page data before the click. On
@@ -56,6 +63,17 @@ does not stop its deferred values, and it ends the way the navigation's own
 request would, when a newer navigation, refresh or locale change takes over.
 Call `clearPrefetchCache()` to do the same after a change the router cannot
 see, such as a logout.
+
+A live invalidation discards destinations with matching or unknown dependencies.
+Redirects are discarded because their source dependencies are unknown.
+A changed session projection, including a new role under the same user ID,
+also clears speculative responses. Session comparison uses the page data
+format and supports BigInt and cyclic data.
+A complete prefetch can survive an unrelated notification when its own
+`config.live.tags` covers the entire loader pipeline. Include shared dependencies
+in those tags. An applied full refresh still clears the cache. An unchanged
+response skips the swap and preserves unrelated entries. Use
+`clearPrefetchCache()` after an external mutation that affects the session.
 
 ## Show pending navigation state
 
@@ -257,3 +275,36 @@ payload's `shared` snapshot before rendering. Retained components using
 `useShared()` subscribe to the new snapshot, including across consecutive shell
 switches. Write shared values in server middleware on each request; client
 writes remain refused.
+
+### Subscribe to a shared value
+
+Use `useSharedSelector()` in components that need only part of `shared`. The
+component subscribes to the selected value and updates when that value changes.
+The selector reads the current request's `shared` values during server rendering
+and the hydrated snapshot in the browser.
+
+```tsx
+import { useSharedSelector } from "@warlock.js/web";
+
+function CurrencyLabel() {
+  const currency = useSharedSelector((shared) => shared.currency);
+  return <span>{currency}</span>;
+}
+```
+
+The default comparison is `Object.is`. A selector can return a nested object or
+array. Warlock reuses unchanged plain, frozen branches across eligible snapshots,
+so a change elsewhere doesn't have to re-render a component that selects one
+branch. For a selector that creates a new object, pass a comparison function when
+only specific fields determine whether its result changed.
+
+```tsx
+const prices = useSharedSelector(
+  (shared) => ({ currency: shared.currency, taxRate: shared.taxRate }),
+  (previous, next) => previous.currency === next.currency && previous.taxRate === next.taxRate,
+);
+```
+
+Keep selectors and comparisons pure. Use `useShared()` when a component needs
+updates to the entire snapshot. Both hooks are typed by your application's
+`SharedContext` declaration.

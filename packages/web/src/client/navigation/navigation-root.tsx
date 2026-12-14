@@ -378,6 +378,12 @@ export function NavigationRoot({
         }
 
         if (result.type === "hard-navigate") {
+          if (result.document === true) {
+            if (replace) window.location.replace(url);
+            else window.location.assign(url);
+            return;
+          }
+
           // The documented degradation: hand the URL back to the browser. The
           // user still gets the page — see `fetch-page-data.ts`. Announced as a
           // navigation ERROR, not a navigated one: `NavigationErrorPayload`'s own

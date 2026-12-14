@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { buildHydrationPayload } from "./build-hydration-payload";
+import { parse } from "devalue";
+import { buildHydrationPayload, serializeHydrationPayload } from "./build-hydration-payload";
 import { installGlobalTranslationDelivery } from "./global-translations";
 import { PageDataSerializationError } from "./page-data-serialization-error";
 import type { PageDataBundle } from "./execute-page-request";
@@ -248,4 +249,24 @@ describe("buildHydrationPayload — global translation delivery", () => {
 
     expect(deliver).toHaveBeenCalledTimes(3);
   });
+});
+
+it("removes only document render slots from navigation data without changing SSR", () => {
+  const retained = { lang: "en", siteKey: "shop", namedApiRoutes: {} };
+  const document = {
+    ...retained,
+    nonce: "request-only",
+    stylesheetUrls: ["/app.css"],
+    fontPreloads: [],
+    hydrationClientModuleUrl: "/entry.mjs",
+    hydrationClientModulePreloadUrls: ["/app.mjs"],
+    localeAlternates: [{ hreflang: "fr", href: "/fr/products/7" }],
+  };
+  const bundle = bundleOf({ document });
+  const initial = buildHydrationPayload(bundle, "en");
+  const wire = serializeHydrationPayload(bundle, "en");
+
+  expect(parse(wire)).toEqual({ ...initial, document: retained });
+  expect(initial.document).toEqual(document);
+  expect(buildHydrationPayload(bundle, "en").document?.nonce).toBe("request-only");
 });

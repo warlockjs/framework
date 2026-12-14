@@ -27,6 +27,8 @@ export type ScriptsProps = {
  */
 export function Scripts(props: ScriptsProps): ReactElement {
   const context = useDocumentContext("Scripts");
+  if (isNonHydrating(context.payload)) return createElement(Fragment, null);
+
   const { payload, nonce, hydrationClientModuleUrl, namedApiRoutes, siteKey } = context;
   const { payload: _payload, metadata: _metadata, ...document } = context;
   // The route table has its own script (below), and the locale-routing table
@@ -42,13 +44,6 @@ export function Scripts(props: ScriptsProps): ReactElement {
     ),
   );
   const documentPayload = { ...payload, document: documentSlots };
-
-  // `renderPageFailure` marks its payload non-hydrating (page-render-bundle.ts):
-  // a module-load/registration throw happens before any triple exists, so
-  // there is nothing trustworthy for a hydration script to describe or a
-  // client module to attach to. A normal app `error.page.tsx` payload (from
-  // `finishRender`) is never marked and keeps emitting both below.
-  if (isNonHydrating(payload)) return createElement(Fragment, null);
 
   // Explicit prop wins: v5/app's root.tsx passes `shared.nonce` today
   // (root.tsx:119) and must keep working unchanged. Only an absent prop falls

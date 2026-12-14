@@ -2,6 +2,18 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.71.0 (2026-12-14)
+
+The client performance follow-up covers the hydration part of T-281 (P7), HTML-only pages, caching the browser
+runtime, early module discovery, route lookup, translation loading, navigation payloads, tagged prefetches,
+shared selectors and compact refreshes. The build report now supports `warlock performance.analyze`. The
+browser runner skips automatic layout checks on an empty initial document when Grimoire filters out all scenes.
+
+The production fixture with 450 pages transferred 11,374 gzip bytes of JS on a return after an unrelated edit,
+down from 36,954. Cold visits made one extra request. The 300-reader selector fixture recorded zero extra
+renders for unrelated updates. A real Chrome run with `changed` or `off` produced evidence without blank-page
+screenshots. A responsive page passed and a deliberately wide page still failed on mobile.
+
 ## 5.70.1 (2026-12-14)
 
 Source: Codex's review of the 5.70.0 implementation (`findings/v6.70-framework-review-codex.md`, git-ignored, on this

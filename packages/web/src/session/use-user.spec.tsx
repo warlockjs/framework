@@ -11,7 +11,13 @@ import {
   resetPrefetchCache,
   takePrefetchedPageData,
 } from "../client/navigation/prefetch";
-import { installSession, resetSession, SessionContext, useUser } from "./use-user";
+import {
+  getSessionSnapshot,
+  installSession,
+  resetSession,
+  SessionContext,
+  useUser,
+} from "./use-user";
 
 afterEach(() => {
   resetSession();
@@ -72,6 +78,30 @@ describe("useUser / installSession", () => {
     installSession({ user: { id: 1 } });
 
     expect(takePrefetchedPageData("/a")).toBeDefined();
+  });
+
+  it("compares session projections containing BigInt, cycles and maps on the page wire", async () => {
+    vi.stubGlobal("window", {});
+    function projection(role: string) {
+      const user: Record<string, unknown> = {
+        id: 1,
+        counter: 2n,
+        roles: new Map([["current", role]]),
+      };
+      user.self = user;
+      return user;
+    }
+    installSession({ user: projection("reader") });
+    await prefetchPageData("/before");
+    installSession({ user: projection("reader") });
+    expect(takePrefetchedPageData("/before")).toBeDefined();
+    await prefetchPageData("/after");
+    const updated = projection("editor");
+    installSession({ user: updated });
+    expect(getSessionSnapshot()).toBe(updated);
+    expect(takePrefetchedPageData("/after")).toBeUndefined();
+    updated.localEdit = () => null;
+    expect(() => installSession({ user: projection("reader") })).not.toThrow();
   });
 
   it("clears the prefetch cache on identity change", async () => {

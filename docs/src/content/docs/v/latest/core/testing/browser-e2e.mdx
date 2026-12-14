@@ -216,6 +216,12 @@ export default defineE2E({
 });
 ```
 
+When every scene is filtered out (for example by Grimoire's `changed` or `off`
+mode), the browser can still be on an empty `about:blank`. The runner skips
+automatic final screenshots and viewport checks on that empty document.
+Spec errors, network and console checks, cleanup and evidence still apply.
+Once the browser has a page, final captures run even if a step failed.
+
 The runner waits for network idle before final captures and again before checking
 health. Choose specific allowlists: `status` and `errorText` further restrict a URL
 rule. Long-lived request exemptions do not allow HTTP or console failures.

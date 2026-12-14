@@ -75,7 +75,7 @@ async function loadInstallPageRoutes(): Promise<typeof import("./install-page-ro
  * Inspect only in-place page edits. Vite's SSR graph is invalidated explicitly
  * before evaluation because core's file watcher and Vite's watcher have no
  * ordering contract. Component-only edits compare equal and stay in Fast
- * Refresh; route/name changes request an atomic table replacement.
+ * Refresh; route, name and hydration changes replace the installed handler.
  */
 export async function pageRoutesNeedReplacement(
   changes: PageFileChanges,
@@ -134,7 +134,11 @@ export async function pageRoutesNeedReplacement(
       filesystemPageFileFor(file, options.appSrcRoot),
       file,
     );
-    if (next.path !== installed.declaredPath || next.name !== installed.name) {
+    if (
+      next.path !== installed.declaredPath ||
+      next.name !== installed.name ||
+      pageModule.hydrate !== installed.hydrate
+    ) {
       replace = true;
     }
   }

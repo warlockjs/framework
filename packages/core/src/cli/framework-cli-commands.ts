@@ -3,6 +3,7 @@ import { addCommand } from "./commands/add.command";
 import { agentsMdCommand } from "./commands/agents-md.command";
 import { boardCommand } from "./commands/board.command";
 import { buildCommand } from "./commands/build.command";
+import { performanceAnalyzeCommand } from "./commands/performance-analyze.command";
 import { checkCommand } from "./commands/check.command";
 import { createDatabaseCommand } from "./commands/create-database.command";
 import { devServerCommand } from "./commands/dev-server.command";
@@ -58,6 +59,7 @@ export const frameworkCommands = [
   // diagnostics commands
   aiCommand,
   doctorCommand,
+  performanceAnalyzeCommand,
   routesCommand,
   routesDiffCommand,
   inspectCommand,

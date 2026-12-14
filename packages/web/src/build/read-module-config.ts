@@ -1,5 +1,6 @@
 import { parse } from "@babel/parser";
 import {
+  isSpecialPageModule,
   MODULE_CONFIG_KEYS,
   MODULE_EXPORT_NAMES,
   type PageModuleKind,
@@ -13,6 +14,7 @@ type ValueNode = ObjectProperty["value"];
 
 export type ModuleConfigRead = {
   route?: { path: string; name?: string };
+  hydrate?: false;
   prefix?: string;
   strictMode?: boolean;
   hasMiddleware: boolean;
@@ -35,6 +37,10 @@ export type ModuleConfigRead = {
   hasConfig: boolean;
   /** Present (true) only when the module exports `action` or `actions`. */
   declaresAction?: true;
+  /** Includes direct and re-exported runtime loaders. */
+  declaresLoader?: true;
+  /** Live data and refresh configuration need the browser runtime. */
+  requiresHydration?: true;
   /**
    * Page action names read statically: `"default"` for an `action` export, and
    * the keys of an `actions` object literal or `config.actions`. Sorted, unique.
@@ -267,7 +273,15 @@ function inspectConfig(
   bindings: ReadonlySet<string>,
 ): Pick<
   ModuleConfigRead,
-  "route" | "prefix" | "strictMode" | "hasMiddleware" | "guardsUser" | "apiRoutes" | "uploads"
+  | "route"
+  | "hydrate"
+  | "requiresHydration"
+  | "prefix"
+  | "strictMode"
+  | "hasMiddleware"
+  | "guardsUser"
+  | "apiRoutes"
+  | "uploads"
 > & {
   actionKeys: string[];
 } {
@@ -277,6 +291,7 @@ function inspectConfig(
   const object = directObject(declarator.init, sourceFile, "config");
   const seen = new Set<string>();
   let route: ModuleConfigRead["route"];
+  let hydrate: false | undefined;
   let prefix: string | undefined;
   let strictMode: boolean | undefined;
   let hasMiddleware = false;
@@ -311,6 +326,11 @@ function inspectConfig(
     if (key === "route") route = readRoute(member.value, sourceFile);
     if (key === "apiRoutes") apiRoutes = readApiRoutes(member.value, sourceFile);
     if (key === "uploads") uploads = readUploads(member.value, sourceFile);
+    if (key === "hydrate") {
+      const value = booleanLiteral(member.value);
+      if (value === undefined) fail(sourceFile, "config.hydrate must be a boolean literal");
+      if (value === false) hydrate = false;
+    }
     if (key === "prefix") {
       const value = stringLiteral(member.value);
       if (value === undefined) fail(sourceFile, "config.prefix must be a string literal");
@@ -323,14 +343,23 @@ function inspectConfig(
     }
   }
 
+  if (hydrate === false) {
+    if (isSpecialPageModule(sourceFile))
+      fail(sourceFile, "config.hydrate is only supported on ordinary pages");
+    if (seen.has("live")) fail(sourceFile, "config.live requires hydration");
+    if (seen.has("refresh")) fail(sourceFile, "config.refresh requires hydration");
+  }
+
   return {
     ...(route === undefined ? {} : { route }),
+    ...(hydrate === false ? { hydrate } : {}),
     ...(prefix === undefined ? {} : { prefix }),
     ...(strictMode === undefined ? {} : { strictMode }),
     hasMiddleware,
     ...(guardsUser ? { guardsUser: true as const } : {}),
     ...(apiRoutes === undefined ? {} : { apiRoutes }),
     ...(uploads === undefined ? {} : { uploads }),
+    ...(seen.has("live") || seen.has("refresh") ? { requiresHydration: true as const } : {}),
     actionKeys,
   };
 }
@@ -377,8 +406,11 @@ export function readModuleConfig(
   let guardsUser = false;
   let apiRoutes: string[] | undefined;
   let uploads: boolean | UploadLimits | undefined;
+  let hydrate: false | undefined;
   let hasDefault = false;
   let declaresAction = false;
+  let declaresLoader = false;
+  let requiresHydration = false;
   let hasSingleAction = false;
   const actionNames = new Set<string>();
   let configSeen = false;
@@ -411,6 +443,7 @@ export function readModuleConfig(
       if (exported === "default") hasDefault = true;
       if (exported === "action" || exported === "actions") declaresAction = true;
       if (exported === "action") hasSingleAction = true;
+      if (exported === "loader") declaresLoader = true;
     }
 
     if (!statement.declaration) continue;
@@ -425,6 +458,7 @@ export function readModuleConfig(
       }
       if (name === "action" || name === "actions") declaresAction = true;
       if (name === "action") hasSingleAction = true;
+      if (name === "loader") declaresLoader = true;
       continue;
     }
     for (const declarator of statement.declaration.declarations) {
@@ -435,6 +469,7 @@ export function readModuleConfig(
         fail(sourceFile, `runtime export \`${name}\` is not allowed`);
       if (name === "action" || name === "actions") declaresAction = true;
       if (name === "action") hasSingleAction = true;
+      if (name === "loader") declaresLoader = true;
       if (name === "actions" && declarator.init) {
         for (const key of literalKeys(declarator.init as ValueNode)) actionNames.add(key);
       }
@@ -446,6 +481,8 @@ export function readModuleConfig(
       configSeen = true;
       const read = inspectConfig(declarator, sourceFile, kind, bindings);
       route = read.route;
+      hydrate = read.hydrate;
+      requiresHydration = read.requiresHydration === true;
       prefix = read.prefix;
       strictMode = read.strictMode;
       hasMiddleware = read.hasMiddleware;
@@ -461,6 +498,7 @@ export function readModuleConfig(
   if (hasSingleAction) actionNames.add("default");
   return {
     ...(route === undefined ? {} : { route }),
+    ...(hydrate === false ? { hydrate } : {}),
     ...(prefix === undefined ? {} : { prefix }),
     ...(strictMode === undefined ? {} : { strictMode }),
     hasMiddleware,
@@ -470,6 +508,8 @@ export function readModuleConfig(
     hasDefault,
     hasConfig: configSeen,
     ...(actionNames.size > 0 ? { actionNames: [...actionNames].sort() } : {}),
+    ...(requiresHydration ? { requiresHydration: true as const } : {}),
+    ...(declaresLoader ? { declaresLoader: true as const } : {}),
     ...(declaresAction ? { declaresAction: true as const } : {}),
   };
 }
@@ -544,6 +584,8 @@ export function mergeModuleConfigReads(
 
   return {
     ...(configOwner?.route === undefined ? {} : { route: configOwner.route }),
+    ...(configOwner?.requiresHydration ? { requiresHydration: true as const } : {}),
+    ...(configOwner?.hydrate === false ? { hydrate: false as const } : {}),
     ...(configOwner?.prefix === undefined ? {} : { prefix: configOwner.prefix }),
     ...(configOwner?.strictMode === undefined ? {} : { strictMode: configOwner.strictMode }),
     hasMiddleware: configOwner?.hasMiddleware ?? false,
@@ -553,6 +595,9 @@ export function mergeModuleConfigReads(
     hasDefault: primaryRead.hasDefault,
     hasConfig: primaryRead.hasConfig || setupRead.hasConfig,
     ...(actionNames.length > 0 ? { actionNames } : {}),
+    ...(primaryRead.declaresLoader || setupRead.declaresLoader
+      ? { declaresLoader: true as const }
+      : {}),
     ...(primaryRead.declaresAction || setupRead.declaresAction
       ? { declaresAction: true as const }
       : {}),

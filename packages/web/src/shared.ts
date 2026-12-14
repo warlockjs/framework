@@ -1,5 +1,6 @@
-import { useSyncExternalStore } from "react";
+import { useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import type { SharedContext } from "./index";
+import { reuseSharedValues } from "./shared/reuse-shared-values";
 
 /**
  * Vite's own `ImportMetaEnv` augmentation ships with the `vite/client` triple-slash
@@ -334,6 +335,14 @@ function deepFreeze(value: unknown): void {
 
 let browserSharedSnapshot: Readonly<SharedContext> | undefined;
 let browserSharedInstalled = false;
+let browserSharedRevision = 0;
+let selectorSnapshot:
+  | {
+      revision: number;
+      snapshot: Readonly<SharedContext>;
+      reusable: boolean;
+    }
+  | undefined;
 const browserSharedListeners = new Set<() => void>();
 
 function subscribeBrowserShared(listener: () => void): () => void {
@@ -374,6 +383,7 @@ export function hydrateShared(value: unknown): void {
 
   browserSharedSnapshot = value as Readonly<SharedContext>;
   browserSharedInstalled = true;
+  browserSharedRevision++;
 
   for (const listener of [...browserSharedListeners]) listener();
 }
@@ -389,6 +399,22 @@ function readBrowserSharedSnapshot(): Readonly<SharedContext> {
   }
 
   return browserSharedSnapshot as Readonly<SharedContext>;
+}
+
+function readSelectorSnapshot(): Readonly<SharedContext> {
+  if (selectorSnapshot?.revision === browserSharedRevision) return selectorSnapshot.snapshot;
+
+  const snapshot = readBrowserSharedSnapshot();
+  // Reconcile once for all selectors. The regular shared hook still gives
+  // callers the exact frozen payload and requires no reconciliation work.
+  selectorSnapshot = {
+    revision: browserSharedRevision,
+    ...reuseSharedValues(
+      selectorSnapshot?.reusable ? selectorSnapshot.snapshot : undefined,
+      snapshot,
+    ),
+  };
+  return selectorSnapshot.snapshot;
 }
 
 /**
@@ -587,4 +613,61 @@ export function useShared(): Readonly<SharedContext> {
   requireScope("read `shared` via useShared()");
 
   return shared as Readonly<SharedContext>;
+}
+
+type SharedSelector<T> = (snapshot: Readonly<SharedContext>) => T;
+type SelectionEquality<T> = (previous: T, next: T) => boolean;
+
+function createSelectionReader<T>(
+  selector: SharedSelector<T>,
+  isEqual: SelectionEquality<T>,
+  readCommitted: () => { selection: T } | null,
+): () => T {
+  let memo: { snapshot: Readonly<SharedContext>; selection: T } | null = null;
+
+  return () => {
+    const snapshot = readSelectorSnapshot();
+    if (memo !== null && Object.is(snapshot, memo.snapshot)) return memo.selection;
+
+    const next = selector(snapshot);
+    // A new selector can close over new props. Recompute it but retain the
+    // last committed selection when the chosen equality says it is unchanged.
+    const prior = memo ?? readCommitted();
+    const selection = prior !== null && isEqual(prior.selection, next) ? prior.selection : next;
+    memo = { snapshot, selection };
+    return selection;
+  };
+}
+
+function useBrowserSharedSelector<T>(
+  selector: SharedSelector<T>,
+  isEqual: SelectionEquality<T>,
+): T {
+  const committed = useRef<{ selection: T } | null>(null);
+  const getSelection = useMemo(
+    // oxlint-disable-next-line react/refs -- The snapshot reader only uses the last committed result for reference reuse after comparing it with the current selection.
+    () => createSelectionReader(selector, isEqual, () => committed.current),
+    [selector, isEqual, committed],
+  );
+  const selection = useSyncExternalStore(subscribeBrowserShared, getSelection, getSelection);
+  useEffect(() => {
+    committed.current = { selection };
+  }, [selection, committed]);
+  return selection;
+}
+
+/**
+ * Subscribe to a value derived from `shared`, comparing selections with `Object.is`
+ * by default. A selector may return a shared branch or project fields with its own
+ * equality function. Selectors and equality functions should be pure.
+ */
+export function useSharedSelector<T>(
+  selector: SharedSelector<T>,
+  isEqual: SelectionEquality<T> = Object.is,
+): T {
+  // oxlint-disable-next-line react/hooks -- The server and browser are separate render environments, each with a stable hook order.
+  if (typeof window !== "undefined") return useBrowserSharedSelector(selector, isEqual);
+
+  requireScope("read `shared` via useSharedSelector()");
+  return selector(shared);
 }

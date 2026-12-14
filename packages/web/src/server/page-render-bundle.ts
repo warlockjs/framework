@@ -1,7 +1,6 @@
 /**
- * The internal, non-serializable marker `renderPageFailure` (render-page.ts)
- * sets on its bundle AND on the document payload it hands to
- * `DocumentContext` — never on anything `finishRender` produces.
+ * Marks pages served without hydration. HTML-only pages mark their document payload.
+ * `renderPageFailure` marks both its bundle and its `DocumentContext` payload.
  *
  * `renderPageFailure` runs when a module-load or registration throw happens
  * BEFORE any page/layout/app triple exists — there is no trustworthy server
@@ -17,13 +16,15 @@
  * observe or carry it forward — only `isNonHydrating` reads it, and only
  * `markNonHydrating` writes it.
  */
-const NON_HYDRATING = Symbol("warlock.web/non-hydrating");
+// The Node pipeline marks the payload and a Vite SSR module can read it from
+// a separate evaluation of the web package in the same process.
+const NON_HYDRATING = Symbol.for("warlock.web/non-hydrating");
 
 type MarkedNonHydrating = {
   readonly [NON_HYDRATING]?: true;
 };
 
-/** Set only by `renderPageFailure` — see the module doc above. */
+/** Mark an in-process bundle or document payload. */
 export function markNonHydrating<T extends object>(target: T): T {
   Object.defineProperty(target, NON_HYDRATING, {
     value: true,
@@ -34,7 +35,7 @@ export function markNonHydrating<T extends object>(target: T): T {
   return target;
 }
 
-/** Read by `create-page-route-handler.ts` and `<Scripts/>` — see the module doc above. */
+/** Read by the route handler and the document components. */
 export function isNonHydrating(target: object | undefined): boolean {
   return target !== undefined && (target as MarkedNonHydrating)[NON_HYDRATING] === true;
 }

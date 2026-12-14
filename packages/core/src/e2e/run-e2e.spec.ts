@@ -26,13 +26,14 @@ const cleanups: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
-async function setup() {
+async function setup(hasDocument = true) {
   holder.closed = false;
   let width = 1280;
   const endpoint = await fakeCdp(({ method, params }) => {
     if (method === "Emulation.setDeviceMetricsOverride") width = Number(params.width);
     if (method === "Runtime.evaluate") {
       const expression = String(params.expression);
+      if (expression.includes("about:blank")) return { result: { result: { value: hasDocument } } };
       return {
         result: {
           result: {
@@ -70,6 +71,35 @@ async function setup() {
 }
 
 describe("browser run evidence against a fake CDP endpoint", () => {
+  it("skips final captures when all scenes were filtered out and still records cleanup", async () => {
+    const { app, options } = await setup(false);
+    const { evidenceFile } = await runE2E({ app, run: async () => {} }, options);
+    const evidence = JSON.parse(await readFile(evidenceFile, "utf8")) as E2EEvidence;
+
+    expect(evidence.status).toBe("passed");
+    expect(evidence.errors).toEqual([]);
+    expect(evidence.screenshots).toEqual([]);
+    expect(evidence.processes.every(({ stopped }) => stopped)).toBe(true);
+    expect(holder.closed).toBe(true);
+  });
+
+  it("keeps a failure before navigation even though the blank page has no layout to check", async () => {
+    const { app, options } = await setup(false);
+    const failure = await runE2E(
+      {
+        app,
+        run: async () => {
+          throw new Error("failed before navigation");
+        },
+      },
+      options,
+    ).catch((error: unknown) => error);
+
+    if (!(failure instanceof E2ERunError)) throw new Error("Expected e2e run error");
+    expect(failure.result.evidence.errors).toEqual(["failed before navigation"]);
+    expect(failure.result.evidence.screenshots).toEqual([]);
+  });
+
   it("preserves a spec failure, captures both widths and stops the app before reporting", async () => {
     const { app, options } = await setup();
     let dataRoot = "";

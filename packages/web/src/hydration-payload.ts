@@ -1,4 +1,5 @@
 import { parse } from "devalue";
+import { recordPageRefreshBaseline } from "./client/page-refresh-baseline";
 import { isLivePageOptions } from "./live-page-data";
 import {
   PAYLOAD_SCRIPT_ID,
@@ -276,5 +277,6 @@ export function readHydrationPayload(documentNode: Document): HydrationDocumentP
 
   if (!isHydrationPayload(parsed)) malformedPayload();
 
+  recordPageRefreshBaseline(parsed);
   return parsed;
 }

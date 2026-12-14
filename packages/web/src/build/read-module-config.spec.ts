@@ -6,6 +6,35 @@ const pageFile = "src/pages/example.page.tsx";
 const page = (source: string) => readModuleConfig(pageFile, source, "page");
 const component = "const Page = () => null;";
 
+describe("readModuleConfig — HTML-only pages", () => {
+  it("keeps a false hydration flag from the setup config owner", () => {
+    const primary = page(`export default function Report() { return null; }`);
+    const setup = "src/pages/example.setup.ts";
+    const config = readModuleConfig(setup, "export const config = { hydrate: false };", "page", {
+      allowMissingDefault: true,
+    });
+
+    expect(mergeModuleConfigReads(pageFile, primary, setup, config).hydrate).toBe(false);
+    expect(
+      page(`${component} export const config = { hydrate: true }; export default Page;`).hydrate,
+    ).toBeUndefined();
+  });
+
+  it.each([
+    [pageFile, "hydrate: option", /boolean literal/],
+    [pageFile, "hydrate: false, live: options", /live requires hydration/],
+    ["src/pages/404.page.tsx", "hydrate: false", /ordinary pages/],
+  ])("rejects %s with %s", (file, config, error) => {
+    expect(() =>
+      readModuleConfig(
+        file,
+        `${component} export const config = { ${config} }; export default Page;`,
+        "page",
+      ),
+    ).toThrow(error);
+  });
+});
+
 describe("readModuleConfig — accepted modules", () => {
   it("reads direct and nested wrapped route literals", () => {
     expect(
@@ -51,12 +80,12 @@ describe("readModuleConfig — accepted modules", () => {
       page(
         "interface PageConfig {} export type { PageConfig }; export type * from './types'; export { default as default, loader, register, ErrorBoundary } from './page-runtime'; export const config = {}; ",
       ),
-    ).toEqual({ hasMiddleware: false, hasDefault: true, hasConfig: true });
+    ).toEqual({ hasMiddleware: false, hasDefault: true, hasConfig: true, declaresLoader: true });
     expect(
       page(
         `${component} export const config = {}; export async function loader() {} export function register() {} export function ErrorBoundary() { return null; } export default Page;`,
       ),
-    ).toEqual({ hasMiddleware: false, hasDefault: true, hasConfig: true });
+    ).toEqual({ hasMiddleware: false, hasDefault: true, hasConfig: true, declaresLoader: true });
   });
 
   it("reads layout and root schemas", () => {

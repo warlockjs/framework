@@ -7,7 +7,7 @@
 ## Package orientation
 
 ---
-description: 'React SSR pages with Vite: `Link`, `href`, `defer`, `shared`, `useShared`, `Form`, `Head`, `Image`, `useTrans` and `navigateTo`. Use for "add a page", "load page data", stream loaders, layouts, forms/actions, sessions, themes, localization, metadata or sitemaps. Not this package → @warlock.js/core for API routes, mail and storage; @warlock.js/cascade for queries; @warlock.js/seal for input validation.'
+description: "React SSR pages with Vite. Use for page creation and review, client performance, hydration, `performance.analyze`, streaming loaders, layouts, forms, actions, sessions, themes, localization, metadata and sitemaps. Covers `Link`, `href`, `defer`, `shared`, `useShared`, `Form`, `Head`, `Image`, `useTrans` and `navigateTo`. For API routes see @warlock.js/core, queries @warlock.js/cascade and validation @warlock.js/seal."
 ---
 
 # @warlock.js/web
@@ -15,6 +15,8 @@ description: 'React SSR pages with Vite: `Link`, `href`, `defer`, `shared`, `use
 Web adds an SSR React page layer to a Warlock app. Pages live under `src/web/**` as `*.page.tsx` files; their matching `.setup.ts` files declare configuration and fetch data in named loaders. The server renders the shell, the browser hydrates, and navigation verbs re-run loaders through the server. There is no client-side route matcher; the server decides what matched.
 
 ## The 80% path
+
+When creating, changing or reviewing SSR pages, layouts, loaders or navigation, read `optimize-client-performance.md` first unless the developer opts out. Apply the relevant checks while working, including when the request does not mention performance.
 
 1. Install the layer with `warlock add web` (`add-web-to-an-app.md`), then edit the document in `src/web/root.tsx` (`write-the-root.md`).
 2. Separate UI and logic with `use-page-setup-files`, then create pages with `config` and a loader (`create-a-page.md`, `load-page-data.md`, which also covers how loader data is typed on the page); wrap them with `use-layouts.md`; set titles, descriptions, Open Graph and per-locale metadata (`set-page-metadata.md`).
@@ -26,6 +28,10 @@ Web adds an SSR React page layer to a Warlock app. Pages live under `src/web/**`
 8. Build form controls with `build-accessible-controls` (the app design-system, keyboard/focus, RTL and date semantics). The design-system has a shadcn/Tailwind kit and a Mantine kit with one contract; use `use-the-mantine-kit` for Mantine.
 9. Test page loaders, actions and rendering (`test-a-page.md`).
 10. Observe SSR phases and deferred values with `TracingHooks`, and debug a page that answers 500 from its error log record (`observe-page-requests.md`).
+
+## Performance defaults
+
+Use `optimize-client-performance.md` to choose between lazy imports, selective hydration, HTML-only rendering, narrow shared subscriptions and compact refreshes. Preserve required interactions. Check the production build with `warlock performance.analyze` and use `measure-web-vitals.md` for field measurements.
 
 ## Conventions and pitfalls
 
@@ -1017,6 +1023,19 @@ export async function findProduct(id: string | number) {
   return id === "missing" ? undefined : { id, name: "Anvil" };
 }
 ```
+
+## Choose how much client work the page needs
+
+See the `optimize-client-performance` topic for the full checklist and verification steps.
+
+Unless the developer asks otherwise, apply the following choices where they preserve the requested behavior.
+
+- For a content page whose root, layout, navigation and forms work natively, consider `config.hydrate = false` on the ordinary page. Check the full document with JavaScript disabled. Use a page with normal hydration for live data, refreshes or interactive layouts.
+- Keep primary controls ready at startup. Use `<Hydrate when="visible">` for an offscreen SSR section, or `when="idle"` for noncritical UI. `Hydrate` and `HydrateProps` come from `@warlock.js/web`. It adds a div, so keep it outside restricted table and list positions. Test focus and the first click.
+- For optional charts, exporters or editors, conditionally mount a lazy import when the user asks for it. Prefer the narrowest dependency entry point. A static import still downloads when hydration is delayed. Verify first-use latency and an accessible loading state.
+- Give `<Image>` responsive variants, accurate `sizes` and intrinsic dimensions. Set `priority` only for the likely LCP image. Leave below-fold images lazy.
+- For a component that needs one shared value, prefer `useSharedSelector(state => state.currency)` when the app declares that field. Select a stable primitive or branch, keep the selector pure and use the optional equality function for computed results. Keep `useShared()` for the whole snapshot.
+- Check the result with `npx warlock performance.analyze` after a production build, then exercise the actual page.
 
 ## generate-sitemap  `@warlock.js/web/skills/generate-sitemap/SKILL.md`
 
@@ -2184,6 +2203,25 @@ export async function getProduct() {
 }
 ```
 
+## Keep the loader and refresh cost proportional to the view
+
+See the `optimize-client-performance` topic for the full checklist and verification steps.
+
+Unless the developer requests a different approach, return only the fields displayed.
+Page, filter and sort at the data source. Window large lists when profiling shows
+the DOM is expensive, preserving focus, keyboard navigation and meaningful row counts.
+Use `defer()` for independent, noncritical page data in hydrated views. Consider
+`web.loaders = "parallel"` only after checking independence across every affected
+route. Keep guards in middleware and trace the result.
+
+For frequent updates, opt a page into `config.refresh = { keys: ["stock"] }`
+and await `refresh({ keys: ["stock"] })`. Each key must be a top-level page
+data field. The transport can fall back to the full result whenever retained
+data changes. Enable `unchanged: true` in the same config object on a live page
+to avoid rebuilding identical results. Middleware and loaders still run.
+Measure response bytes, server work and renders separately. Include all loader
+dependencies in `config.live.tags`, including those shared with other pages.
+
 ## localize-pages  `@warlock.js/web/skills/localize-pages/SKILL.md`
 
 ---
@@ -2816,6 +2854,19 @@ all.
 For per-page compressed JS/CSS limits during `npx warlock build`, use core
 `build.budgets` and the `build-budgets` topic. These build-time asset sizes
 complement field vitals; they do not measure rendering or interaction latency.
+
+## Pair field measurements with the build
+
+See the `optimize-client-performance` topic for the full checklist and verification steps.
+
+Unless the developer opts out, build once and run
+`npx warlock performance.analyze --json` to identify high-cost routes.
+Look at the entry, additional route assets and standalone module rankings.
+Check real document payloads because build estimates cover just translations
+and route tables. Compare a cold visit, a return after an unrelated deploy,
+a client navigation, the first interaction with a delayed feature and an
+unchanged live refresh. Report transfer sizes, loader traces and React commits
+separately from p75 LCP, INP and CLS. Use the same device and network profile.
 
 ## multi-site  `@warlock.js/web/skills/multi-site/SKILL.md`
 
@@ -3631,6 +3682,23 @@ leave the current identity intact; a response superseded while building its tree
 cannot publish its identity. Persistent components using `useUser()` observe
 profile updates and sign-out without remounting.
 
+## Avoid redundant client requests
+
+See the `optimize-client-performance` topic for the full checklist and verification steps.
+
+Unless the developer specifies otherwise, prefer named links, especially for
+HTML-only destinations where the browser can open the document directly.
+Reserve prefetching for likely destinations. Live invalidations can reuse
+completed destinations with disjoint explicit tags. Include every dependency
+and clear the cache after a session change outside the framework.
+
+After a page action returns fresh loader data, check the network trace before
+adding another `refresh()`. A separate API write may still require it.
+For independently changing page fields, use `refresh({ keys: ["stock"] })`
+with `config.refresh.keys` on the page. The exported `RefreshOptions` type
+describes the request. When only one shared field matters, use
+`useSharedSelector` to avoid unrelated store updates.
+
 ## observe-page-requests  `@warlock.js/web/skills/observe-page-requests/SKILL.md`
 
 ---
@@ -3710,6 +3778,63 @@ app's `forbidden.page.tsx` (see the `create-a-page` topic).
 ## Inline payload budget
 
 Each rendered document is checked against `build.budgets.payload` (default `64kb`). An over-budget route logs one line per process with the size of each section (page, layout, app, translations, routes, session, other) and its largest data keys. The runtime check is advisory: it never fails a request. `warlock build` measures the two sections the build knows (translations and the route table, both upper bounds) and, with `mode: "error"`, fails the build when a page is over its limit before any page data is added; page, layout, app and session data are measured only at runtime. Raise the limit for a route with a `pages` glob, or reduce the data the page loads. The e2e kit records the same measurement with `page.measurePayload({ limit })`.
+
+## optimize-client-performance  `@warlock.js/web/skills/optimize-client-performance/SKILL.md`
+
+---
+name: optimize-client-performance
+description: "Apply client performance defaults when building or reviewing SSR pages, layouts, loaders and navigation. Use for live dashboards, slow first visits, large bundles, hydration, repeated renders, duplicate requests, refresh traffic and performance.analyze."
+---
+
+# Optimize client performance on SSR pages
+
+Use this checklist for the part of the app you are touching unless the developer opts out. Preserve the requested behavior, accessibility and project conventions. For a review, report opportunities and tradeoffs. Check the installed Web and Core versions before using the options added in 5.71.
+
+## Choose the change that fits the page
+
+| Symptom or task                                     | First choice                                                                                                                               | Check                                                                                                 |
+| --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| An editor, chart, map or exporter dominates startup | Conditionally mount a lazy import when opened. Import only the feature or language pack used. See `render-client-only`.                    | Verify the chunk is absent on entry, then measure the first usable interaction.                       |
+| A content page needs no browser state               | Consider `hydrate: false` in the page setup after checking the root, layout and page. See `create-a-page`.                                 | Test native links, forms, CSS and direct and in-app visits with JavaScript disabled where applicable. |
+| An offscreen SSR section is expensive to hydrate    | Use `<Hydrate when="visible">` or `when="idle"` for low-priority work. Keep primary controls eager.                                        | Test focus, keyboard, touch and scroll before the scheduled work.                                     |
+| Many components update for one shared change        | Prefer `useSharedSelector(state => state.currency)` for a declared field.                                                                  | Profile an unrelated update and a change to the selected value.                                       |
+| A large list is expensive to send or scroll         | Project, filter, sort and paginate at the source. Window rows if DOM cost remains high.                                                    | Check serialized bytes, row count, focus and screen-reader access.                                    |
+| Content appears late or shifts                      | Supply responsive `Image` candidates, accurate `sizes` and dimensions. Reserve `priority` for the LCP image. Leave below-fold images lazy. | Check the selected image on mobile and desktop. Size loading placeholders to match their content.     |
+
+`Hydrate` from `@warlock.js/web` adds a div. Use it where a div is valid. Nested sections follow their outer boundary. Interaction can start hydration early. Client navigations mount new sections immediately. Static imports still download on entry. Use conditional dynamic imports to delay downloads.
+
+Choose HTML-only rendering only when the entire document works natively. Keep hydration for pages that rely on client hooks, interactive layouts or live updates. HTML-only pages wait for deferred data on the server. Check first-byte time and the shell timeout.
+
+Keep selectors pure and prefer a primitive or stable branch. The default comparison is `Object.is`. Use a correct equality function for computed objects or `useShared()` for a whole snapshot. Parent renders can still update children.
+
+## Avoid unnecessary requests and loader work
+
+- Start independent, noncritical page data early with `defer()` on hydrated pages. Keep the primary content in the initial response. See `stream-deferred-data`.
+- Trace app, layout and page loaders before trying `web.loaders = "parallel"`. This setting affects the app. Verify independence across affected routes and keep guards in middleware. Nested layout loaders keep their order. See `load-page-data` and `observe-page-requests`.
+- Use named links, especially for HTML-only targets. Prefetch likely destinations. Declare every dependency in `config.live.tags` so completed prefetches can survive unrelated updates safely. Call `clearPrefetchCache()` after session changes outside Web.
+- Check whether a page action already returned fresh loader data before adding `refresh()`. Keep any revalidation needed after an independent API write. See `navigate-on-the-client`.
+
+## Reduce traffic on frequently updated pages
+
+For a page loader returning a large object with an independently changing `stock` field, declare `refresh: { keys: ["stock"] }` in the page config. After a stock write, await `refresh({ keys: ["stock"] })`. On a live page with many identical results, consider `refresh: { unchanged: true }`. Both settings can share one `refresh` object.
+
+Middleware and loaders still run. The server verifies retained data and can send a full result when another field changes, a baseline is missing or data is deferred. The client stores a serialized baseline. Measure headers, memory, serialization time and React commits alongside body bytes. Test unchanged, selected-field, unrelated-field and session changes. Keep ordinary refreshes where the additional work costs more than it saves.
+
+## Verify the production result
+
+For a performance investigation, record a baseline and repeat the same checks after the change. From the app directory run the following, substituting the exact route pattern or source path from the report.
+
+```bash
+npx warlock build
+npx warlock performance.analyze
+npx warlock performance.analyze --page "/products/:id" --json
+```
+
+Use `npx warlock performance.analyze --failed` to inspect the last failed report. Check its timestamp. Compare successful-visit gzip bytes, shared entry and additional route assets. Standalone module sizes rank candidates. Rebuild to measure actual savings. Payload estimates cover translations and the API route table. Measure real loader responses and trace timings separately. Use the Core `build-budgets` topic for CI limits.
+
+Web already splits reusable runtime code in split builds, advertises entry and setup assets, checks literal links directly, overlaps translations with confirmed page imports and trims navigation responses. Rebuild and deploy matching server and client assets. Check that the browser reuses hashed files on a return visit after an unrelated deployment. Avoid duplicating framework preloads or adding a client route matcher.
+
+Compare a cold visit, a return visit, a client navigation, the first interaction and a live refresh as applicable. Keep device, network and data comparable. Report measured changes and regressions, including any cost moved to the first click. For field data, use `measure-web-vitals` to inspect p75 LCP, INP and CLS by device and route.
 
 ## preserve-feedback-and-motion  `@warlock.js/web/skills/preserve-feedback-and-motion/SKILL.md`
 

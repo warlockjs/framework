@@ -1,0 +1,68 @@
+---
+title: Hydration
+slug: v/latest/web/essentials/hydration
+description: Serve complete HTML without Warlock’s client runtime, or hydrate individual sections on demand.
+sidebar:
+  order: 19
+---
+
+Warlock renders pages on the server and hydrates them in the browser by default. Hydration connects React state and event handlers to the existing HTML. You can opt an entire content page out or delay hydration for an individual section.
+
+## Serve an HTML-only page
+
+Set `hydrate: false` in an ordinary page’s `config`. The literal can live in the page file or its [setup companion](/v/latest/web/essentials/page-setup-files/).
+
+```tsx title="src/web/guide.page.tsx"
+import { Link, type PageConfig } from "@warlock.js/web";
+
+export const config = {
+  hydrate: false,
+  metadata: { title: "Getting started" },
+} satisfies PageConfig;
+
+export default function Guide() {
+  return (
+    <main>
+      <h1>Getting started</h1>
+      <p>Follow the setup guide to create your first project.</p>
+      <Link to="home">Back to home</Link>
+    </main>
+  );
+}
+```
+
+The document includes server-rendered App, Layout, and Page content, CSS, fonts, and metadata. Warlock omits the hydration entry, its JavaScript preloads, and the inline data and API route scripts. Server middleware, validation, loaders, metadata, caching, and native form submissions still run. Any scripts you add directly to your document remain your responsibility.
+
+Named `<Link>` and `navigateTo({ name })` destinations use full document navigation to an HTML-only route. A path-based client navigation can first ask for page data. The server tells that client to load the document. Links from the HTML-only page use the browser’s native navigation. `<Form to="guide">` also submits natively when `guide` is an HTML-only route. Use a native form for submissions to an arbitrary HTML-only URL.
+
+Choose this option when the page and its surrounding layout can work without React event handlers, effects, or client-only widgets. `config.live` and `config.refresh` require hydration, and `404.page.tsx`, `error.page.tsx`, and `forbidden.page.tsx` take their hydration behavior from the request. Warlock waits for any [deferred data](/v/latest/web/essentials/streaming-and-defer/) before sending an HTML-only document, so its markup is usable without script-driven updates.
+
+An HTML-only document waits for all React Suspense boundaries before it can flush.
+`web.shellTimeout` bounds that render, including a lazy component still pending
+after the shell is ready. A timeout uses the error page and HTTP 504. Failed HTML-only renders with a 5xx status bypass public caching. The default
+is 30 seconds. Setting it to zero disables the bound.
+
+## Hydrate a section later
+
+Use `<Hydrate>` in a normally hydrated page to delay the work inside an SSR-rendered section. It renders a `div` and accepts its standard attributes, such as `id`, `className`, and `aria-label`.
+
+```tsx
+import { Hydrate } from "@warlock.js/web";
+import { RelatedArticles } from "./related-articles";
+
+export function ArticleFooter() {
+  return (
+    <Hydrate when="visible" className="related-articles">
+      <RelatedArticles />
+    </Hydrate>
+  );
+}
+```
+
+- `when="visible"` waits for the container to intersect the viewport. When `IntersectionObserver` is unavailable, the section uses idle scheduling.
+- `when="idle"` schedules the work for an idle callback with a one-second timeout. Browsers without idle callbacks use a timer.
+- Focus and pointer, keyboard, and form interactions can start hydration before either schedule. The server-rendered content stays visible and focusable while it waits. Sections introduced by client navigation render immediately. A change to a pending section’s children can also hydrate it early to apply the update.
+
+Nested `<Hydrate>` sections hydrate together on the outer section’s schedule. An interaction inside an inner section can start hydration for the entire boundary.
+
+Keep essential controls outside delayed sections when they need to work as soon as the page runtime starts. The boundary delays React work. Static module imports still load normally. To delay a JavaScript download, use a [conditional lazy import](/v/latest/web/essentials/client-only/#rendering-is-not-module-loading).

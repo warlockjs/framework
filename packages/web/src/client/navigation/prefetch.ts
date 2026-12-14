@@ -625,6 +625,17 @@ export function resetPrefetchCache(): void {
  * cannot see.
  */
 export function clearPrefetchCache(): void {
+  invalidatePrefetchTags([]);
+}
+
+/**
+ * Retain only complete, unexpired results with known, disjoint dependencies.
+ * Unknown dependencies, queued work and unclaimed streams are discarded.
+ * An empty or invalid tag list means the scope is unknown, so clear everything.
+ */
+export function invalidatePrefetchTags(tags: readonly string[]): void {
+  const affected =
+    tags.length > 0 && tags.every((tag) => tag.trim() !== "") ? new Set(tags) : undefined;
   generation += 1;
 
   for (const timer of scheduled.values()) clearTimeout(timer);
@@ -655,9 +666,22 @@ export function clearPrefetchCache(): void {
   queue.length = 0;
   inFlight.clear();
 
-  for (const cached of cache.values()) discardStream(cached.stream);
+  const now = Date.now();
+  for (const [url, cached] of cache) {
+    const dependencies = cached.result.payload.live?.tags;
+    if (
+      affected &&
+      !cached.result.redirected &&
+      cached.stream === undefined &&
+      cached.expiresAt > now &&
+      dependencies?.length &&
+      dependencies.every((tag) => !affected.has(tag))
+    )
+      continue;
 
-  cache.clear();
+    cache.delete(url);
+    discardStream(cached.stream);
+  }
 
   // Streams whose payload was never cached (none today) are reached here too.
   for (const stream of [...streams]) discardStream(stream);

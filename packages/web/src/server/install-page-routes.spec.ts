@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { container, type Router } from "@warlock.js/core";
 import * as discoverPagesModule from "../build/discover-pages";
+import { isHtmlOnlyRoute } from "../routing/route-table";
 import { TRANSLATION_TABLE_ROUTE_PREFIX } from "../translations/types";
 import { NestedLayoutsNotSupportedError } from "../routing/layout-policy";
 import * as createPageRouteHandlerModule from "./create-page-route-handler";
@@ -361,6 +362,24 @@ describe("installPageRoutes — a page with no route export", () => {
       ["/contact-us", "/contact-us", "contact-us"],
       ["/", "/", "home"],
     ]);
+  });
+
+  it("installs and publishes an HTML-only page found in the Vite module graph", async () => {
+    const appRoot = makeAppTree({
+      "src/web/guide.page.tsx":
+        "export const config = { hydrate: false }; export default function Guide() {}",
+    });
+    const appSrcRoot = path.join(appRoot, "src");
+    const guideFile = path.join(appSrcRoot, "web", "guide.page.tsx");
+    const { run } = install(
+      appSrcRoot,
+      fakeVite({
+        [guideFile]: { default: () => null, config: { hydrate: false } },
+      }),
+    );
+
+    expect(await run()).toContainEqual(expect.objectContaining({ name: "guide", hydrate: false }));
+    expect(isHtmlOnlyRoute("guide")).toBe(true);
   });
 
   it("omits groups, converts dynamic segments and lets a layout prefix replace its directory", async () => {

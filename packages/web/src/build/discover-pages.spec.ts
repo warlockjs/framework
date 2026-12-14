@@ -1477,3 +1477,35 @@ describe("discoverPages — src/app/**/web/** is named, not registered, when ign
     }
   });
 });
+
+it("reports each loader level once, including companion files and re-exports", () => {
+  const appRoot = makeAppTree({
+    "src/web/root.tsx": "export default function Root() { return null }",
+    "src/web/root.setup.ts": "export { load as loader } from './api';",
+    "src/web/layout.tsx": "export const loader = () => ({});",
+    "src/web/catalog.page.tsx": "export default function Catalog() { return null }",
+    "src/web/catalog.setup.ts": "export async function loader() { return {} }",
+  });
+  const onPageAnalysis = vi.fn();
+  discoverPages({ appRoot, onPageAnalysis });
+  expect(onPageAnalysis).toHaveBeenCalledWith(
+    path.join(appRoot, "src/web/catalog.page.tsx"),
+    ["app", "layout", "page"],
+    true,
+  );
+});
+
+it("never recommends HTML-only mode for live pages or pages with refresh configuration", () => {
+  const appRoot = makeAppTree({
+    "src/web/live.page.tsx":
+      'export const config = {live:{tags:["news"]}}; export default function News(){return null}',
+    "src/web/cart.page.tsx": "export default function Cart(){return null}",
+    "src/web/open.page.tsx":
+      "export default function Open(){return <button onClick={()=>open()}>Go</button>}",
+    "src/web/value.page.tsx": "export default function Value(){return useShared().currency}",
+    "src/web/cart.setup.ts": 'export const config = {refresh:{keys:["total"]}};',
+  });
+  const onPageAnalysis = vi.fn();
+  discoverPages({ appRoot, onPageAnalysis });
+  expect(onPageAnalysis.mock.calls.map((call) => call[2])).toEqual([false, false, false, false]);
+});

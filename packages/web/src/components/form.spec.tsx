@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, createElement } from "react";
 import { createRoot } from "react-dom/client";
+import { publishRouteTable, resetRouteTable } from "../routing/route-table";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ActionSubmitOutcome } from "../client/navigation/action-submitter";
 import { connectActionSubmitter } from "../client/navigation/action-submitter";
@@ -40,6 +41,7 @@ function submit(container: HTMLElement) {
 
 afterEach(() => {
   connectActionSubmitter(undefined);
+  resetRouteTable();
   document.body.innerHTML = "";
 });
 
@@ -51,6 +53,23 @@ describe("<Form>", () => {
     expect(form.method).toBe("post");
     expect(form.enctype).toBe("multipart/form-data");
     expect(container.querySelector<HTMLInputElement>('input[name="_action"]')?.value).toBe("save");
+  });
+
+  it("leaves submissions to an HTML-only named route to the browser", async () => {
+    const submitter = vi.fn();
+    connectActionSubmitter(submitter);
+    publishRouteTable([{ name: "article", path: "/article", hydrate: false }]);
+    const { container } = mount(<Form to="article" />);
+    const form = container.querySelector("form")!;
+    const event = new Event("submit", { bubbles: true, cancelable: true });
+
+    await act(async () => {
+      form.dispatchEvent(event);
+    });
+
+    expect(form.getAttribute("action")).toBe("/article");
+    expect(event.defaultPrevented).toBe(false);
+    expect(submitter).not.toHaveBeenCalled();
   });
 
   it("submits through the connected runtime and calls onSuccess", async () => {

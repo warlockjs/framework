@@ -46,6 +46,19 @@ export type BudgetPage = {
   files: string[];
   /** Largest modules; `bytes` is gzip, see `BuildBudgetReport.moduleCompression`. */
   modules: { id: string; bytes: number }[];
+  /** Successful page visit, excluding modules only used by error responses. */
+  performance?: {
+    hydration: "html-only" | "client";
+    htmlOnlyCandidate: boolean;
+    entryJs: number;
+    visit: { js: number; css: number };
+    /** Largest additional modules outside the shared entry graph. */
+    modules: { id: string; bytes: number }[];
+    loaderLevels: ("app" | "layout" | "page")[];
+    loaderMode: "serial" | "parallel";
+    /** Standalone raw byte estimates of the two sections available at build time. */
+    payload?: { translations: number; routes: number; locale?: string };
+  };
   delta?: { js: number; css: number };
   /** The limits this page was checked against, in gzip bytes, after resolving relative budgets. */
   limit?: { js?: number; css?: number };
@@ -81,7 +94,7 @@ export type BuildBudgetReport = {
    * the report, not the documentation.
    */
   moduleSizeNote?: string;
-  /** Lightest route's first-visit totals (gzip bytes); what `overLightestRoute` budgets add to. */
+  /** Lightest hydrated JS and lightest CSS, in gzip bytes, for relative budgets. */
   floor?: { js: number; css: number };
   pages: BudgetPage[];
   violations: BudgetViolation[];
@@ -172,11 +185,14 @@ export function evaluateBuildBudgets(
   }
   for (const pattern of Object.keys(budgets?.pages ?? {})) routeMatches(pattern, "");
   const violations: BudgetViolation[] = [];
+  // An HTML-only document does not pay for the browser runtime. Keep
+  // relative JS budgets on the lightest hydrated page when one exists.
+  const hydrated = pages.filter((page) => page.performance?.hydration !== "html-only");
   const floor =
     pages.length === 0
       ? undefined
       : {
-          js: Math.min(...pages.map((entry) => entry.js)),
+          js: hydrated.length ? Math.min(...hydrated.map((entry) => entry.js)) : 0,
           css: Math.min(...pages.map((entry) => entry.css)),
         };
   const result = pages

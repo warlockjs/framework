@@ -1,6 +1,7 @@
 import type { TranslationDeclaration } from "@warlock.js/core";
 import type { BaseValidator } from "@warlock.js/seal";
 import type { LivePageOptions } from "./live-page-data";
+import type { PageRefreshOptions } from "./page-refresh";
 import type { PageMetadata } from "./metadata";
 import type { LoaderFunction } from "./props";
 import type { RouteDeclaration } from "./route";
@@ -75,12 +76,16 @@ export type PageConfig<TLoader extends LoaderFunction | undefined = undefined> =
   readonly cache?: PageCacheOptIn;
   /** Re-run this page's loader pipeline when any dependency tag is invalidated. */
   readonly live?: LivePageOptions;
+  /** Opt the page into named data refreshes or unchanged live responses. */
+  readonly refresh?: PageRefreshOptions;
   /** Page guards run after ancestor guards. */
   readonly middleware?: readonly PipelineMiddleware[];
   /** Request input validated before the page loader runs. */
   readonly validation?: PageConfigValidation;
   /** Resolved after a successful loader, using its concrete return type. */
   readonly metadata?: PageMetadata<TLoader>;
+  /** `false` serves this page as HTML with native document navigation. Use a boolean literal. */
+  readonly hydrate?: boolean;
   /** `false` suppresses declared font preloads for this page and its descendants. */
   readonly fontPreload?: boolean;
   /** Page sitemap policy or dynamic URL supplier. */

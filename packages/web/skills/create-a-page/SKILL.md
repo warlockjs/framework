@@ -666,3 +666,16 @@ export async function findProduct(id: string | number) {
   return id === "missing" ? undefined : { id, name: "Anvil" };
 }
 ```
+
+## Choose how much client work the page needs
+
+See the `optimize-client-performance` topic for the full checklist and verification steps.
+
+Unless the developer asks otherwise, apply the following choices where they preserve the requested behavior.
+
+- For a content page whose root, layout, navigation and forms work natively, consider `config.hydrate = false` on the ordinary page. Check the full document with JavaScript disabled. Use a page with normal hydration for live data, refreshes or interactive layouts.
+- Keep primary controls ready at startup. Use `<Hydrate when="visible">` for an offscreen SSR section, or `when="idle"` for noncritical UI. `Hydrate` and `HydrateProps` come from `@warlock.js/web`. It adds a div, so keep it outside restricted table and list positions. Test focus and the first click.
+- For optional charts, exporters or editors, conditionally mount a lazy import when the user asks for it. Prefer the narrowest dependency entry point. A static import still downloads when hydration is delayed. Verify first-use latency and an accessible loading state.
+- Give `<Image>` responsive variants, accurate `sizes` and intrinsic dimensions. Set `priority` only for the likely LCP image. Leave below-fold images lazy.
+- For a component that needs one shared value, prefer `useSharedSelector(state => state.currency)` when the app declares that field. Select a stable primitive or branch, keep the selector pure and use the optional equality function for computed results. Keep `useShared()` for the whole snapshot.
+- Check the result with `npx warlock performance.analyze` after a production build, then exercise the actual page.

@@ -228,7 +228,13 @@ const webSections = [
       },
       {
         label: "Rendering",
-        pages: ["client-server-boundaries", "client-only", "streaming-and-defer", "crawler-mode"],
+        pages: [
+          "client-server-boundaries",
+          "client-only",
+          "streaming-and-defer",
+          "crawler-mode",
+          "hydration",
+        ],
       },
       {
         label: "Interaction and state",

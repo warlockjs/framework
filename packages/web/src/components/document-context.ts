@@ -101,6 +101,8 @@ export type HydrationDocumentPayloadSource = {
   /** Document slots needed to reproduce the server root during hydration. */
   readonly document?: Omit<DocumentContextValue, "payload" | "metadata">;
   readonly live?: import("../live-page-data").LivePageOptions;
+  /** Opaque baseline for the page refresh protocol. */
+  readonly refreshRevision?: string;
   readonly appData: unknown;
   readonly layoutData: unknown;
   readonly pageData: unknown;
@@ -309,18 +311,9 @@ export type DocumentContextValue = {
   /** Multi-site bootstrap marker carried with the initial document slots. */
   siteKey?: string;
   /**
-   * `modulepreload` URLs for the hydration entry's own STATICALLY imported
-   * chunks (card 53f8647e) — the `vendor-react` chunk
-   * `../vite/build-client.ts`'s `warlockHydrationManualChunks` splits
-   * React/ReactDOM/scheduler into, most of all. Rendered by `<Head/>` as
-   * `<link rel="modulepreload">` tags, ALONGSIDE {@link hydrationClientModuleUrl}'s
-   * own `<script type="module">`, so the browser fetches the vendor chunk in
-   * parallel with the entry instead of discovering it only after parsing the
-   * entry's own `import` statement — one extra sequential round trip the
-   * split must not cost. Absent or empty means the entry has no static
-   * imports worth preloading (dev, or a manifest with none), never a failed
-   * resolution — see `resolveHydrationClientModulePreloadUrls`
-   * (`../server/hydration-client-url.ts`), which never throws.
+   * Modules the browser can discover early through `<Head/>`: the selected
+   * hydration entry, its static imports, and the matched route's page, layout,
+   * root and setup dependencies. The executable entry renders in `<Scripts/>`.
    */
   hydrationClientModulePreloadUrls?: readonly string[];
   /**

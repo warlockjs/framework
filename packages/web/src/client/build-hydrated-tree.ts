@@ -253,7 +253,12 @@ export async function buildHydratedTree(
   options?: BuildHydratedTreeOptions,
 ): Promise<ReactNode> {
   const entry = findEntryByName(pages, payload.name);
-  const composition = await loadClientRouteComposition(entry);
+  // Both downloads depend only on the confirmed payload. Neither publishes
+  // translations or invokes register() before the navigation guard below.
+  const [composition, fetchedTranslations] = await Promise.all([
+    loadClientRouteComposition(entry),
+    fetchTranslationAssets(payload),
+  ]);
   const errorPageProps = payload.errorPage;
   // The same rule the server renders by: a 401/403 failure uses the app's
   // forbidden page when it has one, every other failure the error page.
@@ -269,15 +274,6 @@ export async function buildHydratedTree(
   if (selectedPageModule === undefined) {
     throw new MissingHydrationErrorPageError(payload.name);
   }
-
-  // Legacy payloads supply the registry copy before registration. Scoped
-  // payloads stay in their route provider and never extend the registry.
-  // Both modes already carry the server's required copy, so register() is
-  // not required to reproduce it and cannot prove its provenance afterward.
-  // The shared table is awaited here, before anything renders, so the first
-  // client render reads the same keys the server rendered with.
-  // Fetching only: the table's network wait writes nothing to the locale.
-  const fetchedTranslations = await fetchTranslationAssets(payload);
 
   // LOADING IS OVER, PUBLISHING IS NEXT. Everything above only fetched; what
   // follows writes state every page on screen shares (the locale's page name,

@@ -7,6 +7,7 @@ import {
   PREFETCH_TTL_MS,
   cancelScheduledPrefetch,
   clearPrefetchCache,
+  invalidatePrefetchTags,
   connectPrefetchChunkWarmer,
   prefetchPageData,
   resetPrefetchCache,
@@ -52,7 +53,7 @@ const PAYLOAD = {
 };
 
 function respondWith(
-  init: { status?: number; contentType?: string; body?: unknown } = {},
+  init: { status?: number; contentType?: string; body?: unknown; redirect?: string } = {},
 ): ReturnType<typeof vi.fn> {
   const status = init.status ?? 200;
 
@@ -60,7 +61,8 @@ function respondWith(
     ok: status >= 200 && status < 300,
     status,
     headers: new Headers({ "content-type": init.contentType ?? "application/json" }),
-    url: "",
+    url: init.redirect ?? "",
+    redirected: init.redirect !== undefined,
     // devalue is the page-data wire format: `fetchPageData` reads `.text()`
     // and decodes it with devalue's `parse`, never `.json()`.
     text: async () => stringify(init.body ?? PAYLOAD),
@@ -87,6 +89,33 @@ afterEach(() => {
 });
 
 describe("prefetchPageData", () => {
+  it("drops a redirected prefetch when only the destination has known tags", async () => {
+    respondWith({
+      redirect: "https://shop.test/unavailable",
+      body: { ...PAYLOAD, live: { tags: ["sales"] } },
+    });
+    await prefetchPageData("/inventory");
+    invalidatePrefetchTags(["inventory"]);
+    expect(takePrefetchedPageData("/inventory")).toBeUndefined();
+  });
+
+  it("retains only completed entries with explicit disjoint live tags", async () => {
+    respondWith({ body: { ...PAYLOAD, live: { tags: ["products", "prices"] } } });
+    await prefetchPageData("/products");
+    respondWith({ body: { ...PAYLOAD, live: { tags: ["users"] } } });
+    await prefetchPageData("/users");
+    await prefetchPageData("/another");
+    respondWith();
+    await prefetchPageData("/unknown");
+
+    invalidatePrefetchTags(["prices"]);
+    expect(takePrefetchedPageData("/products")).toBeUndefined();
+    expect(takePrefetchedPageData("/unknown")).toBeUndefined();
+    expect(takePrefetchedPageData("/users")).toBeDefined();
+    invalidatePrefetchTags([]);
+    expect(takePrefetchedPageData("/another")).toBeUndefined();
+  });
+
   it("caches the payload under the requested URL", async () => {
     respondWith();
 

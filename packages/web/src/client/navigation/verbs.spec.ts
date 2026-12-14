@@ -102,6 +102,18 @@ describe("navigateTo", () => {
     expect(assign).toHaveBeenCalledTimes(1);
   });
 
+  it("uses a real document navigation for an HTML-only named route", () => {
+    const navigator = vi.fn<Navigator>(() => true);
+    const replace = vi.fn();
+    withNavigator(navigator);
+    vi.stubGlobal("window", { location: { replace } });
+    publishRouteTable([{ name: "products.show", path: "/products/:id", hydrate: false }]);
+
+    expect(navigateTo({ name: "products.show", params: { id: 7 } }, { replace: true })).toBe(true);
+    expect(replace).toHaveBeenCalledWith("/products/7");
+    expect(navigator).not.toHaveBeenCalled();
+  });
+
   it("hard-navigates a named destination in a browser when no navigator is connected", () => {
     const assign = vi.fn();
 

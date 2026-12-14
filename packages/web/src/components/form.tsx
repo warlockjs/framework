@@ -4,7 +4,7 @@ import { hasActionSubmitter, submitAction } from "../client/navigation/action-su
 import type { ActionSubmitOutcome } from "../client/navigation/action-submitter";
 import { hrefByName } from "../routing/href-by-name";
 import { queryStringOf } from "../routing/query-string";
-import type { RouteQuery } from "../routing/route-table";
+import { isHtmlOnlyRoute, type RouteQuery } from "../routing/route-table";
 import { DocumentContext } from "./document-context";
 import { fieldErrorId } from "./field-error";
 import { formInputSnapshot, setFormDirty } from "../client/navigation/dirty-form-store";
@@ -211,6 +211,9 @@ export function Form({
 
     // Another origin, or a non-http target: not this runtime's to fetch.
     if (!canEnhance(target)) return;
+
+    // A named HTML-only target needs a real document response to its POST.
+    if (to !== undefined && isHtmlOnlyRoute(to) && target === form.getAttribute("action")) return;
 
     event.preventDefault();
 

@@ -49,9 +49,9 @@ budgets: {
 first-visit total of that type (JS or CSS) across all built routes plus 25kb.
 Each field is either an absolute size string or this object, and you can mix
 them; `pages` overrides replace a field whichever form it uses. The object takes
-exactly one key, a size string. The lightest route is measured over every
-route, not only the ones a rule matches, and each type is measured on its own:
-the lightest JS route and the lightest CSS route need not be the same route.
+exactly one key, a size string. CSS uses the lightest page across all routes.
+JS uses the lightest hydrated page, or zero when every page is HTML-only.
+These baselines apply even to rules that match only a subset of routes.
 `build-budgets.json` records the measured `floor` (`{ js, css }`) and each page's
 resolved `limit`, so you can see what the rule came to.
 
@@ -196,3 +196,42 @@ report; an earlier build failure may have no `budgets` value.
 The full module attribution is private build metadata in
 `client/.vite/budget-modules.json`. Production asset routes do not expose that
 folder. No extra dependency is required.
+
+## Analyze a production build
+
+Run the analyzer from the application directory. It reads the configured
+build output and leaves the application and its budgets unchanged.
+
+```bash
+npx warlock build
+npx warlock performance.analyze
+npx warlock performance.analyze --page "/products/:id" --json
+npx warlock performance.analyze --failed
+```
+
+`--page` matches the exact route pattern or source path stored in the report.
+A route shared by several sites can have several rows. Select the file to
+isolate a site. `--failed` reads the last saved failed build report. Check
+the reported build time when comparing changes.
+
+| Result              | How to use it                                                                                                                                                          |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Successful visit    | Gzip bytes for a normal visit. The budget also includes separate error and forbidden modules.                                                                          |
+| Entry and route JS  | Entry and its static imports, then additional page, layout and setup files. Each asset counts once.                                                                    |
+| Largest modules     | Standalone gzip sizes rank additional route imports outside the entry graph. Removing a module changes compression and chunking, so rebuild to measure the difference. |
+| HTML-only potential | Upper bound on framework JS a content page could avoid. Check controls, shared layouts, live data and forms before changing hydration.                                 |
+| Payload             | Estimated raw bytes for translations in the largest locale and the named API route table. Measure loader, session and request data on real responses.                  |
+| Loader levels       | Source declarations grouped by app, layout and page. Trace serial requests and check cross-level dependencies before considering parallel mode.                        |
+
+The analyzer suggests inspecting a route import at 10 KiB or more and
+a combined translation and route estimate at 16 KiB or more. These are
+diagnostic hints. Only configured budgets can fail a build. HTML-only
+suggestions exclude special pages, declared actions, live or refresh config
+and common inline event handlers and hooks. Review imported components
+and layouts separately.
+
+The JSON report includes `schemaVersion`, `units`, the build outcome when known,
+page rows and interpretation notes. Older reports still show budgeted totals.
+Rebuild to populate missing details. HTML-only pages retain stylesheet costs
+and report zero framework JS. Application scripts added outside the framework
+bundle are outside this calculation.

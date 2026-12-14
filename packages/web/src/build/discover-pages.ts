@@ -84,6 +84,12 @@ export type DiscoverPagesOptions = {
    * generation uses it so one bad route does not stop typings for every page.
    */
   onUnsupportedRoute?: (error: PageRoutePathNotSupportedError) => void;
+  /** Collect static performance hints during discovery without rereading modules. */
+  onPageAnalysis?: (
+    file: string,
+    levels: ("app" | "layout" | "page")[],
+    htmlOnlyCandidate: boolean,
+  ) => void;
 };
 
 export type DiscoveredRoutablePage = {
@@ -142,6 +148,8 @@ export type DiscoveredRoutablePage = {
    * on the not-found page.
    */
   guard?: "user";
+  /** This route is served as HTML and uses native document navigation. */
+  hydrate?: false;
 };
 
 /** The one application error boundary. It deliberately has no route identity. */
@@ -1034,8 +1042,12 @@ export function discoverPageGraph(options: DiscoverPagesOptions): DiscoveredPage
         : readDeclarations(setupFile, declarations, undefined, "page");
     const {
       route,
+      hydrate,
       actionNames,
       guardsUser: pageGuardsUser,
+      declaresLoader,
+      requiresHydration,
+      declaresAction,
     } = mergeModuleConfigReads(pageFile, pageRead, setupFile, setupRead);
     // `config.metadata` lives inside whichever file's `config` won above — a
     // setup file that merely PAIRS with this page (and does not itself
@@ -1146,6 +1158,7 @@ export function discoverPageGraph(options: DiscoverPagesOptions): DiscoveredPage
       return {
         layout,
         renders: declaration.hasDefault,
+        loader: declaration.declaresLoader,
         hasMiddleware: declaration.hasMiddleware,
         guardsUser: declaration.guardsUser === true,
       };
@@ -1173,10 +1186,29 @@ export function discoverPageGraph(options: DiscoverPagesOptions): DiscoveredPage
     // A guard anywhere above the page types its loaders as signed-in: the page itself,
     // any layout on the chain, or the application root (whose middleware wraps every
     // page). The not-found page renders outside all of it and is never guarded.
-    const rootGuardsUser =
-      appFile !== undefined &&
-      readComposedDeclarations(appFile, declarations, undefined, appSetupFile, "root")
-        .guardsUser === true;
+    const rootRead =
+      appFile === undefined
+        ? undefined
+        : readComposedDeclarations(appFile, declarations, undefined, appSetupFile, "root");
+    const rootGuardsUser = rootRead?.guardsUser === true;
+    if (options.onPageAnalysis) {
+      const levels: ("app" | "layout" | "page")[] = [];
+      if (rootRead?.declaresLoader) levels.push("app");
+      if (!isNotFoundPage && layoutFacts.some((fact) => fact.loader)) levels.push("layout");
+      if (!isNotFoundPage && declaresLoader) levels.push("page");
+      options.onPageAnalysis(
+        pageFile,
+        levels,
+        !isNotFoundPage &&
+          hydrate !== false &&
+          !requiresHydration &&
+          !declaresAction &&
+          !actionNames?.length &&
+          // Suppress suggestions when the page itself shows interaction.
+          // Imported components and shared layouts still require manual review.
+          !/\bon[A-Z]\w*\s*=|\buse[A-Z]\w*\s*[(<]/.test(pageSource),
+      );
+    }
     const guardsUser =
       !isNotFoundPage &&
       (pageGuardsUser === true || rootGuardsUser || layoutFacts.some((fact) => fact.guardsUser));
@@ -1299,6 +1331,7 @@ export function discoverPageGraph(options: DiscoverPagesOptions): DiscoveredPage
       middlewareLayouts: isNotFoundPage ? [] : middlewareLayouts,
       ...(actionNames === undefined || isNotFoundPage ? {} : { actions: actionNames }),
       ...(guardsUser ? { guard: "user" as const } : {}),
+      ...(hydrate === false ? { hydrate } : {}),
       ...(hasAppFile ? { appFile } : {}),
       ...(appSetupFile === undefined ? {} : { appSetupFile }),
       ...(siteKey === undefined ? {} : { site: siteKey }),

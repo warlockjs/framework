@@ -157,6 +157,7 @@ export type InstalledPageRoute = {
   actions?: readonly string[];
   /** `"user"` when the page, a layout on its chain, or the root statically guards with `requireUser()`. */
   guard?: "user";
+  hydrate?: false;
 };
 
 /**
@@ -986,6 +987,7 @@ async function installDiscoveredPageRoutes(
       // helper's WeakSet then gives that new identity its one invocation.
       loadRegistrationLayouts: () =>
         Promise.all(layoutLevel.chain.map((layoutFile) => loadComposedModule(vite, layoutFile))),
+      ...(pageModule.hydrate === false ? { hydrate: false as const } : {}),
       hydrationClientModuleUrl,
       loadErrorPage,
       errorPageFile,
@@ -1070,6 +1072,7 @@ async function installDiscoveredPageRoutes(
       name,
       file: pageFile,
       layoutFile,
+      ...(pageModule.hydrate === false ? { hydrate: false as const } : {}),
       ...devRouteTypeFacts(pageModule, { pageFile, layouts: layoutLevel.chain, appFile }),
     });
   }

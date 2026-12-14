@@ -71,6 +71,7 @@ export type PageActionHandler = (context: any) => unknown;
 export type { PageActionConfig };
 
 export type PageTripleModule = {
+  hydrate?: false;
   live?: LivePageOptions;
   register?: () => unknown;
   /** Root-owned React tree policy, retained by root module normalization. */

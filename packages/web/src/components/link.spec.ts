@@ -102,6 +102,16 @@ describe("Link — the existing route-name surface", () => {
     expect(props.href).toBe("/products/7?ref=email");
   });
 
+  it("uses native navigation and skips speculative requests for an HTML-only named route", () => {
+    publishRouteTable([{ name: "products.details", path: "/products/:id", hydrate: false }]);
+    const rendered = render({ to: "products.details", params: { id: 7 }, prefetch: true });
+
+    expect(rendered.props.href).toBe("/products/7");
+    expect(rendered.props.onFocus).toBeUndefined();
+    expect(clickOn(rendered).preventDefault).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it("hands a plain left click to the navigator and suppresses the browser", () => {
     const rendered = render({ to: "main.home" });
     const { preventDefault } = clickOn(rendered);
@@ -338,6 +348,17 @@ describe("Link — literal URLs and paths", () => {
     expect(() => render({ href: "https://stripe.com", params: { id: 1 } })).toThrow(
       RouteArgumentsOnLiteralUrlError,
     );
+  });
+
+  it("checks a literal link without enumerating the published route table", () => {
+    publishRouteTable([{ name: "pricing", path: "/pricing" }], "link.spec");
+    const keys = vi.spyOn(Map.prototype, "keys");
+    try {
+      render({ href: "/pricing" });
+      expect(keys).not.toHaveBeenCalled();
+    } finally {
+      keys.mockRestore();
+    }
   });
 
   it("refuses a route table that names a route the way a URL is shaped", () => {

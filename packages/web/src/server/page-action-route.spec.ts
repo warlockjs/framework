@@ -18,6 +18,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vites
 
 import DefaultApp from "../components/default-app";
 import { PAYLOAD_SCRIPT_ID } from "../components/document-context";
+import { useActionData } from "../components/use-action-data";
 import { defer } from "../loaders/defer";
 import { WARLOCK_DATA_REQUEST_HEADER, WARLOCK_DATA_REQUEST_VALUE } from "../routing/data-request";
 import type { PageCacheOptIn } from "../routing/route-identity";
@@ -155,7 +156,12 @@ function mountPage(
   server: FastifyInstance,
   path: string,
   page: TestPageModule,
-  options: { withAction?: boolean; cache?: PageCacheOptIn; layout?: TestPageModule } = {},
+  options: {
+    withAction?: boolean;
+    cache?: PageCacheOptIn;
+    layout?: TestPageModule;
+    hydrate?: false;
+  } = {},
 ): void {
   const pageFile = `page:${path}`;
   const layoutFile = options.layout ? `layout:${path}` : undefined;
@@ -173,6 +179,7 @@ function mountPage(
     loadModule: async (moduleId: string) => modules.get(moduleId),
     httpServer: server,
     cache: options.cache,
+    hydrate: options.hydrate,
   };
 
   router.get(path, createPageRouteHandler(handlerOptions));
@@ -239,6 +246,19 @@ describe("page actions (real Fastify, real pipeline)", () => {
           return { saved: true, email: request.validated().email };
         },
       }),
+    );
+
+    mountPage(
+      server,
+      "/__action-html-only",
+      pageModule({
+        config: { hydrate: false },
+        default: function Confirmation() {
+          return createElement("main", null, useActionData()?.ok ? "Saved" : "Pending");
+        },
+        action: () => ({ saved: ++actionCalls }),
+      }),
+      { hydrate: false },
     );
 
     // 7. NDJSON settles a deferred key after the action.
@@ -367,6 +387,20 @@ describe("page actions (real Fastify, real pipeline)", () => {
     });
 
     expect(response.statusCode).toBe(404);
+  });
+
+  it("executes a native action on an HTML-only page once and renders its confirmation", async () => {
+    const response = await server.inject({
+      method: "POST",
+      url: "/__action-html-only",
+      headers: FORM_HEADERS,
+      payload: "a=1",
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain("<main>Saved</main>");
+    expect(response.body).not.toContain(PAYLOAD_SCRIPT_ID);
+    expect(actionCalls).toBe(1);
   });
 
   it("fails the boot when an app router.post claims the path of a page action", async () => {

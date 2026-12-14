@@ -98,7 +98,10 @@ port-file handshake above when the app supports binding `0` itself.
 - `setViewport({ name, width, height, mobile })`, `assertViewport()` and
   `screenshot(name)` are available independently. `captureViewports(name)` checks
   and captures 1280×800 desktop and 390×844 phone by default, restoring the
-  original viewport. `viewports` overrides the list. Final captures are automatic. A mobile
+  original viewport. `viewports` overrides the list. Final captures are automatic except on an
+  empty `about:blank` when no scene navigated. Keep Grimoire scene filtering enabled
+  for focused runs. Check evidence for real failures even when it has zero screenshots.
+  A mobile
   viewport whose document still reports a wider layout width after the switch fails the step: a
   document loaded before the switch, or one without a viewport meta tag (a JSON response or
   `about:blank`), keeps its old layout width, so navigate or reload after switching.

@@ -723,3 +723,18 @@ describe("webEsbuildDefine", () => {
     expect(JSON.stringify(define)).not.toContain("hunter2");
   });
 });
+
+it("excludes HTML-only documents from inline payload budgets", async () => {
+  const appRoot = makeAppTree({
+    "src/web/root.tsx": APP,
+    "src/web/home.page.tsx": PAGE,
+    "src/web/guide.page.tsx":
+      "export const config = {hydrate:false}; export default function Guide(){return null;}",
+  });
+  const result = await generatePagesBarrel({
+    appRoot,
+    productionDir: path.join(appRoot, ".warlock", "production"),
+    clientDir: "dist/client",
+  });
+  expect(result.estimatePayloads([]).map((row) => row.source)).toEqual(["src/web/home.page.tsx"]);
+});

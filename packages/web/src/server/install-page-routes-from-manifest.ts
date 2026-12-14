@@ -77,6 +77,7 @@ import { notFoundPageHandlerOptions } from "./not-found-handler-options";
 import { normalizePageModule } from "./normalize-page-module";
 import { productionDeclaredStylesheetUrls, productionStylesheetUrls } from "./stylesheet-urls";
 import { routeModulePreloadUrls } from "./hydration-client-url";
+import { setupRegistrationModuleId } from "../build/page-setup-file";
 import type { RequestStylesheetUrlResolver } from "./document-stylesheet-urls";
 import {
   DuplicateNotFoundPageError,
@@ -98,6 +99,13 @@ type SiteSlice = {
   readonly site: string;
   readonly localeRouting?: SiteLocaleRouting;
 };
+
+function clientModuleIds(entry: { sourceFile: string; setupSourceFile?: string }): string[] {
+  const { sourceFile, setupSourceFile } = entry;
+  return setupSourceFile === undefined
+    ? [sourceFile]
+    : [sourceFile, setupRegistrationModuleId(setupSourceFile)];
+}
 
 function manifestModule(entry: {
   module: Record<string, unknown>;
@@ -161,6 +169,7 @@ export type InstalledManifestPageRoute = {
   file: string;
   /** The layout's manifest `sourceFile`, when the page has one. */
   layoutFile: string | undefined;
+  hydrate?: false;
 };
 
 export type InstallPageRoutesFromManifestOptions = {
@@ -169,7 +178,7 @@ export type InstallPageRoutesFromManifestOptions = {
   manifest: PageManifest;
   /** Browser module loaded after the server-rendered application and payload. */
   hydrationClientModuleUrl?: string;
-  /** `modulepreload` URLs for the entry's own static imports (card 53f8647e). */
+  /** `modulepreload` URLs for the hydration entry and its static imports. */
   hydrationClientModulePreloadUrls?: readonly string[];
   /**
    * Where the client build wrote its output — `productionStylesheetUrls`'s own
@@ -638,7 +647,7 @@ export function installPageRoutesFromManifest(
                 ? hydrationClientModulePreloadUrls
                 : routeModulePreloadUrls({
                     clientDir,
-                    sourceFiles: [app.sourceFile, notFoundPage.sourceFile],
+                    sourceFiles: [app, notFoundPage].flatMap(clientModuleIds),
                     entryPreloadUrls: hydrationClientModulePreloadUrls,
                     hydrationClientModuleUrl,
                   }),
@@ -742,14 +751,13 @@ export function installPageRoutesFromManifest(
     ];
     const stylesheetUrls =
       clientDir === undefined ? [] : productionStylesheetUrls(clientDir, chainSourceFiles);
-    // The same chain's own chunks, preloaded beside the hydration entry's so
-    // the browser fetches them in parallel instead of after the entry runs.
+    // Preload the same chain's UI and registration modules beside the hydration entry.
     const routePreloadUrls =
       clientDir === undefined
         ? hydrationClientModulePreloadUrls
         : routeModulePreloadUrls({
             clientDir,
-            sourceFiles: chainSourceFiles,
+            sourceFiles: [app, ...page.layouts, page].flatMap(clientModuleIds),
             entryPreloadUrls: hydrationClientModulePreloadUrls,
             hydrationClientModuleUrl,
           });
@@ -765,6 +773,7 @@ export function installPageRoutesFromManifest(
         composedLayout === undefined ? undefined : () => Promise.resolve(composedLayout),
       loadRegistrationLayouts: () =>
         Promise.resolve(page.layouts.map((layout) => manifestModule(layout))),
+      ...(pageModule.hydrate === false ? { hydrate: false as const } : {}),
       hydrationClientModuleUrl,
       hydrationClientModulePreloadUrls: routePreloadUrls,
       loadErrorPage,
@@ -836,6 +845,7 @@ export function installPageRoutesFromManifest(
       name,
       file: page.sourceFile,
       layoutFile: layout?.sourceFile,
+      ...(pageModule.hydrate === false ? { hydrate: false as const } : {}),
     });
   }
 

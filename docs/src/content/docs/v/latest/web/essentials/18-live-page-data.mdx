@@ -124,6 +124,55 @@ The server bypasses page-cache lookup/storage and answers `private, no-store`,
 so polling actually re-runs loaders. If a CDN normally serves cached page data,
 configure it to bypass requests with this header and forward it to the origin.
 
+## Reduce refresh transfers
+
+Set `config.refresh.unchanged` on a live page to skip sending the page payload
+when the server confirms the visible data is current. Socket notifications,
+fallback polls, and focus refreshes keep the current tree when the response is
+unchanged. The background refresh still finishes successfully and the normal
+middleware and loaders still run.
+
+```ts title="src/web/dashboard.setup.ts"
+import type { PageConfig } from "@warlock.js/web";
+
+export const config = {
+  live: { tags: ["dashboard"] },
+  refresh: { unchanged: true, keys: ["stock", "orders"] },
+} satisfies PageConfig;
+```
+
+Declare `config.refresh.keys` to let a caller refresh named top-level keys of a
+page loader's object result. The keys option works on its own, without
+`config.live`. After a stock adjustment made through an API, use the stock
+key to request the updated stock data.
+
+```ts
+import { refresh } from "@warlock.js/web";
+
+const updated = await refresh({ keys: ["stock"] });
+```
+
+The server checks the entire response, including metadata, session, and all
+unrequested data. It sends a partial result only when the requested keys are
+present and every retained value still matches. If another value changes, the
+requested keys cannot be isolated safely, the page has deferred data, or no
+compatible baseline exists, the regular full response applies. An explicit
+key refresh bypasses the page cache and runs all loaders, just like a
+background live refresh. Call `refresh()` for the regular refresh behavior.
+
+For pages using compact refreshes, the browser keeps a serialized copy of the
+last server payload. It uses that copy to restore the retained data on a
+partial response and checks the current data before accepting an unchanged
+response. A partial response can produce new object references for retained
+data. These checks use extra memory and serialization time. If the current
+data has been mutated, an unchanged reply triggers a full refresh.
+
+Declare up to 16 unique keys, each 1 to 64 characters long. Keys may contain
+letters, digits, underscores, dollar signs, and hyphens. The reserved names
+`__proto__`, `constructor`, and `prototype` are unavailable. A failed
+refresh or one overtaken by navigation returns `false`; an applied full or
+partial response, or a confirmed unchanged response, returns `true`.
+
 ## Multiple processes
 
 Configure **both** a shared page-cache driver (Redis or PostgreSQL, with a stable
@@ -149,3 +198,7 @@ Broadcasts are best effort. A `connect` event schedules a guarded catch-up
 refresh to cover missed offline events. Polling covers absent/disconnected
 sockets, rather than compensating for an incorrectly configured cluster whose
 sockets remain connected.
+
+Compact refresh responses use a baseline issued by one serving process. A
+request handled by another process or after a restart receives a full response
+and can use that response as its new baseline.

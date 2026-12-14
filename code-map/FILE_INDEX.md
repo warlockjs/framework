@@ -784,6 +784,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `docs/src/content/docs/v/latest/web/essentials/16-sessions.mdx` - Sessions in pages - Resolve the signed-in user once per page request, read it with useUser(), and guard pages…
 - `docs/src/content/docs/v/latest/web/essentials/17-fonts.mdx` - Fonts - Declare self-hosted fonts with early preloads, metric-matched system fallbacks and immuta…
 - `docs/src/content/docs/v/latest/web/essentials/18-live-page-data.mdx` - Live page data - Refresh tagged page loaders after server invalidations, with navigation and unsent form g…
+- `docs/src/content/docs/v/latest/web/essentials/19-hydration.mdx` - Hydration - Serve complete HTML without Warlock’s client runtime, or hydrate individual sections on d…
 - `docs/src/content/docs/v/latest/web/getting-started/01-installation.mdx` - Install Web - Add the React page layer alone, with Tailwind CSS, or ready for shadcn/ui.
 - `docs/src/content/docs/v/latest/web/getting-started/02-first-page.mdx` - Create your first page - Add an SSR React page, metadata, and client-side navigation.
 - `docs/src/content/docs/v/latest/web/getting-started/03-tailwind-and-shadcn.mdx` - Tailwind CSS and shadcn/ui - Install Tailwind CSS v4 and prepare a Warlock Web app for shadcn/ui components.
@@ -2269,7 +2270,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/context/src/shared-storage.ts` - ContextFrame, ContextStorage, ContextSlot, sharedStorage, NO_SCOPE, currentContextScope, runWithSlots, withSlots
 - `packages/context/vitest.config.ts` - context/vitest.config.ts
 
-## packages/core (698 test files not listed)
+## packages/core (700 test files not listed)
 
 - `packages/core/README.md`
 - `packages/core/TODO.md`
@@ -2476,6 +2477,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/cli/commands/migrate.command.ts` - migrateCommand
 - `packages/core/src/cli/commands/openapi-generator.action.ts` - OptionValue, DEFAULT_OPENAPI_OUTPUT, stringOption, generateOpenApiAction
 - `packages/core/src/cli/commands/openapi-generator.command.ts` - openApiGeneratorCommand
+- `packages/core/src/cli/commands/performance-analyze.command.ts` - performanceAnalyzeCommand, performanceAnalyzeAction
 - `packages/core/src/cli/commands/pm2.command.ts` - pm2Command
 - `packages/core/src/cli/commands/pm2/pm2-command.action.ts` - runPm2, stringOption, pm2CommandAction
 - `packages/core/src/cli/commands/pm2/pm2-config.ts` - Pm2AppInput, Pm2InitOptions, Pm2Target, nameComponent, pm2AppName, positiveInteger, assertClusterSockets, readinessUrl
@@ -2930,6 +2932,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/production/locales`
 - `packages/core/src/production/main`
 - `packages/core/src/production/native-addons.ts` - NativePackage, Manifest, StagedNativePackages, readManifest, findPackageDirectory, IGNORED_DIRECTORIES, containsNodeBinary, locatePackage
+- `packages/core/src/production/performance-analysis.ts` - analyzePerformance, formatPerformanceAnalysis
 - `packages/core/src/production/pre-boot-rejection.ts` - isPreBootRejectionFatal
 - `packages/core/src/production/production-builder.ts` - ProductionBuilder, mergeBanner
 - `packages/core/src/production/production-supervisor.ts` - ProductionSupervisorOptions, ProductionSupervisorResult, DEFAULT_READINESS_NOTICE_DELAY_MS, superviseProductionProcess
@@ -3894,7 +3897,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - be, me, ve, xe, ye, ae, C, ce
+- `packages/devtools/ui/dashboard/assets/app.js` - pe, be, me, ve, xe, ye, y, ae
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
@@ -4600,7 +4603,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/sitemap/src/xml.ts` - XML_ESCAPES, escapeXml, XHTML_NAMESPACE_ATTR, IMAGE_NAMESPACE_ATTR, renderUrlBlock, buildSitemapXml, buildSitemapXmlFromBlocks
 - `packages/sitemap/vitest.config.ts` - sitemap/vitest.config.ts
 
-## packages/web (501 test files not listed)
+## packages/web (506 test files not listed)
 
 - `packages/web/README.md`
 - `packages/web/scripts/generate-llms.mjs` - web/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
@@ -4619,6 +4622,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/skills/multi-theme/SKILL.md` - multi-theme - Serve a different theme per request (per host or tenant) from one app: middleware resolve…
 - `packages/web/skills/navigate-on-the-client/SKILL.md` - navigate-on-the-client - Navigate hydrated pages with `&lt;Link&gt;`, resolve named URLs with `href()`, use `navig…
 - `packages/web/skills/observe-page-requests/SKILL.md` - observe-page-requests - Observe SSR page request phases through core `TracingHooks`: page middleware, cache looku…
+- `packages/web/skills/optimize-client-performance/SKILL.md` - optimize-client-performance - Apply client performance defaults when building or reviewing SSR pages, layouts, loaders …
 - `packages/web/skills/preserve-feedback-and-motion/SKILL.md` - preserve-feedback-and-motion - Keep feedback correct in SSR pages: field errors, announcements, failed refresh after a s…
 - `packages/web/skills/protect-a-page/SKILL.md` - protect-a-page - Guard a Web page and read the signed-in user with web.session, useUser, requireUser and r…
 - `packages/web/skills/render-client-only/SKILL.md` - render-client-only - Render browser-only UI with `&lt;ClientOnly fallback={...}&gt;` and `useIsClient()` — fal…
@@ -4670,6 +4674,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/client/navigation/use-is-navigating.ts` - useIsNavigating
 - `packages/web/src/client/navigation/use-query-string.ts` - QueryStringCache, readQueryStringValue, useQueryString
 - `packages/web/src/client/navigation/verbs.ts` - NamedNavigationTarget, navigateTo, hardNavigate, navigateBack, getHash
+- `packages/web/src/client/page-refresh-baseline.ts` - PageRefreshBaseline, baselines, recordPageRefreshBaseline, readPageRefreshBaseline, hasIntactPageRefreshBaseline
 - `packages/web/src/client/read-document-slots.ts` - DocumentElementSlots, marked, readDocumentSlots
 - `packages/web/src/client/report-client-error.ts` - ClientErrorKind, ClientErrorEvent, ClientErrorReporter, isThenable, REPORTED_TO_APP_CALLBACK, markRootCauseLogged, onClientError, resetClientErrorReporterForTests
 - `packages/web/src/client/runtime/defer-registry.ts` - DeferredSettlement, DeferredRegistryEntry, DeferredRegistryMap, WarlockDeferredWindow, DOCUMENT_SCOPE, scopedKey, belongsToScope, DEFER_BOOTSTRAP_SOURCE
@@ -4683,6 +4688,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/client/sanitize-client-error.ts` - sanitizeClientError
 - `packages/web/src/client/translation-store.ts` - Table, SharedTable, LocaleState, TableResponseError, FetchedTranslationAssets, tables, locales, mergedPayloads
 - `packages/web/src/client/virtual-pages.contract.ts` - WarlockClientPageRegistryId, WarlockAssertRegistryId, _WarlockVirtualPagesIdCheck, WarlockClientRegistryExportName, WarlockAssertRegistryExportName, _WarlockVirtualPagesExportNameCheck, WarlockClientLocaleRoutingExportName, WarlockAssertLocaleRoutingExportName
+- `packages/web/src/components/__fixtures__/selective-hydration.tsx` - Counter, SelectiveHydrationDocument, SelectiveHydrationFixture
 - `packages/web/src/components/browser-only-widget`
 - `packages/web/src/components/client-only.tsx` - ClientOnlyChildren, ClientOnlyProps, ClientOnly
 - `packages/web/src/components/default-app.tsx` - DefaultAppProps, DefaultApp
@@ -4692,6 +4698,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/components/field-error.tsx` - FieldErrorProps, fieldErrorId, FieldError
 - `packages/web/src/components/form.tsx` - FormProps, Submitter, targetUrl, canEnhance, formActionAttribute, Form, handleSubmit, submitNatively
 - `packages/web/src/components/head.ts` - renderDescriptor, Head
+- `packages/web/src/components/hydrate.tsx` - HydrateProps, HydrationBoundaryContext, subscribe, getHydrationSnapshot, getClientSnapshot, interactionEvents, createHydrationGate, WaitForHydration
 - `packages/web/src/components/link.ts` - AnchorProps, LinkDestinationProps, TypedRouteDestination, LiteralRouteDestination, LegacyRouteDestination, LinkDestination, LinkProps, DistributiveOmit
 - `packages/web/src/components/scripts.ts` - ScriptsProps, Scripts
 - `packages/web/src/components/translation-preload.ts` - translationPreloadLinks
@@ -4704,6 +4711,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/entry/parse-locale-routing-meta.ts` - VALID_STRATEGIES, isValidStrategy, isStringArray, parseLocaleRoutingMeta
 - `packages/web/src/entry/publish-document-locale-routing.ts` - publishDocumentLocaleRouting
 - `packages/web/src/entry/publish-document-named-api-routes.ts` - NAMED_API_ROUTES_SCRIPT_ID, publishDocumentNamedApiRoutes
+- `packages/web/src/entry/start-hydration.ts` - startHydration
 - `packages/web/src/fonts/fallback.ts` - percent, fallbackMetrics, fallbackOverrides, fallbackLocalSources
 - `packages/web/src/fonts/fixtures/README.md`
 - `packages/web/src/fonts/fixtures/published-metrics.ts`
@@ -4734,10 +4742,11 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/metadata.ts` - MetadataImage, MetadataOutput, MetadataTitleInput, MetadataInput, DeepReadonlyMetadataValue, ResolvedMetadata, MetadataChild, MetadataContext
 - `packages/web/src/metadata/enrich-metadata.ts` - EnrichMetadataContext, formatOgLocale, pathnameOf, absolutize, absolutizeImage, isNoindex, enrichMetadata
 - `packages/web/src/metadata/metadata-descriptors.ts` - LinkAttributes, MetadataDescriptor, ImageObject, MANAGED_DYNAMIC_ATTRIBUTE, MANAGED_METADATA_KEYS, DYNAMIC_BUILT_IN_KEYS, RESERVED_KEYS, HTTP_EQUIV_VALUES
-- `packages/web/src/module-config-schema.ts` - PageModuleKind, MODULE_EXPORT_NAMES, MODULE_CONFIG_KEYS
+- `packages/web/src/module-config-schema.ts` - PageModuleKind, isSpecialPageModule, MODULE_EXPORT_NAMES, MODULE_CONFIG_KEYS
 - `packages/web/src/named-api-routes-config.ts` - NamedApiRouteContext, NamedApiRouteCandidate, NamedApiRoutesFilter, NamedApiRoutesInclude, NamedApiRoutesConfig, NamedApiRoutesOption
 - `packages/web/src/page-cache.ts`
 - `packages/web/src/page-config.ts` - PageConfigValidation, PageActionConfig, PageErrorBoundaryProps, PageUploadsOption, PageConfig, LayoutConfig, RootConfig, src/page-config.ts
+- `packages/web/src/page-refresh.ts` - PageRefreshOptions, PAGE_REFRESH_HEADER, PAGE_REFRESH_BASE_HEADER, PAGE_REFRESH_REVISION_HEADER, PAGE_REFRESH_UNCHANGED, PAGE_REFRESH_PARTIAL, RESERVED_KEYS, isPageRefreshRevision
 - `packages/web/src/props.ts` - LoaderFunction, SerializedDeferredValue, SerializedLoaderReturn, LoaderData, PageProps, LayoutProps, AppProps, ServerErrorPageProps
 - `packages/web/src/public-type-exports.contract.ts` - Assert, Equal, _PageLoaderContextMatchesLoader, _LayoutLoaderContextMatchesLoader, _AppLoaderContextMatchesLoader, _StreamingConfigHasCrawlerOption, _WebConfigExposesStreaming, _WebConfigExposesSession
 - `packages/web/src/register-modules.ts` - RegisterableModuleNamespace, registeredModules, isThenable, registerModules
@@ -4746,7 +4755,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/routing/api-href.ts` - ApiHrefOptions, ApiHrefArguments, apiHref
 - `packages/web/src/routing/compose-route-path.ts` - composeRoutePath
 - `packages/web/src/routing/current-locale.ts` - CurrentLocaleHost, CURRENT_LOCALE_SLOT, recordCurrentLocale, readCurrentLocale, resetCurrentLocale
-- `packages/web/src/routing/data-request.ts` - WARLOCK_DATA_REQUEST_HEADER, WARLOCK_DATA_REQUEST_VALUE, DATA_RESPONSE_CONTENT_TYPE, isDataRequest
+- `packages/web/src/routing/data-request.ts` - WARLOCK_DATA_REQUEST_HEADER, WARLOCK_DOCUMENT_RESPONSE_HEADER, WARLOCK_DATA_REQUEST_VALUE, DATA_RESPONSE_CONTENT_TYPE, isDataRequest
 - `packages/web/src/routing/duplicate-route-path.ts` - duplicateRoutePathMessage, ambiguousMixedRoutePathMessage
 - `packages/web/src/routing/error-page-declares-route-error.ts` - ErrorPageDeclaresRouteError
 - `packages/web/src/routing/filesystem-route.ts` - FilesystemRouteInput, isGroup, siteFolderDepth, routeSegment, prefixSegments, validatedPrefixSegments, pageParts, deriveFilesystemRoutePath
@@ -4808,9 +4817,9 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/fold-layout-loaders.ts` - foldLayoutLoaders
 - `packages/web/src/server/framework-default-not-found-stylesheet.ts` - FRAMEWORK_DEFAULT_NOT_FOUND_STYLESHEET, buildFrameworkDefaultNotFoundStylesheetUrl
 - `packages/web/src/server/global-translations.ts` - GlobalTranslationDelivery, GlobalTranslationDeliveryInput, Snapshot, pickGroups, detachedCopy, usageOrEverything, keywordsOfLocale, createLiveGlobalTranslationDelivery
-- `packages/web/src/server/hydration-client-url.ts` - ResolveHydrationClientUrlOptions, WebClientManifestMissingError, WebClientManifestMalformedError, WebClientManifestEntryMissingError, WebClientAssetPrefixViolationError, ManifestEntry, findHydrationEntry, resolveHydrationClientUrl
+- `packages/web/src/server/hydration-client-url.ts` - ResolveHydrationClientUrlOptions, WebClientManifestMissingError, WebClientManifestMalformedError, WebClientManifestEntryMissingError, WebClientAssetPrefixViolationError, findHydrationEntryKey, resolveHydrationClientUrl, resolveSiteHydrationClientUrls
 - `packages/web/src/server/index.ts` - web/src/server/index.ts
-- `packages/web/src/server/install-page-routes-from-manifest.ts` - SiteSlice, PageRouteHandlerFactory, InstalledManifestPageRoute, InstallPageRoutesFromManifestOptions, LayoutLevel, manifestModule, rootLayoutEntries, installSitePagesFromManifest
+- `packages/web/src/server/install-page-routes-from-manifest.ts` - SiteSlice, PageRouteHandlerFactory, InstalledManifestPageRoute, InstallPageRoutesFromManifestOptions, LayoutLevel, clientModuleIds, manifestModule, rootLayoutEntries
 - `packages/web/src/server/install-page-routes.ts` - InstalledPageRoute, PageModuleLoadError, LoadLayout, LayoutLevel, InstallPageRoutesOptions, SiteScope, loadComposedModule, FRAMEWORK_DEFAULT_NOT_FOUND_SOURCE_FILE
 - `packages/web/src/server/install-production-page-routes.ts` - InstallProductionPageRoutesOptions, installProductionPageRoutes
 - `packages/web/src/server/install-ssr-fetch-timeout.ts` - installSsrFetchTimeout
@@ -4853,10 +4862,11 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/page-manifest.ts` - PageManifestLayoutEntry, PageManifestPageEntry, PageManifestSiteEntry, PageManifestErrorPageEntry, PageManifestLocaleFile, PagePayloadBudget, PageManifest, providePageManifest
 - `packages/web/src/server/page-middleware-short-circuit-error.ts` - PageMiddlewareShortCircuitError
 - `packages/web/src/server/page-module-shapes.ts` - PageRouteExport, PageModuleShape, LayoutModuleShape
+- `packages/web/src/server/page-refresh-response.ts` - PageRefreshSetup, PreparedPageRefresh, moduleGenerations, pageRefreshGeneration, digest, sameDigest, plainPageData, partitionDigests
 - `packages/web/src/server/page-render-bundle.ts` - MarkedNonHydrating, NON_HYDRATING, markNonHydrating, isNonHydrating
 - `packages/web/src/server/page-route-handler/apply-commit.ts` - applyCommit
 - `packages/web/src/server/page-route-handler/persist-requested-locale.ts` - persistRequestedLocale
-- `packages/web/src/server/page-route-handler/send-page-data-response.ts` - sendPageDataResponse
+- `packages/web/src/server/page-route-handler/send-page-data-response.ts` - canSendCompactRefresh, sendPageDataResponse
 - `packages/web/src/server/page-route-handler/serve-page-cache-hit.ts` - SelectedPageSite, PageCacheLookupOutcome, selectedSiteCacheHost, resolvePageCacheHost, resolvePageCacheHitOrMiss
 - `packages/web/src/server/page-route-handler/store-page-cache-after-render.ts` - PageCacheStorageAttempt, resolveCacheTags, PAGE_CACHE_REPLAY_SKIPPED_HEADERS, replayableHeaders, reportPageCacheFailure, resetPageCacheFailureThrottle, isNoncedDocumentCache, storeSafely
 - `packages/web/src/server/page-route-handler/write-page-failure-response.ts` - writePageFailureResponse
@@ -4909,10 +4919,11 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/session/safe-redirect-target.ts` - safeRedirectTarget
 - `packages/web/src/session/session-resolved-too-late-error.ts` - SessionResolvedTooLateError
 - `packages/web/src/session/session.types.ts` - SessionRegistry, Registered, SessionUser, SessionModel, SessionResolver
-- `packages/web/src/session/use-user.ts` - SessionPayload, listeners, identityOf, getSessionIdentity, installSession, resetSession, subscribe, getSnapshot
+- `packages/web/src/session/use-user.ts` - SessionPayload, listeners, identityOf, getSessionIdentity, sameProjection, installSession, resetSession, subscribe
 - `packages/web/src/shared.ts` - ImportMetaEnv, ImportMeta, SharedTarget, SharedStore, SharedStoreResolver, SharedScope, SharedRuntime, SharedClientWriteError
 - `packages/web/src/shared/is-forbidden-page-status.ts` - isForbiddenPageStatus
 - `packages/web/src/shared/module-key.ts` - moduleKey
+- `packages/web/src/shared/reuse-shared-values.ts` - PlainObject, isReusableTree, overlapsIncomingTree, reuse, reuseSharedValues
 - `packages/web/src/shared/shared-context.ts` - ContextRegistry, CONTEXT_REGISTRY_SLOT, registry, sharedContext
 - `packages/web/src/shared/to-posix.ts` - toPosix
 - `packages/web/src/sitemap/build-robots-txt.ts` - NO_LOCALE_ROUTING, userAgentLines, isExpandableRulePath, expandLocalizedPaths, groupLines, buildRobotsTxt
@@ -4956,7 +4967,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/vite/app-convention-aliases.ts` - AppConventionAlias, appConventionAliases
 - `packages/web/src/vite/app-module-graph-scan.ts` - FileInfo, AppModuleGraphScanOptions, AppModuleGraphScanner, RESOLVABLE_EXTENSIONS, JS_TO_TS, keyOf, isFile, resolveLocalFile
 - `packages/web/src/vite/assert-vite-version.ts` - REQUIRED_VITE_MAJOR, viteMajorOf, assertViteVersion
-- `packages/web/src/vite/build-client.ts` - BuildHydrationClientOptions, HydrationClientBuildOutput, ClientCodeSplitting, BuildHydrationClientResult, formatBuildLogMessage, VENDOR_REACT_CHUNK_NAME, warlockHydrationManualChunks, HYDRATION_CODE_SPLITTING
+- `packages/web/src/vite/build-client.ts` - BuildHydrationClientOptions, HydrationClientBuildOutput, ClientCodeSplitting, BuildHydrationClientResult, formatBuildLogMessage, VENDOR_REACT_CHUNK_NAME, WARLOCK_RUNTIME_CHUNK_NAME, warlockHydrationManualChunks
 - `packages/web/src/vite/chunk-integrity.ts` - ChunkIntegrityRecord, ChunkIntegrityConflict, ChunkIntegrityError, CHUNK_INTEGRITY_FILE, digestOf, recordChunkIntegrity, readChunkIntegrity, findChunkIntegrityConflicts
 - `packages/web/src/vite/client-chunk-mode.ts` - ClientChunkMode, MergedChunkOptions, ClientChunksOption, ResolvedClientChunks, CLIENT_CHUNK_MODES, MERGED_CHUNK_MIN_SIZE, MERGED_CHUNK_MAX_SIZE, MERGED_CHUNK_MIN_SHARE_COUNT
 - `packages/web/src/vite/client-module-ssr-warning.ts` - BrowserGlobalAccess, BROWSER_GLOBALS, isFunctionBoundary, testsForGlobal, topLevelBrowserGlobals, clientModuleSsrWarning, clientModuleSsrWarningPlugin

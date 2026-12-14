@@ -18,6 +18,13 @@ describe("computePageCacheKey — tenant isolation", () => {
     expect(computePageCacheKey(base)).toBe("alpha.test/products?|en|html");
   });
 
+  it("separates HTML-only documents from cached hydrated documents", () => {
+    expect(computePageCacheKey({ ...base, htmlOnly: true })).toBe(
+      "alpha.test/products?|en|html|hydrate=0",
+    );
+    expect(computePageCacheKey({ ...base, htmlOnly: false })).toBe(computePageCacheKey(base));
+  });
+
   it("partitions tenants within the same site", () => {
     expect(computePageCacheKey({ ...base, site: "tenant", tenantKey: "acme" })).not.toBe(
       computePageCacheKey({ ...base, site: "tenant", tenantKey: "globex" }),

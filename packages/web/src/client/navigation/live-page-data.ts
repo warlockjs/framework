@@ -2,7 +2,7 @@ import { PAGE_INVALIDATED_EVENT, type LivePageOptions } from "../../live-page-da
 import { hasDirtyForms, subscribeDirtyForms } from "./dirty-form-store";
 import { readNavigationPending, subscribeNavigationPending } from "./navigation-pending-store";
 import type { Refresher } from "./refresh";
-import { clearPrefetchCache } from "./prefetch";
+import { invalidatePrefetchTags } from "./prefetch";
 
 /** Structural subset of a Socket.IO client; the application owns its lifecycle. */
 export type LivePageSocket = {
@@ -109,7 +109,7 @@ export function startLivePageData(runtime: {
     if (typeof payload !== "object" || payload === null) return;
     const tags = (payload as Record<string, unknown>).tags;
     if (!Array.isArray(tags) || !tags.every((tag: unknown) => typeof tag === "string")) return;
-    clearPrefetchCache();
+    invalidatePrefetchTags(tags);
     // Ignore unrelated tags immediately; only dependencies of the page on
     // screen can be deferred while a navigation or form holds the guard.
     const options = runtime.readOptions();

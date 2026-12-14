@@ -1,22 +1,6 @@
 /**
- * The ONE place the hydration payload's shape is decided.
- *
- * Two callers need the identical object and must never drift:
- *
- *   `render-page.ts`   embeds it in the document as `#__WARLOCK_DATA__`, which
- *                      is what a FULL page load hands the browser.
- *   the `_loader` route returns it as JSON, which is what a CLIENT navigation
- *                      fetches instead of re-rendering the document.
- *
- * Drift between those two is not a cosmetic bug: the browser builds the same
- * React tree from either source, so a key present on one path and absent on the
- * other produces a page that works when you land on it and breaks when you
- * navigate to it — or the reverse, which is worse, because the first visit is
- * the one everybody tests.
- *
- * Extracted rather than duplicated for exactly that reason. It was previously
- * assembled inline inside the renderer, where the loader route could not reach
- * it without copying five lines that would then be free to diverge.
+ * Shared loader, route, translation and session data for both SSR and client
+ * navigation. Only the document renderer needs the full set of asset slots.
  */
 import { getKeywordsListOf } from "@mongez/localization";
 import { DevalueError, stringify } from "devalue";
@@ -24,6 +8,7 @@ import type { HydrationDocumentPayloadSource } from "../components/document-cont
 import type { PageDataBundle } from "./execute-page-request";
 import { assertPageDataSerializable } from "./page-data-serialization-error";
 import { globalTranslationDelivery } from "./global-translations";
+import { markNonHydrating } from "./page-render-bundle";
 
 /**
  * Levels without a loader resolve to `undefined`, but the hydration contract
@@ -175,13 +160,40 @@ export function buildHydrationPayload(
   bundle: PageDataBundle,
   locale: string,
   extras: BuildHydrationPayloadExtras = {},
+  htmlOnly = false,
 ): HydrationDocumentPayloadSource {
   const assembled = assembleHydrationPayload(bundle, locale, extras);
+
+  if (htmlOnly) return markNonHydrating(assembled.payload);
+
   const sections = assertPayloadSerializable(assembled, bundle.route.name);
 
   serializedSections.set(assembled.payload, sections);
 
   return assembled.payload;
+}
+
+/**
+ * A swap keeps the original document. Drop its render-only slots while
+ * retaining routing tables, site and locale data. The same projection is
+ * used to compute a refresh revision from the initial SSR payload.
+ */
+export function navigationHydrationPayload(
+  payload: HydrationDocumentPayloadSource,
+): HydrationDocumentPayloadSource {
+  if (payload.document === undefined) return payload;
+
+  const {
+    nonce: _nonce,
+    stylesheetUrls: _styles,
+    fontPreloads: _fonts,
+    hydrationClientModuleUrl: _entry,
+    hydrationClientModulePreloadUrls: _preloads,
+    localeAlternates: _alternates,
+    ...document
+  } = payload.document;
+
+  return { ...payload, document };
 }
 
 /**
@@ -202,7 +214,7 @@ export function serializeHydrationPayload(
   const assembled = assembleHydrationPayload(bundle, locale, extras);
 
   try {
-    return stringify(assembled.payload);
+    return stringify(navigationHydrationPayload(assembled.payload));
   } catch (error) {
     assertPayloadSerializable(assembled, bundle.route.name);
 

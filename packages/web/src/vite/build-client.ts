@@ -1,6 +1,7 @@
-import { statSync } from "node:fs";
+import { realpathSync, statSync } from "node:fs";
 import path from "node:path";
 import type { AliasOptions, PluginOption, Rollup } from "vite";
+import { toPosix } from "../shared/to-posix";
 import { assertViteVersion } from "./assert-vite-version";
 import {
   assertChunkIntegrity,
@@ -88,56 +89,18 @@ export function formatBuildLogMessage(
   message: string,
   paths: { viteRoot: string; logRoot: string; outDir: string; logOutDir?: string },
 ): string {
-  const posix = (value: string) => value.split(path.sep).join("/");
-  const printed = `${posix(path.relative(paths.viteRoot, paths.outDir))}/`;
-  const wanted = `${posix(path.relative(paths.logRoot, paths.logOutDir ?? paths.outDir))}/`;
+  const printed = `${toPosix(path.relative(paths.viteRoot, paths.outDir))}/`;
+  const wanted = `${toPosix(path.relative(paths.logRoot, paths.logOutDir ?? paths.outDir))}/`;
   return printed === wanted ? message : message.split(printed).join(wanted);
 }
 
 export type HydrationClientBuildOutput = Rollup.RollupOutput | Rollup.RollupOutput[];
 
-/**
- * The vendor chunk name every React runtime module is pinned to.
- *
- * `resolveHydrationClientModulePreloadUrls` (`../server/hydration-client-url.ts`)
- * names this exact chunk when it exists — not by pattern-matching the
- * manifest's filenames, which carry a content hash this constant never does —
- * so the build and the runtime preload reader share ONE name rather than two
- * copies of the same string.
- */
+/** React, ReactDOM, JSX runtimes and their scheduler share one cached chunk. */
 export const VENDOR_REACT_CHUNK_NAME = "vendor-react";
+export const WARLOCK_RUNTIME_CHUNK_NAME = "warlock-runtime";
 
-/**
- * React, ReactDOM, the scheduler React depends on, and `react/jsx-runtime` /
- * `react/jsx-dev-runtime` (both resolve to files under `node_modules/react/`,
- * so the `react` branch below already covers them) into ONE `vendor-react`
- * chunk, separate from the Warlock runtime and from every page chunk.
- *
- * WHY A SEPARATE CHUNK AT ALL (card 53f8647e). Before this, the single
- * `hydration-*.js` entry bundled React + ReactDOM + the scheduler + the
- * Warlock client runtime together. Every app deploy re-bundles the Warlock
- * runtime (it changes with the app's own pages), which re-hashes the WHOLE
- * entry filename — so the browser re-downloaded React itself on every
- * deploy, even though React had not changed. Pulling the rarely-changing
- * vendor code into its own chunk gives it a stable hash across deploys that
- * only touch app code, so returning visitors serve it from cache.
- *
- * WHY A PATTERN ON THE MODULE ID, NOT AN EXPLICIT PACKAGE LIST. The
- * bundler's chunk-name callback receives the fully resolved absolute module id, so matching
- * `node_modules/<pkg>/` segments is the same technique Vite's own vendor
- * splitting recipes use, and it is resilient to nested/hoisted installs
- * (pnpm's `.pnpm/react@.../node_modules/react/...` still contains a bare
- * `node_modules/react/` segment).
- *
- * WHY EVERYTHING ELSE RETURNS `undefined` RATHER THAN A NAME. `undefined`
- * tells Rollup "no opinion — chunk this the default way", which is exactly
- * what keeps the Warlock runtime inside the entry and keeps each page's own
- * module in its own per-page chunk (dynamic `import()` boundaries, already
- * how `buildWarlockHydrationClient`'s page registry works). Naming a chunk
- * for the runtime or for pages here would be a SECOND chunking decision
- * competing with Rollup's automatic one, which is precisely the "don't
- * change anything else about chunking" the card calls out.
- */
+/** Identify the React runtime even in a nested pnpm install. */
 export function warlockHydrationManualChunks(id: string): string | undefined {
   if (/[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/.test(id)) {
     return VENDOR_REACT_CHUNK_NAME;
@@ -146,14 +109,10 @@ export function warlockHydrationManualChunks(id: string): string | undefined {
   return undefined;
 }
 
-/**
- * The vendor split as Rolldown's `codeSplitting` option (see
- * {@link warlockHydrationManualChunks}): one group whose `name` callback is the
- * module-id rule, so a returned name pulls the module into that chunk and
- * `undefined` leaves it to the default chunking.
- */
 export const HYDRATION_CODE_SPLITTING = {
-  groups: [{ name: (id: string) => warlockHydrationManualChunks(id) }],
+  groups: [
+    { name: warlockHydrationManualChunks, priority: 10, debugName: VENDOR_REACT_CHUNK_NAME },
+  ],
 };
 
 export {
@@ -183,19 +142,7 @@ export type ClientCodeSplitting =
       [option: string]: unknown;
     };
 
-/**
- * The Rolldown `codeSplitting` option for a chunk mode.
- *
- * `merged` keeps the React vendor group first (a stable hash across deploys),
- * then packs every module that two or more chunks share into a few chunks of
- * `MERGED_CHUNK_MIN_SIZE`..`MERGED_CHUNK_MAX_SIZE` (tunable through `merged`).
- * Modules only one page uses stay in that page's chunk, so each page still
- * loads on demand. A merged chunk can hold a module that only some of the
- * pages sharing it need, so a public page may download bytes only a member
- * page uses; raise `minShareCount` or lower `maxSize` to trade fewer requests
- * for fewer such bytes. `single` turns code splitting off, which inlines
- * dynamic imports.
- */
+/** The cacheable React and hydration runtime groups take precedence over merged app modules. */
 export function clientCodeSplitting(
   mode: ClientChunkMode,
   merged: ResolvedClientChunks["merged"] = {
@@ -203,25 +150,36 @@ export function clientCodeSplitting(
     maxSize: MERGED_CHUNK_MAX_SIZE,
     minShareCount: MERGED_CHUNK_MIN_SHARE_COUNT,
   },
-) {
-  if (mode === "single") return false as const;
+  runtimeModuleId?: string,
+): ClientCodeSplitting {
+  if (mode === "single") return false;
 
-  if (mode === "merged") {
-    return {
-      groups: [
-        { name: (id: string) => warlockHydrationManualChunks(id), priority: 10 },
-        {
-          name: "shared",
-          minShareCount: merged.minShareCount,
-          minSize: merged.minSize,
-          maxSize: merged.maxSize,
-          priority: 1,
-        },
-      ],
-    };
+  if (mode === "split" && runtimeModuleId === undefined) return HYDRATION_CODE_SPLITTING;
+
+  const groups: Exclude<ClientCodeSplitting, false>["groups"] = [
+    ...HYDRATION_CODE_SPLITTING.groups,
+  ];
+  if (runtimeModuleId !== undefined) {
+    // Capture the runtime's dependencies together. The generated registry
+    // and its dynamic page imports stay in the entry, outside this group.
+    groups.push({
+      name: WARLOCK_RUNTIME_CHUNK_NAME,
+      test: (id: string) => id === runtimeModuleId,
+      priority: 9,
+    });
   }
 
-  return HYDRATION_CODE_SPLITTING;
+  if (mode === "merged") {
+    groups.push({
+      name: "shared",
+      minShareCount: merged.minShareCount,
+      minSize: merged.minSize,
+      maxSize: merged.maxSize,
+      priority: 1,
+    });
+  }
+
+  return { groups };
 }
 
 export interface BuildHydrationClientResult {
@@ -337,6 +295,10 @@ export async function buildHydrationClient(
         'hydration entry, and one file cannot hold more than one. Use "merged", or build one site per app.',
     );
   }
+  const entryPath = realpathSync(entry.sourcePath);
+  const runtimeModuleId = toPosix(
+    path.join(path.dirname(entryPath), `start-hydration${path.extname(entryPath)}`),
+  );
   const viteResult = await build({
     root: viteRoot,
     customLogger,
@@ -385,7 +347,7 @@ export async function buildHydrationClient(
           // `manualChunks` is deprecated in favour of `codeSplitting` groups
           // (https://vite.dev/guide/migration, "Removed" / "Deprecated").
           codeSplitting: (options.codeSplitting ?? ((defaults) => defaults))(
-            clientCodeSplitting(chunkMode, mergedChunks),
+            clientCodeSplitting(chunkMode, mergedChunks, runtimeModuleId),
           ),
         },
       },

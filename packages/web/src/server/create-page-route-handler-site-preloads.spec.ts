@@ -48,7 +48,7 @@ function context(site: string | undefined) {
   };
 }
 
-function handler() {
+function handler(hydrate?: false) {
   return createPageRouteHandler({
     path: "/",
     name: "home",
@@ -57,6 +57,8 @@ function handler() {
     pageFile: "home.page.tsx",
     loadModule: async () => ({ default: () => null }),
     httpServer: undefined,
+    hydrate,
+    stylesheetUrls: ["/assets/page.css"],
     hydrationClientModuleUrl: "/assets/hydration-a-1.js",
     hydrationClientModulePreloadUrls: ["/assets/home.page-1.js"],
   });
@@ -107,13 +109,24 @@ describe("createPageRouteHandler — per-site Early Hints preloads (T-283)", () 
       "/assets/vendor-react-1.js",
       "/assets/only-a-1.js",
       "/assets/home.page-1.js",
+      "/assets/page.css",
     ]);
     expect(hintedUrls(b.writeEarlyHints)).toEqual([
       "/assets/hydration-b-1.js",
       "/assets/vendor-react-1.js",
       "/assets/only-b-1.js",
       "/assets/home.page-1.js",
+      "/assets/page.css",
     ]);
+  });
+
+  it("keeps stylesheet hints and suppresses hydration hints on an HTML-only route", async () => {
+    connectSiteHydrationUrls({ a: "/assets/hydration-a-1.js" });
+    connectSiteHydrationPreloadUrls({ a: ["/assets/vendor-react-1.js"] });
+    const { context: request, writeEarlyHints } = context("a");
+    await handler(false)(request as never);
+
+    expect(hintedUrls(writeEarlyHints)).toEqual(["/assets/page.css"]);
   });
 
   it("hints a single-site document's list unchanged", async () => {
@@ -123,6 +136,7 @@ describe("createPageRouteHandler — per-site Early Hints preloads (T-283)", () 
     expect(hintedUrls(single.writeEarlyHints)).toEqual([
       "/assets/hydration-a-1.js",
       "/assets/home.page-1.js",
+      "/assets/page.css",
     ]);
   });
 });

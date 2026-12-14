@@ -5,6 +5,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { build, createServer as createViteServer } from "vite";
 import type { Plugin } from "vite";
+import { WARLOCK_RUNTIME_CHUNK_NAME } from "./build-client";
 import { describe, expect, it } from "vitest";
 import {
   buildWarlockHydrationClient,
@@ -356,21 +357,8 @@ describe("buildWarlockHydrationClient — configured plugin parity", () => {
   });
 });
 
-/**
- * Card 53f8647e — build-output-level proof, over a REAL `buildWarlockHydrationClient()`
- * run (not a mocked manifest), that React/ReactDOM/scheduler land in their
- * own `vendor-react` chunk, separate from the entry, and that the entry's
- * manifest `imports` records it (what `resolveHydrationClientModulePreloadUrls`,
- * `../server/hydration-client-url.ts`, reads to emit `modulepreload`).
- *
- * RED CONTROL: run against the pre-split build (no `manualChunks` in
- * `build-client.ts`'s `rollupOptions.output`), the "separate chunk" and
- * "entry.imports names it" assertions below both fail — every chunk id that
- * matches `react`/`react-dom`/`scheduler` is the SAME chunk as the entry
- * itself (`hydration-*.js`), so `vendorChunk` is `undefined`.
- */
-describe("buildWarlockHydrationClient — vendor-react chunk split (card 53f8647e)", () => {
-  it("splits react/react-dom/scheduler into one vendor-react chunk the entry statically imports and preloads", async () => {
+describe("buildWarlockHydrationClient — vendor-react chunk split", () => {
+  it("keeps React in a separate chunk imported by the hydration runtime and preloaded by the entry", async () => {
     const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "warlock-vendor-react-build-"));
 
     try {
@@ -394,13 +382,14 @@ describe("buildWarlockHydrationClient — vendor-react chunk split (card 53f8647
       expect(entryKey, "expected the hydration entry in the manifest").toBeDefined();
 
       const entry = manifest[entryKey!]!;
-      const vendorKey = (entry.imports ?? []).find((importedKey) =>
-        manifest[importedKey]?.file?.includes(`${VENDOR_REACT_CHUNK_NAME}-`),
+      const runtimeKey = entry.imports?.find((key) =>
+        manifest[key]?.file?.includes(`${WARLOCK_RUNTIME_CHUNK_NAME}-`),
       );
-      expect(
-        vendorKey,
-        "expected the entry to statically import a vendor-react-<hash>.js chunk",
-      ).toBeDefined();
+      expect(runtimeKey).toBeDefined();
+      const vendorKey = manifest[runtimeKey!]?.imports?.find((key) =>
+        manifest[key]?.file?.includes(`${VENDOR_REACT_CHUNK_NAME}-`),
+      );
+      expect(vendorKey).toBeDefined();
 
       const vendorFile = manifest[vendorKey!]!.file!;
 
@@ -421,12 +410,6 @@ describe("buildWarlockHydrationClient — vendor-react chunk split (card 53f8647
       expect(vendorSource.length).toBeGreaterThan(10_000);
       expect(vendorSource).toContain("useState");
 
-      // The entry itself shrank to the Warlock runtime alone — it no longer
-      // carries React/ReactDOM/scheduler's own weight (the "single 278KB-raw
-      // hydration-*.js" the card names), even though the app still imports
-      // `createElement` and friends from it at the source level: the entry
-      // chunk is now a small fraction of the vendor chunk's size, not
-      // comparable to or larger than it.
       const entrySize = fs.statSync(path.join(outDir, entry.file!)).size;
       const vendorSize = fs.statSync(path.join(outDir, vendorFile)).size;
       expect(entrySize).toBeLessThan(vendorSize / 2);
@@ -523,6 +506,7 @@ describe("buildWarlockHydrationClient — chunks object form and codeSplitting h
       expect(received).toMatchObject({
         groups: [
           { priority: 10 },
+          { name: WARLOCK_RUNTIME_CHUNK_NAME },
           { name: "shared", minShareCount: 3, minSize: 20 * 1024, maxSize: 120 * 1024 },
         ],
       });

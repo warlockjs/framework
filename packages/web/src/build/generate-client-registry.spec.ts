@@ -1,5 +1,7 @@
 import { transform } from "esbuild";
 import { describe, expect, it } from "vitest";
+import { installHydrationSite } from "../client/hydrate-site";
+import { isHtmlOnlyRoute, publishRouteTable, resetRouteTable } from "../routing/route-table";
 import type { ClientPageEntry, ClientRouteComposition } from "../client/runtime/types";
 import { validateClientRouteManifest } from "../client/runtime/manifest";
 import type { DiscoveredPage, DiscoveredRoutablePage } from "./discover-pages";
@@ -275,6 +277,32 @@ describe("generateClientRegistry", () => {
     expect(contents.toLowerCase()).toMatch(/do not edit/);
     expect(contents.toLowerCase()).not.toMatch(/private-fixture|worker|room|@[a-z]+ said/);
     await expect(evaluate(contents)).resolves.toHaveLength(1);
+  });
+
+  it("publishes HTML-only named routes while retaining their build-time CSS imports", async () => {
+    const contents = generate([
+      aPage({ routeName: "article", routePath: "/article", hydrate: false }),
+    ]);
+    const { code } = await transform(contents, { loader: "ts", format: "esm" });
+    const namespace = await importModule(toDataUrl(code));
+
+    expect(namespace[CLIENT_ROUTE_TABLE_EXPORT_NAME]).toMatchObject({
+      entries: [{ name: "article", path: "/article", hydrate: false }],
+    });
+    const pages = validateClientRouteManifest(namespace[CLIENT_REGISTRY_EXPORT_NAME]);
+    await expect(pages[0]?.load()).resolves.toMatchObject({
+      Page: { sourceFile: aPage().pageFile },
+    });
+
+    // The bootstrap publishes loader entries, then hydratePage installs the
+    // generated descriptors before the first React render.
+    publishRouteTable(pages, "hydration client entry");
+    try {
+      installHydrationSite({} as Document);
+      expect(isHtmlOnlyRoute("article")).toBe(true);
+    } finally {
+      resetRouteTable();
+    }
   });
 
   it("emits a valid, empty registry for zero pages", async () => {

@@ -548,3 +548,20 @@ session). Central page/action swaps do the same. Failed or superseded requests
 leave the current identity intact; a response superseded while building its tree
 cannot publish its identity. Persistent components using `useUser()` observe
 profile updates and sign-out without remounting.
+
+## Avoid redundant client requests
+
+See the `optimize-client-performance` topic for the full checklist and verification steps.
+
+Unless the developer specifies otherwise, prefer named links, especially for
+HTML-only destinations where the browser can open the document directly.
+Reserve prefetching for likely destinations. Live invalidations can reuse
+completed destinations with disjoint explicit tags. Include every dependency
+and clear the cache after a session change outside the framework.
+
+After a page action returns fresh loader data, check the network trace before
+adding another `refresh()`. A separate API write may still require it.
+For independently changing page fields, use `refresh({ keys: ["stock"] })`
+with `config.refresh.keys` on the page. The exported `RefreshOptions` type
+describes the request. When only one shared field matters, use
+`useSharedSelector` to avoid unrelated store updates.

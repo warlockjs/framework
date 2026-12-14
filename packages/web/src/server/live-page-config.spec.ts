@@ -68,3 +68,35 @@ describe("live page configuration", () => {
     expect(header).toHaveBeenCalledWith("Cache-Control", "private, no-store");
   });
 });
+
+describe("page refresh configuration", () => {
+  it("accepts page-owned named refresh keys without configuring live data", () => {
+    const refresh = { keys: ["count"] };
+    expect(
+      readModuleConfig(
+        "products.page.tsx",
+        `export const config = { refresh: { keys: ["count"] } };
+         export default function Page() { return null; }`,
+        "page",
+      ),
+    ).toMatchObject({ hasConfig: true });
+    expect(
+      normalizePageModule({ default: () => null, config: { refresh } }, "page", "products.page.tsx")
+        .refresh,
+    ).toEqual(refresh);
+  });
+
+  it.each([
+    { refresh: {} },
+    { refresh: { keys: [] } },
+    { refresh: { keys: ["count", "count"] } },
+    { refresh: { keys: ["__proto__"] } },
+    { refresh: { keys: ["count"], unchanged: 1 } },
+    { refresh: { unchanged: true } },
+    { refresh: { keys: ["count"] }, hydrate: false },
+  ])("rejects invalid refresh config %j", (config) => {
+    expect(() =>
+      normalizePageModule({ default: () => null, config }, "page", "products.page.tsx"),
+    ).toThrow("config.refresh");
+  });
+});

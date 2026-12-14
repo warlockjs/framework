@@ -94,6 +94,7 @@ export async function resolvePageCacheHitOrMiss(options: {
   cache: PageCacheOptIn;
   credentialedRequest: boolean;
   pageCacheVariant: PageCacheVariant;
+  htmlOnly?: boolean;
   translationsRevision?: string;
   /** Runs app, layout and page middleware; called only when a HIT was found. */
   middlewareGate?: () => Promise<"passed" | "sent" | "blocked">;
@@ -167,6 +168,7 @@ export async function resolvePageCacheHitOrMiss(options: {
     queryAllowlist: cache.query,
     locale: request.locale,
     variant: pageCacheVariant,
+    htmlOnly: options.htmlOnly,
     translationsRevision: options.translationsRevision,
     site: site?.key,
     tenantKey: site?.tenantKey,

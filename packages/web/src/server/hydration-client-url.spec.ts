@@ -180,19 +180,8 @@ describe("resolveHydrationClientUrl", () => {
   });
 });
 
-/**
- * Card 53f8647e — modulepreload emission for the hydration entry's own
- * statically imported chunks (`vendor-react`, most of all).
- *
- * RED CONTROL: "an entry with no `imports` field yields an empty array"
- * fails a naive implementation that assumes `imports` is always present and
- * crashes on `undefined.filter`, and it would also fail an implementation
- * that (wrongly) walked `dynamicImports` — the not-yet-written baseline this
- * suite was built against returned `undefined` outright, so the very first
- * assertion below (an array, not a throw) was the first thing that failed.
- */
 describe("resolveHydrationClientModulePreloadUrls", () => {
-  it("returns the entry's statically imported chunk as a modulepreload URL", () => {
+  it("returns the entry and its static dependency as modulepreload URLs", () => {
     const clientDir = makeClientDir(
       JSON.stringify({
         "src/entry/index.ts": {
@@ -208,6 +197,7 @@ describe("resolveHydrationClientModulePreloadUrls", () => {
     );
 
     expect(resolveHydrationClientModulePreloadUrls({ clientDir })).toEqual([
+      "/assets/hydration-abc123.js",
       "/assets/vendor-react-def456.js",
     ]);
   });
@@ -235,6 +225,7 @@ describe("resolveHydrationClientModulePreloadUrls", () => {
     );
 
     expect(resolveHydrationClientModulePreloadUrls({ clientDir })).toEqual([
+      "/assets/hydration-abc123.js",
       "/assets/vendor-react-def456.js",
       "/assets/scheduler-ghi789.js",
     ]);
@@ -256,7 +247,9 @@ describe("resolveHydrationClientModulePreloadUrls", () => {
       }),
     );
 
-    expect(resolveHydrationClientModulePreloadUrls({ clientDir })).toEqual([]);
+    expect(resolveHydrationClientModulePreloadUrls({ clientDir })).toEqual([
+      "/assets/hydration-abc123.js",
+    ]);
   });
 
   it("drops an imported chunk file outside the served client-asset prefix", () => {
@@ -274,10 +267,12 @@ describe("resolveHydrationClientModulePreloadUrls", () => {
       }),
     );
 
-    expect(resolveHydrationClientModulePreloadUrls({ clientDir })).toEqual([]);
+    expect(resolveHydrationClientModulePreloadUrls({ clientDir })).toEqual([
+      "/assets/hydration-abc123.js",
+    ]);
   });
 
-  it("returns an empty array (never throws) when the entry has no imports field", () => {
+  it("preloads the entry alone when it has no imports", () => {
     const clientDir = makeClientDir(
       JSON.stringify({
         "src/entry/index.ts": {
@@ -288,7 +283,9 @@ describe("resolveHydrationClientModulePreloadUrls", () => {
       }),
     );
 
-    expect(resolveHydrationClientModulePreloadUrls({ clientDir })).toEqual([]);
+    expect(resolveHydrationClientModulePreloadUrls({ clientDir })).toEqual([
+      "/assets/hydration-abc123.js",
+    ]);
   });
 
   it("returns an empty array, never throws, when the manifest is missing", () => {
@@ -363,12 +360,12 @@ describe("resolveSiteHydrationClientModulePreloadUrls", () => {
     "_only-a.js": { file: "assets/only-a-1.js" },
   });
 
-  it("gives each site its own entry's imports, the shared chunk in both", () => {
+  it("gives each site its own entry and imports, with the shared chunk in both", () => {
     const clientDir = makeClientDir(twoSiteManifest);
 
     expect(resolveSiteHydrationClientModulePreloadUrls({ clientDir, sites: ["a", "b"] })).toEqual({
-      a: ["/assets/shared-1.js", "/assets/only-a-1.js"],
-      b: ["/assets/shared-1.js"],
+      a: ["/assets/hydration-a-1.js", "/assets/shared-1.js", "/assets/only-a-1.js"],
+      b: ["/assets/hydration-b-1.js", "/assets/shared-1.js"],
     });
   });
 
@@ -385,7 +382,7 @@ describe("resolveSiteHydrationClientModulePreloadUrls", () => {
     ).toEqual({ a: [] });
   });
 
-  it("leaves the single-site list exactly as it was", () => {
+  it("uses the same preload order for single-site builds", () => {
     const clientDir = makeClientDir(
       JSON.stringify({
         "entry.ts": {
@@ -398,6 +395,9 @@ describe("resolveSiteHydrationClientModulePreloadUrls", () => {
       }),
     );
 
-    expect(resolveHydrationClientModulePreloadUrls({ clientDir })).toEqual(["/assets/vendor-1.js"]);
+    expect(resolveHydrationClientModulePreloadUrls({ clientDir })).toEqual([
+      "/assets/hydration-1.js",
+      "/assets/vendor-1.js",
+    ]);
   });
 });

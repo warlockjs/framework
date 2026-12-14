@@ -28,6 +28,8 @@ export type PageCacheKeyInput = {
   query: Record<string, unknown>;
   locale: string;
   variant: PageCacheVariant;
+  /** Keep HTML-only documents distinct from previously cached hydrated documents. */
+  htmlOnly?: boolean;
   /** The route's own `cache.varyBy(request)` result, when it declares one. */
   vary?: string;
   /**
@@ -162,10 +164,11 @@ export function computePageCacheKey(input: PageCacheKeyInput): string {
       ? ""
       : `|translations=${encodeURIComponent(input.translationsRevision)}`;
   const site = input.site === undefined ? "" : `|site=${encodeURIComponent(input.site)}`;
+  const htmlOnly = input.htmlOnly === true ? "|hydrate=0" : "";
   const tenantKey =
     input.tenantKey === undefined ? "" : `|tenantKey=${encodeURIComponent(input.tenantKey)}`;
 
   // The host is URI-component encoded so no host value can forge the path
   // part of another entry's key.
-  return `${encodeURIComponent(host)}${pathname}?${query}|${input.locale}|${input.variant}${vary}${translations}${site}${tenantKey}`;
+  return `${encodeURIComponent(host)}${pathname}?${query}|${input.locale}|${input.variant}${vary}${translations}${site}${tenantKey}${htmlOnly}`;
 }

@@ -4,7 +4,12 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { discoverPages, isDiscoveredRoutablePage } from "../build/discover-pages";
 import { NestedLayoutsNotSupportedError } from "../routing/layout-policy";
-import { href, resetRouteTable, routeTablePublisher } from "../routing/route-table";
+import {
+  href,
+  isHtmlOnlyRoute,
+  resetRouteTable,
+  routeTablePublisher,
+} from "../routing/route-table";
 import { toPosix } from "../shared/to-posix";
 import { TRANSLATION_TABLE_ROUTE_PREFIX } from "../translations/types";
 import { createRefusalPageRenderer } from "./core-refusal-page";
@@ -846,6 +851,21 @@ describe("the route table it publishes", () => {
   */
   beforeEach(() => {
     resetRouteTable();
+  });
+
+  it("passes the HTML-only setting to the route handler and publishes it for links", () => {
+    const page = {
+      ...homePage,
+      module: {
+        default: () => null,
+        config: { route: { path: "/", name: "article" }, hydrate: false },
+      },
+    };
+    const { run, built } = install(manifestOf([page]));
+
+    expect(run()).toContainEqual(expect.objectContaining({ name: "article", hydrate: false }));
+    expect(built).toContainEqual(expect.objectContaining({ name: "article", hydrate: false }));
+    expect(isHtmlOnlyRoute("article")).toBe(true);
   });
 
   it("names itself as the publisher, so an empty table can be traced to a mode", () => {

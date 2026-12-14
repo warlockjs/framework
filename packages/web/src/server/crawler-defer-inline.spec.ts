@@ -31,6 +31,7 @@ import {
   type PageRouteEntry,
   type PageTripleModule,
 } from "./index";
+import { collectPipeableStream } from "./collect-pipeable-stream";
 import { buildHydrationPayload } from "./build-hydration-payload";
 import { connectSharedStore, type SharedStoreResolver } from "../shared";
 import { prepareDeferredPageData } from "../client/runtime/defer-registry";
@@ -124,6 +125,37 @@ describe("renderPageRequest — crawler:true document render (item a)", () => {
     // `renderPageRequest` ever resolves — this spec goes red immediately.
     expect(rendered.status).toBe(200);
     expect(rendered.bundle?.error).toBeUndefined();
+  });
+});
+
+describe("renderPageRequest — HTML-only documents", () => {
+  it("renders loader data and deferred content without hydration scripts or preloads", async () => {
+    const entry = pageEntry("/article", {
+      ...deferredPage(Promise.resolve({ rating: 5 })),
+      hydrate: false,
+      metadata: { title: "Article" },
+    });
+    const http = createCoreHttp({ url: "/article" });
+    const rendered = await renderPageRequest("/article", {
+      routes: [entry],
+      createHttp: () => ({ request: http.request, response: http.response }),
+      stylesheetUrls: ["/assets/article.css"],
+      hydrationClientModuleUrl: "/assets/entry.js",
+      hydrationClientModulePreloadUrls: ["/assets/vendor.js"],
+      bufferHtml: false,
+    });
+
+    if (rendered instanceof Response || !rendered.pipeableStream) {
+      throw new Error("expected an HTML document stream");
+    }
+
+    const html = await collectPipeableStream(rendered.pipeableStream);
+    expect(rendered.status).toBe(200);
+    expect(html).toContain("rating:5");
+    expect(html).toContain("/assets/article.css");
+    expect(html).toContain("<title>Article</title>");
+    expect(html).not.toContain("LOADING");
+    expect(html).not.toMatch(/<script\b|modulepreload|entry\.js|vendor\.js/);
   });
 });
 

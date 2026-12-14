@@ -123,3 +123,52 @@ describe("client budget manifest traversal", () => {
     expect(report.pages[0]?.files).toEqual(["assets/site.js"]);
   });
 });
+
+it("separates fallback JS and deduplicates common entry assets in a successful visit", async () => {
+  const report = await measureClientBudgets({
+    manifest: await fixture(),
+    chunks: { ...chunks, "assets/other.js": [{ id: "error.tsx", bytes: 900 }] },
+    pages: [
+      {
+        ...pages[0]!,
+        fallbackModules: ["error.tsx"],
+        loaderLevels: ["app", "page"],
+        estimate: {
+          source: "page.tsx",
+          path: "/",
+          route: "home",
+          locale: "en",
+          sections: { routes: 14, translations: 123 },
+          total: 137,
+        },
+      },
+    ],
+    readAsset: async (file) => asset(file),
+  });
+  const result = report.pages[0]!;
+  expect(result.performance.visit.js).toBe(result.js - bytes(["assets/other.js"]));
+  expect(result.performance.entryJs).toBe(
+    bytes(["assets/entry.js", "assets/vendor.js", "assets/shared.js"]),
+  );
+  expect(result.modules[0]?.id).toBe("error.tsx");
+  expect(result.performance.modules[0]?.id).toBe("feature.ts");
+  expect(result.performance.payload).toEqual({ locale: "en", routes: 14, translations: 123 });
+});
+
+it("counts page CSS without a hydration entry, dynamic assets or JS for HTML-only pages", async () => {
+  const manifest = await fixture();
+  delete manifest["entry.ts"];
+  const report = await measureClientBudgets({
+    manifest,
+    chunks,
+    pages: [{ ...pages[0]!, hydrate: false }],
+    readAsset: async (file) => asset(file),
+  });
+  expect(report.pages[0]).toMatchObject({
+    js: 0,
+    files: ["assets/page.css", "assets/shared.css"],
+    dynamic: { js: 0, css: 0 },
+    modules: [],
+    performance: { hydration: "html-only", entryJs: 0 },
+  });
+});

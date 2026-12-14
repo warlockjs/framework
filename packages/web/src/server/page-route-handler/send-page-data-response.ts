@@ -1,10 +1,30 @@
 import type { Request, Response } from "@warlock.js/core";
+import { stringify } from "devalue";
 
+import { LIVE_PAGE_REQUEST_HEADER } from "../../live-page-data";
+import {
+  PAGE_REFRESH_BASE_HEADER,
+  PAGE_REFRESH_HEADER,
+  PAGE_REFRESH_REVISION_HEADER,
+  PAGE_REFRESH_UNCHANGED,
+} from "../../page-refresh";
 import { DATA_RESPONSE_CONTENT_TYPE } from "../../routing/data-request";
 import { serializeHydrationPayload } from "../build-hydration-payload";
+import { selectPageRefresh } from "../page-refresh-response";
 import type { RenderedPage } from "../render-page";
 import { writeDeferredNdjsonResponse } from "../write-deferred-ndjson-response";
 import { persistRequestedLocale } from "./persist-requested-locale";
+
+function canSendCompactRefresh(response: Response): boolean {
+  try {
+    // Include cookies set directly by middleware and by locale persistence.
+    // Fastify may still be holding them to flush in its normal onSend hook.
+    response.flushPendingCookies();
+    return response.getHeader("set-cookie") === undefined;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * Writes the DATA representation of a page route response — the branch
@@ -52,6 +72,31 @@ export async function sendPageDataResponse(options: {
   if (wantsNdjson && deferredKeys !== undefined && deferredKeys.length > 0) {
     await writeDeferredNdjsonResponse(response, rendered.bundle, request.locale, status, request);
 
+    return;
+  }
+
+  const prepared =
+    status === 200 && precomputedJsonBody === undefined ? rendered.pageRefresh : undefined;
+  if (prepared !== undefined) {
+    response.header(PAGE_REFRESH_REVISION_HEADER, prepared.revision);
+    if (request.header(LIVE_PAGE_REQUEST_HEADER) === "1") {
+      const selected = selectPageRefresh(request, prepared);
+      if (selected !== undefined && canSendCompactRefresh(response)) {
+        response.header(PAGE_REFRESH_HEADER, selected.type);
+        if (selected.type === PAGE_REFRESH_UNCHANGED) {
+          await response.noContent();
+          return;
+        }
+
+        response.header(PAGE_REFRESH_BASE_HEADER, selected.base);
+        response.setContentType(DATA_RESPONSE_CONTENT_TYPE);
+        await response.send(stringify(selected.data), status);
+        return;
+      }
+    }
+
+    response.setContentType(DATA_RESPONSE_CONTENT_TYPE);
+    await response.send(prepared.body, status);
     return;
   }
 

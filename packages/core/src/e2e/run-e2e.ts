@@ -111,7 +111,12 @@ export async function runE2E(spec: E2ESpec, options: RunE2EOptions = {}): Promis
     // captures the offending layout and remains a run failure.
     if (page) {
       try {
-        await page.captureViewports("final");
+        // Filtered scenes can leave Chrome's empty initial document in
+        // place. Its default mobile width says nothing about the app.
+        const hasDocument = await page.evaluate<boolean>(
+          'location.href !== "about:blank" || document.head.childNodes.length > 0 || document.body.childNodes.length > 0',
+        );
+        if (hasDocument) await page.captureViewports("final");
       } catch (error) {
         evidence.errors.push(errorMessage(error));
       }

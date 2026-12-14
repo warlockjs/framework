@@ -285,3 +285,16 @@ all.
 For per-page compressed JS/CSS limits during `npx warlock build`, use core
 `build.budgets` and the `build-budgets` topic. These build-time asset sizes
 complement field vitals; they do not measure rendering or interaction latency.
+
+## Pair field measurements with the build
+
+See the `optimize-client-performance` topic for the full checklist and verification steps.
+
+Unless the developer opts out, build once and run
+`npx warlock performance.analyze --json` to identify high-cost routes.
+Look at the entry, additional route assets and standalone module rankings.
+Check real document payloads because build estimates cover just translations
+and route tables. Compare a cold visit, a return after an unrelated deploy,
+a client navigation, the first interaction with a delayed feature and an
+unchanged live refresh. Report transfer sizes, loader traces and React commits
+separately from p75 LCP, INP and CLS. Use the same device and network profile.

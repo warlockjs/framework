@@ -1,5 +1,5 @@
 {
-  "totalCharacters": 13957,
+  "totalCharacters": 13973,
   "skills": [
     {
       "package": "@warlock.js/access",
@@ -236,8 +236,8 @@
       "package": "@warlock.js/web",
       "slug": "warlock-js-web",
       "source": "packages/web/skills/index.md",
-      "description": "React SSR pages with Vite: `Link`, `href`, `defer`, `shared`, `useShared`, `Form`, `Head`, `Image`, `useTrans` and `navigateTo`. Use for \"add a page\", \"load page data\", stream loaders, layouts, forms/actions, sessions, themes, localization, metadata or sitemaps. Not this package → @warlock.js/core for API routes, mail and storage; @warlock.js/cascade for queries; @warlock.js/seal for input validation.",
-      "characters": 404
+      "description": "React SSR pages with Vite. Use for page creation and review, client performance, hydration, `performance.analyze`, streaming loaders, layouts, forms, actions, sessions, themes, localization, metadata and sitemaps. Covers `Link`, `href`, `defer`, `shared`, `useShared`, `Form`, `Head`, `Image`, `useTrans` and `navigateTo`. For API routes see @warlock.js/core, queries @warlock.js/cascade and validation @warlock.js/seal.",
+      "characters": 420
     }
   ]
 }

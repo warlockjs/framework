@@ -127,7 +127,7 @@ export type {
 // generated app answered 500 on every route in dev. It lives on the
 // `@warlock.js/web/build` subpath instead. The boundary is decided by the
 // IMPORT GRAPH, not by intent (canon `10f6041c`, `c604f0bc`).
-export { shared, useShared } from "./shared";
+export { shared, useShared, useSharedSelector } from "./shared";
 // Per-request stylesheets: a lazily imported module picked per request (a
 // tenant theme) declares its source so its CSS is render-blocking in <head>.
 export { InvalidStylesheetSourceError, linkStylesheetsFor } from "./request-stylesheets";
@@ -321,6 +321,8 @@ export { Scripts } from "./components/scripts";
 // this pairs with (`React.lazy` inside `<ClientOnly>`).
 export { ClientOnly } from "./components/client-only";
 export type { ClientOnlyProps, ClientOnlyChildren } from "./components/client-only";
+export { Hydrate } from "./components/hydrate";
+export type { HydrateProps } from "./components/hydrate";
 export { useIsClient } from "./components/use-is-client";
 
 // The universal image component: renders `srcSet`/`src`/`<picture>` from a

@@ -60,6 +60,26 @@ afterEach(() => {
 });
 
 describe("fetchPageData", () => {
+  it("recognizes intentional document navigation and retains the original URL and fragment", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(null, {
+            status: 204,
+            headers: { "x-warlock-document": "1" },
+          }),
+      ),
+    );
+
+    await expect(fetchPageData("/article#details")).resolves.toEqual({
+      type: "hard-navigate",
+      document: true,
+      reason: "HTML-only route",
+      url: "/article#details",
+    });
+  });
+
   it("returns the payload and sends the data marker with same-origin credentials", async () => {
     respondWith(PAYLOAD);
 

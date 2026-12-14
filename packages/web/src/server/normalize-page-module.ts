@@ -1,6 +1,7 @@
 import { BaseValidator } from "@warlock.js/seal";
 import { isLivePageOptions, type LivePageOptions } from "../live-page-data";
 import {
+  isSpecialPageModule,
   MODULE_CONFIG_KEYS,
   MODULE_EXPORT_NAMES,
   type PageModuleKind,
@@ -13,6 +14,7 @@ import {
   type PageMetadata,
 } from "../metadata";
 import type { PageConfigValidation, PageUploadsOption } from "../page-config";
+import { isPageRefreshOptions, type PageRefreshOptions } from "../page-refresh";
 import type { PageCacheOptIn } from "../routing/route-identity";
 import type {
   SitemapModelLike,
@@ -40,8 +42,10 @@ export type NormalizedPageModule = {
   loader?: PipelineLoader;
   register?: () => unknown;
   route?: PageRoute;
+  hydrate?: false;
   cache?: PageCacheOptIn;
   live?: LivePageOptions;
+  refresh?: PageRefreshOptions;
   middleware?: readonly PipelineMiddleware[];
   validation?: PageConfigValidation;
   action?: PageActionFunction;
@@ -611,6 +615,22 @@ function normalizeUncached(
           "config.live requires non-empty tags and a positive polling interval in milliseconds.",
         );
       normalized.live = configValue.live;
+    }
+    if (configValue.refresh !== undefined) {
+      if (!isPageRefreshOptions(configValue.refresh))
+        fail(sourceFile, "config.refresh requires valid keys or unchanged: true.");
+      if (configValue.hydrate === false) fail(sourceFile, "config.refresh requires hydration.");
+      if (configValue.refresh.unchanged && normalized.live === undefined)
+        fail(sourceFile, "config.refresh.unchanged requires config.live.");
+      normalized.refresh = configValue.refresh;
+    }
+    if (configValue.hydrate !== undefined && typeof configValue.hydrate !== "boolean")
+      fail(sourceFile, "config.hydrate must be a boolean.");
+    if (configValue.hydrate === false) {
+      if (isSpecialPageModule(sourceFile))
+        fail(sourceFile, "config.hydrate is only supported on ordinary pages.");
+      if (configValue.live !== undefined) fail(sourceFile, "config.live requires hydration.");
+      normalized.hydrate = false;
     }
     if (configValue.route !== undefined)
       normalized.route = validateRoute(configValue.route, sourceFile);

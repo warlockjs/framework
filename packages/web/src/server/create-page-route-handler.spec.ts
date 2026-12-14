@@ -30,6 +30,7 @@ import {
   DATA_RESPONSE_CONTENT_TYPE,
   WARLOCK_DATA_REQUEST_HEADER,
   WARLOCK_DATA_REQUEST_VALUE,
+  WARLOCK_DOCUMENT_RESPONSE_HEADER,
 } from "../routing/data-request";
 
 function renderedOk() {
@@ -139,6 +140,44 @@ function handlerOptions(
 }
 
 const MockPage = (): null => null;
+
+it("keeps a failed HTML-only render out of a public downstream cache", async () => {
+  renderPageRequest.mockResolvedValueOnce({ ...renderedOk(), status: 504, html: "Timed out" });
+  const { request, response } = context();
+  const handler = createPageRouteHandler(
+    handlerOptions(
+      {
+        "app.tsx": {},
+        "composed-layout.tsx": {},
+        "account.page.tsx": { default: MockPage },
+      },
+      { hydrate: false, cache: { public: true, maxAge: 60 } },
+    ),
+  );
+
+  await handler({
+    request: { ...request, method: "GET", locals: {}, cookie: () => undefined },
+    response,
+  } as never);
+
+  expect(response.header).toHaveBeenCalledWith("Cache-Control", "no-store");
+  expect(response.header).not.toHaveBeenCalledWith("Cache-Control", "public, max-age=60");
+});
+
+it("declines an HTML-only data request without loading the page or touching its loaders", async () => {
+  const loadModule = vi.fn();
+  const { request, response } = dataRequestContext();
+  const handler = createPageRouteHandler(handlerOptions({}, { hydrate: false, loadModule }));
+
+  await handler({ request, response } as never);
+
+  expect(response.header).toHaveBeenCalledWith("Cache-Control", "private, no-store");
+  expect(response.header).toHaveBeenCalledWith("Vary", WARLOCK_DATA_REQUEST_HEADER);
+  expect(response.header).toHaveBeenCalledWith(WARLOCK_DOCUMENT_RESPONSE_HEADER, "1");
+  expect(response.send).toHaveBeenCalledWith(undefined, 204);
+  expect(loadModule).not.toHaveBeenCalled();
+  expect(renderPageRequest).not.toHaveBeenCalled();
+});
 
 beforeEach(() => {
   renderPageRequest.mockReset();

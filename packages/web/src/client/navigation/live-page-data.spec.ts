@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { stringify } from "devalue";
+import { prefetchPageData, resetPrefetchCache, takePrefetchedPageData } from "./prefetch";
 import type { Refresher } from "./refresh";
 import type { LivePageOptions } from "../../live-page-data";
 import { configureLivePageData, startLivePageData, type LivePageSocket } from "./live-page-data";
@@ -44,6 +46,7 @@ beforeEach(() => {
 
 afterEach(() => {
   stop?.();
+  resetPrefetchCache();
   completeNavigation?.();
   completeNavigation = undefined;
   setFormDirty(form, false);
@@ -57,6 +60,34 @@ function start() {
 }
 
 describe("live page scheduling", () => {
+  it("invalidates prefetched destinations independently of the visible page", async () => {
+    vi.stubGlobal("window", new EventTarget());
+    vi.stubGlobal(
+      "fetch",
+      async (url: string) =>
+        new Response(
+          stringify({
+            appData: {},
+            layoutData: {},
+            pageData: {},
+            shared: {},
+            name: "dest",
+            locale: "en",
+            translations: {},
+            live: { tags: [url === "/news" ? "news" : "jobs"] },
+          }),
+          { headers: { "content-type": "application/json" } },
+        ),
+    );
+    start();
+    await prefetchPageData("/news");
+    await prefetchPageData("/jobs");
+    socket.invalidate(["news"]);
+    expect(refresh).not.toHaveBeenCalled();
+    expect(takePrefetchedPageData("/news")).toBeUndefined();
+    expect(takePrefetchedPageData("/jobs")).toBeDefined();
+  });
+
   it("refreshes matching tags, ignoring unrelated or malformed events", async () => {
     start();
     socket.invalidate(["other"]);

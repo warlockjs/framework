@@ -40,3 +40,8 @@ export function pageSetupOwnerFileFor(setupFile: string): string | undefined {
     return path.join(path.dirname(setupFile), `${stem}.tsx`);
   return path.join(path.dirname(setupFile), `${stem}${PAGE_FILE_SUFFIX}`);
 }
+
+/** Browser projection of a setup module containing its registration hook. */
+export function setupRegistrationModuleId(setupFile: string): string {
+  return `${setupFile}?warlock-setup-register`;
+}

@@ -1,3 +1,4 @@
+import { stringify } from "devalue";
 import { useContext, useState, useSyncExternalStore } from "react";
 import { sharedContext } from "../shared/shared-context";
 import { clearPrefetchCache } from "../client/navigation/prefetch";
@@ -21,12 +22,23 @@ export function getSessionIdentity(): string | number | null {
   return identityOf(currentUser);
 }
 
+/** Session projections use the same graph format as the page data wire. */
+function sameProjection(next: SessionUser | null, current: SessionUser | null): boolean {
+  try {
+    return stringify(next) === stringify(current);
+  } catch {
+    // Client code may have edited a projection in place. Replace it with
+    // the server result even if the outgoing value cannot be serialized.
+    return false;
+  }
+}
+
 /**
  * Feed the client session store from a hydration payload's `session` key.
  * A missing key reads as a guest. Called before the initial `hydrateRoot` and
  * beside `hydrateShared` for every client navigation.
  *
- * An identity change clears the prefetch cache: entries fetched under the old
+ * A projection change clears the prefetch cache: entries fetched under the old
  * identity are pages the new one must not be served. Components re-render only
  * when the projection actually changed.
  */
@@ -37,11 +49,11 @@ export function installSession(session: SessionPayload | Readonly<Record<string,
   if (next === currentUser) return;
 
   const identityChanged = identityOf(next) !== identityOf(currentUser);
-  const changed = identityChanged || JSON.stringify(next) !== JSON.stringify(currentUser);
+  const changed = identityChanged || !sameProjection(next, currentUser);
 
   currentUser = next;
 
-  if (identityChanged) clearPrefetchCache();
+  if (changed) clearPrefetchCache();
 
   if (changed) for (const listener of [...listeners]) listener();
 }
@@ -60,7 +72,8 @@ function subscribe(listener: () => void): () => void {
   };
 }
 
-function getSnapshot(): SessionUser | null {
+/** Current projection, including changes within the same user identity. */
+export function getSessionSnapshot(): SessionUser | null {
   return currentUser;
 }
 
@@ -95,7 +108,7 @@ export function useUser(): SessionUser | null;
 export function useUser<Name extends GuardedPageRouteName>(routeName: Name): SessionUser;
 export function useUser(routeName?: string): SessionUser | null {
   const provided = useContext(SessionContext);
-  const stored = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
+  const stored = useSyncExternalStore(subscribe, getSessionSnapshot, getSessionSnapshot);
   const current = provided !== undefined ? provided.user : stored;
   const [lastSignedIn, setLastSignedIn] = useState<SessionUser | null>(null);
 

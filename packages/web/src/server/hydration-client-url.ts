@@ -1,15 +1,4 @@
-/**
- * The ONE runtime manifest read in production: one boot-time JSON
- * lookup of the `hydration` entry in `<clientDir>/.vite/manifest.json`,
- * producing the string `install-page-routes.ts:139` already accepts as
- * `hydrationClientModuleUrl`.
- *
- * NEVER FALLS BACK. Each failure is its own named error so the boot log says
- * which half of the build→runtime handoff broke: a missing
- * file means the client build never ran, malformed JSON means the artifact is
- * corrupt, and a missing entry means the build/runtime entry-name contract
- * drifted. "Serve without hydration" is not among the outcomes.
- */
+/** Resolve the hydration entry and preload graph from Vite's production manifest. */
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import {
@@ -18,7 +7,11 @@ import {
   hydrationSiteEntryName,
 } from "../vite/hydration-entries";
 import { CLIENT_ASSET_URL_PREFIX } from "./client-asset-url-prefix";
-import { findManifestKey, readClientManifest as readCachedClientManifest } from "./client-manifest";
+import {
+  findManifestKey,
+  readClientManifest as readCachedClientManifest,
+  type ClientManifest,
+} from "./client-manifest";
 
 export interface ResolveHydrationClientUrlOptions {
   /** Absolute path to the client build output dir: `<outdir>/client`. */
@@ -84,54 +77,23 @@ export class WebClientAssetPrefixViolationError extends Error {
   }
 }
 
-type ManifestEntry = {
-  file?: unknown;
-  name?: unknown;
-  isEntry?: unknown;
-  imports?: unknown;
-};
-
-/**
- * Find the hydration entry in a parsed Vite manifest.
- *
- * VITE KEYS BY SOURCE PATH, NOT BY ENTRY NAME. A rollup input of
- * `{ hydration: "src/entry/index.ts" }` produces the record
- * `"src/entry/index.ts": { name: "hydration", isEntry: true, file: "assets/hydration-<hash>.js" }`
- * — the name the build and this module share lives in the `name` FIELD, and
- * there is no `"hydration"` key at all. Indexing the manifest by
- * {@link HYDRATION_CLIENT_ENTRY_NAME} therefore missed every real manifest and
- * reported an entry-name drift that had not happened.
- *
- * Matching on `isEntry` as well as `name` keeps this unambiguous: a shared
- * chunk can carry a `name` too, and only entries are addressable as a module
- * URL.
- */
-function findHydrationEntry(
-  manifest: Record<string, ManifestEntry | undefined>,
-): ManifestEntry | undefined {
-  for (const entry of Object.values(manifest)) {
-    if (
-      entry !== undefined &&
-      typeof entry === "object" &&
-      entry.isEntry === true &&
-      entry.name === HYDRATION_CLIENT_ENTRY_NAME
-    ) {
-      return entry;
-    }
-  }
-
-  return undefined;
+/** Vite manifest keys are source paths. The input name is stored in each entry. */
+function findHydrationEntryKey(manifest: ClientManifest, name: string): string | undefined {
+  return Object.keys(manifest).find(
+    (key) => manifest[key]?.isEntry === true && manifest[key]?.name === name,
+  );
 }
 
 export function resolveHydrationClientUrl(options: ResolveHydrationClientUrlOptions): string {
   const { manifestPath, manifest } = readClientManifest(options.clientDir);
-  const entry = findHydrationEntry(manifest);
+  const key = findHydrationEntryKey(manifest, HYDRATION_CLIENT_ENTRY_NAME);
+  const file = key === undefined ? undefined : manifest[key]?.file;
 
-  if (entry === undefined || typeof entry !== "object" || typeof entry.file !== "string") {
+  if (typeof file !== "string") {
     throw new WebClientManifestEntryMissingError(manifestPath, HYDRATION_CLIENT_ENTRY_NAME);
   }
 
-  return assetUrl(manifestPath, entry.file);
+  return assetUrl(manifestPath, file);
 }
 
 /**
@@ -179,7 +141,7 @@ function assetUrl(manifestPath: string, file: string): string {
 
 function readClientManifest(clientDir: string): {
   manifestPath: string;
-  manifest: Record<string, ManifestEntry | undefined>;
+  manifest: ClientManifest;
 } {
   const manifestPath = path.join(clientDir, ".vite", "manifest.json");
 
@@ -206,77 +168,47 @@ function readClientManifest(clientDir: string): {
     );
   }
 
-  return { manifestPath, manifest: parsed as Record<string, ManifestEntry | undefined> };
+  return { manifestPath, manifest: parsed as ClientManifest };
 }
 
-/**
- * The hydration entry's own STATICALLY imported chunks (`vendor-react`, most
- * of all — see `../vite/build-client.ts`'s `warlockHydrationManualChunks`),
- * as `modulepreload` URLs — card 53f8647e.
- *
- * WHY THIS EXISTS. Splitting React/ReactDOM/scheduler into their own chunk
- * (for a stable, deploy-independent cache key) means the browser now
- * discovers `vendor-react-<hash>.js` only after it has already fetched and
- * PARSED `hydration-<hash>.js` far enough to see the `import` statement —
- * one extra sequential round trip on every cold load, exactly the waterfall
- * the split must not cost. `<link rel="modulepreload">` fetches it in
- * parallel with the entry instead, so the split is a pure win, not the split
- * plus a round trip.
- *
- * WALKS `imports` ONLY, never `dynamicImports` — the same rule
- * `../server/stylesheet-urls.ts`'s `manifestStylesheetGraph` documents: a
- * STATIC import loads unconditionally alongside its importer, so preloading
- * it is always correct; a page's chunk is reached through a `dynamicImports`
- * entry (`page-registry-plugin.ts`'s per-page `import()`), and eagerly
- * preloading every page in the app on every request is the opposite of what
- * code-splitting bought.
- *
- * NEVER THROWS, unlike {@link resolveHydrationClientUrl}. A missing or
- * malformed manifest, or an entry with no `imports`, all mean "nothing extra
- * to preload" — the hydration script tag itself still loads the browser to
- * the entry correctly, so a preload-resolution failure must never be the
- * reason a page fails to render. `resolveHydrationClientUrl` already fails
- * loudly on exactly those manifest conditions, from the same boot path, and
- * runs first.
- */
+/** The emitted hydration entry and its static imports, in preload order. */
 export function resolveHydrationClientModulePreloadUrls(
   options: ResolveHydrationClientUrlOptions,
 ): string[] {
-  const manifestPath = path.join(options.clientDir, ".vite", "manifest.json");
-
-  let manifest: Record<string, ManifestEntry | undefined>;
-
-  try {
-    const raw = readFileSync(manifestPath, "utf-8");
-    const parsed = JSON.parse(raw) as unknown;
-
-    if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) return [];
-
-    manifest = parsed as Record<string, ManifestEntry | undefined>;
-  } catch {
-    return [];
-  }
-
-  const entry = findHydrationEntry(manifest);
-  if (entry === undefined) return [];
-
-  return entryModulePreloadUrls(manifest, entry);
+  return entryModulePreloadUrls(
+    readCachedClientManifest(options.clientDir),
+    HYDRATION_CLIENT_ENTRY_NAME,
+  );
 }
 
-/**
- * The statically imported chunks of ONE manifest entry as `modulepreload`
- * URLs, in discovery order. Shared by the single-site list and each site's own
- * list, so both walk the graph by the same rules.
- */
-function entryModulePreloadUrls(
-  manifest: Record<string, ManifestEntry | undefined>,
-  entry: ManifestEntry,
-): string[] {
-  const importedKeys = Array.isArray(entry.imports)
-    ? entry.imports.filter((id): id is string => typeof id === "string")
-    : [];
+/** Each site preloads its own entry and the static dependencies of that entry. */
+export function resolveSiteHydrationClientModulePreloadUrls(options: {
+  clientDir: string;
+  sites: readonly string[];
+}): Record<string, string[]> {
+  const manifest = readCachedClientManifest(options.clientDir);
+  return Object.fromEntries(
+    options.sites.map((site) => [
+      site,
+      entryModulePreloadUrls(manifest, hydrationSiteEntryName(site)),
+    ]),
+  );
+}
 
-  const urls: string[] = [];
+function entryModulePreloadUrls(manifest: ClientManifest | undefined, name: string): string[] {
+  if (manifest === undefined || Array.isArray(manifest)) return [];
+  const key = findHydrationEntryKey(manifest, name);
+  return key === undefined ? [] : collectModulePreloadUrls(manifest, [key]);
+}
+
+/** Walk static imports only. Dynamic imports include pages unrelated to this request. */
+function collectModulePreloadUrls(
+  manifest: ClientManifest,
+  keys: readonly string[],
+  preloaded: readonly string[] = [],
+  entryUrl?: string,
+): string[] {
+  const urls = new Set(preloaded);
   const visited = new Set<string>();
 
   const visit = (key: string) => {
@@ -284,96 +216,26 @@ function entryModulePreloadUrls(
     visited.add(key);
 
     const node = manifest[key];
-    if (node === undefined) return;
-
-    if (typeof node.file === "string") {
+    if (typeof node?.file === "string") {
       const url = `/${node.file}`;
-
-      // Same servability rule as the entry URL itself and as
-      // `stylesheet-urls.ts`'s `servableStylesheetUrls`: a preload target
-      // outside the one directory the asset route mounts would 404, so it is
-      // dropped rather than emitted.
-      if (url.startsWith(`${CLIENT_ASSET_URL_PREFIX}/`) && !urls.includes(url)) {
-        urls.push(url);
-      }
+      if (url !== entryUrl && url.startsWith(`${CLIENT_ASSET_URL_PREFIX}/`)) urls.add(url);
     }
 
-    if (Array.isArray(node.imports)) {
+    if (Array.isArray(node?.imports)) {
       for (const imported of node.imports) {
         if (typeof imported === "string") visit(imported);
       }
     }
   };
 
-  for (const key of importedKeys) visit(key);
-
-  return urls;
+  for (const key of keys) visit(key);
+  return [...urls];
 }
 
 /**
- * Each site's own entry preloads in a multi-site build: the statically imported
- * chunks of that site's `hydration-<site>` entry, and nothing of another site's.
- * A chunk two sites both import is in both lists.
- *
- * Never throws, like {@link resolveHydrationClientModulePreloadUrls}: a missing
- * or malformed manifest, or a site with no entry, gives that site an empty list.
- */
-export function resolveSiteHydrationClientModulePreloadUrls(options: {
-  clientDir: string;
-  sites: readonly string[];
-}): Record<string, string[]> {
-  const result: Record<string, string[]> = {};
-
-  let manifest: Record<string, ManifestEntry | undefined> | undefined;
-
-  try {
-    const parsed = JSON.parse(
-      readFileSync(path.join(options.clientDir, ".vite", "manifest.json"), "utf-8"),
-    ) as unknown;
-
-    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
-      manifest = parsed as Record<string, ManifestEntry | undefined>;
-    }
-  } catch {
-    manifest = undefined;
-  }
-
-  for (const site of options.sites) {
-    const entryName = hydrationSiteEntryName(site);
-    const entry =
-      manifest === undefined
-        ? undefined
-        : Object.values(manifest).find(
-            (candidate) =>
-              candidate !== undefined &&
-              typeof candidate === "object" &&
-              candidate.isEntry === true &&
-              candidate.name === entryName,
-          );
-
-    result[site] =
-      manifest === undefined || entry === undefined ? [] : entryModulePreloadUrls(manifest, entry);
-  }
-
-  return result;
-}
-
-/**
- * The hydration entry's own preloads followed by `modulepreload` URLs for ONE
- * page route's chunks: the manifest entry of each of `sourceFiles` (root, the
- * matched layouts outer to inner, then the page) and every chunk it
- * STATICALLY imports. Without them the browser learns of the route's chunks
- * only after the entry has run and asked for them, one round trip after the
- * entry itself.
- *
- * Same walk and servability rule as
- * {@link resolveHydrationClientModulePreloadUrls}: `imports` only, never
- * `dynamicImports`, so no other page is preloaded; a file outside the served
- * asset directory is dropped. URLs already in `entryPreloadUrls`, and the
- * entry module itself (`hydrationClientModuleUrl`), are not repeated.
- *
- * Never throws: a missing manifest or an unknown source id adds nothing, and
- * the route still loads its chunks itself.
+ * Append the matched route's root, layout, page and setup registration chunks
+ * and their static dependencies. A source may be absent from the manifest
+ * when its code is inlined or shares an already preloaded chunk.
  */
 export function routeModulePreloadUrls(options: {
   clientDir: string;
@@ -384,39 +246,17 @@ export function routeModulePreloadUrls(options: {
   const manifest = readCachedClientManifest(options.clientDir);
   if (manifest === undefined) return options.entryPreloadUrls;
 
-  const urls = [...(options.entryPreloadUrls ?? [])];
-  const seen = new Set(urls);
-  if (options.hydrationClientModuleUrl !== undefined) seen.add(options.hydrationClientModuleUrl);
-  const visited = new Set<string>();
-
-  const visit = (key: string) => {
-    if (visited.has(key)) return;
-    visited.add(key);
-
-    const node = manifest[key];
-    if (node === undefined) return;
-
-    if (typeof node.file === "string") {
-      const url = `/${node.file}`;
-
-      if (url.startsWith(`${CLIENT_ASSET_URL_PREFIX}/`) && !seen.has(url)) {
-        seen.add(url);
-        urls.push(url);
-      }
-    }
-
-    if (Array.isArray(node.imports)) {
-      for (const imported of node.imports) {
-        if (typeof imported === "string") visit(imported);
-      }
-    }
-  };
-
+  const keys: string[] = [];
   for (const sourceFile of options.sourceFiles) {
     const key = findManifestKey(manifest, sourceFile);
-    if (key !== undefined) visit(key);
+    if (key !== undefined) keys.push(key);
   }
-
+  const urls = collectModulePreloadUrls(
+    manifest,
+    keys,
+    options.entryPreloadUrls,
+    options.hydrationClientModuleUrl,
+  );
   return urls.length === 0 ? options.entryPreloadUrls : urls;
 }
 

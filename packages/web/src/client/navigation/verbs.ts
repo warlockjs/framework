@@ -1,6 +1,6 @@
 import { currentNavigator } from "../../routing/navigator";
 import { localizedHref, localizedPath } from "../../components/link";
-import type { RouteQuery } from "../../routing/route-table";
+import { isHtmlOnlyRoute, type RouteQuery } from "../../routing/route-table";
 import type { PageRouteTarget } from "../../routing/route-types";
 
 /**
@@ -58,7 +58,9 @@ export function navigateTo(
       : localizedHref(destination.name, destination.params, destination.query);
 
   // No client runtime in a browser: the user still has to arrive, so load it.
-  if (!navigator) return hardNavigate(path, options);
+  if (!navigator || (typeof destination !== "string" && isHtmlOnlyRoute(destination.name))) {
+    return typeof window !== "undefined" && hardNavigate(path, options);
+  }
 
   if (navigator(path, options)) return true;
 

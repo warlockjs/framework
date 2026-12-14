@@ -459,13 +459,7 @@ describe("createPageRouteHandler — data requests", () => {
     expect(recorded.written.contentType).toBe("application/json");
   });
 
-  /**
-   * THE INVARIANT the split representation exists to preserve: the JSON a
-   * client navigation receives is byte-for-byte the JSON the document embeds
-   * for the same URL. If these ever diverge, a page behaves one way when you
-   * land on it and another when you navigate to it.
-   */
-  it("sends byte-identical JSON to what the document embeds for the same URL", async () => {
+  it("preserves byte-identical shared fields while separating document-only slots", async () => {
     const modules = { [APP_FILE]: App, [LAYOUT_FILE]: layout, [PAGE_FILE]: contactPage };
 
     const asDocument = recordingContext("/contact-us");
@@ -493,12 +487,8 @@ describe("createPageRouteHandler — data requests", () => {
 
     expect(embedded, "the document must embed a payload to compare against").not.toBeNull();
 
-    // Some fields differ on purpose: the page's browser route table, the
-    // locale-routing table and the slots the document's elements carry. A document carries them in their own elements (the
-    // route-table script from `<Scripts/>`, the `warlock-locale-routing` meta
-    // tag from `<Head/>`), so each ships once, while a navigation has no such
-    // elements and receives them in the payload's document slot. Everything
-    // else is the same bytes.
+    // A data response carries the route tables directly. The nonce belongs
+    // only to the initial document. Compare every other inline byte.
     const sent = parse(asData.written.sent as string) as {
       document?: Record<string, unknown>;
     };
@@ -510,10 +500,14 @@ describe("createPageRouteHandler — data requests", () => {
       ),
     );
 
+    expect(sent.document).not.toHaveProperty("nonce");
+    expect(sent.document).not.toHaveProperty("stylesheetUrls");
+    expect(sent.document).not.toHaveProperty("hydrationClientModuleUrl");
+    const inline = { ...sent, document: { nonce: "n0nc3", ...sentDocument } };
     expect(namedApiRoutes, "a navigation carries the page's route table").toBeDefined();
     expect(asDocument.written.html).toContain('id="__WARLOCK_NAMED_API_ROUTES__"');
-    expect(embedded?.[1]).toBe(escapePayload(stringify({ ...sent, document: sentDocument })));
-    expect(parse(embedded![1] as string)).toEqual({ ...sent, document: sentDocument });
+    expect(embedded?.[1]).toBe(escapePayload(stringify(inline)));
+    expect(parse(embedded![1] as string)).toEqual(inline);
   });
 
   it("declares Vary so a cache cannot serve a document to a data request", async () => {

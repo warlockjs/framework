@@ -24,9 +24,16 @@ export function installHydrationSite(document: Document): void {
     }
   )[Symbol.for(CLIENT_ROUTE_TABLE_SLOT)];
 
-  // Single-site bundles carry no per-site seed: leave the document untouched,
-  // exactly as hydration behaved before multi-site existed.
-  if (routeTable?.sites === undefined) return;
+  if (routeTable === undefined) return;
+
+  // The loader registry published by the bootstrap has no HTML-only policy.
+  // Reuse it for single-site apps that have no HTML-only pages.
+  if (routeTable.sites === undefined) {
+    if (routeTable.entries.some((entry) => entry.hydrate === false)) {
+      publishRouteTable(routeTable.entries, "hydration client entry");
+    }
+    return;
+  }
 
   hydrationSite = document.querySelector<HTMLScriptElement>(
     'script[type="module"][data-warlock-site]',

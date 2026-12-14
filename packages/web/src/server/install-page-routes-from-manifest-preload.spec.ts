@@ -1,7 +1,7 @@
 /**
  * Production installs read the client manifest once, and give every page
  * handler `modulepreload` URLs for its own chunks (root, its layouts, the page
- * and their static imports) beside the hydration entry's.
+ * and their setup registrations and static imports) beside the hydration entry's.
  */
 import fs from "node:fs";
 import os from "node:os";
@@ -12,7 +12,7 @@ import {
   installPageRoutesFromManifest,
   type InstallPageRoutesFromManifestOptions,
 } from "./install-page-routes-from-manifest";
-import type { PageManifest, PageManifestPageEntry } from "./page-manifest";
+import type { PageManifest, PageManifestLayoutEntry, PageManifestPageEntry } from "./page-manifest";
 
 const { manifestReads } = vi.hoisted(() => ({ manifestReads: [] as string[] }));
 
@@ -71,7 +71,10 @@ const layout = {
   sourceFile: "src/app/shop/web/layout.tsx",
 };
 
-function page(name: string, layouts = [layout]): PageManifestPageEntry {
+function page(
+  name: string,
+  layouts: readonly PageManifestLayoutEntry[] = [layout],
+): PageManifestPageEntry {
   return {
     module: { default: () => null, config: { route: `/${name}` } },
     sourceFile: `src/app/shop/web/${name}.page.tsx`,
@@ -122,6 +125,47 @@ describe("installPageRoutesFromManifest — route module preloads", () => {
       "/assets/cart-utils.js",
     ]);
     expect(cart?.hydrationClientModulePreloadUrls).not.toContain("/assets/orders.page.js");
+  });
+
+  it("adds the matched root, layout and page registrations and their static dependencies", () => {
+    const manifest = manifestOf([
+      {
+        ...page("cart", [{ ...layout, setupSourceFile: "src/app/shop/web/layout.setup.ts" }]),
+        setupSourceFile: "src/app/shop/web/cart.setup.ts",
+      },
+      { ...page("orders"), setupSourceFile: "src/app/shop/web/orders.setup.ts" },
+    ]);
+    manifest.app!.setupSourceFile = "src/web/root.setup.ts";
+    const clientDir = makeClientDir({
+      ...CLIENT_MANIFEST,
+      "../shop/src/web/root.setup.ts?warlock-setup-register": { file: "assets/root.setup.js" },
+      "../shop/src/app/shop/web/layout.setup.ts?warlock-setup-register": {
+        file: "assets/register-layout-cart.js",
+        imports: ["_registration-utils.js"],
+      },
+      "../shop/src/app/shop/web/cart.setup.ts?warlock-setup-register": {
+        file: "assets/register-layout-cart.js",
+        imports: ["_registration-utils.js"],
+      },
+      "_registration-utils.js": { file: "assets/registration-utils.js" },
+      "../shop/src/app/shop/web/orders.setup.ts?warlock-setup-register": {
+        file: "assets/orders.setup.js",
+      },
+    });
+    const built = install(manifest, {
+      clientDir,
+      hydrationClientModulePreloadUrls: ENTRY_PRELOADS,
+    });
+    const cart = built.find((options) => options.pageFile.endsWith("cart.page.tsx"));
+    expect(
+      cart?.hydrationClientModulePreloadUrls?.filter((url) =>
+        /setup|register|registration/.test(url),
+      ),
+    ).toEqual([
+      "/assets/root.setup.js",
+      "/assets/register-layout-cart.js",
+      "/assets/registration-utils.js",
+    ]);
   });
 
   it("gives the not-found page root and its own chunk, without the layout it does not render in", () => {

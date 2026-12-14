@@ -79,3 +79,15 @@ fails leaves no `dist`, so read `--json` there. A report marked `failed` is
 never used as a delta baseline. Changing output directories or deleting dist
 starts a fresh baseline; new routes display no delta. Vite's private
 `client/.vite/budget-modules.json` contains the full module attribution.
+
+## Investigate a route
+
+After `npx warlock build`, run `npx warlock performance.analyze --page "/products/:id"`.
+Use the recorded route pattern or page source. Omit the filter for the whole app.
+Use `--failed` to investigate a rejected build and `--json` for automation.
+Check the outcome timestamp. Compare successful-visit assets, fallback-inclusive
+budget totals and the top modules. Treat standalone module sizes as a ranking.
+HTML-only savings assume every framework interaction can be removed. Verify that
+assumption, then rebuild and measure. Relative JS limits use the lightest hydrated
+page or zero for an entirely HTML-only site. Payload figures cover only the route
+table and translations. Trace actual loader time and response size separately.

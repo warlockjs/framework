@@ -22,7 +22,7 @@ import {
 import { renderPageRequest } from "./render-page";
 
 /**
- * T-283: a multi-site production document preloads its OWN site entry's static
+ * T-283: a multi-site production document preloads its own entry and static
  * imports, read from a real two-site client manifest and rendered end to end
  * through `renderPageRequest`, and nothing from the other site's entry. A
  * single-site document keeps exactly the list it was given.
@@ -120,7 +120,7 @@ afterEach(() => {
 });
 
 describe("render-page — per-site hydration entry preloads (T-283)", () => {
-  it("preloads each site's own entry imports, then the route's chunks, and none of the other site's", async () => {
+  it("preloads each site's own entry and imports, then the route's chunks, and none of the other site's", async () => {
     connectTwoSites();
 
     const routePreloads = ["/assets/home.page-1.js"];
@@ -129,15 +129,19 @@ describe("render-page — per-site hydration entry preloads (T-283)", () => {
     const siteB = await render({ key: "b", host: "b.test", basePath: "" }, routePreloads);
 
     expect(modulePreloadHrefs(siteA)).toEqual([
+      "/assets/hydration-a-1.js",
       "/assets/vendor-react-1.js",
       "/assets/only-a-1.js",
       "/assets/home.page-1.js",
     ]);
     expect(modulePreloadHrefs(siteB)).toEqual([
+      "/assets/hydration-b-1.js",
       "/assets/vendor-react-1.js",
       "/assets/only-b-1.js",
       "/assets/home.page-1.js",
     ]);
+    expect(siteA).not.toContain("hydration-b-1.js");
+    expect(siteB).not.toContain("hydration-a-1.js");
     expect(siteA).not.toContain("only-b-1.js");
     expect(siteB).not.toContain("only-a-1.js");
   });
@@ -151,6 +155,7 @@ describe("render-page — per-site hydration entry preloads (T-283)", () => {
     ]);
 
     expect(modulePreloadHrefs(html)).toEqual([
+      "/assets/hydration-b-1.js",
       "/assets/vendor-react-1.js",
       "/assets/only-b-1.js",
       "/assets/home.page-1.js",

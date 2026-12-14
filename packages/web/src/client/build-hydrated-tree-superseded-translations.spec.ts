@@ -101,6 +101,26 @@ afterEach(() => {
 });
 
 describe("buildHydratedTree — a superseded build writes no translations", () => {
+  it("starts the translation request while the confirmed page chunk is pending", async () => {
+    stubTables();
+    const chunk = gate();
+    const pages = [
+      entryOf("b", async () => {
+        await chunk.promise;
+        return compositionOf();
+      }),
+    ];
+
+    const build = buildHydratedTree(pages, payloadOf("b"));
+    await settle();
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(titleOf()).toBeUndefined();
+    expect(sharedOf()).toBeUndefined();
+    chunk.open();
+    await build;
+    expect(sharedOf()).toBe("shared-b");
+  });
+
   it("keeps C's dictionary, page name and shared table when B's module arrives after C is shown", async () => {
     stubTables();
     const moduleB = gate();

@@ -2,6 +2,8 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import type { Manifest, Plugin } from "vite";
+import { setupRegistrationModuleId } from "./page-setup-file";
+import type { PagePayloadEstimate } from "./payload-budget-estimate";
 import { discoverPages } from "./discover-pages";
 import type { SitesConfig } from "../sites/site-config.types";
 import { hydrationSiteEntryName, HYDRATION_CLIENT_ENTRY_NAME } from "../vite/hydration-entries";
@@ -38,6 +40,14 @@ export type ClientBudgetPageInput = {
   page: string;
   source: string;
   modules: string[];
+  /** Error and forbidden modules count towards the conservative budget only. */
+  fallbackModules?: string[];
+  fallbackSetups?: string[];
+  hydrate?: false;
+  estimate?: PagePayloadEstimate;
+  loaderLevels?: ("app" | "layout" | "page")[];
+  loaderMode?: "serial" | "parallel";
+  htmlOnlyCandidate?: boolean;
   /**
    * Modules that may legitimately be absent from the bundle. A setup file's
    * browser projection holds only its `register` hook; when there is none the
@@ -108,23 +118,36 @@ export async function measureClientBudgets(options: {
   }
   const pages = [];
   for (const page of options.pages) {
-    const roots = Object.entries(manifest)
-      .filter(([, chunk]) => chunk.isEntry && chunk.name === page.entry)
-      .map(([key]) => key);
-    if (roots.length !== 1)
+    const htmlOnly = page.hydrate === false;
+    const roots = htmlOnly
+      ? []
+      : Object.entries(manifest)
+          .filter(([, chunk]) => chunk.isEntry && chunk.name === page.entry)
+          .map(([key]) => key);
+    if (!htmlOnly && roots.length !== 1)
       throw new Error(
         `Client budget cannot find a unique ${page.entry} hydration entry for ${page.page}.`,
       );
-    for (const id of page.modules) {
+    const entryFiles = assets(closure(roots)).js;
+    const addModule = (id: string) => {
       const keys = [...(keysByModule.get(id) ?? [])];
       if (keys.length === 0)
         throw new Error(`Client budget cannot locate module ${id} for ${page.page}.`);
       roots.push(...keys);
+    };
+    for (const id of page.modules) addModule(id);
+    if (!htmlOnly) {
+      for (const id of page.optionalModules ?? []) roots.push(...(keysByModule.get(id) ?? []));
     }
-    for (const id of page.optionalModules ?? []) roots.push(...(keysByModule.get(id) ?? []));
+    const normal = closure(roots);
+    const visit = assets(normal);
+    if (!htmlOnly) {
+      for (const id of page.fallbackModules ?? []) addModule(id);
+      for (const id of page.fallbackSetups ?? []) roots.push(...(keysByModule.get(id) ?? []));
+    }
     const first = closure(roots);
     const deferred = new Set<string>();
-    const pending = [...first];
+    const pending = htmlOnly ? [] : [...first];
     const scanned = new Set<string>();
     while (pending.length) {
       const key = pending.pop();
@@ -138,14 +161,27 @@ export async function measureClientBudgets(options: {
       }
     }
     const initial = assets(first);
+    if (htmlOnly) {
+      // The client manifest still supplies CSS for an HTML-only document.
+      initial.js.clear();
+      visit.js.clear();
+    }
     const dynamic = assets(deferred);
     for (const file of initial.js) dynamic.js.delete(file);
     for (const file of initial.css) dynamic.css.delete(file);
-    const modules = new Map<string, number>();
-    for (const file of initial.js) {
-      for (const module of chunks[file] ?? [])
-        modules.set(module.id, (modules.get(module.id) ?? 0) + module.bytes);
-    }
+    const ranked = (files: Set<string>) => {
+      const weights = new Map<string, number>();
+      for (const file of files) {
+        for (const module of chunks[file] ?? [])
+          weights.set(module.id, (weights.get(module.id) ?? 0) + module.bytes);
+      }
+      return [...weights]
+        .map(([id, bytes]) => ({ id, bytes }))
+        .filter((module) => module.bytes > 0)
+        .sort((a, b) => b.bytes - a.bytes || a.id.localeCompare(b.id))
+        .slice(0, 10);
+    };
+    const estimate = page.estimate;
     pages.push({
       page: page.page,
       source: page.source,
@@ -153,10 +189,19 @@ export async function measureClientBudgets(options: {
       css: await total(initial.css),
       dynamic: { js: await total(dynamic.js), css: await total(dynamic.css) },
       files: [...initial.js, ...initial.css].sort(),
-      modules: [...modules]
-        .map(([id, bytes]) => ({ id, bytes }))
-        .sort((a, b) => b.bytes - a.bytes || a.id.localeCompare(b.id))
-        .slice(0, 10),
+      modules: ranked(initial.js),
+      performance: {
+        hydration: htmlOnly ? ("html-only" as const) : ("client" as const),
+        htmlOnlyCandidate: page.htmlOnlyCandidate ?? false,
+        entryJs: await total(entryFiles),
+        visit: { js: await total(visit.js), css: await total(visit.css) },
+        modules: ranked(new Set([...visit.js].filter((file) => !entryFiles.has(file)))),
+        loaderLevels: page.loaderLevels ?? [],
+        loaderMode: page.loaderMode ?? ("serial" as const),
+        ...(estimate && !htmlOnly
+          ? { payload: { ...estimate.sections, locale: estimate.locale } }
+          : {}),
+      },
     });
   }
   return {
@@ -173,6 +218,8 @@ export async function writeClientBudgetReport(options: {
   outdir: string;
   srcDir?: string;
   sites?: SitesConfig;
+  estimates?: readonly PagePayloadEstimate[];
+  loaderMode?: "serial" | "parallel";
 }): Promise<void> {
   const clientDir = path.join(options.outdir, "client");
   const manifest: Manifest = JSON.parse(
@@ -181,7 +228,16 @@ export async function writeClientBudgetReport(options: {
   const chunks: ChunkModules = JSON.parse(
     await readFile(path.join(clientDir, MODULE_REPORT), "utf8"),
   );
-  const discovered = discoverPages(options);
+  const levels = new Map<string, ("app" | "layout" | "page")[]>();
+  const candidates = new Set<string>();
+  const discovered = discoverPages({
+    ...options,
+    onPageAnalysis: (file, names, candidate) => {
+      levels.set(file, names);
+      if (candidate) candidates.add(file);
+    },
+  });
+  const estimates = new Map(options.estimates?.map((row) => [row.source, row]));
   const relative = (file: string) => posix(path.relative(options.appRoot, file));
   const pages: ClientBudgetPageInput[] = discovered
     .filter((page) => page.type === "page")
@@ -194,25 +250,27 @@ export async function writeClientBudgetReport(options: {
       );
       return {
         page: page.routePath,
+        estimate: estimates.get(relative(page.pageFile)),
+        hydrate: page.hydrate,
+        htmlOnlyCandidate: candidates.has(page.pageFile),
+        loaderMode: options.loaderMode,
+        loaderLevels: levels.get(page.pageFile),
         source: relative(page.pageFile),
         entry:
           page.site === undefined ? HYDRATION_CLIENT_ENTRY_NAME : hydrationSiteEntryName(page.site),
-        modules: [
-          page.pageFile,
-          ...page.layouts,
-          ...(page.appFile ? [page.appFile] : []),
+        modules: [page.pageFile, ...page.layouts, ...(page.appFile ? [page.appFile] : [])].map(
+          relative,
+        ),
+        fallbackModules: [
           ...(errorPage ? [errorPage.pageFile] : []),
           ...(forbiddenPage ? [forbiddenPage.pageFile] : []),
         ].map(relative),
-        optionalModules: [
-          page.setupFile,
-          ...(page.layoutSetupFiles ?? []),
-          page.appSetupFile,
-          errorPage?.setupFile,
-          forbiddenPage?.setupFile,
-        ]
+        optionalModules: [page.setupFile, ...(page.layoutSetupFiles ?? []), page.appSetupFile]
           .filter((file): file is string => file !== undefined)
-          .map((file) => `${relative(file)}?warlock-setup-register`),
+          .map((file) => setupRegistrationModuleId(relative(file))),
+        fallbackSetups: [errorPage?.setupFile, forbiddenPage?.setupFile]
+          .filter((file): file is string => file !== undefined)
+          .map((file) => setupRegistrationModuleId(relative(file))),
       };
     });
   const report = await measureClientBudgets({

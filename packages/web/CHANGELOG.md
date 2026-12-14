@@ -2,6 +2,29 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
+## 5.71.0 - 2026-12-14
+
+### Added
+
+- The Web skill index directs agents to `optimize-client-performance` during page creation, changes and reviews unless the developer opts out.
+- `useSharedSelector(selector, isEqual?)` subscribes to one projection of shared state and reuses safe, unchanged branches between snapshots.
+- `<Hydrate when="visible">` and `when="idle"` defer work on server-rendered sections until visibility, idle time or interaction.
+- `config.hydrate = false` serves an HTML-only page with its styles and native document navigation.
+- `config.refresh.keys` opts a page into `refresh({ keys })`. Live pages can enable `config.refresh.unchanged` to skip sending and rendering identical results.
+- Web build reports separate successful visits from fallback assets and record entry sizes, loader levels and translation and route estimates for `warlock performance.analyze`.
+
+### Changed
+
+- Split builds keep the reusable framework runtime separate from the page registry. Documents preload the hydration entry, runtime and matching setup registration modules.
+- Client navigation loads translations alongside the confirmed route modules and omits document-only asset hints and nonces from data responses.
+- Literal links check for route-name collisions directly in the route map.
+- Live invalidations retain complete prefetches with disjoint explicit dependency tags and discard affected or uncertain entries.
+
+### Fixed
+
+- Updating an existing browser session handles BigInt and cyclic user data and clears speculative pages when the user projection changes.
+- An HTML-only render waits for pending Suspense boundaries within `web.shellTimeout` and keeps failed 5xx responses out of public caches.
+
 ## 5.70.1 - 2026-12-14
 
 ### Fixed

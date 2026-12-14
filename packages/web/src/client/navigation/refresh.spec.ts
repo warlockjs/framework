@@ -1,7 +1,17 @@
 import { stringify } from "devalue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { HydrationDocumentPayloadSource } from "../../hydration-payload";
+import { readHydrationPayload, type HydrationDocumentPayloadSource } from "../../hydration-payload";
+import {
+  PAGE_REFRESH_BASE_HEADER,
+  PAGE_REFRESH_HEADER,
+  PAGE_REFRESH_PARTIAL,
+  PAGE_REFRESH_REVISION_HEADER,
+  PAGE_REFRESH_UNCHANGED,
+  pageRefreshSignature,
+} from "../../page-refresh";
 import { routerEvents } from "../../routing/router-events";
+import { getSessionSnapshot, installSession, resetSession } from "../../session/use-user";
+import { readPageDataResponse } from "./fetch-page-data";
 import {
   connectRefresher,
   createRefresher,
@@ -187,6 +197,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   connectRefresher(undefined);
+  resetSession();
 });
 
 describe("refresh — the seam", () => {
@@ -557,5 +568,310 @@ describe("refresh trigger events", () => {
     const runtime = harness(pageOf(payloadOf("products.list"))).runtime;
     await createRefresher(runtime, () => true)();
     expect(events.failed[0]).toMatchObject({ reason: "live" });
+  });
+});
+
+describe("negotiated page refresh", () => {
+  const revision = `1.${"a".repeat(43)}.${"b".repeat(43)}.${"c".repeat(43)}`;
+  const nextRevision = `1.${"a".repeat(43)}.${"d".repeat(43)}.${"e".repeat(43)}`;
+
+  function initialPage(overrides: Partial<HydrationDocumentPayloadSource> = {}) {
+    const textContent = stringify({
+      ...payloadOf("products.list", { count: 7, list: [1, 2, 3] }),
+      refreshRevision: revision,
+      ...overrides,
+    });
+    const document = { getElementById: () => ({ textContent }) } as unknown as Document;
+    return pageOf(readHydrationPayload(document));
+  }
+
+  function partial(pageData: object, base = pageRefreshSignature(revision)): Response {
+    return new Response(stringify(pageData), {
+      headers: {
+        "content-type": "application/json",
+        [PAGE_REFRESH_BASE_HEADER]: base,
+        [PAGE_REFRESH_HEADER]: PAGE_REFRESH_PARTIAL,
+        [PAGE_REFRESH_REVISION_HEADER]: nextRevision,
+      },
+    });
+  }
+
+  function unchanged(): Response {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        [PAGE_REFRESH_HEADER]: PAGE_REFRESH_UNCHANGED,
+        [PAGE_REFRESH_REVISION_HEADER]: revision,
+      },
+    });
+  }
+
+  function full(count = 7): Response {
+    const body = stringify({
+      ...payloadOf("products.list", { count, list: [1, 2, 3], orders: new Map([["pending", 1]]) }),
+      layoutData: { owner: { name: "Original" } },
+      session: { user: { id: "buyer", role: "customer" } },
+    });
+    return new Response(body, {
+      headers: {
+        "content-type": "application/json",
+        [PAGE_REFRESH_REVISION_HEADER]: revision,
+      },
+    });
+  }
+
+  async function visitFullPage() {
+    const result = await readPageDataResponse(full(), HREF);
+    if (result.type !== "payload") throw new Error("Expected a complete data response");
+    installSession(result.payload.session);
+    return pageOf(result.payload);
+  }
+
+  it("completes an unchanged background refresh without building or swapping a tree", async () => {
+    stubBrowser();
+    const fetch = vi.fn(async () => unchanged());
+    vi.stubGlobal("fetch", fetch);
+    const build = vi.fn(async () => "updated");
+    const scenario = harness(initialPage(), build);
+
+    await expect(createRefresher(scenario.runtime, () => true)()).resolves.toBe(true);
+
+    expect(fetch).toHaveBeenCalledWith(
+      HREF,
+      expect.objectContaining({
+        cache: "no-store",
+        headers: expect.objectContaining({
+          [PAGE_REFRESH_HEADER]: PAGE_REFRESH_UNCHANGED,
+          [PAGE_REFRESH_REVISION_HEADER]: revision,
+        }),
+      }),
+    );
+    expect(build).not.toHaveBeenCalled();
+    expect(scenario.writes).toHaveLength(0);
+    expect(events.navigated).toHaveLength(1);
+    expect(events.failed).toEqual([]);
+  });
+
+  it("reconciles an approved partial reply with the exact visible payload", async () => {
+    stubBrowser();
+    const fetch = vi.fn(async () => partial({ count: 9 }));
+    vi.stubGlobal("fetch", fetch);
+    const initial = initialPage();
+    const scenario = harness(initial);
+
+    await expect(createRefresher(scenario.runtime)({ keys: ["count"] })).resolves.toBe(true);
+
+    expect(fetch).toHaveBeenCalledWith(
+      HREF,
+      expect.objectContaining({
+        cache: "no-store",
+        headers: expect.objectContaining({
+          [PAGE_REFRESH_HEADER]: "keys=count",
+          [PAGE_REFRESH_REVISION_HEADER]: revision,
+        }),
+      }),
+    );
+    expect(scenario.onScreen().payload.pageData).toEqual({ count: 9, list: [1, 2, 3] });
+    expect(scenario.onScreen().payload.refreshRevision).toBe(nextRevision);
+    expect(scenario.onScreen().payload.layoutData).toEqual(initial.payload.layoutData);
+    expect(scenario.onScreen().payload.layoutData).not.toBe(initial.payload.layoutData);
+    expect(initial.payload.pageData).toEqual({ count: 7, list: [1, 2, 3] });
+  });
+
+  it.each([
+    ["malformed", () => partial({ unexpected: 123 })],
+    [
+      "redirected",
+      () => Object.defineProperty(partial({ count: 8 }), "redirected", { value: true }),
+    ],
+    ["wrong baseline", () => partial({ count: 8 }, pageRefreshSignature(nextRevision))],
+  ] as const)("retries a %s partial response as a full refresh", async (_failure, invalid) => {
+    stubBrowser();
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(invalid())
+      .mockResolvedValueOnce(payloadResponse(payloadOf("products.list", { count: 10, list: [2] })));
+    vi.stubGlobal("fetch", fetch);
+    const scenario = harness(initialPage());
+
+    await expect(createRefresher(scenario.runtime)({ keys: ["count"] })).resolves.toBe(true);
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenNthCalledWith(
+      2,
+      HREF,
+      expect.objectContaining({
+        cache: "no-store",
+        headers: expect.not.objectContaining({ [PAGE_REFRESH_HEADER]: expect.anything() }),
+      }),
+    );
+    expect(scenario.onScreen().payload.pageData).toEqual({ count: 10, list: [2] });
+  });
+
+  it("drops a partial response if the address changes during the request", async () => {
+    stubBrowser();
+    const fetch = vi.fn(async () => {
+      window.location.href = `${HREF}?filter=other`;
+      return partial({ count: 9 });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const scenario = harness(initialPage());
+
+    await expect(createRefresher(scenario.runtime)({ keys: ["count"] })).resolves.toBe(false);
+    expect(scenario.writes).toHaveLength(0);
+    expect(events.failed).toEqual([]);
+  });
+
+  it("drops a partial response if the same user's session projection changed during the request", async () => {
+    stubBrowser();
+    const user = { id: "buyer", role: "customer" };
+    const nextUser = { id: "buyer", role: "admin" };
+    const initial = initialPage({ session: { user } });
+    installSession(initial.payload.session);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        installSession({ user: nextUser });
+        return partial({ count: 9 });
+      }),
+    );
+    const scenario = harness(initial);
+
+    await expect(createRefresher(scenario.runtime)({ keys: ["count"] })).resolves.toBe(false);
+    expect(scenario.writes).toHaveLength(0);
+    expect(getSessionSnapshot()).toBe(nextUser);
+  });
+
+  const mutations: readonly [string, (payload: HydrationDocumentPayloadSource) => void][] = [
+    [
+      "page array",
+      (payload) => {
+        (payload.pageData as { list: number[] }).list.push(99);
+      },
+    ],
+    [
+      "page map",
+      (payload) => {
+        (payload.pageData as { orders: Map<string, number> }).orders.set("pending", 99);
+      },
+    ],
+    [
+      "layout object",
+      (payload) => {
+        (payload.layoutData as { owner: { name: string } }).owner.name = "Changed locally";
+      },
+    ],
+    [
+      "session projection",
+      (payload) => {
+        (payload.session as { user: { role: string } }).user.role = "changed";
+      },
+    ],
+    [
+      "unserializable edit",
+      (payload) => {
+        Object.assign(payload.layoutData as object, { callback: () => undefined });
+      },
+    ],
+  ];
+
+  it.each(mutations)("retries an unchanged reply after a local %s mutation", async (_, mutate) => {
+    stubBrowser();
+    const initial = await visitFullPage();
+    mutate(initial.payload);
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(unchanged())
+      .mockResolvedValueOnce(full(10));
+    vi.stubGlobal("fetch", fetch);
+    const scenario = harness(initial);
+
+    await expect(createRefresher(scenario.runtime, () => true)()).resolves.toBe(true);
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenNthCalledWith(
+      2,
+      HREF,
+      expect.objectContaining({
+        cache: "no-store",
+        headers: expect.not.objectContaining({ [PAGE_REFRESH_HEADER]: expect.anything() }),
+      }),
+    );
+    expect(scenario.onScreen().payload).toMatchObject({
+      pageData: { count: 10, list: [1, 2, 3], orders: new Map([["pending", 1]]) },
+      layoutData: { owner: { name: "Original" } },
+      session: { user: { role: "customer" } },
+    });
+  });
+
+  it("discards an unchanged reply after an in-flight mutation", async () => {
+    stubBrowser();
+    const initial = await visitFullPage();
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockImplementationOnce(async () => {
+        (initial.payload.pageData as { orders: Map<string, number> }).orders.set("pending", 99);
+        return unchanged();
+      })
+      .mockResolvedValueOnce(full(10));
+    vi.stubGlobal("fetch", fetch);
+    const scenario = harness(initial);
+    const refresher = createRefresher(scenario.runtime, () => true);
+
+    await expect(refresher()).resolves.toBe(true);
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(scenario.writes).toHaveLength(1);
+    expect(scenario.onScreen().payload.pageData).toMatchObject({
+      count: 10,
+      orders: new Map([["pending", 1]]),
+    });
+  });
+
+  it("merges a partial reply against clean data after an in-flight mutation", async () => {
+    stubBrowser();
+    const initial = await visitFullPage();
+    const fetch = vi.fn(async () => {
+      (initial.payload.pageData as { orders: Map<string, number> }).orders.set("pending", 99);
+      (initial.payload.session as { user: { role: string } }).user.role = "changed";
+      return partial({ count: 8 });
+    });
+    vi.stubGlobal("fetch", fetch);
+    const scenario = harness(initial);
+
+    await expect(createRefresher(scenario.runtime)({ keys: ["count"] })).resolves.toBe(true);
+
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(scenario.writes).toHaveLength(1);
+    expect(scenario.onScreen().payload).toMatchObject({
+      pageData: { count: 8, orders: new Map([["pending", 1]]) },
+      session: { user: { role: "customer" } },
+    });
+  });
+
+  it("rechecks the baseline after an asynchronous partial tree build", async () => {
+    stubBrowser();
+    const initial = await visitFullPage();
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValueOnce(partial({ count: 8 }))
+      .mockResolvedValueOnce(full(10));
+    vi.stubGlobal("fetch", fetch);
+    const build = vi
+      .fn<(payload: HydrationDocumentPayloadSource) => Promise<string>>()
+      .mockImplementationOnce(async (payload) => {
+        await Promise.resolve();
+        (payload.layoutData as { owner: { name: string } }).owner.name = "Changed locally";
+        return "partial";
+      })
+      .mockResolvedValueOnce("full");
+    const scenario = harness(initial, build);
+
+    await expect(createRefresher(scenario.runtime)({ keys: ["count"] })).resolves.toBe(true);
+
+    expect(build).toHaveBeenCalledTimes(2);
+    expect(scenario.writes).toHaveLength(1);
+    expect(scenario.onScreen().tree).toBe("full");
+    expect(scenario.onScreen().payload.layoutData).toEqual({ owner: { name: "Original" } });
   });
 });

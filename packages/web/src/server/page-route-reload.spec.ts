@@ -110,6 +110,26 @@ describe("pageRoutesNeedReplacement", () => {
     ).resolves.toBe(true);
   });
 
+  it.each([
+    { before: false, after: true, replace: true },
+    { before: true, after: false, replace: true },
+    { before: false, after: false, replace: false },
+  ])(
+    "handles a hydration edit from $before to $after on the same route",
+    async ({ before, after, replace }) => {
+      const { vite } = fakeVite({
+        config: { route: "/settings", hydrate: after },
+        default: () => null,
+      });
+      await expect(
+        pageRoutesNeedReplacement(
+          { added: [], removed: [], inspectionNeeded: [pageFile] },
+          { vite, appSrcRoot, installedPages: [installed(before ? {} : { hydrate: false })] },
+        ),
+      ).resolves.toBe(replace);
+    },
+  );
+
   it("keeps a filesystem-derived page body edit in HMR", async () => {
     const harness = fakeVite({ default: () => null });
 

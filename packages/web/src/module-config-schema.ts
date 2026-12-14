@@ -1,6 +1,12 @@
 /** Shared source/runtime surface for page, layout, and document modules. */
 export type PageModuleKind = "page" | "layout" | "root";
 
+/** Error and fallback pages inherit the hydration policy of the request. */
+export function isSpecialPageModule(sourceFile: string): boolean {
+  const name = sourceFile.split(/[\\/]/).at(-1);
+  return /^(?:404|error|forbidden)\.(?:page\.tsx|setup\.ts)$/.test(name ?? "");
+}
+
 export const MODULE_EXPORT_NAMES = [
   "config",
   "loader",
@@ -16,9 +22,11 @@ export const MODULE_CONFIG_KEYS = {
     "route",
     "cache",
     "live",
+    "refresh",
     "middleware",
     "validation",
     "metadata",
+    "hydrate",
     "fontPreload",
     "sitemap",
     "action",

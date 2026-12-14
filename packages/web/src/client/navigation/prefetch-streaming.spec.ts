@@ -6,6 +6,7 @@ import {
   PREFETCH_MAX_IN_FLIGHT,
   PREFETCH_TTL_MS,
   clearPrefetchCache,
+  invalidatePrefetchTags,
   prefetchPageData,
   resetPrefetchCache,
   takeOrJoinPrefetchedPageData,
@@ -40,6 +41,7 @@ function firstLine(name: string): string {
     locale: "en",
     translations: {},
     deferred: ["reviews"],
+    live: { tags: ["products"] },
   })}\n`;
 }
 
@@ -163,6 +165,23 @@ afterEach(async () => {
 });
 
 describe("a prefetch is open until its body is complete", () => {
+  it("a tag event discards speculative streams but leaves a taken response alone", async () => {
+    stubFetch();
+    await openStream("/a");
+    await openStream("/b");
+    const taken = takePrefetchedPageData("/b");
+    invalidatePrefetchTags(["news"]);
+    await flush();
+    expect(handleFor("/a").signal.aborted).toBe(true);
+    expect(takePrefetchedPageData("/a")).toBeUndefined();
+    expect(taken).toBeDefined();
+    expect(handleFor("/b").signal.aborted).toBe(false);
+    handleFor("/b").push(deferredLine({ n: 1 }));
+    handleFor("/b").close();
+    await flush();
+    expect(unhandled).toEqual([]);
+  });
+
   it("makes the payload available at its first line, while the body is still open", async () => {
     stubFetch();
 

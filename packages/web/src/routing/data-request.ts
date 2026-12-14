@@ -31,6 +31,9 @@
  */
 export const WARLOCK_DATA_REQUEST_HEADER = "x-warlock-data";
 
+/** An HTML-only route asks page-data clients to perform document navigation. */
+export const WARLOCK_DOCUMENT_RESPONSE_HEADER = "x-warlock-document";
+
 /**
  * The value the client sends. Any non-empty value is honoured on the way in —
  * the header's PRESENCE is the signal — but the client sends this one so the

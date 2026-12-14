@@ -962,7 +962,12 @@ export async function generatePagesBarrel(
       estimatePagePayloads({
         pages: pages.flatMap((page, index) => {
           const routable = routablePages[index];
-          if (routable === undefined || isNotFoundPageFile(routable.pageFile)) return [];
+          if (
+            routable === undefined ||
+            routable.hydrate === false ||
+            isNotFoundPageFile(routable.pageFile)
+          )
+            return [];
 
           return [
             {

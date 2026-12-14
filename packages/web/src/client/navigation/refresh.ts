@@ -1,45 +1,12 @@
-import { installSession } from "../../session/use-user";
+import { getSessionSnapshot, installSession, type SessionPayload } from "../../session/use-user";
 import type { ReactNode } from "react";
 import type { HydrationDocumentPayloadSource } from "../../hydration-payload";
 import { routerEvents, type RefreshReason } from "../../routing/router-events";
 import { withFragmentFrom, withoutFragment } from "../../routing/url-fragment";
 import { hydrateShared } from "../../shared";
+import { hasIntactPageRefreshBaseline } from "../page-refresh-baseline";
 import { fetchPageData } from "./fetch-page-data";
-import { clearPrefetchCache } from "./prefetch";
-
-/**
- * Re-run the current route's loaders and re-render it — under MRR's name.
- *
- * ## The name is MRR's; the behaviour is deliberately stronger
- *
- * `@mongez/react-router`'s `refresh()` re-RENDERS the current route: it is a
- * CSR router, all the data is already in the browser, and there is nothing to
- * go and get. Warlock's page data comes from the server, so re-rendering alone
- * would show the user exactly what they were already looking at. This
- * `refresh()` therefore re-FETCHES first — the same `x-warlock-data` request a
- * client navigation makes — and then swaps the page in. Strictly more than the
- * name promises elsewhere, never less, which is why the name could be kept.
- *
- * That difference is stated on {@link refresh} itself and not only here,
- * because the developer who needs to know it is the one hovering the symbol.
- *
- * ## Why the failure mode is the opposite of a navigation's
- *
- * `fetch-page-data.ts` degrades EVERY failure to a real browser load, and that
- * is right for a navigation: the user asked to go somewhere and must arrive.
- * A refresh is the opposite situation — the user is already where they want to
- * be. Handing the URL to `window.location.assign` would throw away their scroll
- * position, their open dialogs and the form they just posted from, in exchange
- * for data they only asked to update. So a failed refresh keeps the page
- * exactly as it is and announces the error; the screen the user has is never
- * the price of a network blip.
- *
- * ## Not the action pipeline
- *
- * `refresh()` never writes and does not know a mutation happened. After a page
- * action (`<Form>`) the runtime swaps in the fresh page data itself; call
- * `refresh()` after a mutation made elsewhere, such as an ordinary API POST.
- */
+import { clearPrefetchCache, invalidatePrefetchTags } from "./prefetch";
 
 /**
  * The page on screen, as the navigation runtime holds it.
@@ -106,15 +73,12 @@ export type RefreshRuntime = {
   };
 };
 
-/**
- * What {@link refresh} delegates to once the runtime has connected itself.
- *
- * @returns `true` when fresh data is on screen. `false` covers every other
- * outcome — no runtime, no browser, the request failed, or a newer operation
- * overtook this one — and none of them left the page in a worse state than
- * they found it.
- */
-export type RefreshOptions = { reason?: RefreshReason };
+/** Options for refreshing the currently visible page. */
+export type RefreshOptions = {
+  reason?: RefreshReason;
+  /** Top-level page data keys to refresh, when the route has opted them in. */
+  keys?: readonly string[];
+};
 export type Refresher = (options?: RefreshOptions) => Promise<boolean>;
 
 /**
@@ -163,14 +127,22 @@ export function createRefresher(runtime: RefreshRuntime, liveGuard?: () => boole
     // The address bar IS the current route's URL — the runtime has already put
     // the resolved URL there — so there is no second copy to drift from it.
     const url = window.location.href;
+    const initial = runtime.readCurrent();
+    const initialSession = getSessionSnapshot();
+    const live = liveGuard !== undefined || reason !== "refresh" || options?.keys !== undefined;
+    const previousSession = (initial.payload.session as SessionPayload)?.user ?? null;
     const { isCurrent, signal, complete } = runtime.claimTicket();
     let completionWaitsForCommit = false;
 
     try {
       routerEvents.emitNavigating({ url, mode: REFRESH_MODE, reason });
 
-      const result = await fetchPageData(url, signal, {
-        live: liveGuard !== undefined || reason !== "refresh",
+      let result = await fetchPageData(url, signal, {
+        live,
+        refresh:
+          live && initialSession === previousSession
+            ? { previous: initial.payload, keys: options?.keys }
+            : undefined,
       });
 
       // Superseded, and silently: this is the answer to a question the user
@@ -178,49 +150,60 @@ export function createRefresher(runtime: RefreshRuntime, liveGuard?: () => boole
       // overtook this one emits its own outcome. Covers `result.type ===
       // "aborted"` too, which `isCurrent()` catches on its own — the ticket,
       // not the abort, is what actually decided this.
-      if (!isCurrent() || result.type === "aborted" || (liveGuard && !liveGuard())) return false;
-
-      if (result.type === "hard-navigate") {
-        /*
-        NO `window.location.assign` HERE, and this line is the whole point of
-        the file. `fetchPageData` reports a hard navigation because that is the
-        correct degradation for GOING somewhere; for STAYING somewhere it would
-        destroy the screen the user already has in order to deliver data they
-        asked to update. The page stays; the error is announced.
-      */
-        const error = new Error(`Warlock refresh failed: ${result.reason}`);
-
-        console.warn("Warlock refresh could not re-fetch the current page:", result.reason);
-        routerEvents.emitNavigationError({ url, mode: REFRESH_MODE, reason, error });
-
-        return false;
-      }
-
+      const canApply = () =>
+        isCurrent() &&
+        withoutFragment(window.location.href) === withoutFragment(url) &&
+        runtime.readCurrent().payload === initial.payload &&
+        getSessionSnapshot() === initialSession &&
+        (!liveGuard || liveGuard());
       let tree: ReactNode;
+      for (;;) {
+        if (!canApply() || result.type === "aborted") return false;
 
-      try {
-        tree = await runtime.buildTree(
-          result.payload,
-          () => isCurrent() && (!liveGuard || liveGuard()),
-        );
-      } catch (error) {
-        if (!isCurrent() || (liveGuard && !liveGuard())) return false;
+        if (result.type === "hard-navigate") {
+          const error = new Error(`Warlock refresh failed: ${result.reason}`);
+          console.warn("Warlock refresh could not re-fetch the current page:", result.reason);
+          routerEvents.emitNavigationError({ url, mode: REFRESH_MODE, reason, error });
+          return false;
+        }
 
-        // A stale bundle after a deploy is the realistic cause. A navigation
-        // reloads to fix it; a refresh cannot, for the same reason as above.
-        console.warn("Warlock refresh could not build the page tree:", error);
-        routerEvents.emitNavigationError({ url, mode: REFRESH_MODE, reason, error });
+        const { payload, partial, unchanged } = result;
+        if (unchanged) {
+          if (!hasIntactPageRefreshBaseline(payload)) {
+            result = await fetchPageData(url, signal, { live });
+            continue;
+          }
+          routerEvents.emitNavigated({ url, resolvedUrl: result.url, mode: REFRESH_MODE, reason });
+          return true;
+        }
 
-        return false;
+        try {
+          tree = await runtime.buildTree(payload, canApply);
+        } catch (error) {
+          if (!canApply()) return false;
+          if (partial && !hasIntactPageRefreshBaseline(payload)) {
+            result = await fetchPageData(url, signal, { live });
+            continue;
+          }
+          console.warn("Warlock refresh could not build the page tree:", error);
+          routerEvents.emitNavigationError({ url, mode: REFRESH_MODE, reason, error });
+          return false;
+        }
+
+        if (!canApply()) return false;
+        if (!partial || hasIntactPageRefreshBaseline(payload)) break;
+        // A partial reply can become unsafe while the page modules load.
+        // Keep the ticket and request the complete representation once.
+        result = await fetchPageData(url, signal, { live });
       }
-
-      if (!isCurrent() || (liveGuard && !liveGuard())) return false;
 
       // Shared state BEFORE the render that consumes it, exactly as a navigation
       // does it — a refresh can carry a changed locale or a changed user too.
       installSession(result.payload.session);
       hydrateShared(result.payload.shared);
-      clearPrefetchCache();
+      const tags = result.payload.live?.tags;
+      if (result.partial && reason === "live" && tags !== undefined) invalidatePrefetchTags(tags);
+      else clearPrefetchCache();
 
       const previous = runtime.readCurrent();
       const sameEntry = result.payload.name === previous.payload.name;
@@ -292,13 +275,8 @@ export function connectRefresher(next: Refresher | undefined): Refresher | undef
  * put the server's new truth on screen without a full reload. The layout stays
  * mounted, so scroll position, open menus and playing media survive.
  *
- * ## Stronger than the `refresh()` you may know
- *
- * `@mongez/react-router`'s `refresh()` only RE-RENDERS the current route. This
- * one RE-FETCHES the route's data first and then re-renders, because in Warlock
- * the data lives on the server and a re-render alone would show the user what
- * they are already looking at. Anywhere MRR's `refresh()` was correct, this is
- * too; it simply also picks up what changed.
+ * Pass `{ keys: ["stock"] }` to request only selected page loader fields
+ * on a route with `config.refresh.keys`.
  *
  * ## It cannot cost you the page
  *
@@ -313,7 +291,8 @@ export function connectRefresher(next: Refresher | undefined): Refresher | undef
  * if (!(await refresh())) toast.error("Could not reload the list.");
  * ```
  *
- * @returns `true` when fresh data is on screen. `false` when nothing was
+ * @returns `true` when fresh data is on screen or the server confirmed it was
+ * already current. `false` when nothing was
  * applied: no client runtime is connected (a server render, or before
  * hydration), the re-fetch failed, or a navigation overtook the refresh. Safe
  * to call in any of those — it never throws.

@@ -28,6 +28,7 @@ import {
   type DiscoveredPage,
   type DiscoveredRoutablePage,
 } from "./discover-pages";
+import { setupRegistrationModuleId } from "./page-setup-file";
 import type { RegisteredSites, RouteTableEntry } from "../routing/route-table";
 
 export type GenerateClientRegistryOptions = {
@@ -142,7 +143,7 @@ function moduleSource(
   const thunks = [`() => import(${quote(toImportSpecifier(file))})`];
 
   if (setupFile !== undefined) {
-    thunks.push(`() => import(${quote(`${toImportSpecifier(setupFile)}?warlock-setup-register`)})`);
+    thunks.push(`() => import(${quote(setupRegistrationModuleId(toImportSpecifier(setupFile)))})`);
   }
 
   return `[${thunks.join(", ")}]`;
@@ -221,7 +222,7 @@ function specialPageLoaderSource(
   const imports = [`import(${quote(toImportSpecifier(pageFile))})`];
 
   if (setupFile !== undefined) {
-    imports.push(`import(${quote(`${toImportSpecifier(setupFile)}?warlock-setup-register`)})`);
+    imports.push(`import(${quote(setupRegistrationModuleId(toImportSpecifier(setupFile)))})`);
   }
 
   const merged =
@@ -306,6 +307,7 @@ export function generateClientRegistry(options: GenerateClientRegistryOptions): 
     .map((page) => ({
       name: page.routeName,
       path: page.routePath,
+      ...(page.hydrate === false ? { hydrate: false as const } : {}),
       ...(page.site === undefined ? {} : { site: page.site }),
     }));
   const routeTable = [

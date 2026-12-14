@@ -8,6 +8,7 @@ import type { SitesConfig } from "../sites/site-config.types";
 /** The build-safe web configuration: site routing facts and font declarations. */
 export type WebBuildConfig = {
   sites?: SitesConfig;
+  loaders?: "serial" | "parallel";
   fonts?: readonly import("../fonts/types").WebFont[];
   moduleBoundary?: "error" | "warn" | "off";
   /** `app.localeCodes`, so the build can check route locale files the way boot does. */
@@ -89,6 +90,7 @@ export async function loadWebBuildConfig(appRoot: string): Promise<WebBuildConfi
 
   return {
     sites: staticSites(webModule.sites),
+    ...(webModule.loaders === "parallel" ? { loaders: "parallel" as const } : {}),
     fonts: webModule.fonts,
     ...(moduleBoundary === "error" || moduleBoundary === "warn" || moduleBoundary === "off"
       ? { moduleBoundary }

@@ -23,12 +23,24 @@
 import { parse } from "devalue";
 import { LIVE_PAGE_REQUEST_HEADER } from "../../live-page-data";
 import {
+  isPageRefreshKeys,
+  isPageRefreshRevision,
+  PAGE_REFRESH_BASE_HEADER,
+  PAGE_REFRESH_HEADER,
+  PAGE_REFRESH_PARTIAL,
+  PAGE_REFRESH_REVISION_HEADER,
+  PAGE_REFRESH_UNCHANGED,
+  pageRefreshSignature,
+} from "../../page-refresh";
+import {
   DATA_RESPONSE_CONTENT_TYPE,
   WARLOCK_DATA_REQUEST_HEADER,
   WARLOCK_DATA_REQUEST_VALUE,
+  WARLOCK_DOCUMENT_RESPONSE_HEADER,
 } from "../../routing/data-request";
 import { isHydrationPayload, type HydrationDocumentPayloadSource } from "../../hydration-payload";
 import { currentHydrationSite } from "../hydrate-site";
+import { readPageRefreshBaseline, recordPageRefreshBaseline } from "../page-refresh-baseline";
 import {
   prepareDeferredPageData,
   rejectPendingDeferredKeys,
@@ -38,6 +50,7 @@ import {
 } from "../runtime/defer-registry";
 import { createSettledThenable } from "../../loaders/settled-thenable";
 import { PROVISIONAL_LOCALE_REQUEST_HEADER } from "../../locale-preference";
+import { withoutFragment } from "../../routing/url-fragment";
 
 /**
  * The wire content type of the streaming (deferred-values) representation.
@@ -62,6 +75,12 @@ export type PageDataResult =
        * leave the address bar lying about what is on screen.
        */
       url: string;
+      /** A redirect's source dependencies are unknown to the prefetch cache. */
+      redirected?: true;
+      /** The server confirmed the previous payload is current. Refresh-only. */
+      unchanged?: true;
+      /** The server confirmed the retained payload is current. Refresh-only. */
+      partial?: true;
       /**
        * Present only on a streaming (NDJSON) response: settles, and never
        * rejects, once its body has been read to the end, or has failed or been
@@ -74,8 +93,10 @@ export type PageDataResult =
   | {
       type: "hard-navigate";
       url: string;
-      /** Why, for a console warning — never shown to the user. */
+      /** Why this navigation needs a document load. */
       reason: string;
+      /** The server intentionally serves only HTML at this URL. */
+      document?: true;
     }
   | {
       /**
@@ -356,6 +377,11 @@ export type FetchPageDataOptions = {
   provisionalLocale?: boolean;
   /** The site that booted this client; absent preserves single-site behaviour. */
   site?: string;
+  /** Baseline for reconciling a negotiated response against the visible page. */
+  refresh?: {
+    previous: HydrationDocumentPayloadSource;
+    keys?: readonly string[];
+  };
 };
 
 export async function fetchPageData(
@@ -363,6 +389,16 @@ export async function fetchPageData(
   signal?: AbortSignal,
   options: FetchPageDataOptions = {},
 ): Promise<PageDataResult> {
+  const previous = options.refresh?.previous;
+  const keys = options.refresh?.keys;
+  const baseline =
+    options.live && previous !== undefined ? readPageRefreshBaseline(previous) : undefined;
+  const refreshRequest =
+    previous !== undefined &&
+    baseline !== undefined &&
+    (keys === undefined || isPageRefreshKeys(keys))
+      ? { previous, keys, baseline }
+      : undefined;
   let response: Response;
 
   try {
@@ -370,6 +406,13 @@ export async function fetchPageData(
       headers: {
         [WARLOCK_DATA_REQUEST_HEADER]: WARLOCK_DATA_REQUEST_VALUE,
         ...(options.live ? { [LIVE_PAGE_REQUEST_HEADER]: "1" } : {}),
+        ...(refreshRequest === undefined
+          ? {}
+          : {
+              [PAGE_REFRESH_HEADER]:
+                keys === undefined ? PAGE_REFRESH_UNCHANGED : `keys=${keys.join(",")}`,
+              [PAGE_REFRESH_REVISION_HEADER]: refreshRequest.baseline.revision,
+            }),
         ...(options.provisionalLocale ? { [PROVISIONAL_LOCALE_REQUEST_HEADER]: "1" } : {}),
         // NDJSON preferred, but a plain-JSON server is honoured just the
         // same — this list is a preference order, not a requirement.
@@ -400,6 +443,23 @@ export async function fetchPageData(
     return { type: "hard-navigate", url, reason: `request failed: ${String(error)}` };
   }
 
+  const site = options.site ?? currentHydrationSite();
+  const compact = response.headers.get(PAGE_REFRESH_HEADER);
+  if (compact !== null) {
+    const refreshed = refreshRequest
+      ? await readCompactPageRefresh(response, url, site, refreshRequest, compact)
+      : undefined;
+    if (refreshed !== undefined) return refreshed;
+    void response.body?.cancel().catch(() => undefined);
+    if (signal?.aborted) return { type: "aborted", url };
+    if (refreshRequest === undefined) {
+      return { type: "hard-navigate", url, reason: "unexpected compact refresh response" };
+    }
+    // A redirect, a stale proxy or a malformed partial answer cannot be
+    // reconciled safely. Retry this GET with the ordinary full response.
+    return fetchPageData(url, signal, { ...options, refresh: undefined });
+  }
+
   if (!response.ok) {
     // 404, 500, 403 — all of these have a real page the server renders. Letting
     // the browser load it gets the correct status AND the correct document,
@@ -408,7 +468,70 @@ export async function fetchPageData(
     return { type: "hard-navigate", url, reason: `status ${response.status}` };
   }
 
-  return readPageDataResponse(response, url, options.site ?? currentHydrationSite());
+  return readPageDataResponse(response, url, site);
+}
+
+async function readCompactPageRefresh(
+  response: Response,
+  url: string,
+  site: string | undefined,
+  {
+    previous,
+    keys,
+    baseline,
+  }: NonNullable<FetchPageDataOptions["refresh"]> & {
+    baseline: NonNullable<ReturnType<typeof readPageRefreshBaseline>>;
+  },
+  type: string,
+): Promise<PageDataResult | undefined> {
+  const resolvedUrl = response.url || withoutFragment(url);
+  const revision = response.headers.get(PAGE_REFRESH_REVISION_HEADER);
+  if (
+    response.redirected ||
+    resolvedUrl !== withoutFragment(url) ||
+    (site !== undefined && response.headers.get("x-warlock-site") !== site) ||
+    !isPageRefreshRevision(revision)
+  ) {
+    return undefined;
+  }
+
+  if (type === PAGE_REFRESH_UNCHANGED) {
+    if (keys !== undefined || response.status !== 204 || revision !== baseline.revision)
+      return undefined;
+    return { type: "payload", payload: previous, unchanged: true, url: resolvedUrl };
+  }
+
+  if (
+    type !== PAGE_REFRESH_PARTIAL ||
+    keys === undefined ||
+    response.status !== 200 ||
+    response.headers.get(PAGE_REFRESH_BASE_HEADER) !== pageRefreshSignature(baseline.revision) ||
+    !isPayloadResponse(response)
+  ) {
+    return undefined;
+  }
+
+  try {
+    const pageData: unknown = parse(await response.text());
+    if (!isPlainRecord(pageData) || Object.keys(pageData).length !== keys.length) return undefined;
+    // Merge against the exact wire values the server validated. Retained
+    // objects must come from this detached copy and cannot carry local edits.
+    const clean = parse(baseline.serialized) as HydrationDocumentPayloadSource;
+    const previousData = clean.pageData;
+    if (!isPlainRecord(previousData)) return undefined;
+    if (keys.some((key) => !Object.hasOwn(pageData, key) || !Object.hasOwn(previousData, key)))
+      return undefined;
+
+    const payload = {
+      ...clean,
+      pageData: { ...previousData, ...pageData },
+      refreshRevision: revision,
+    };
+    if (!recordPageRefreshBaseline(payload)) return undefined;
+    return { type: "payload", partial: true, payload, url: resolvedUrl };
+  } catch {
+    return undefined;
+  }
 }
 
 /**
@@ -422,6 +545,10 @@ export async function readPageDataResponse(
   url: string,
   expectedSite = currentHydrationSite(),
 ): Promise<PageDataResult> {
+  if (response.status === 204 && response.headers.get(WARLOCK_DOCUMENT_RESPONSE_HEADER) === "1") {
+    return { type: "hard-navigate", url, reason: "HTML-only route", document: true };
+  }
+
   const responseSite = response.headers.get("x-warlock-site");
 
   if (expectedSite !== undefined && responseSite !== null && responseSite !== expectedSite) {
@@ -480,9 +607,19 @@ export async function readPageDataResponse(
   // they must become already-fulfilled thenables before a page's `use()`
   // reads them.
   reviveInlinedDeferredValues(parsed);
+  const revision = response.headers.get(PAGE_REFRESH_REVISION_HEADER);
+  if (isPageRefreshRevision(revision) && parsed.deferred === undefined) {
+    Object.assign(parsed, { refreshRevision: revision });
+    recordPageRefreshBaseline(parsed);
+  }
 
   // `response.url` is absolute and reflects any redirect that was followed.
   // Falling back to the requested URL keeps this working under test doubles
   // that do not set it.
-  return { type: "payload", payload: parsed, url: response.url || url };
+  return {
+    type: "payload",
+    payload: parsed,
+    url: response.url || url,
+    ...(response.redirected ? { redirected: true as const } : {}),
+  };
 }

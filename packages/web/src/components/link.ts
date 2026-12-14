@@ -17,7 +17,7 @@ import { hasLeadingLocaleParam } from "../routing/locale-param-route";
 import { withLocalePrefix } from "../routing/locale-prefixed-paths";
 import { isPrefixedLocale, readLocaleRouting } from "../routing/locale-routing";
 import { currentNavigator } from "../routing/navigator";
-import { href, knownRouteNames, routePathOf } from "../routing/route-table";
+import { href, isHtmlOnlyRoute, isRouteName, routePathOf } from "../routing/route-table";
 import type {
   HasGeneratedPageRoutes,
   PageRouteName,
@@ -383,17 +383,9 @@ function addressesThisApp(url: string): boolean {
   return url.startsWith("/") && !url.startsWith("//");
 }
 
-/**
- * Refuses the one table that would make {@link isLiteralUrl} wrong.
- *
- * Reached only for a destination already judged literal, so the cost is a scan
- * of the published names for links that were never going to hit the table
- * anyway — and zero for the route-name form, which is the common one. The right
- * permanent home for this is `publishRouteTable`, at boot, once (see the report
- * on this card).
- */
+/** Check for URL-shaped route names without copying the entire route table per link. */
 function assertNotARouteName(url: string): void {
-  if (knownRouteNames().includes(url)) throw new RouteNameShapeCollisionError(url);
+  if (isRouteName(url)) throw new RouteNameShapeCollisionError(url);
 }
 
 /**
@@ -520,7 +512,7 @@ function resolveDestination(props: LinkDestinationProps, locale?: false | string
   */
   return {
     url: localizedHref(destination as PageRouteName, props.params, props.query),
-    isInApp: true,
+    isInApp: !isHtmlOnlyRoute(destination),
   };
 }
 

@@ -27,6 +27,11 @@ import { withSessionProvider } from "./with-session-provider";
 import { loadStreamingReactDomServer } from "./load-react-dom-server";
 import { buildHydrationPayload, serializedPayloadSections } from "./build-hydration-payload";
 import {
+  preparePageRefresh,
+  type PageRefreshSetup,
+  type PreparedPageRefresh,
+} from "./page-refresh-response";
+import {
   hydrationErrorPageProps,
   isForbiddenPageStatus,
   resolveErrorPageMetadata,
@@ -169,6 +174,10 @@ export type RenderPageRequestOptions = {
    * file included — keeps rendering the full document it always has.
    */
   dataRequest?: boolean;
+  /** Keep a delegated document, such as a custom 404, HTML-only. */
+  htmlOnly?: boolean;
+  /** Transfer policy from the live route handler. */
+  pageRefresh?: PageRefreshSetup;
   /**
    * This page's resolved stylesheet URLs, in cascade order — carried onto
    * `DocumentContextValue.stylesheetUrls` so `<Head/>` renders them as real
@@ -295,6 +304,7 @@ export type RenderedPage = {
    * so no pipeline ran and there is no bundle — the 404 answer stands alone.
    */
   bundle: PageDataBundle | undefined;
+  pageRefresh?: PreparedPageRefresh;
   /**
    * The React server stream for the SAME document `html` describes, ready to
    * pipe (its shell, or its whole tree when `waitForAll` was set) —
@@ -309,15 +319,15 @@ export type RenderedPage = {
    */
   pipeableStream?: PipeableStream;
   /**
-   * True when this page called `defer()` at all — set once, before crawler
+   * True when a hydrating page called `defer()` — set once, before crawler
    * mode may have already awaited and inlined every deferred value into
    * `pageData` (`bundle.deferredKeys` stays put on a crawler document so its
    * ordinary `__WARLOCK_DEFER__` settlement chunks still emit).
    * `create-page-route-handler.ts` reads this
    * to decide the `Vary: User-Agent` header (rule 4): a page with no
    * `defer()` renders identically for every user agent and must never carry
-   * it, while a page that defers renders differently for a detected crawler
-   * — the ONLY thing that varies by `User-Agent` this framework produces.
+   * it. Hydrating pages that defer render differently for a detected crawler.
+   * HTML-only documents await deferred values for every visitor.
    * Undefined (falsy) on every short-circuit/failure return that never
    * reached the point this is decided.
    */
@@ -919,6 +929,7 @@ async function renderElementToPipeableStream(
   /** Reporting context only (card 1db238ca) — never read for anything else here. */
   request: Request,
   signal: AbortSignal | undefined,
+  htmlOnly: boolean,
 ): Promise<RenderAttempt> {
   // Not `import("react-dom/server")`: on Bun and Deno that resolves to a
   // build without `renderToPipeableStream` (see load-react-dom-server.ts).
@@ -1025,7 +1036,15 @@ async function renderElementToPipeableStream(
 
     if (shellTimeoutMs > 0) {
       shellTimer = setTimeout(() => {
-        if (!shellSettled) stream.abort(new PageShellTimeoutError(shellTimeoutMs));
+        if (shellSettled && !htmlOnly) return;
+        const timeout = new PageShellTimeoutError(shellTimeoutMs);
+        // An HTML-only response has no runtime to reveal a Suspense boundary.
+        // Reject before aborting, since abort itself can trigger onAllReady.
+        if (htmlOnly && shellSettled) {
+          discarded = true;
+          reject(timeout);
+        }
+        stream.abort(timeout);
       }, shellTimeoutMs);
       shellTimer.unref?.();
     }
@@ -1068,7 +1087,9 @@ async function finishRender(
     hydrationClientModulePreloadUrls?: readonly string[];
     resolveRequestStylesheetUrls?: RequestStylesheetUrlResolver;
     waitForAll: boolean;
+    htmlOnly?: boolean;
     awaitDeferredForDataRequest?: boolean;
+    pageRefresh?: PageRefreshSetup;
     /** See `RenderPageRequestOptions.clientApiRouteNames`. */
     clientApiRouteNames?: () => readonly string[];
     /** See `RenderPageRequestOptions.namedRouteRegistry`. */
@@ -1095,7 +1116,8 @@ async function finishRender(
   // Captured before anything below may await-and-inline the deferred values
   // (crawler mode leaves `bundle.deferredKeys` itself in place; the data-request
   // wire clears it) — see `RenderedPage.usesDefer`.
-  const usesDefer = (bundle.deferredKeys?.length ?? 0) > 0;
+  const htmlOnly = streamOptions.htmlOnly === true || triple.page.hydrate === false;
+  const usesDefer = !htmlOnly && (bundle.deferredKeys?.length ?? 0) > 0;
 
   // Set only by a successful `awaitAndInlineDeferred` pass for a DATA
   // request (never a crawler's document — see that block). Its `data` prop
@@ -1204,7 +1226,7 @@ async function finishRender(
   // (`write-deferred-ndjson-response.ts`).
   const awaitAndInlineDeferred =
     (dataRequest && streamOptions.awaitDeferredForDataRequest === true) ||
-    (!dataRequest && streamOptions.crawler === true);
+    (!dataRequest && (streamOptions.crawler === true || htmlOnly));
 
   if (
     awaitAndInlineDeferred &&
@@ -1250,7 +1272,12 @@ async function finishRender(
       // time for the client. A JS-executing crawler's hydration then reads
       // an already-fulfilled promise instead of the raw value `use()`
       // cannot accept — no second mechanism, the one streaming already has.
-      if (dataRequest) {
+      if (htmlOnly) {
+        // The server tree still reads the fulfilled thenables above. There is no client
+        // registry to notify, so the stream must not emit deferred-settlement scripts.
+        bundle.deferredKeys = undefined;
+        bundle.deferredSettlements = undefined;
+      } else if (dataRequest) {
         restoreInlineDeferredForDataWire = () => {
           deferredKeys.forEach((key, index) => {
             pageDataRecord[key] = (settled[index] as { ok: true; value: unknown }).value;
@@ -1404,15 +1431,16 @@ async function finishRender(
       requestStylesheetSources(request),
       streamOptions.resolveRequestStylesheetUrls,
     ),
-    hydrationClientModuleUrl: hydrationClientUrlForRequest(
-      streamOptions.hydrationClientModuleUrl,
-      request,
-    ),
+    hydrationClientModuleUrl: htmlOnly
+      ? undefined
+      : hydrationClientUrlForRequest(streamOptions.hydrationClientModuleUrl, request),
     siteKey: request.site?.key,
-    hydrationClientModulePreloadUrls: hydrationClientModulePreloadUrlsForRequest(
-      streamOptions.hydrationClientModulePreloadUrls,
-      request,
-    ),
+    hydrationClientModulePreloadUrls: htmlOnly
+      ? undefined
+      : hydrationClientModulePreloadUrlsForRequest(
+          streamOptions.hydrationClientModulePreloadUrls,
+          request,
+        ),
     localeAlternates: hasExplicitAlternates ? undefined : localeAlternates,
     localeRouting,
     namedApiRoutes: tracedNamedApiRoutes(request, bundle.route.name, () =>
@@ -1430,19 +1458,36 @@ async function finishRender(
   // Resolve document slots before either wire representation is serialized.
   bundle.document = document;
 
+  const buildDocumentPayload = () =>
+    buildHydrationPayload(bundle, documentSlots.locale, sessionExtras(bundle), htmlOnly);
+  const hydrationPayload = buildDocumentPayload();
+  const pageRefresh =
+    !htmlOnly &&
+    streamOptions.pageRefresh !== undefined &&
+    bundle.error === undefined &&
+    bundle.shortCircuit === undefined &&
+    !usesDefer &&
+    cookies.length === 0 &&
+    ((bundle as Bundle).commit?.statusCode ?? 200) === 200
+      ? preparePageRefresh(hydrationPayload, request, streamOptions.pageRefresh)
+      : undefined;
+
   let documentValue: DocumentContextValue = {
     metadata: bundle.metadata,
-    payload: buildHydrationPayload(bundle, documentSlots.locale, sessionExtras(bundle)),
+    payload:
+      !dataRequest && pageRefresh !== undefined
+        ? { ...hydrationPayload, refreshRevision: pageRefresh.revision }
+        : hydrationPayload,
     ...document,
   };
 
-  if (streamOptions.payloadBudget !== undefined) {
+  if (!htmlOnly && streamOptions.payloadBudget !== undefined) {
     reportPayloadBudget({
       budget: streamOptions.payloadBudget,
       route: { name: bundle.route.name, path: bundle.route.path },
       payload: documentValue.payload,
       routes: documentValue.namedApiRoutes,
-      serialized: serializedPayloadSections(documentValue.payload),
+      serialized: serializedPayloadSections(hydrationPayload),
     });
   }
 
@@ -1465,7 +1510,7 @@ async function finishRender(
   // first byte", since nothing has flushed yet and a crawler must receive
   // the fully resolved document, never a shell it cannot observe the rest
   // of.
-  const waitForAll = streamOptions.waitForAll || streamOptions.crawler === true;
+  const waitForAll = htmlOnly || streamOptions.waitForAll || streamOptions.crawler === true;
 
   // Records the LAST wrapped element every `renderWithContext` call rendered
   // — read after the escalation loop below settles, for the buffered `html`
@@ -1495,6 +1540,7 @@ async function finishRender(
       documentSlots.nonce,
       request,
       bundle.abortSignal,
+      htmlOnly,
     );
   };
 
@@ -1515,7 +1561,7 @@ async function finishRender(
     );
     documentValue = {
       ...documentValue,
-      payload: buildHydrationPayload(bundle, documentSlots.locale, sessionExtras(bundle)),
+      payload: buildDocumentPayload(),
     };
     return renderWithContext(
       createElement(DefaultApp, {
@@ -1536,7 +1582,7 @@ async function finishRender(
     documentValue = {
       ...documentValue,
       metadata: bundle.metadata,
-      payload: buildHydrationPayload(bundle, documentSlots.locale, sessionExtras(bundle)),
+      payload: buildDocumentPayload(),
     };
     return renderFrameworkRoot();
   };
@@ -1580,7 +1626,7 @@ async function finishRender(
     documentValue = {
       ...documentValue,
       metadata: bundle.metadata,
-      payload: buildHydrationPayload(bundle, documentSlots.locale, sessionExtras(bundle)),
+      payload: buildDocumentPayload(),
     };
     return await renderWithContext(
       wrapRootward(
@@ -1635,7 +1681,7 @@ async function finishRender(
         bundle.layoutSkipped = true;
         documentValue = {
           ...documentValue,
-          payload: buildHydrationPayload(bundle, documentSlots.locale, sessionExtras(bundle)),
+          payload: buildDocumentPayload(),
         };
       }
 
@@ -1743,7 +1789,16 @@ async function finishRender(
     attempt.discard();
     restoreInlineDeferredForDataWire?.();
 
-    return { html, status, headers, cookies, data: bundle.pageData, bundle, usesDefer };
+    return {
+      html,
+      status,
+      headers,
+      cookies,
+      data: bundle.pageData,
+      bundle,
+      usesDefer,
+      pageRefresh,
+    };
   }
 
   const { pipeableStream: renderedStream, allReady } = attempt;
@@ -2079,7 +2134,9 @@ export async function renderPageRequest(
           hydrationClientModulePreloadUrls: options.hydrationClientModulePreloadUrls,
           resolveRequestStylesheetUrls: options.resolveRequestStylesheetUrls,
           waitForAll: options.waitForAll ?? false,
+          htmlOnly: options.htmlOnly,
           awaitDeferredForDataRequest: options.awaitDeferredForDataRequest,
+          pageRefresh: options.pageRefresh,
           clientApiRouteNames: options.clientApiRouteNames,
           namedRouteRegistry: options.namedRouteRegistry,
           payloadBudget: options.payloadBudget,

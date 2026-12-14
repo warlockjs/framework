@@ -230,6 +230,23 @@ describe("web.shellTimeout", () => {
     expect(await drain(rendered.pipeableStream!)).toContain("Sorry about that.");
   });
 
+  it("bounds an HTML-only page waiting for a boundary after its shell is ready", async () => {
+    config.set("web", { shellTimeout: 40 });
+    const rendered = await render(
+      "/static-hangs",
+      {
+        hydrate: false,
+        default: () => createElement(Suspense, { fallback: "waiting" }, createElement(neverReady)),
+      },
+      { loadErrorPage: async () => errorPageModule() },
+    );
+
+    expect(rendered.status).toBe(504);
+    const html = await drain(rendered.pipeableStream!);
+    expect(html).toContain("Sorry about that.");
+    expect(html).not.toContain("__WARLOCK_DATA__");
+  }, 3000);
+
   it("does not abort a shell that is ready in time", async () => {
     config.set("web", { shellTimeout: 5_000 });
 

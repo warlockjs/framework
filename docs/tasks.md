@@ -15,7 +15,7 @@ Open work for the framework repository. Finished entries move to `tasks.complete
   largest numbers in the report (server save 1.2-1.7 s, dev start 22-25 s of 36 s, `generate.typings` 68 s of 72 s)
   are design work and were left out of 5.70.0. Each needs one timed run on the large app first (the step is named in
   the entry), then the owner's go-ahead for the design. T-281: the client-side proposals not taken into 5.70.0
-  (P3..P12, C2..C4, and the app-wide half of P2) still wait for a pick.
+  (P3..P6, P8..P12, C2..C4, and the app-wide half of P2) still wait for a pick.
 - T-294 (from Codex's review of 5.70.0, 2026-12-14): fetching a page's chunk early without running it replaces the
   early load 5.70.1 removed (T-290). It needs a measurement on representative routes and a design before it is built.
 - T-289: the npm publish token expires on 2026-12-30. Renew it (or move to npm trusted publishing) before the next
@@ -281,7 +281,8 @@ hits it.
 - Shipped in 5.70.0: P1 (the page chunk starts with the navigation) as T-286 (removed in 5.70.1 as T-290; it
   continues as T-294), and the part of P2 that needs no new
   option (prefetch on touch, none under Save-Data) as T-287.
-- Owner decision needed: which of the rest (P3..P12, C1..C4, and P2's app-wide prefetch policy and in-viewport mode),
+- 5.71.0 covers P7 with `<Hydrate when="visible">` and `when="idle"`. The per-page build analyzer supplements field measurements in P6. It collects no telemetry.
+- Owner decision needed: which of the rest (P3..P6, P8..P12, C1..C4, and P2's app-wide prefetch policy and in-viewport mode),
   if any, become tasks.
 - Status: open.
 

@@ -663,6 +663,18 @@ never used as a delta baseline. Changing output directories or deleting dist
 starts a fresh baseline; new routes display no delta. Vite's private
 `client/.vite/budget-modules.json` contains the full module attribution.
 
+## Investigate a route
+
+After `npx warlock build`, run `npx warlock performance.analyze --page "/products/:id"`.
+Use the recorded route pattern or page source. Omit the filter for the whole app.
+Use `--failed` to investigate a rejected build and `--json` for automation.
+Check the outcome timestamp. Compare successful-visit assets, fallback-inclusive
+budget totals and the top modules. Treat standalone module sizes as a ranking.
+HTML-only savings assume every framework interaction can be removed. Verify that
+assumption, then rebuild and measure. Relative JS limits use the lightest hydrated
+page or zero for an entirely HTML-only site. Payload figures cover only the route
+table and translations. Trace actual loader time and response size separately.
+
 
 ## build-restful  `@warlock.js/core/skills/build-restful/SKILL.md`
 
@@ -7798,7 +7810,10 @@ port-file handshake above when the app supports binding `0` itself.
 - `setViewport({ name, width, height, mobile })`, `assertViewport()` and
   `screenshot(name)` are available independently. `captureViewports(name)` checks
   and captures 1280×800 desktop and 390×844 phone by default, restoring the
-  original viewport. `viewports` overrides the list. Final captures are automatic. A mobile
+  original viewport. `viewports` overrides the list. Final captures are automatic except on an
+  empty `about:blank` when no scene navigated. Keep Grimoire scene filtering enabled
+  for focused runs. Check evidence for real failures even when it has zero screenshots.
+  A mobile
   viewport whose document still reports a wider layout width after the switch fails the step: a
   document loaded before the switch, or one without a viewport meta tag (a JSON response or
   `about:blank`), keeps its old layout width, so navigate or reload after switching.

@@ -1,10 +1,12 @@
 import { linkNodeModules } from "../../__tests__/support/link-node-modules";
 import { AsyncLocalStorage } from "node:async_hooks";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
+import { createElement } from "react";
+import { renderToString } from "react-dom/server";
 import { createServer, type ViteDevServer } from "vite";
 import { describe, expect, it } from "vitest";
 import type * as SharedModule from "../shared";
@@ -22,6 +24,11 @@ describe("shared runtime across watched server edits", () => {
     const source = await readFile(join(webRoot, "src/shared.ts"), "utf8");
     try {
       await writeFile(join(root, "shared.ts"), source);
+      await mkdir(join(root, "shared"));
+      await copyFile(
+        join(webRoot, "src/shared/reuse-shared-values.ts"),
+        join(root, "shared/reuse-shared-values.ts"),
+      );
       linkNodeModules(join(webRoot, "node_modules"), join(root, "node_modules"));
       server = await createServer({
         root,
@@ -80,6 +87,15 @@ describe("shared runtime across watched server edits", () => {
               expect(Reflect.get(reloaded.shared, "theme")).toBe(theme);
               await reloaded.sealShared();
               expect(Reflect.get(retained.shared, "theme")).toBe(theme);
+              const output = renderToString(
+                createElement(function Theme() {
+                  const selected = reloaded.useSharedSelector((snapshot) =>
+                    Reflect.get(snapshot, "theme"),
+                  );
+                  return createElement("span", null, selected);
+                }),
+              );
+              expect(output).toBe(`<span>${theme}</span>`);
             });
           }),
         );

@@ -5,6 +5,7 @@ import {
   resolveViewport,
   type MetadataDescriptor,
 } from "../metadata/metadata-descriptors";
+import { isNonHydrating } from "../server/page-render-bundle";
 import { useDocumentContext } from "./document-context";
 import { translationPreloadLinks } from "./translation-preload";
 import { DOCUMENT_SLOT, DOCUMENT_SLOT_ATTRIBUTE } from "./document-slot-marker";
@@ -60,6 +61,7 @@ export function Head(): ReactElement {
   } = useDocumentContext("Head");
 
   const viewport = resolveViewport(metadata);
+  const hydrate = !isNonHydrating(payload);
 
   return createElement(
     Fragment,
@@ -70,13 +72,9 @@ export function Head(): ReactElement {
     ...(viewport === undefined
       ? []
       : [createElement("meta", { key: "viewport", name: "viewport", content: viewport })]),
-    // `modulepreload` for the hydration entry's own statically imported
-    // chunks (card 53f8647e — `vendor-react`, most of all). Placed ahead of
-    // everything else in `<head>` so the browser discovers and fetches it in
-    // parallel with the entry's own `<script type="module">` (`<Scripts/>`)
-    // rather than only after parsing that script far enough to see its
-    // `import` statement. See `DocumentContextValue.hydrationClientModulePreloadUrls`.
-    ...(hydrationClientModulePreloadUrls ?? []).map((url) =>
+    // Discover the hydration entry, its static imports, and this route's setup
+    // modules before the browser reaches the entry script in <Scripts/>.
+    ...(hydrate ? (hydrationClientModulePreloadUrls ?? []) : []).map((url) =>
       createElement("link", {
         key: `modulepreload-${url}`,
         rel: "modulepreload",
@@ -85,7 +83,7 @@ export function Head(): ReactElement {
       }),
     ),
     // The shared translation table the client fetches before hydrating.
-    ...translationPreloadLinks(payload?.translationAssets),
+    ...(hydrate ? translationPreloadLinks(payload?.translationAssets) : []),
     ...[...new Map((fontPreloads ?? []).map((face) => [face.href, face])).values()].map((face) =>
       createElement("link", {
         key: `font-${face.href}`,

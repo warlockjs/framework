@@ -263,6 +263,8 @@ export function createWebBuildContribution(
   }
 
   let pageCount = 0;
+  let estimates: readonly import("./payload-budget-estimate").PagePayloadEstimate[] = [];
+  let loaderMode: "serial" | "parallel" = "serial";
   let pageRoutes: import("./generate-pages-barrel").PageRoutesManifest = {
     version: 1,
     routes: [],
@@ -326,6 +328,7 @@ export function createWebBuildContribution(
       const webConfig = await loadWebBuildConfig(context.appRoot);
       sites = options.sites ?? webConfig.sites;
       fonts = webConfig.fonts;
+      loaderMode = webConfig.loaders ?? "serial";
       const localeCodes = webConfig.localeCodes;
       moduleBoundary = options.moduleBoundary ?? webConfig.moduleBoundary;
 
@@ -380,10 +383,8 @@ export function createWebBuildContribution(
       // table of every page. Page data is loaded per request and is measured at runtime.
       const { formatPayloadBudgetOverages, payloadBudgetOverages } =
         await import("./payload-budget-estimate");
-      const overages = payloadBudgetOverages(
-        result.estimatePayloads(context.namedApiRoutes),
-        payloadBudget,
-      );
+      estimates = result.estimatePayloads(context.namedApiRoutes);
+      const overages = payloadBudgetOverages(estimates, payloadBudget);
 
       if (overages.length > 0) {
         const message = formatPayloadBudgetOverages(overages);
@@ -482,6 +483,8 @@ export function createWebBuildContribution(
         });
 
         await writeClientBudgetReport({
+          estimates,
+          loaderMode,
           appRoot: context.appRoot,
           outdir: path.resolve(context.appRoot, context.options.outdir),
           srcDir: options.srcDir,
