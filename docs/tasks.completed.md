@@ -14,6 +14,15 @@ down from 36,954. Cold visits made one extra request. The 300-reader selector fi
 renders for unrelated updates. A real Chrome run with `changed` or `off` produced evidence without blank-page
 screenshots. A responsive page passed and a deliberately wide page still failed on mobile.
 
+The Web skill index directs agents to `optimize-client-performance` for page work. The release gate caught a
+CSS-only root being preloaded as a script. Chrome verified styling with JavaScript disabled and error-free
+hydration with one stylesheet request. Split, merged and single builds reported the measured CSS sizes.
+
+Shipped as [v5.71.0](https://github.com/warlockjs/framework/tree/v5.71.0) at `e00f0019d` on 2026-12-14 at
+21:45 UTC. The [gate](https://github.com/warlockjs/framework/actions/runs/49391455271) and
+[publish run](https://github.com/warlockjs/framework/actions/runs/49395508301) passed, including the blog
+against the release tarballs and the public registry. All 34 package versions and the tag were verified.
+
 ## 5.70.1 (2026-12-14)
 
 Source: Codex's review of the 5.70.0 implementation (`findings/v6.70-framework-review-codex.md`, git-ignored, on this

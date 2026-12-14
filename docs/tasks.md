@@ -729,7 +729,7 @@ Design: `findings/5.58/ARCHITECTURE.md` (decisions D1–D28); work-package brief
 - Acceptance: the cause is named (file-watch latency on Windows, a missed update, or the wait itself); the test passes in
   20 consecutive Windows runs, or waits on the update event instead of a fixed timeout; the identifiers checks wait for
   hydration before reading `dataset` values.
-- Status: 5.64.0: the test waits for React hydration (`__reactProps$`) before clicking and reading `dataset`, polls the server for the new revision before the browser wait, and `windows.yml` uploads `.warlock/e2e` on failure. Not yet checked on Windows: watch the next Windows runs (20 green runs closes it).
+- Status: 5.64.0: the test waits for React hydration (`__reactProps$`) before clicking and reading `dataset`, polls the server for the new revision before the browser wait, and `windows.yml` uploads `.warlock/e2e` on failure. The 5.71.0 [Windows run](https://github.com/warlockjs/framework/actions/runs/49375786878) on `853ca50b0` timed out at Revision 2. The server logged an SSR reload but the browser log lacked the second hot update. The retry passed, as did [the release commit](https://github.com/warlockjs/framework/actions/runs/49389813893). Keep watching for 20 consecutive green runs.
 
 ### T-255 [feature] Rebuild the docs site on our own framework with a new design (later)
 

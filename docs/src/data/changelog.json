@@ -140,6 +140,142 @@
   ],
   "releases": [
     {
+      "version": "5.71.0",
+      "id": "v5-71-0",
+      "date": "December 14, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "Warlock.js Web can hydrate sections on demand, serve HTML-only pages and skip unchanged live updates. The new <code>warlock performance.analyze</code> command shows what each page costs to load.",
+      "highlights": [
+        "Split builds keep the browser runtime cacheable across unrelated page edits. In a 450-route test app, a return visit downloaded 11,374 gzip bytes of JavaScript, down from 36,954. The cold visit made one extra request.",
+        "The browser discovers the current site’s hydration entry and setup modules earlier. CSS-only roots load as stylesheets. Client navigation overlaps translations with the confirmed page’s modules and sends less document metadata.",
+        "Wrap an offscreen section in <code>&lt;Hydrate when=\"visible\"&gt;</code> or schedule noncritical work with <code>when=\"idle\"</code>. A page that works with native links and forms can set <code>hydrate: false</code> to omit the framework’s browser runtime.",
+        "Use <code>useSharedSelector()</code> to subscribe to one shared value. Declare allowed fields in <code>config.refresh.keys</code> for partial refreshes, or enable <code>config.refresh.unchanged</code> on a live page to keep the current tree when the data is identical.",
+        "After a production build, run <code>npx warlock performance.analyze</code> to compare per-page JavaScript, CSS, large imports, loader levels and estimated payload sections. The Web skill index now guides agents to <code>optimize-client-performance</code> during page work.",
+        "Browser tests that filter out every Grimoire scene skip final screenshots of an empty initial document. Pages that render content still receive the viewport checks."
+      ],
+      "upgradeNotes": [
+        "Upgrade the Warlock.js packages together and rebuild the server and browser assets. Existing pages still hydrate by default. Existing calls to <code>useShared()</code> and <code>refresh()</code> continue to work.",
+        "Keep essential controls ready on first render. Delayed hydration leaves static imports in the initial download. Use conditional lazy imports for optional features. HTML-only pages wait for deferred content on the server.",
+        "Declare all live data dependencies in the page’s tags. Compact refreshes still run middleware and loaders, retain a serialized browser baseline and can fall back to a full response.",
+        "If you read page-data responses directly, use the initial document for its nonce and asset hints. The navigation response now omits those document-only fields."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.71.0-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 3,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 1
+            },
+            {
+              "type": "Changed",
+              "n": 1
+            },
+            {
+              "type": "Fixed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>warlock performance.analyze</code> reads a web build report and shows each page's assets, payload estimates, loader levels and opportunities to reduce client work. Use <code>--page</code>, <code>--failed</code> or <code>--json</code> to narrow the report."
+            },
+            {
+              "type": "Changed",
+              "html": "Relative JavaScript budgets use the lightest hydrated page, so an HTML-only page with zero client JavaScript keeps existing limits intact."
+            },
+            {
+              "type": "Fixed",
+              "html": "A browser spec that leaves the initial <code>about:blank</code> empty skips automatic final viewport captures. Filtered Grimoire scenes can finish without a false mobile overflow failure."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/web",
+          "slug": "web",
+          "total": 14,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 6
+            },
+            {
+              "type": "Changed",
+              "n": 4
+            },
+            {
+              "type": "Fixed",
+              "n": 4
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "The Web skill index directs agents to <code>optimize-client-performance</code> during page creation, changes and reviews unless the developer opts out."
+            },
+            {
+              "type": "Added",
+              "html": "<code>useSharedSelector(selector, isEqual?)</code> subscribes to one projection of shared state and reuses safe, unchanged branches between snapshots."
+            },
+            {
+              "type": "Added",
+              "html": "<code>&lt;Hydrate when=\"visible\"&gt;</code> and <code>when=\"idle\"</code> defer work on server-rendered sections until visibility, idle time or interaction."
+            },
+            {
+              "type": "Added",
+              "html": "<code>config.hydrate = false</code> serves an HTML-only page with its styles and native document navigation."
+            },
+            {
+              "type": "Added",
+              "html": "<code>config.refresh.keys</code> opts a page into <code>refresh({ keys })</code>. Live pages can enable <code>config.refresh.unchanged</code> to skip sending and rendering identical results."
+            },
+            {
+              "type": "Added",
+              "html": "Web build reports separate successful visits from fallback assets and record entry sizes, loader levels and translation and route estimates for <code>warlock performance.analyze</code>."
+            },
+            {
+              "type": "Changed",
+              "html": "Split builds keep the reusable framework runtime separate from the page registry. Documents preload the hydration entry, runtime and matching setup registration modules."
+            },
+            {
+              "type": "Changed",
+              "html": "Client navigation loads translations alongside the confirmed route modules and omits document-only asset hints and nonces from data responses."
+            },
+            {
+              "type": "Changed",
+              "html": "Literal links check for route-name collisions directly in the route map."
+            },
+            {
+              "type": "Changed",
+              "html": "Live invalidations retain complete prefetches with disjoint explicit dependency tags and discard affected or uncertain entries."
+            },
+            {
+              "type": "Fixed",
+              "html": "A root that imports only CSS now contributes a stylesheet to the initial document. Module preloads and Early Hints keep CSS separate from JavaScript."
+            },
+            {
+              "type": "Fixed",
+              "html": "Page budgets account for CSS-only modules and the combined stylesheet in single-bundle builds. HTML-only pages also link and measure the applicable styles."
+            },
+            {
+              "type": "Fixed",
+              "html": "Updating an existing browser session handles BigInt and cyclic user data and clears speculative pages when the user projection changes."
+            },
+            {
+              "type": "Fixed",
+              "html": "An HTML-only render waits for pending Suspense boundaries within <code>web.shellTimeout</code> and keeps failed 5xx responses out of public caches."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.70.1",
       "id": "v5-70-1",
       "date": "December 14, 2026",

@@ -1,4 +1,24 @@
 {
+  "5.71.0": {
+    "publishedAt": "2026-12-14T21:45:19.180Z",
+    "matrix": "none",
+    "headline": "Warlock.js Web can hydrate sections on demand, serve HTML-only pages and skip unchanged live updates. The new `warlock performance.analyze` command shows what each page costs to load.",
+    "highlights": [
+      "Split builds keep the browser runtime cacheable across unrelated page edits. In a 450-route test app, a return visit downloaded 11,374 gzip bytes of JavaScript, down from 36,954. The cold visit made one extra request.",
+      "The browser discovers the current site’s hydration entry and setup modules earlier. CSS-only roots load as stylesheets. Client navigation overlaps translations with the confirmed page’s modules and sends less document metadata.",
+      "Wrap an offscreen section in `<Hydrate when=\"visible\">` or schedule noncritical work with `when=\"idle\"`. A page that works with native links and forms can set `hydrate: false` to omit the framework’s browser runtime.",
+      "Use `useSharedSelector()` to subscribe to one shared value. Declare allowed fields in `config.refresh.keys` for partial refreshes, or enable `config.refresh.unchanged` on a live page to keep the current tree when the data is identical.",
+      "After a production build, run `npx warlock performance.analyze` to compare per-page JavaScript, CSS, large imports, loader levels and estimated payload sections. The Web skill index now guides agents to `optimize-client-performance` during page work.",
+      "Browser tests that filter out every Grimoire scene skip final screenshots of an empty initial document. Pages that render content still receive the viewport checks."
+    ],
+    "upgradeNotes": [
+      "Upgrade the Warlock.js packages together and rebuild the server and browser assets. Existing pages still hydrate by default. Existing calls to `useShared()` and `refresh()` continue to work.",
+      "Keep essential controls ready on first render. Delayed hydration leaves static imports in the initial download. Use conditional lazy imports for optional features. HTML-only pages wait for deferred content on the server.",
+      "Declare all live data dependencies in the page’s tags. Compact refreshes still run middleware and loaders, retain a serialized browser baseline and can fall back to a full response.",
+      "If you read page-data responses directly, use the initial document for its nonce and asset hints. The navigation response now omits those document-only fields."
+    ],
+    "featured": ["@warlock.js/core", "@warlock.js/web"]
+  },
   "5.70.1": {
     "publishedAt": "2026-12-14T19:32:01.858Z",
     "matrix": "none",
