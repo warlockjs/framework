@@ -66,6 +66,24 @@ export const PREFETCH_TTL_MS = 30_000;
  */
 export const PREFETCH_HOVER_DELAY_MS = 65;
 
+/**
+ * How many SPECULATIVE prefetch requests may be open at the same time.
+ *
+ * Two, because a prefetch is a guess and the page the user actually opens is
+ * not a guess: a speculative request that holds one of the browser's few
+ * connections to the origin (six per host over HTTP/1.1) competes with the real
+ * navigation, the page's own data calls and its assets. Two covers the common
+ * "pointer moves from one link to the next" overlap while leaving the rest of
+ * the connections to the user. A request over the cap is QUEUED, first in first
+ * out, and starts when a slot frees; it is dropped from the queue, without
+ * ever sending, if its trigger is cancelled (the pointer left) or the cache is
+ * cleared first.
+ *
+ * A prefetch a navigation has JOINED is no longer a guess: it is neither held
+ * back by this cap nor counted against it.
+ */
+export const PREFETCH_MAX_IN_FLIGHT = 2;
+
 type CacheEntry = {
   result: PrefetchedPageData;
   /** `Date.now()` at which this entry stops being servable. */
@@ -82,6 +100,16 @@ const cache = new Map<string, CacheEntry>();
 type InFlightPrefetch = {
   promise: Promise<PrefetchedPageData | undefined>;
   claimed: boolean;
+  /** Aborts the request when a clear discards it. */
+  controller: AbortController;
+  /** Whether the request has been sent (a queued entry has not). */
+  started: boolean;
+  /** Whether this entry currently holds one of the {@link PREFETCH_MAX_IN_FLIGHT} slots. */
+  counted: boolean;
+  /** Sends the request now; used by the queue and by a joining click. */
+  begin: () => void;
+  /** Resolves a queued entry to `undefined` without ever sending it. */
+  drop: () => void;
 };
 
 /**
@@ -92,6 +120,12 @@ type InFlightPrefetch = {
  * lands before the answer can wait for it instead of asking again.
  */
 const inFlight = new Map<string, InFlightPrefetch>();
+
+/** Prefetches waiting for a free slot under {@link PREFETCH_MAX_IN_FLIGHT}, oldest first. */
+const queue: InFlightPrefetch[] = [];
+
+/** Speculative requests currently holding a slot. */
+let activeCount = 0;
 
 /** Hover prefetches waiting out {@link PREFETCH_HOVER_DELAY_MS}. */
 const scheduled = new Map<string, ReturnType<typeof setTimeout>>();
@@ -136,6 +170,44 @@ function isBrowser(): boolean {
   return typeof window !== "undefined";
 }
 
+/**
+ * Whether the browser asks for reduced data use. Speculative requests are the
+ * first thing to give up under Save-Data. Safe where there is no `navigator`
+ * (server rendering) or no `navigator.connection` (most non-Chromium browsers).
+ */
+function isSaveDataOn(): boolean {
+  if (typeof navigator === "undefined") return false;
+
+  return (navigator as { connection?: { saveData?: boolean } }).connection?.saveData === true;
+}
+
+/** Give back an entry's slot, then start queued entries while slots are free. */
+function releaseSlot(entry: InFlightPrefetch): void {
+  if (entry.counted) {
+    entry.counted = false;
+    activeCount -= 1;
+  }
+
+  drainQueue();
+}
+
+/** Take a queued entry out of the queue; an entry that is not queued is left alone. */
+function unqueue(entry: InFlightPrefetch): void {
+  const index = queue.indexOf(entry);
+
+  if (index !== -1) queue.splice(index, 1);
+}
+
+function drainQueue(): void {
+  while (activeCount < PREFETCH_MAX_IN_FLIGHT && queue.length > 0) {
+    const next = queue.shift()!;
+
+    activeCount += 1;
+    next.counted = true;
+    next.begin();
+  }
+}
+
 function evictOldest(): void {
   const oldest = cache.keys().next();
 
@@ -155,11 +227,11 @@ function evictOldest(): void {
  * cross-origin one it must never touch. `<Link>` gates on `isInApp`.
  */
 export async function prefetchPageData(url: string): Promise<void> {
-  if (!isBrowser()) return;
+  if (!isBrowser() || isSaveDataOn()) return;
 
   if (inFlight.has(url)) return;
 
-  cancelScheduledPrefetch(url);
+  cancelScheduledTimer(url);
 
   // A fresh entry means the answer is already here; an expired one is dropped
   // now so the fetch below can replace it.
@@ -171,10 +243,35 @@ export async function prefetchPageData(url: string): Promise<void> {
     cache.delete(url);
   }
 
-  const entry: InFlightPrefetch = { promise: Promise.resolve(undefined), claimed: false };
+  const startedIn = generation;
+
+  const entry: InFlightPrefetch = {
+    promise: Promise.resolve(undefined),
+    claimed: false,
+    controller: new AbortController(),
+    started: false,
+    counted: false,
+    begin: () => undefined,
+    drop: () => undefined,
+  };
+
+  entry.promise = new Promise<PrefetchedPageData | undefined>((resolve) => {
+    entry.begin = () => {
+      entry.started = true;
+      resolve(runPrefetch(url, entry, startedIn));
+    };
+    entry.drop = () => resolve(undefined);
+  });
 
   inFlight.set(url, entry);
-  entry.promise = runPrefetch(url, entry, generation);
+
+  if (activeCount < PREFETCH_MAX_IN_FLIGHT) {
+    activeCount += 1;
+    entry.counted = true;
+    entry.begin();
+  } else {
+    queue.push(entry);
+  }
 
   await entry.promise;
 }
@@ -190,7 +287,7 @@ async function runPrefetch(
   startedIn: number,
 ): Promise<PrefetchedPageData | undefined> {
   try {
-    const result = await fetchPageData(url);
+    const result = await fetchPageData(url, entry.controller.signal);
 
     /*
       `hard-navigate` is NOT cached. It is the signal that this URL needs a full
@@ -232,6 +329,8 @@ async function runPrefetch(
     // the session — the next hover is allowed to try again. Only this
     // request's own slot: after a clear, a newer prefetch may hold the URL.
     if (inFlight.get(url) === entry) inFlight.delete(url);
+
+    releaseSlot(entry);
   }
 }
 
@@ -241,7 +340,7 @@ async function runPrefetch(
  * left) drops it before any request is made.
  */
 export function schedulePrefetchPageData(url: string): void {
-  if (!isBrowser() || scheduled.has(url)) return;
+  if (!isBrowser() || isSaveDataOn() || scheduled.has(url)) return;
 
   scheduled.set(
     url,
@@ -252,14 +351,30 @@ export function schedulePrefetchPageData(url: string): void {
   );
 }
 
-/** Drop a hover prefetch that has not started yet. */
-export function cancelScheduledPrefetch(url: string): void {
+function cancelScheduledTimer(url: string): void {
   const timer = scheduled.get(url);
 
   if (timer === undefined) return;
 
   clearTimeout(timer);
   scheduled.delete(url);
+}
+
+/**
+ * Drop a hover prefetch that has not started yet: one still waiting out its
+ * delay, or one queued behind {@link PREFETCH_MAX_IN_FLIGHT}. A request already
+ * sent is left to finish; a click may still use it.
+ */
+export function cancelScheduledPrefetch(url: string): void {
+  cancelScheduledTimer(url);
+
+  const pending = inFlight.get(url);
+
+  if (pending === undefined || pending.started || pending.claimed) return;
+
+  unqueue(pending);
+  inFlight.delete(url);
+  pending.drop();
 }
 
 /**
@@ -297,7 +412,8 @@ export function takePrefetchedPageData(url: string): PrefetchedPageData | undefi
 export function takeOrJoinPrefetchedPageData(
   url: string,
 ): PrefetchedPageData | Promise<PrefetchedPageData | undefined> | undefined {
-  cancelScheduledPrefetch(url);
+  // The timer only: a queued prefetch for this URL is joined below, not dropped.
+  cancelScheduledTimer(url);
 
   const taken = takePrefetchedPageData(url);
 
@@ -309,6 +425,15 @@ export function takeOrJoinPrefetchedPageData(
 
   pending.claimed = true;
 
+  if (!pending.started) {
+    // No longer a guess: leave the queue and send now, whatever the cap says.
+    unqueue(pending);
+    pending.begin();
+  } else {
+    // Already in the air: stop counting it against the cap.
+    releaseSlot(pending);
+  }
+
   return pending.promise;
 }
 
@@ -319,14 +444,14 @@ export function takeOrJoinPrefetchedPageData(
  */
 export function resetPrefetchCache(): void {
   clearPrefetchCache();
-
-  for (const timer of scheduled.values()) clearTimeout(timer);
-
-  scheduled.clear();
 }
 
 /**
- * Drop every prefetched payload, and discard any prefetch still in the air.
+ * Drop every prefetched payload, cancel every hover timer still waiting, drop
+ * every queued prefetch and abort every speculative request still in the air.
+ * A prefetch a navigation has already joined is not aborted: its result is
+ * discarded as before (the click fetches for itself), and the click is waiting
+ * on that request.
  *
  * Called by the runtime after `refresh()`, a locale change and a form/action
  * submission, because each of them makes cached loader data and `shared`
@@ -336,5 +461,29 @@ export function resetPrefetchCache(): void {
 export function clearPrefetchCache(): void {
   generation += 1;
   cache.clear();
+
+  for (const timer of scheduled.values()) clearTimeout(timer);
+
+  scheduled.clear();
+
+  for (const entry of inFlight.values()) {
+    if (entry.claimed) continue;
+
+    if (entry.started) {
+      // The slot is given back now, not when the aborted request settles, so
+      // a request started right after the clear is not held back by one that
+      // is already cancelled.
+      if (entry.counted) {
+        entry.counted = false;
+        activeCount -= 1;
+      }
+
+      entry.controller.abort();
+    } else {
+      entry.drop();
+    }
+  }
+
+  queue.length = 0;
   inFlight.clear();
 }

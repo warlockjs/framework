@@ -767,4 +767,68 @@ describe("Link — prefetch", () => {
     expect(navigate).toHaveBeenCalledWith("/", { source: "link" });
     expect(preventDefault).toHaveBeenCalledOnce();
   });
+
+  describe("touch and Save-Data", () => {
+    function touch(rendered: { props: RenderedProps }): void {
+      (rendered.props.onTouchStart as (event: unknown) => void)?.({});
+    }
+
+    it("starts the prefetch on touch, at once and before the click", async () => {
+      const fetchMock = respondWithPayload();
+      const rendered = render({ to: "main.home", prefetch: true });
+
+      touch(rendered);
+      await flush();
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(takePrefetchedPageData("/")).toBeDefined();
+    });
+
+    it("sends no second request for a touch after a hover", async () => {
+      const fetchMock = respondWithPayload();
+      const rendered = render({ to: "main.home", prefetch: true });
+
+      await hover(rendered);
+      touch(rendered);
+      await flush();
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+    });
+
+    it("calls the caller's own onTouchStart", () => {
+      respondWithPayload();
+
+      const onTouchStart = vi.fn();
+
+      touch(render({ to: "main.home", prefetch: true, onTouchStart }));
+
+      expect(onTouchStart).toHaveBeenCalledOnce();
+    });
+
+    it("sends nothing on hover, focus or touch under Save-Data", async () => {
+      vi.stubGlobal("navigator", { connection: { saveData: true } });
+
+      const fetchMock = respondWithPayload();
+      const rendered = render({ to: "main.home", prefetch: true });
+
+      await hover(rendered);
+      (rendered.props.onFocus as (event: unknown) => void)({});
+      touch(rendered);
+      await flush();
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it("attaches no prefetch handlers and sends nothing without `prefetch`", async () => {
+      const fetchMock = respondWithPayload();
+      const rendered = render({ to: "main.home" });
+
+      expect(rendered.props.onTouchStart).toBeUndefined();
+      expect(rendered.props.onMouseEnter).toBeUndefined();
+
+      await flush();
+
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+  });
 });

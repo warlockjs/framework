@@ -13,6 +13,7 @@ import type {
   SerializedErrorPageProps,
 } from "../hydration-payload";
 import { DeferredValueError } from "./runtime/deferred-value-error";
+import { readNamedApiRoutes } from "../routing/named-api-routes";
 
 type LevelProps = { data: unknown; shared: unknown; children?: ReactNode };
 type PageProps = {
@@ -376,6 +377,50 @@ describe("buildHydratedTree", () => {
     await buildHydratedTree([entry("main.home", load)], payloadFor("main.home"));
 
     expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it("publishes nothing and resolves null when the caller was overtaken while loading", async () => {
+    const register = vi.fn();
+    let current = true;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const load = async () => {
+      await gate;
+
+      return { Page: { default: Page, register }, layouts: [] };
+    };
+    const payload = {
+      ...payloadFor("main.home"),
+      document: { namedApiRoutes: { "late.save": { path: "/api/late", method: "POST" } } },
+    } as HydrationDocumentPayloadSource;
+
+    const building = buildHydratedTree([entry("main.home", load)], payload, undefined, {
+      isCurrent: () => current,
+    });
+
+    current = false;
+    release();
+
+    await expect(building).resolves.toBeNull();
+    expect(register).not.toHaveBeenCalled();
+    expect(readNamedApiRoutes()?.["late.save"]).toBeUndefined();
+  });
+
+  it("builds normally when the caller is still current", async () => {
+    const register = vi.fn();
+    const load = () => ({ Page: { default: Page, register }, layouts: [] });
+
+    const tree = await buildHydratedTree(
+      [entry("main.home", load)],
+      payloadFor("main.home"),
+      undefined,
+      { isCurrent: () => true },
+    );
+
+    expect(tree).not.toBeNull();
+    expect(register).toHaveBeenCalledOnce();
   });
 
   it("registers real namespaces rootward-to-leaf before extracting components", async () => {

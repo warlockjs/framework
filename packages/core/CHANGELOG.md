@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > ⚠ **Versioning: `@warlock.js/*` does not follow SemVer strictly — breaking changes may ship in a minor.** This is a deliberate decision, not an oversight: the framework is pre-adoption and the cost of a major per behaviour fix currently outweighs the benefit. **Pin an exact version or a tilde range (`~4.13.0`) if you need to opt into changes rather than receive them.** Every breaking change is marked **BREAKING** in its entry and summarised in an _Upgrading_ section at the top of the release. **This policy will change once the framework has consumers beyond its author.**
 
+## 5.70.0 - 2026-12-14
+
+### Changed
+
+- Development: translation usage analysis keeps one scan per source file, shared by every page and
+  reused while the file's modification time and size are unchanged. A second page that shares a
+  layout and components reads only its own file, and after a save only the saved file is read and
+  parsed again. On a synthetic graph of 1,000 shared files, the second page's walk falls from 1,003
+  file reads (74 ms) to 1 (13 ms). The keys found are unchanged, and the production build's translation manifest uses
+  the same cache. `analyzeTranslationGraph` accepts optional `scanFile` and `readSetupDeclaration`
+  hooks (types `TranslationFileScan` and `TranslationSetupDeclaration`), and
+  `resetTranslationScanCache()` clears the cache, for a test that rewrites a file with the same size
+  and timestamp.
+
 ## 5.69.0 - 2026-12-11
 
 ### Added

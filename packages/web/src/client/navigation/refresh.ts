@@ -76,7 +76,11 @@ export type RefreshRuntime = {
   /** Put a page on screen. */
   writeCurrent: (page: RefreshablePage, complete?: () => void) => void;
   /** How a payload becomes a tree, with the page registry already bound. */
-  buildTree: (payload: HydrationDocumentPayloadSource) => Promise<ReactNode>;
+  buildTree: (
+    payload: HydrationDocumentPayloadSource,
+    /** Lets the build skip publishing shared state when this operation was overtaken. */
+    isCurrent?: () => boolean,
+  ) => Promise<ReactNode>;
   /**
    * Take a ticket from the navigation runtime's race counter.
    *
@@ -195,8 +199,13 @@ export function createRefresher(runtime: RefreshRuntime, liveGuard?: () => boole
       let tree: ReactNode;
 
       try {
-        tree = await runtime.buildTree(result.payload);
+        tree = await runtime.buildTree(
+          result.payload,
+          () => isCurrent() && (!liveGuard || liveGuard()),
+        );
       } catch (error) {
+        if (!isCurrent() || (liveGuard && !liveGuard())) return false;
+
         // A stale bundle after a deploy is the realistic cause. A navigation
         // reloads to fix it; a refresh cannot, for the same reason as above.
         console.warn("Warlock refresh could not build the page tree:", error);

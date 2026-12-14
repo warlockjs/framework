@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   PREFETCH_CACHE_LIMIT,
   PREFETCH_HOVER_DELAY_MS,
+  PREFETCH_MAX_IN_FLIGHT,
   PREFETCH_TTL_MS,
   cancelScheduledPrefetch,
   clearPrefetchCache,
@@ -379,5 +380,190 @@ describe("page chunk warming", () => {
     disconnect();
 
     expect(warm).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A fetch that stays open until the test settles it, and records its abort
+ * signal, so the cap and the aborts can be observed.
+ */
+function holdRequests() {
+  const open: Array<{ url: string; signal: AbortSignal; settle: () => void }> = [];
+
+  const fetchMock = vi.fn(
+    (url: string, init: RequestInit) =>
+      new Promise((resolve, reject) => {
+        const signal = init.signal as AbortSignal;
+
+        signal.addEventListener("abort", () => reject(new Error("aborted")));
+
+        open.push({
+          url,
+          signal,
+          settle: () =>
+            resolve({
+              ok: true,
+              status: 200,
+              headers: new Headers({ "content-type": "application/json" }),
+              url,
+              text: async () => stringify(PAYLOAD),
+            }),
+        });
+      }),
+  );
+
+  vi.stubGlobal("fetch", fetchMock);
+
+  return { open, fetchMock };
+}
+
+describe("hover timers and clearPrefetchCache", () => {
+  it("sends nothing for a hover timer scheduled before the clear", async () => {
+    vi.useFakeTimers();
+
+    const fetchMock = respondWith();
+
+    schedulePrefetchPageData("/products");
+    clearPrefetchCache();
+
+    await vi.advanceTimersByTimeAsync(PREFETCH_HOVER_DELAY_MS + 10);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("the in-flight cap", () => {
+  it("opens at most PREFETCH_MAX_IN_FLIGHT requests and starts queued ones as slots free", async () => {
+    const { open, fetchMock } = holdRequests();
+
+    const all = ["/a", "/b", "/c", "/d"].map((url) => prefetchPageData(url));
+
+    await Promise.resolve();
+
+    expect(PREFETCH_MAX_IN_FLIGHT).toBe(2);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    open[0]!.settle();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+
+    open[1]!.settle();
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
+
+    open[2]!.settle();
+    open[3]!.settle();
+    await Promise.all(all);
+
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/a", "/b", "/c", "/d"]);
+  });
+
+  it("drops a queued prefetch whose trigger is cancelled, without sending it", async () => {
+    const { open, fetchMock } = holdRequests();
+
+    const all = ["/a", "/b", "/c"].map((url) => prefetchPageData(url));
+
+    await Promise.resolve();
+    cancelScheduledPrefetch("/c");
+    await all[2];
+
+    open[0]!.settle();
+    open[1]!.settle();
+    await Promise.all(all);
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("aborts started requests and drops queued ones when the cache is cleared", async () => {
+    const { open, fetchMock } = holdRequests();
+
+    const all = ["/a", "/b", "/c"].map((url) => prefetchPageData(url));
+
+    await Promise.resolve();
+    clearPrefetchCache();
+
+    await expect(Promise.all(all)).resolves.toBeDefined();
+
+    expect(open.map((request) => request.signal.aborted)).toEqual([true, true]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(takePrefetchedPageData("/a")).toBeUndefined();
+  });
+
+  it("gives slots back after a clear, so a new prefetch is not held back", async () => {
+    const { fetchMock } = holdRequests();
+
+    void prefetchPageData("/a");
+    void prefetchPageData("/b");
+    await Promise.resolve();
+    clearPrefetchCache();
+
+    void prefetchPageData("/c");
+    await Promise.resolve();
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it("lets a click join a queued prefetch at once, neither queued nor aborted", async () => {
+    const { open, fetchMock } = holdRequests();
+
+    void prefetchPageData("/a");
+    void prefetchPageData("/b");
+    void prefetchPageData("/c");
+    await Promise.resolve();
+
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    const joined = takeOrJoinPrefetchedPageData("/c") as Promise<unknown>;
+
+    await Promise.resolve();
+
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    clearPrefetchCache();
+
+    expect(open[2]!.signal.aborted).toBe(false);
+
+    open[2]!.settle();
+
+    // The clear made the result stale: the click gets nothing and fetches for itself.
+    await expect(joined).resolves.toBeUndefined();
+  });
+
+  it("stops counting a joined request against the cap", async () => {
+    const { fetchMock } = holdRequests();
+
+    void prefetchPageData("/a");
+    void prefetchPageData("/b");
+    void prefetchPageData("/c");
+    await Promise.resolve();
+
+    void takeOrJoinPrefetchedPageData("/a");
+    await Promise.resolve();
+
+    // The slot /a held went to the queued /c.
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("Save-Data", () => {
+  it("sends nothing from prefetchPageData or a hover timer when Save-Data is on", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("navigator", { connection: { saveData: true } });
+
+    const fetchMock = respondWith();
+
+    await prefetchPageData("/products");
+    schedulePrefetchPageData("/products");
+    await vi.advanceTimersByTimeAsync(PREFETCH_HOVER_DELAY_MS + 10);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("prefetches when the browser has no navigator.connection", async () => {
+    vi.stubGlobal("navigator", {});
+
+    const fetchMock = respondWith();
+
+    await prefetchPageData("/products");
+
+    expect(fetchMock).toHaveBeenCalledOnce();
   });
 });

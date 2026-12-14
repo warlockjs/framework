@@ -63,7 +63,10 @@ import { ensureSetCookieCacheFloorHook, markPageResponse } from "./set-cookie-ca
 import { runPageMiddlewareGate } from "./execute-page-request";
 import type { BufferedCookie, PageRouteEntry, PageTripleModule } from "./execute-page-request";
 import { renderPageRequest, type RenderedPage } from "./render-page";
-import { hydrationClientUrlForRequest } from "./request-hydration-client-url";
+import {
+  hydrationClientModulePreloadUrlsForRequest,
+  hydrationClientUrlForRequest,
+} from "./request-hydration-client-url";
 import { ClientDisconnectedError } from "./client-disconnected-error";
 import { NDJSON_CONTENT_TYPE } from "./write-deferred-ndjson-response";
 import { earlyHintLinks, sendEarlyHints } from "./early-hints";
@@ -515,7 +518,10 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
         response,
         earlyHintLinks({
           hydrationClientModuleUrl: hydrationClientUrlForRequest(hydrationClientModuleUrl, request),
-          hydrationClientModulePreloadUrls,
+          hydrationClientModulePreloadUrls: hydrationClientModulePreloadUrlsForRequest(
+            hydrationClientModulePreloadUrls,
+            request,
+          ),
           stylesheetUrls,
         }),
       );

@@ -260,6 +260,18 @@ export function resolveHydrationClientModulePreloadUrls(
   const entry = findHydrationEntry(manifest);
   if (entry === undefined) return [];
 
+  return entryModulePreloadUrls(manifest, entry);
+}
+
+/**
+ * The statically imported chunks of ONE manifest entry as `modulepreload`
+ * URLs, in discovery order. Shared by the single-site list and each site's own
+ * list, so both walk the graph by the same rules.
+ */
+function entryModulePreloadUrls(
+  manifest: Record<string, ManifestEntry | undefined>,
+  entry: ManifestEntry,
+): string[] {
   const importedKeys = Array.isArray(entry.imports)
     ? entry.imports.filter((id): id is string => typeof id === "string")
     : [];
@@ -296,6 +308,54 @@ export function resolveHydrationClientModulePreloadUrls(
   for (const key of importedKeys) visit(key);
 
   return urls;
+}
+
+/**
+ * Each site's own entry preloads in a multi-site build: the statically imported
+ * chunks of that site's `hydration-<site>` entry, and nothing of another site's.
+ * A chunk two sites both import is in both lists.
+ *
+ * Never throws, like {@link resolveHydrationClientModulePreloadUrls}: a missing
+ * or malformed manifest, or a site with no entry, gives that site an empty list.
+ */
+export function resolveSiteHydrationClientModulePreloadUrls(options: {
+  clientDir: string;
+  sites: readonly string[];
+}): Record<string, string[]> {
+  const result: Record<string, string[]> = {};
+
+  let manifest: Record<string, ManifestEntry | undefined> | undefined;
+
+  try {
+    const parsed = JSON.parse(
+      readFileSync(path.join(options.clientDir, ".vite", "manifest.json"), "utf-8"),
+    ) as unknown;
+
+    if (typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)) {
+      manifest = parsed as Record<string, ManifestEntry | undefined>;
+    }
+  } catch {
+    manifest = undefined;
+  }
+
+  for (const site of options.sites) {
+    const entryName = hydrationSiteEntryName(site);
+    const entry =
+      manifest === undefined
+        ? undefined
+        : Object.values(manifest).find(
+            (candidate) =>
+              candidate !== undefined &&
+              typeof candidate === "object" &&
+              candidate.isEntry === true &&
+              candidate.name === entryName,
+          );
+
+    result[site] =
+      manifest === undefined || entry === undefined ? [] : entryModulePreloadUrls(manifest, entry);
+  }
+
+  return result;
 }
 
 /**
@@ -370,4 +430,18 @@ export function connectSiteHydrationUrls(urls: Readonly<Record<string, string>> 
 /** The emitted hydration entry for `site` in a production multi-site build, if one was connected. */
 export function siteHydrationUrl(site: string): string | undefined {
   return siteHydrationUrls?.[site];
+}
+
+let siteHydrationPreloadUrls: Readonly<Record<string, readonly string[]>> | undefined;
+
+/** Installed by the production connector at boot from {@link resolveSiteHydrationClientModulePreloadUrls}. */
+export function connectSiteHydrationPreloadUrls(
+  urls: Readonly<Record<string, readonly string[]>> | undefined,
+): void {
+  siteHydrationPreloadUrls = urls;
+}
+
+/** The entry preloads of `site` in a production multi-site build, if a list was connected. */
+export function siteHydrationPreloads(site: string): readonly string[] | undefined {
+  return siteHydrationPreloadUrls?.[site];
 }

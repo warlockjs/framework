@@ -70,6 +70,8 @@ import { devErrorTransportPlugin, sendCapturedDevError } from "./dev-error-trans
 import {
   resolveHydrationClientModulePreloadUrls as readHydrationClientModulePreloadUrls,
   connectSiteHydrationUrls,
+  connectSiteHydrationPreloadUrls,
+  resolveSiteHydrationClientModulePreloadUrls,
   resolveHydrationClientUrl,
   resolveSiteHydrationClientUrls,
 } from "./hydration-client-url";
@@ -682,6 +684,12 @@ export class WebConnector extends BaseConnector {
         const urls = resolveSiteHydrationClientUrls({ clientDir: this.resolveClientDir(), sites });
 
         connectSiteHydrationUrls(urls);
+        connectSiteHydrationPreloadUrls(
+          resolveSiteHydrationClientModulePreloadUrls({
+            clientDir: this.resolveClientDir(),
+            sites,
+          }),
+        );
 
         return urls[sites[0]!]!;
       }

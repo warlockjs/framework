@@ -156,11 +156,57 @@ function validateRawSetupProjection(state: SsrBoundaryState, code: string, bare:
   projectSetupRegisterModule(code, `${bare}?warlock-setup-register`);
 }
 
+/**
+ * What the two dev SSR gates each need for one module, computed from the id and
+ * the code alone. The raw-setup validation and the projection plus specifier
+ * scan are pure in those two inputs (and the state's fixed `appRoot`), so they
+ * are memoised; everything that reads or writes the mutable boundary state
+ * stays outside the memo and runs on every call.
+ */
+type ClientViewEntry = {
+  readonly code: string;
+  /** Set once the raw setup projection check passed (a refusal is never cached). */
+  validated: boolean;
+  projected?: { readonly clientCode: string; readonly imports: Set<string> };
+};
+
+/**
+ * One memo per boundary state (one per dev server), never per process, so two
+ * servers never share a view. One entry per module id: a call with new code
+ * replaces the entry, so the memo holds at most one entry per live module.
+ */
+const clientViewMemos = new WeakMap<SsrBoundaryState, Map<string, ClientViewEntry>>();
+
+/** Drops the memoised client views of one boundary state. */
+export function resetClientViewMemo(state: SsrBoundaryState): void {
+  clientViewMemos.delete(state);
+}
+
+function clientViewEntry(state: SsrBoundaryState, id: string, code: string): ClientViewEntry {
+  let memo = clientViewMemos.get(state);
+  if (!memo) {
+    memo = new Map();
+    clientViewMemos.set(state, memo);
+  }
+
+  let entry = memo.get(id);
+  if (!entry || entry.code !== code) {
+    entry = { code, validated: false };
+    memo.set(id, entry);
+  }
+
+  return entry;
+}
+
 function clientViewOf(state: SsrBoundaryState, code: string, id: string): string | undefined {
   const key = clientBoundaryKey(id);
   const bare = moduleKey(id);
   const setupRegisterProjection = isSetupRegisterProjectionFile(id);
-  if (!setupRegisterProjection) validateRawSetupProjection(state, code, bare);
+  const entry = clientViewEntry(state, id, code);
+  if (!setupRegisterProjection && !entry.validated) {
+    validateRawSetupProjection(state, code, bare);
+    entry.validated = true;
+  }
   if (
     !state.clientBoundModules.has(key) &&
     !setupRegisterProjection &&
@@ -175,13 +221,18 @@ function clientViewOf(state: SsrBoundaryState, code: string, id: string): string
     return code;
   }
 
-  const clientCode = setupRegisterProjection
-    ? projectSetupRegisterModule(code, id).code
-    : isProjectableFile(bare)
-      ? projectModule(code, bare).code
-      : code;
-  state.clientImportsByModule.set(key, collectImportSpecifiers(clientCode));
-  return clientCode;
+  if (!entry.projected) {
+    const clientCode = setupRegisterProjection
+      ? projectSetupRegisterModule(code, id).code
+      : isProjectableFile(bare)
+        ? projectModule(code, bare).code
+        : code;
+    entry.projected = { clientCode, imports: collectImportSpecifiers(clientCode) };
+  }
+
+  // A copy, so a caller mutating the state's set can never alter the memo.
+  state.clientImportsByModule.set(key, new Set(entry.projected.imports));
+  return entry.projected.clientCode;
 }
 
 function markResolvedClientModule(

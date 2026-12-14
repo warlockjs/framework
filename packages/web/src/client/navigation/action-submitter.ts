@@ -126,8 +126,10 @@ export function createActionSubmitter(runtime: ActionSubmitRuntime): ActionSubmi
       let tree: Awaited<ReturnType<typeof runtime.buildTree>>;
 
       try {
-        tree = await runtime.buildTree(result.payload);
+        tree = await runtime.buildTree(result.payload, isCurrent);
       } catch (error) {
+        if (!isCurrent()) return { type: "dropped" };
+
         console.warn("Warlock page action could not build the page tree:", error);
         routerEvents.emitNavigationError({ url, mode: "replace", error });
 
@@ -205,8 +207,10 @@ export function createActionSubmitter(runtime: ActionSubmitRuntime): ActionSubmi
       let tree: Awaited<ReturnType<typeof runtime.buildTree>>;
 
       try {
-        tree = await runtime.buildTree(result.payload);
+        tree = await runtime.buildTree(result.payload, () => isCurrent() && !callerSignal?.aborted);
       } catch (error) {
+        if (!isCurrent() || callerSignal?.aborted) return { type: "dropped" };
+
         console.warn("Warlock page action could not build the page tree:", error);
         routerEvents.emitNavigationError({ url, mode: "replace", error });
 

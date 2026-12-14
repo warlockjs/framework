@@ -1,25 +1,25 @@
-# Graph Report - framework  (2026-12-11)
+# Graph Report - framework  (2026-12-14)
 
 ## Corpus Check
-- 7124 files · ~5,335,335 words
+- 7133 files · ~5,348,520 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 167 file(s) not represented in the graph (top: (none) 88, .orig 32, .jsonl 28)
 
 ## Summary
-- 54050 nodes · 139701 edges · 1163 communities (973 shown, 190 thin omitted)
-- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 12295 edges (avg confidence: 0.92)
+- 54157 nodes · 139984 edges · 1150 communities (967 shown, 183 thin omitted)
+- Extraction: 91% EXTRACTED · 9% INFERRED · 0% AMBIGUOUS · INFERRED: 12323 edges (avg confidence: 0.92)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `24a2c2d4`
+- Built from commit: `ee8ddee0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
-- supervisor/execution.ts
+- supervisor/supervisor.ts
 - ai/src/errors/index.ts
 - ModelContract
-- access-token.model.spec.ts
+- jwt.ts
 - Model
 - core/src/index.ts
 - install-page-routes.ts
@@ -45,8 +45,8 @@
 - vitest-setup.ts
 - navigation-root.tsx
 - reports/aggregate.ts
-- DriverContract
-- BooleanValidator
+- orchestrator/execution.ts
+- boolean-validator.ts
 - 02-modifiers.md
 - seal/src/types/index.ts
 - query.ts
@@ -58,7 +58,7 @@
 - ref_vitest
 - features/index.ts
 - tool/index.ts
-- Usage
+- planner-run.ts
 - files-orchestrator.ts
 - createFinding
 - ref_fastify
@@ -67,18 +67,18 @@
 - cascade/src/index.ts
 - auth/src/contracts/types.ts
 - MigrationRunner
-- atomic-operations.mdx
+- ConsoleLog
 - DateValidator
 - generate-image-variants.ts
 - string-validator.ts
 - WorkspacePolicyError
-- Query data
+- PostgresMigrationDriver
 - Auth
 - provider-login.ts
 - QueryBuilderContract
-- contracts/snapshot.ts
+- ref_vite
 - FileLog
-- route-registration-child.ts
+- stylesheet-urls.ts
 - EmbedderContract
 - auth/harness.ts
 - features/index.ts
@@ -87,10 +87,10 @@
 - generations/stubs.ts
 - S3Driver
 - OpenAISDK
-- recipes/custom-cli-command.md
+- ai-google/src/model.ts
 - cache/src/index.ts
 - devtools-connector.ts
-- App.tsx
+- ref_react
 - metadata.ts
 - skills/index.ts
 - inspect-app.ts
@@ -99,34 +99,34 @@
 - load-hook.ts
 - CacheKey
 - RelationLoader
-- collect-files.ts
+- core-import-graph.spec.ts
 - .validated
 - track-request-log.ts
 - login-throttle.middleware.ts
 - ai-workspace/src/index.ts
-- memory/memory.ts
+- best-practices/memory.md
 - release-family.ts
 - src/http/index.ts
 - DevtoolsApiError
 - transaction.ts
 - local-registry-gate.ts
 - sitemap-lifecycle.ts
-- ref_react
+- web/components/ui/dialog.tsx
 - MockCacheDriver
 - ai/src/index.ts
 - store/types.ts
 - migrate-action.ts
 - ai-openai/src/utils/index.ts
-- cli-commands.manager.ts
+- CLICommand
 - locales-ts-deprecated.check.ts
 - loaders.ts
 - CacheDriver
 - .env
 - mcp-tools.ts
 - Response
-- responses-model.spec.ts
+- packages_ai_src_index_invalidrequesterror
 - strictness-gate.ts
-- file-exporter.ts
+- Observe a run with Panoptic — the one-call subscriber
 - contracts.ts
 - security-conventions.ts
 - written-model.ts
@@ -134,16 +134,16 @@
 - http-connector.ts
 - ai-live/src/mock/index.ts
 - UploadedFile
-- localization.md
+- EmbeddingBatchResult
 - Every option, explained
 - rag/index.ts
-- packages_core_src_index_request
+- site-dispatch.ts
 - compression.ts
 - cli-commands.md
 - 04-check.mdx
 - ValidationResult
 - MongoQueryParser
-- HttpErrorCodes
+- ai/src/middleware/index.ts
 - QueryBuilder
 - RepositoryManager
 - shell-check.ts
@@ -157,24 +157,24 @@
 - transport.ts
 - skill-snippet-gate.ts
 - features.ts
-- FilterApplicator
+- share.spec.ts
 - run-check.ts
 - production-builder.ts
 - config-loader.ts
 - gate-a-resolve.ts
-- AuthErrorCodes
+- load-html.ts
 - warlock-config.manager.ts
 - fakes.spec.ts
 - translation-usage.ts
 - Logger
-- Trace
+- supervisor/execution.ts
 - board.ts
 - blog-check.mjs
 - stringField
 - fetch-url.ts
 - SentryLog
 - column-helpers.ts
-- 05-repositories.md
+- how-it-works.md
 - web/src/index.ts
 - mcp/serve.ts
 - book/build.ts
@@ -187,13 +187,13 @@
 - confined.ts
 - endpoint.generator.ts
 - PgCacheDriver
-- SystemPromptContract
+- prompt/prompt.ts
 - fn
 - defineNotification
 - guardedFetch
-- dashboard/serve.ts
+- agent-trace-recorder.ts
 - release-notes.spec.ts
-- dl
+- nf
 - Sitemap
 - ref_warlock_js_core
 - collector/index.ts
@@ -208,23 +208,23 @@
 - ai-mistral/src/sdk.ts
 - app.js
 - generation.ts
-- warlock/AGENTS.md
+- checks/index.ts
 - updater/package-manager.ts
 - gate-b-secrets.ts
 - query-builder-api.md
 - unit/cli/issue-command.test.ts
-- repositories-deep.md
+- 05-repositories.md
 - design-system-mantine-ssr.spec.ts
 - event-map.type.ts
 - EventConsumer
 - use-case.ts
-- lazy-static.ts
-- RequestHandler
+- system-prompt.ts
+- conditional-request.ts
 - trace-request.ts
 - NumberValidator
 - CheckpointStore
 - WorkspaceTools
-- backends/local.ts
+- refined-system-prompt.ts
 - Id
 - json-schemas.ts
 - page.spec.ts
@@ -235,41 +235,41 @@
 - FieldFrame
 - warlock/adapter.ts
 - benchmark/index.ts
-- WL9xxx — conventions and hygiene
+- guard/guard.ts
 - ReleaseFamilyDependencies
 - redact
 - T
 - best-practices.mdx
 - sitemap/src/index.ts
 - closeQueue
-- Request
+- serializeLoaderData
 - PostgresQueryParser
-- files-orchestrator.ts
+- type-generator.ts
 - add-command.action.ts
 - seed-command-action.ts
 - BaseValidator
 - FileCacheDriver
-- ref_node_events
+- config-getter.ts
 - createDevtoolsAuth
 - QueryBuilderContract
-- prepare-attachment-part.ts
+- setup-test-lifecycle.test.ts
 - seeders-manager.test.ts
 - serve/serve.ts
-- development-server.ts
-- metadata.ts
+- cli-commands.manager.ts
+- loaders.ts
 - logger/domains/backlog.md
-- evaluate.ts
+- PromptsManager
 - cli-agent.ts
 - Resource
 - start-http-development-server.ts
-- guarded
+- WL9xxx — conventions and hygiene
 - update-warlock-packages.ts
 - ArrayValidator
 - ref_node_module
 - codemods/index.ts
 - postgres-driver.ts
 - grimoire-view.js
-- ProductionBuilder
+- action-state.ts
 - ResourceFieldBuilder
 - file-log.ts
 - Shell.tsx
@@ -279,57 +279,57 @@
 - to-anthropic-messages.ts
 - ResponseStatus
 - router/router.ts
-- `@warlock.js/ai-google`
+- prompts
 - capability.ts
 - FileHealthCheckerContract
-- build-request-body.ts
+- prompts-manager.ts
 - Job
-- apply-panoptic-config.ts
+- Trace
 - list-endpoint.ts
-- dev-server-config.ts
-- `migrate`
+- core-app-modules.spec.ts
+- middleware-context.type.ts
 - warlock-versions.ts
 - published-react-gate.mjs
 - use-cases-deep.md
 - conventions-step.ts
 - adapters/index.ts
-- otel-exporter.ts
-- afterCommit
+- ModelEvents
+- LocalDriver
 - prepare-fonts.ts
 - job.ts
 - image.tsx
 - ai-cli/src/index.ts
 - auth.service.spec.ts
-- WarlockError
+- SystemPromptContract
 - Code Standards
 - Data & persistence
 - core/src/validation/types.ts
 - generated-output-oracle.mjs
 - shell-parser.ts
-- request-log-store.ts
+- cache.md
 - ai-command.action.ts
 - Observability & resilience
 - human-approval.ts
 - request-tracing.md
 - SchemaRegistry
 - PosixParser
-- FileManager
-- parse-imports.ts
+- app-singleton.ts
+- config-app-imports.check.ts
 - move-directory.ts
 - StorageFile
-- ai/src/index.ts
+- ai-groq/src/sdk.ts
 - serialized.ts
 - design-system-mantine-controls.spec.ts
 - i
 - collect-sitemap-entries.ts
 - defineJob
-- json-stream-guard.spec.ts
+- Middleware — agent-level pipeline
 - grimoire/src/rules/index.ts
 - sitemap-artifact-store.ts
 - state
 - belongsTo
 - Storage
-- `v.date()` — method reference
+- production-builder.contributions.test.ts
 - n
 - ai-xai/src/sdk.ts
 - vector-search.md
@@ -343,7 +343,7 @@
 - ChannelContract
 - web/src/vite/index.ts
 - auth/harness.ts
-- createProblem
+- ModelInfo
 - FixtureNotification
 - essentials/events.mdx
 - data.ts
@@ -370,7 +370,7 @@
 - starter-browser-gate.mjs
 - WorkspaceOps
 - Basic Operations
-- RedisCheckpointStore
+- warlock/src/app/auth/routes.ts
 - request-locals-isolation.spec.ts
 - bench-types.mjs
 - ai-panoptic/scripts/generate-llms.mjs
@@ -381,29 +381,29 @@
 - openapi-child-output.ts
 - Element Audit Framework
 - Context
-- queue/src/types.ts
+- drivers/local.ts
 - TraceSpan
 - GR2xxx: names that point at nothing
-- routing-deep.md
+- .rawBody
 - ObjectValidator
 - Alter a migration
 - features-map.ts
 - LRUMemoryCacheDriver
-- supervisor
+- src/supervisor.ts
 - JsonStreamGuard
 - serve-http.ts
 - ref_standard_schema_spec
-- querying-traces.md
+- react-module-resolution.test.ts
 - CascadeQueryBuilder
 - Module boundaries
 - finalize-chunk-names.ts
 - herald
-- Login + logout
+- session-cookies.spec.ts
 - Competitor Intel
 - 🗄️ Storage Module
 - 🔮 Warlock Seal
 - utils/paths.ts
-- ssr-client-view.ts
+- client-module-ssr-warning.ts
 - scheduler/essentials/configuration.mdx
 - cache/scripts/generate-llms.mjs
 - build-openapi-document.ts
@@ -415,7 +415,7 @@
 - notifications-worker.ts
 - herald/scripts/generate-llms.mjs
 - Warlock — memoize work for one request
-- payload-budget.ts
+- invocation.ts
 - notifications/scripts/generate-llms.mjs
 - drivers/local.ts
 - seal/scripts/generate-llms.mjs
@@ -424,14 +424,14 @@
 - windows-helper.ts
 - result
 - ai-panoptic/src/index.ts
-- page-registry-plugin.ts
+- guard-unit-project.ts
 - 01-the-context-model.md
 - RegisterModel
 - otp.service.ts
-- list-endpoint.ts
+- detectors/links.ts
 - production/options.ts
 - charts/index.ts
-- dev-agent-mcp-tools.spec.ts
+- ScopedCacheContract
 - oxc-toolchain.spec.ts
 - ai-live/scripts/generate-llms.mjs
 - Brand Copywriter
@@ -440,7 +440,7 @@
 - Outreach Specialist
 - Release the warlock family
 - ai-xai/scripts/generate-llms.mjs
-- skill-coverage-gate.ts
+- static-asset-rate-limit.spec.ts
 - check.types.ts
 - FakeRedisClient
 - agent.contract.ts
@@ -449,14 +449,14 @@
 - create-warlock/scripts/generate-llms.mjs
 - devtools/scripts/generate-llms.mjs
 - astro.config.mjs
-- human/index.ts
+- fresh-module-graph.ts
 - database-cache-driver.ts
-- `@warlock.js/ai-ollama`
+- password.ts
 - Queue
 - .preventOverlap
 - LazyValidator
-- `@warlock.js/ai-anthropic`
-- core.spec.ts
+- supported-runtimes.md
+- run-supervisor.md
 - bm25Rank
 - routes-command.action.ts
 - @mongez/pkgist
@@ -468,9 +468,9 @@
 - 01-crud-basics.md
 - release-command.action.ts
 - 02-querying.md
-- seeders.manager.ts
+- SchemaContext
 - BaseValidator
-- SDKAdapterContract
+- migrations.md
 - resource/types.ts
 - namespaces.mdx
 - InterruptStore
@@ -494,18 +494,18 @@
 - RequestDetailView.tsx
 - notification-columns.ts
 - restructure-ai-docs.mjs
-- defineNotification
-- extend-with-plugins.md
+- notifications/src/index.ts
+- SitemapRegenerationCoordinator
 - Warlock — use a repository
 - html-to-markdown.ts
-- src/logger.ts
+- LogContract
 - agent-kit-targets.ts
 - check-permissions.md
-- qt
-- ops.spec.ts
-- DevServerShortcuts
+- r
+- ops.ts
+- check-for-updates.ts
 - CRO Optimization
-- RepositoryAdapterContract
+- mcp.md
 - Go-to-Market Plan
 - bulk-operations.mdx
 - store/models/index.ts
@@ -514,9 +514,9 @@
 - safe-fetch.ts
 - a
 - retention.spec.ts
-- sitemap-local-runtime.ts
+- sitemap-lifecycle.ts
 - SitemapRefreshScheduler
-- model-property-reads.ts
+- testing.md
 - Use vector search
 - tags.mdx
 - files-watcher.ts
@@ -533,7 +533,7 @@
 - stampede-prevention.mdx
 - RabbitMQDriver
 - no-pnpm-in-shipped-docs.ts
-- stores/pg.ts
+- FakePgClient
 - ref_warlock_js_web
 - codex.ts
 - .require
@@ -544,20 +544,20 @@
 - implement-resolver.md
 - process/index.mdx
 - recipient-type.test.ts
-- mail/config.ts
+- drop-tables-action.ts
 - link
-- Warlock — add web to an app
+- http/ip.ts
 - release-family.spec.ts
 - ai-groq/scripts/generate-llms.mjs
 - `Job`
-- cached-list.md
+- auth/src/index.ts
 - place-order.service.ts
 - Marketing Ideas
 - PRD Generator
 - BaseValidator
-- 07-apps.mdx
+- WL1xxx — config
 - Consuming Events
-- bullmq.ts
+- dispatch-interceptor.ts
 - projection/root.tsx
 - chunk.ts
 - build-request-body.ts
@@ -565,38 +565,38 @@
 - Viral Hook Patterns Reference
 - rabbitmq-channel.ts
 - release-family-tarball-entries.spec.ts
-- hooks.ts
+- helpers/api.ts
 - GR1xxx: written files
 - Logging — `log` from `@warlock.js/logger`
 - components/common/index.ts
-- spill.ts
-- mailer-pool.ts
+- locales-ts-deprecated.check.ts
+- Directory Structure Details
 - scaffolder.spec.ts
 - banner.ts
-- password.ts
+- database/utils.ts
 - X Writer
 - remark-validate-mdx-components.mjs
-- ApprovalRejectedError
+- openapi.md
 - log-ai-calls.md
 - joins.md
 - GR6xxx: versions, changelogs and releases
-- cache/src/types.ts
+- src/logger.ts
 - vm
 - Run coding CLIs as agents
-- site
+- pages
 - createMockBackend
 - queue/src/index.ts
-- 01-primitives.md
+- seal/reference/api.md
 - aggregates.md
 - BrokerDriverContract
 - High-Converting Landing Page Patterns
 - merge-web-sitemap-config.ts
 - Viral Hook Creator
 - tests/supervisor.test.ts
-- resolve-sitemap-config.ts
+- sitemap-model-subscriptions.ts
 - page-registry-plugin.spec.ts
 - ContextManager
-- app.spec.ts
+- App
 - Define and query relations
 - import-tier2-docs.mjs
 - Define a context
@@ -608,12 +608,12 @@
 - verify-and-reset.spec.ts
 - Name
 - routes-diff.action.ts
-- Broker
+- ref_node_events
 - development-openapi-provider.ts
 - Detailed Feature Comparison
 - quick-start.mdx
 - secret-store.ts
-- load-environment.ts
+- src/http/index.ts
 - Paginate results
 - Open tasks
 - DataSource
@@ -621,26 +621,26 @@
 - t
 - Warlock — benchmark code
 - update-post.controller.ts
-- grimoire.feature.ts
+- ai-anthropic/scripts/generate-llms.mjs
 - Lead Magnet Post Patterns
-- helpers/package-manager.ts
+- specs/package-manager.spec.ts
 - DatabaseNotification
 - SOP Creator
-- 05-your-first-model.md
-- src/supervisor.ts
+- cascade/getting-started/02-installation.mdx
+- ai-bedrock/scripts/generate-llms.mjs
 - helpers/app.ts
-- gate-c-verify.ts
-- 01-redaction.md
+- ai-openai/scripts/generate-llms.mjs
+- ai-tools/scripts/generate-llms.mjs
 - inject-request-context.ts
 - capture/engine.ts
 - silent-tools.md
 - CacheConfigurationError
 - CascadeAdapter
 - json-fields.md
-- 03-relationships.md
+- ai-workspace/scripts/generate-llms.mjs
 - WL8xxx — this machine
-- CacheTtl
-- PendingInterrupt
+- cache/src/types.ts
+- Create Warlock
 - configuration.md
 - virtual-pages.contract.ts
 - Tasks
@@ -651,42 +651,42 @@
 - Category: Monetization
 - affected-packages.mjs
 - Priority 1: Developer Experience
-- auth.middleware.spec.ts
+- logger/scripts/generate-llms.mjs
 - error-codes.md
 - RecordingQuery
 - Warlock — write a use case
-- Warlock — write a seeder
+- SeedersManager
 - @warlock.js/scheduler
-- packages_logger_src_index_log
+- validation/init.ts
 - observability-trace-cost-dashboard.md
 - pii.ts
-- sitemap-lifecycle.ts
+- resolveHost
 - file-log-naming-retention.spec.ts
-- http-response.md
-- Auth
+- conversation-session.ts
+- RefreshToken
 - pill
 - create.module
 - generate.module
 - warlock/shows.ts
-- extract-span-attributes.ts
+- create-warlock/index.mdx
 - TODO
 - US-002: Database Driver Selection
 - WL7xxx — CLI and checked code
 - Framework Details
-- postman-generator.action.ts
-- Dev-server update check: offline safety + `u` shortcut
-- inspect-report.schema.ts
+- TaggedScopedCacheContract
+- @warlock.js/logger
+- process/scripts/generate-llms.mjs
 - base-cache-driver.mdx
-- check-for-updates.test.ts
+- deepseek.mdx
 - Category: Retention
 - Pricing Strategist
 - resources.md
-- rag-with-cache-similarity.md
+- semanticCache
 - lru
-- CacheTraceStore
+- explain-codes.ts
 - CacheConfigurationError
 - Codes
-- ui.html.md-links.spec.ts
+- Warlock — write a middleware
 - Terminal UI & Branding
 - US-001: Project Name Input
 - US-004: Git Repository Initialization
@@ -695,17 +695,17 @@
 - Request-response over the bus
 - Setup — registering channels at startup
 - check-apps.ts
-- swr.mdx
+- auth-tokens.check.ts
 - 2026-05-29 — Seal docs review findings
 - lru-memory.mdx
 - MemoryStorage
 - warlock/actions.ts
-- `add <features...>`
+- validation-labels.check.ts
 - sync.md
-- ref_node_url
+- restructure-cascade-docs.mjs
 - Cross-cutting modifiers + the pipeline
 - Select / projection
-- 2026-05-12 — Per-request relation query cache (opt-in)
+- cascade/domains/backlog.md
 - Run auth commands
 - Cascade Tests
 - postgres-connection-resilience.test.ts
@@ -715,7 +715,7 @@
 - generate.model
 - Warlock — `warlock trace`
 - framework-cli-commands.ts
-- collect-pages.ts
+- access/getting-started/01-introduction.md
 - ChangelogIndex.astro
 - Check permissions
 - Observability and lifecycle
@@ -724,7 +724,7 @@
 - `v.date()` — method reference
 - generate-site-llms.mjs
 - delete-strategies.md
-- `update` and `merge` — atomic read-modify-write
+- Template drift — verified clean (no change needed)
 - internal.ts
 - ToolContract
 - agent-silent-tools-ui.md
@@ -732,7 +732,7 @@
 - globalPrefix
 - Define policies (ABAC)
 - events.md
-- postgres-transaction-settings.spec.ts
+- optional-peers.check.ts
 - build.command.ts
 - create.controller
 - generate.controller
@@ -744,7 +744,7 @@
 - CLI Library Comparison & Decision
 - specs/README.md
 - US-003: Features Selection
-- Use model events
+- ChildModel
 - Warlock web — build RTL and mixed-direction UI
 - Warlock web — preserve feedback and motion
 - access/scripts/generate-llms.mjs
@@ -752,10 +752,10 @@
 - HighlightFeatures.astro
 - sleep.ts
 - retry-flaky-api.mdx
-- code-style-conventions.ts
+- design-system-mantine/src/web/design-system/components/date-time-picker-input.tsx
 - LinkedIn Post Library
 - multipart.ts
-- string/ip.ts
+- zero-edit-generator-gate.spec.ts
 - tokens
 - `Context<TStore>`
 - @warlock.js/ai
@@ -763,19 +763,19 @@
 - cascade
 - create.validation
 - generate.validation
-- cli/custom-cli-command.md
+- agents.md
 - ai/scripts/generate-llms.mjs
 - Outreach Sequence Strategy
 - auth/scripts/generate-llms.mjs
 - to-json.test.ts
 - Document Sections
-- Manifest
+- code-map-index.mjs
 - 5.54.0 (2026-11-16)
-- HttpError
+- connection.types.ts
 - storage/types.ts
 - packages_core_src_index_database
 - Write the notifications migration
-- Compute file and content hashes
+- Warlock — hash a password
 - devtools/index.mdx
 - AGENTS.md
 - Starlight Starter Kit: Basics
@@ -796,15 +796,15 @@
 - generate.service
 - generate.repository
 - generate.resource
-- check-page-size.mjs
+- Warlock — `warlock doctor`
 - bulk-inserts.md
 - sql-types.ts
 - ha
 - context/scripts/generate-llms.mjs
 - fs/scripts/generate-llms.mjs
 - grimoire/scripts/generate-llms.mjs
-- `pg` cache driver — Postgres setup
-- SyncFanoutQueue
+- env-files.check.spec.ts
+- release-hygiene.check.ts
 - scheduler/scripts/generate-llms.mjs
 - case8-server-only.page.tsx
 - ordinary-web-file.tsx
@@ -817,16 +817,16 @@
 - test-models.ts
 - pg.mdx
 - Tips & Tricks
-- command.tsx
+- StrictJsonParser
 - OTP
-- 2026-04-25 — Phase A: Production credibility
+- Testing — code that logs, and asserting on log output
 - Socket
 - pnpm production acceptance app
 - GR5xxx: apps, pages and blocks
 - Create-Warlock V4 Specifications
 - Technical Details
 - ai-deepseek/scripts/generate-llms.mjs
-- Warlock — `warlock inspect`
+- page-cache-cookie-bypass.ts
 - case9-outside-web.page.tsx
 - case10-server-folder.page.tsx
 - case11-app-server-folder.page.tsx
@@ -845,7 +845,7 @@
 - Error Handling
 - Common Workflows
 - migration-renames.ts
-- src/registry.ts
+- import-core-docs.mjs
 - check.md
 - Low-level primitives (sync + `*Async`)
 - case12-dep-server-dir.page.tsx
@@ -869,7 +869,7 @@
 - core/scripts/generate-llms.mjs
 - 10-product-map.mdx
 - home.page.tsx
-- auth-cleanup-command.ts
+- format-check-template.mjs
 - case11-import-meta-env-spread.tsx
 - case22-process-env-spread.tsx
 - case33-local-process-param.tsx
@@ -882,10 +882,10 @@
 - WhyWarlock.astro
 - discussions/README.md
 - cache/domains/plans/README.md
-- cassette-io.ts
+- production-logging.check.ts
 - design-system-mantine/SOURCES.md
 - warlock/src/config/tests.ts
-- mail-fake.ts
+- HealthRegistry
 - fixtures/README.md
 - own-error.ts
 - site.ts
@@ -895,32 +895,32 @@
 - update-warlock-packages.test.ts
 - what-panoptic-traces.md
 - matrix-verdict-cli.mjs
-- use-change-locale-code.spec.ts
+- BoundedTaskQueue
 - shop/src/app/auth/controllers/login.controller.ts
 - ai-mistral/scripts/generate-llms.mjs
-- ref_node_child_process
-- What the UI shows
+- set-version.mjs
+- ZeroEditGeneratorGateDependencies
 - GR7xxx: tasks
-- response-parse.spec.ts
+- Joins
 - sendMail
-- WL2xxx — boot
+- board.md
 - grimoire/src/index.ts
 - Warlock — framework-wide conventions
 - OTP
 - BaseValidator
 - Backfill a Grimoire
-- The generators in detail
-- agent-trace.md
-- development-server-boot-order.test.ts
-- observability-wire-panoptic.md
+- 5.69.0 (2026-12-11)
+- snapshot-response.ts
+- @warlock.js/notifications
+- Warlock — `warlock mcp`
 - DevtoolsShareStore
 - json-file-log.spec.ts
-- web/getting-started/01-installation.mdx
-- @warlock.js/ai-openai
+- Warlock — serve styles
+- image-sharp-load-failure.test.ts
 - database-log/database-log.ts
-- DevtoolsSessionStore
+- JSON & array helpers
 - standard-schema/types.ts
-- open
+- birdView
 - LruCap
 - `cached()` — function-memoization wrapper
 - Create and edit a post
@@ -928,18 +928,18 @@
 - Place an order
 - Reset a forgotten password
 - notifications/src/types.ts
-- sync-release-notes.test.mjs
+- paginated-table.tsx
 - render-page.ts
 - Sign in
 - artifact-entry-points.mjs
-- auth.middleware.ts
+- authMiddleware
 - locale-context-hmr.spec.ts
 - Log in
 - Sign up
 - New arrivals
 - Save a product to the wishlist
 - Find a product
-- host
+- 09-devtools.mdx
 - Fetch an uploaded file
 - List and add users
 - Accounts and content
@@ -991,39 +991,39 @@
 - DASHBOARD_FILES
 - DASHBOARD_GZIP_BUDGET_BYTES
 - GR3xxx: source files
-- Use delete strategies
-- Warlock — request log
+- gate.middleware.spec.ts
+- Escalate a block to a human
 - Cdp
 - Cdp
-- generate-release-notes.mjs
+- translation-usage-graph.spec.ts
 - column-dsl-parser.ts
 - LinkedIn Post Formats
 - Category: Buzz Without Paid Ads
 - run-cli-agents.mdx
 - 04-your-first-agent.md
 - run-upgrade.ts
-- read-and-write-files.md
+- safely-overwrite-json-config.md
 - tool-calling-agent.md
 - Stale-while-revalidate — `cache.swr(key, options, fn)`
 - Config
 - FakeWorker
-- atomic-write-file.ts
-- Warlock — validate a request
+- sync-design-system.mjs
+- locale.controller.ts
 - Lower Stage-3 decorators for Vite/Vitest
 - Numbered List
-- Phase C — Integrations sprint
+- Observe notifications
 - Review a change
 - basic-agent.md
-- Warlock — send a mail
-- unregistered-pages.spec.ts
+- The fluent builder — `Mail`
+- observability-evaluate-system-prompt.md
 - Model defaults — `modelOptions`
-- Configure access
+- `hashPassword` / `verifyPassword` — only for passwords
 - events-and-hooks.md
-- Patterns
+- Benchmark
 - Category: Future-Proofing Your Marketing
 - X Post Library
 - Comparison (This vs That)
-- Warlock — `warlock agents-md`
+- insert-queue-dashboard-block.ts
 - case5-fs-chain.page.tsx
 - job-one-server.spec.ts
 - 02-first-page.mdx
@@ -1034,23 +1034,23 @@
 - Text and layout follow the reading direction
 - Error messages say what failed and what to do next
 - Design system
-- production-entry-graph.test.ts
-- finalize-chunk-names.spec.ts
+- Use Cases
+- Common patterns
 - Cascade integration tests
-- default-resolver-smoke.spec.ts
-- Utility
-- Cascade basics
+- generate/types.ts
+- run-steps.mjs
+- identity.test.ts
 - Category: Leads & Conversions
 - Ultimate Guide to Rank #1 on Product Hunt
 - PHASE 1: BEFORE THE LAUNCH
 - One-Liner
 - agent-extract-structured-data.md
-- Warlock — deploy with `warlock release`
-- ✅ Recently Implemented Features
+- current
+- route-middleware.ts
 - FixtureToken
 - FixtureUser
-- update-check-cache.test.ts
-- write.spec.ts
+- Common patterns
+- FakeKeyringEntry
 - strip-source-map-sources.ts
 - CRO Principles Reference
 - Category: Customer Sharing & Virality
@@ -1058,17 +1058,10 @@
 - QUICK REFERENCE CHECKLIST
 - PHASE 2: LAUNCH DAY EXECUTION
 - BONUS: 20+ ALTERNATIVE LAUNCH PLATFORMS
-- unregistered-page-discovery-cache.spec.ts
-- vitest-exit-app/vitest.config.ts
-- package-manager.test.ts
-- Local and memory queues
 - 4. Objection Handling, Not Hype
 - PHASE 3: AFTER THE LAUNCH
 - Humor
 - Two-Part Punch
-- site-sitemap-cache.spec.ts
-- FakeChokidarWatcher
-- assertViteVersion
 - 10. CTA Discipline
 - 11. Scannability Is Mandatory
 - 12. Conversion Momentum
@@ -1080,16 +1073,10 @@
 - 7. Trust Before CTA
 - 8. Behavioral Triggers That Work
 - 9. Friction Audit Framework
-- view.js
 - stepFilesPanel
-- group
-- Supervise app-owned processes
-- object-key-order.test.ts
 - web/vitest.config.ts
 - The launch context
-- FakeQueue
 - case16-prefixed-builtin.page.tsx
-- .stopAll
 
 ## God Nodes (most connected - your core abstractions)
 1. `Model` - 456 edges
@@ -1104,25 +1091,25 @@
 10. `RepositoryManager` - 150 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `CLI, evidence and cleanup` --references--> `E2ERunError`  [INFERRED]
+  docs/src/content/docs/v/latest/core/testing/browser-e2e.mdx → packages/core/src/e2e/run-e2e.ts
 - `4. Stream tokens to stdout` --references--> `delta()`  [INFERRED]
   docs/src/content/docs/v/latest/ai/getting-started/04-your-first-agent.md → packages/core/src/production/build-budgets.ts
 - `The bug it fixes` --references--> `delta()`  [INFERRED]
   docs/src/content/docs/v/latest/ai/recipes/streaming-tool-guard.md → packages/core/src/production/build-budgets.ts
-- `An app` --references--> `site()`  [INFERRED]
-  docs/src/content/docs/v/latest/grimoire/guides/07-apps.mdx → packages/core/src/release-notes/release-notes.spec.ts
-- `Exports` --references--> `site()`  [INFERRED]
-  docs/src/content/docs/v/latest/web/guides/06-read-the-page-graph.mdx → packages/core/src/release-notes/release-notes.spec.ts
-- `Measured at build` --references--> `layout()`  [INFERRED]
-  docs/src/content/docs/v/latest/core/digging-deeper/build-budgets.mdx → packages/web/src/sitemap/resolve-layout-sitemap.spec.ts
+- `How matching works` --references--> `delta()`  [INFERRED]
+  docs/src/content/docs/v/latest/ai/testing/record-replay-testing.md → packages/core/src/production/build-budgets.ts
+- `Observe every submission outcome` --references--> `ActionSubmitOutcome`  [INFERRED]
+  docs/src/content/docs/v/latest/web/essentials/15-page-actions.mdx → packages/web/src/client/navigation/action-submitter.ts
 
 ## Import Cycles
 - 2-file cycle: `packages/herald/src/message-managers/event-consumer.ts -> packages/herald/src/message-managers/types.ts -> packages/herald/src/message-managers/event-consumer.ts`
 - 2-file cycle: `packages/core/src/tests/test-helpers.ts -> packages/core/src/tests/worker-test-server.ts -> packages/core/src/tests/test-helpers.ts`
-- 2-file cycle: `packages/web/src/index.ts -> packages/web/src/routing/route-types.ts -> packages/web/src/index.ts`
-- 2-file cycle: `packages/web/src/index.ts -> packages/web/src/shared.ts -> packages/web/src/index.ts`
-- 2-file cycle: `packages/web/src/index.ts -> packages/web/src/localization.tsx -> packages/web/src/index.ts`
-- 2-file cycle: `packages/ai/src/prompts/prompts-manager.ts -> packages/ai/src/system-prompt/system-prompt.ts -> packages/ai/src/prompts/prompts-manager.ts`
 - 2-file cycle: `packages/core/src/dev-server/file-manager.ts -> packages/core/src/dev-server/file-operations.ts -> packages/core/src/dev-server/file-manager.ts`
+- 2-file cycle: `packages/ai/src/prompts/prompts-manager.ts -> packages/ai/src/system-prompt/system-prompt.ts -> packages/ai/src/prompts/prompts-manager.ts`
+- 2-file cycle: `packages/web/src/index.ts -> packages/web/src/routing/route-types.ts -> packages/web/src/index.ts`
+- 2-file cycle: `packages/web/src/index.ts -> packages/web/src/localization.tsx -> packages/web/src/index.ts`
+- 2-file cycle: `packages/web/src/index.ts -> packages/web/src/shared.ts -> packages/web/src/index.ts`
 - 2-file cycle: `packages/core/src/http/middleware/inject-request-context.ts -> packages/core/src/http/request.ts -> packages/core/src/http/middleware/inject-request-context.ts`
 - 2-file cycle: `packages/core/src/router/route-builder.ts -> packages/core/src/router/router.ts -> packages/core/src/router/route-builder.ts`
 - 2-file cycle: `packages/core/src/resource/nullable-resource.ts -> packages/core/src/resource/resource.ts -> packages/core/src/resource/nullable-resource.ts`
@@ -1132,48 +1119,48 @@
 - 2-file cycle: `packages/cascade/src/model/methods/guarded-columns.ts -> packages/cascade/src/model/model.ts -> packages/cascade/src/model/methods/guarded-columns.ts`
 - 2-file cycle: `packages/cascade/src/drivers/mongodb/mongodb-driver.ts -> packages/cascade/src/drivers/mongodb/mongodb-query-builder.ts -> packages/cascade/src/drivers/mongodb/mongodb-driver.ts`
 - 2-file cycle: `packages/fs/src/facade/directory.ts -> packages/fs/src/facade/file.ts -> packages/fs/src/facade/directory.ts`
-- 3-file cycle: `packages/web/src/client/navigation/refresh.ts -> packages/web/src/shared.ts -> packages/web/src/index.ts -> packages/web/src/client/navigation/refresh.ts`
 - 3-file cycle: `packages/web/src/client/navigation/change-locale-code.ts -> packages/web/src/shared.ts -> packages/web/src/index.ts -> packages/web/src/client/navigation/change-locale-code.ts`
+- 3-file cycle: `packages/web/src/client/navigation/refresh.ts -> packages/web/src/shared.ts -> packages/web/src/index.ts -> packages/web/src/client/navigation/refresh.ts`
 - 3-file cycle: `packages/web/src/index.ts -> packages/web/src/use-text-direction.ts -> packages/web/src/localization.tsx -> packages/web/src/index.ts`
 - 3-file cycle: `packages/core/src/container/index.ts -> packages/core/src/router/index.ts -> packages/core/src/router/router.ts -> packages/core/src/container/index.ts`
 
-## Communities (1163 total, 190 thin omitted)
+## Communities (1150 total, 183 thin omitted)
 
-### Community 0 - "supervisor/execution.ts"
-Cohesion: 0.01
-Nodes (389): Automatic compaction inside an agent run, Compaction with thinking, The callback contract, Bound history per dispatchable with `historyWindow`, Keep session state JSON-serializable and small, One `sessionId` per conversation — and pass it every call, Pick the store deliberately — memory for dev, pg or redis for prod, Run the boot-drain loop on startup (+381 more)
+### Community 0 - "supervisor/supervisor.ts"
+Cohesion: 0.02
+Nodes (254): The team rung — `ai.team` for a managed roster with a quality gate, The declarative path, `ai.fanOut()` — voting / self-consistency, `ai.router()` — generate the router agent, `ai.semanticRouter()` — skip the router model for clear-cut requests, LLM-driven — `router` agent, `maxFanOut` — bound how WIDE a routing decision can go (default `10`), A custom gate (full escape hatch) (+246 more)
 
 ### Community 1 - "ai/src/errors/index.ts"
 Cohesion: 0.01
-Nodes (290): Cut-off responses — `report.status: "incomplete"`, Errors, The event shape, Related, Iteration model, Branch on the typed `AIError` taxonomy — never string-match the message, Honor `AbortSignal` for user-cancel and deadlines, Surface errors so the agent can recover — throw a clear message, don't swallow (+282 more)
+Nodes (291): Cut-off responses — `report.status: "incomplete"`, Errors, The event shape, `ai.middleware.budget`, `ai.middleware.guardrail`, `ai.middleware.semanticCache`, Custom middleware — when to write your own, Four granularities, one object (+283 more)
 
 ### Community 2 - "ModelContract"
 Cohesion: 0.01
-Nodes (263): Agent events, Model stream chunks, Related, What each provider streams, Basic usage, Only need the final object — `collectStreamObject`, Options, Related (+255 more)
+Nodes (277): Basic usage, Only need the final object — `collectStreamObject`, Options, Related, Signature, The tolerant partial parser — `parsePartialJson`, Set ModelPricing so cost is computed honestly — never zero, Rolling up with `aggregate` (+269 more)
 
-### Community 3 - "access-token.model.spec.ts"
-Cohesion: 0.04
-Nodes (44): 2026-06-01 — Release-polish pass (skills + tests + docs), 2026-08-10 — 🔴 `expiresIn` validation (issue #25), 2026-08-11 — 🔴 the other half of #25: tokens already issued (issue #27), Added — test coverage (priority gap: package had ~2 spec files), Auth — backlog, FIXED — an unparseable or non-positive `expiresIn` minted a token with no `exp` claim, FIXED (issue #27) — nothing ever rejected a token that has no `exp` claim, and the persisted `expires_at` was never enforced, FIXED — skill/doc drift: `request.input()` called with no argument (+36 more)
+### Community 3 - "jwt.ts"
+Cohesion: 0.05
+Nodes (35): 2026-06-01 — Release-polish pass (skills + tests + docs), 2026-08-11 — 🔴 the other half of #25: tokens already issued (issue #27), Added — test coverage (priority gap: package had ~2 spec files), Auth — backlog, FIXED — refresh-secret fallback now implemented (was: documented but not implemented), FIXED — skill/doc drift: `request.input()` called with no argument, FIXED — skill/doc drift: route groups used a non-existent `group.use()` API, FIXED — skill/doc drift: route middleware attached positionally (+27 more)
 
 ### Community 4 - "Model"
 Cohesion: 0.01
-Nodes (275): Atomicity beyond increments, What works across data sources — and what doesn't, Disabling global scopes, Global scopes, Removing a global scope permanently, Stamping scope values into inserts, Timing — `before` vs `after`, Writes honour global scopes too (+267 more)
+Nodes (221): Lazy loading — `model.load(...)`, Guarded columns — `static guarded`, `.merge(data).save()` — bulk update from an object, Quick reference, `.save()` after manual mutation — when you've already changed state, `.set(field, value).save()` — one field change, Update — three idioms, Cascade model events → repository cache invalidation (+213 more)
 
 ### Community 5 - "core/src/index.ts"
 Cohesion: 0.01
-Nodes (392): Page data is now devalue, not plain JSON (`@warlock.js/web`), What survives the wire, What the page's `data` type says, Mark a key as deferred, Built-in detection, Disable or customize detection, See also, `Vary: User-Agent` (+384 more)
+Nodes (427): The options-object form, Observe queries across data sources, Page data is now devalue, not plain JSON (`@warlock.js/web`), Debugging a failed page request, What survives the wire, What the page's `data` type says, Mark a key as deferred, Built-in detection (+419 more)
 
 ### Community 6 - "install-page-routes.ts"
 Cohesion: 0.01
-Nodes (406): T-232 [bug] web: production 404 for `/ar/missing` renders in the default locale, Configure locale and URL strategy, clientRegistryNames(), serverName(), stubSpecifier(), temporaryDirectories, toDataUrl(), PageUploadsOption (+398 more)
+Nodes (328): T-114 [decision] Unknown API routes answer a fixed English body with no error code, T-232 [bug] web: production 404 for `/ar/missing` renders in the default locale, Page-route grammar, Rendering-layout limit, clientRegistryNames(), serverName(), stubSpecifier(), temporaryDirectories (+320 more)
 
 ### Community 7 - "MongoDbDriver"
-Cohesion: 0.03
-Nodes (28): Native client options — `clientOptions`, Explicit rollback, TransactionContextStore, GenerateIdOptions, IdGeneratorContract, SyncAdapterContract, SyncInstruction, describeCommandFailure() (+20 more)
+Cohesion: 0.02
+Nodes (80): Native client options — `clientOptions`, `afterCommit(fn)`, Bulk operations with all-or-nothing semantics, Driver caveats, Events inside transactions, Explicit rollback, Going further, Locking a row you are about to change (+72 more)
 
 ### Community 8 - "create-page-route-handler.ts"
 Cohesion: 0.02
-Nodes (167): Cache public pages explicitly, A CDN keyed on `Host`, Changed in 5.21, Cluster behavior, Invalidating stored entries, Opt in with `serverCache` and `tags`, Pages that use `defer()`, Revalidation and compressed entries (+159 more)
+Nodes (158): Deployment settings, Cache public pages explicitly, Catch-all filenames are not supported, Default export failures, Explicit routes, Filesystem routing, Mixed segments, Named wildcard (+150 more)
 
 ### Community 9 - "dispatch-release.ts"
 Cohesion: 0.24
@@ -1181,155 +1168,159 @@ Nodes (14): Annotation, dispatch(), DispatchArguments, failedJobs(), github(), J
 
 ### Community 10 - "MongoQueryBuilder"
 Cohesion: 0.02
-Nodes (19): query(), assertFiniteNumber(), assertSafeFieldName(), MongoQueryBuilder, MongoQueryOperations, CompiledRelationOperations, hasRelationExistenceOperations(), RelatedModelInfo (+11 more)
+Nodes (21): query(), assertFiniteNumber(), assertSafeFieldName(), assertTimeString(), describe(), MongoQueryBuilder, MongoQueryOperations, CompiledRelationOperations (+13 more)
 
 ### Community 11 - "PostgresQueryBuilder"
-Cohesion: 0.02
-Nodes (93): 1. `withCount()` emits a correlated subquery, not LEFT JOIN + GROUP BY, 2. `countRelations` storage is `Map<alias, {relation, constraintOps?}>`, 3. `belongsToMany` count is pivot-only when unconstrained, pivot+JOIN when constrained, 4. `parse()` runs the same prelude as `get()` and `apply*` methods are idempotent, 5. Mongo `withCount` override removed; execution remains unimplemented, 6. Foreign-key default inference is centralised (snake_case + Model.primaryKey), 7. Code-organisation discipline — file & method size ceilings, 8. `whereHas` family is translated builder-side into `whereRaw`, not parser-side (+85 more)
+Cohesion: 0.03
+Nodes (63): 1. `withCount()` emits a correlated subquery, not LEFT JOIN + GROUP BY, 2. `countRelations` storage is `Map<alias, {relation, constraintOps?}>`, 3. `belongsToMany` count is pivot-only when unconstrained, pivot+JOIN when constrained, 4. `parse()` runs the same prelude as `get()` and `apply*` methods are idempotent, 5. Mongo `withCount` override removed; execution remains unimplemented, 6. Foreign-key default inference is centralised (snake_case + Model.primaryKey), 7. Code-organisation discipline — file & method size ceilings, 8. `whereHas` family is translated builder-side into `whereRaw`, not parser-side (+55 more)
 
 ### Community 12 - "agent"
-Cohesion: 0.01
-Nodes (234): The three primitives compared, Compose the system prompt — persona, then instructions, then placeholders, Declare a structured output schema when you need typed data — and enable repair, Keep `maxTrips` bounded — it's your circuit breaker, Prefer auto-adapt executables in `tools` over hand-stitched `asTool`, See also, Set `temperature` deliberately — low for extraction, higher for copy, Use attachments for vision — let the agent build the multipart message (+226 more)
+Cohesion: 0.02
+Nodes (162): Compose the system prompt — persona, then instructions, then placeholders, Declare a structured output schema when you need typed data — and enable repair, Keep `maxTrips` bounded — it's your circuit breaker, Prefer auto-adapt executables in `tools` over hand-stitched `asTool`, See also, Set `temperature` deliberately — low for extraction, higher for copy, Use attachments for vision — let the agent build the multipart message, Test wiring with `MockSDK` — fast, deterministic, zero cost (+154 more)
 
 ### Community 13 - "GrimoireError"
 Cohesion: 0.05
-Nodes (99): checkApiSnapshot(), readApprovedSync(), root, ApiSnapshot, GuardFileText, GuardInput, RemoveEntry, TaskScope (+91 more)
+Nodes (100): checkApiSnapshot(), readApprovedSync(), root, BookRoute, ApiSnapshot, GuardFileText, GuardInput, GuardReport (+92 more)
 
 ### Community 14 - "ref_mongez_config"
 Cohesion: 0.01
-Nodes (171): Build-time contribution, cache (priority 4), http (priority 5), logger (priority 0), notifications (priority 8), Phase 1 — Early-phase connectors, Phase 3 — Late-phase connectors, socket (priority 7) (+163 more)
+Nodes (174): cache (priority 4), logger (priority 0), notifications (priority 8), Phase 1 — Early-phase connectors, Step 1 — Extend `BaseConnector`, storage (priority 6), Early vs Late phases, Restart on config change (dev) (+166 more)
 
 ### Community 15 - "fetch-page-data.ts"
 Cohesion: 0.02
-Nodes (117): Errors reach the nearest boundary — status 200 already sent, No boundary above `use()`? The page still doesn't go blank, same(), boundaryOf(), buildHydratedTree(), componentOf(), describeKnownNames(), findEntryByName() (+109 more)
+Nodes (137): Errors reach the nearest boundary — status 200 already sent, No boundary above `use()`? The page still doesn't go blank, Errors go to the nearest boundary — status 200 already sent, No app boundary anywhere above `use()`? The client still won't go blank, boundaryOf(), buildHydratedTree(), BuildHydratedTreeOptions, componentOf() (+129 more)
 
 ### Community 16 - "delivery.ts"
 Cohesion: 0.03
-Nodes (121): installPayloadTranslations(), scopedPayloadTranslations(), deepFreeze(), describeShared(), fetchTable(), hasKeyword(), isNotFound(), isRecord() (+113 more)
+Nodes (110): installPayloadTranslations(), scopedPayloadTranslations(), deepFreeze(), describeShared(), fetchTable(), hasKeyword(), isNotFound(), isRecord() (+102 more)
 
 ### Community 17 - "agent.ts"
 Cohesion: 0.01
-Nodes (182): Related, Agent traces and the tool-use contract, Agents, Token counting, Agent traces (development), count(), echo, history (+174 more)
+Nodes (213): `agent.stream(input, options)`, Anonymous agents, Attachment security, Automatic compaction inside an agent run, Cancellation, Compaction with thinking, Cost truth — `usage`, Events (+205 more)
 
 ### Community 18 - "useTrans"
 Cohesion: 0.03
-Nodes (91): Client: `onClientError`, Reporting errors to your own service, Server: `onPageError` (register at runtime), Server: `web.errors.report`, Count variants, Declare what static analysis cannot see, Development and production behave differently on a miss, Global-registry apps (+83 more)
+Nodes (94): Count variants, Declare what static analysis cannot see, Development and production behave differently on a miss, Global-registry apps, Gotchas, `Intl` labels and hydration, `lang` and `dir` on `<html>` — new in 5.12, `localeDirection(locale)` (+86 more)
 
 ### Community 19 - "CacheManager"
 Cohesion: 0.03
-Nodes (61): Basic Example, Configuration Structure, Custom Drivers, Driver Options, Environment-Based Configuration, Inside a Warlock app, Multiple Drivers, Static vs runtime options (+53 more)
+Nodes (64): Basic Example, Configuration Structure, Custom Drivers, Driver Options, Environment-Based Configuration, Inside a Warlock app, Multiple Drivers, Static vs runtime options (+56 more)
 
 ### Community 20 - "web-connector.ts"
 Cohesion: 0.02
-Nodes (149): 5.66.0 (2026-11-29), T-244 [bug] Scaffolded app on Redis runs with the page cache off; `invalidatePageCache()` throws 500, T-245 [bug] Production stylesheet links put a chunk's own CSS before its imported chunks' CSS, 1. Resolve the theme in middleware, publish it through `shared`, 2. Render from the map, 3. CSS: `linkStylesheetsFor(request, sourceFile)`, 4. Page cache, Gotchas (+141 more)
+Nodes (149): From the 2026-12-14 dev-speed findings page (5.68.0 app report, checked on 5.69.0), T-275 [bug] Dev page analysis is cached per page, so every page re-parses the shared graph (D1), T-276 [bug] The replacement SSR module runner has HMR on and re-evaluates on every save (D2), T-278 [feature] A server file save invalidates every transitive importer, barrels included (D4), T-279 [feature] Dev registration loads every page module, in sequence, before the server is ready (D5), T-280 [feature] `generate.typings` forks a full route-registration process on every run (D6), T-281 [decision] Client-side speed proposals when Warlock serves the frontend, T-282 [bug] A superseded client navigation still publishes its API routes and runs `register()` (+141 more)
 
 ### Community 21 - "seal/src/index.ts"
 Cohesion: 0.03
-Nodes (76): Patterns beyond `StringValidator`, Validator classes (for plugin authoring + type narrowing), filePlugin, localizedPlugin, ValidatorV, Entry, Out, 7. `Infer<T>` defaults to `Infer.Input<T>`; explicit `Infer.Output<T>` for validated state (+68 more)
+Nodes (64): passkeyCredentialSchema, LogSchema, schema, RequestLogSchema, schema, filePlugin, localizedPlugin, ValidatorV (+56 more)
 
 ### Community 22 - "Restful"
 Cohesion: 0.04
-Nodes (59): Convention checks, Going further, Gotchas, Opting out of the scope temporarily, Permanent-only override per call, Putting it together with audit trail, Step 1 — Enable soft delete on the model, Step 2 — Hide soft-deleted rows from normal queries (+51 more)
+Nodes (56): Going further, Gotchas, Opting out of the scope temporarily, Permanent-only override per call, Putting it together with audit trail, Step 1 — Enable soft delete on the model, Step 2 — Hide soft-deleted rows from normal queries, Step 3 — Wire the Restful resource (+48 more)
 
 ### Community 23 - "responses-model.ts"
 Cohesion: 0.03
-Nodes (47): T-121 [feature] Inspect report: line counts, header sentence, export comments, more file roles, controller on routes, OpenAIModelConfig, inferContextWindow(), PREFIX_WINDOWS, inferReasoningCapability(), REASONING_CAPABLE_PREFIXES, inferVisionCapability(), VISION_CAPABLE_PREFIXES (+39 more)
+Nodes (52): T-121 [feature] Inspect report: line counts, header sentence, export comments, more file roles, controller on routes, API surface, Capabilities, Embeddings, License, OpenAI-compatible endpoints, Quick start, Tests (+44 more)
 
 ### Community 24 - "ai-google/src/model.ts"
 Cohesion: 0.03
-Nodes (82): Construction, GoogleEmbedderConfig, GoogleImageConfig, GoogleModelConfig, GoogleSDKConfig, setup(), GoogleEmbedder, NO_USAGE (+74 more)
+Nodes (89): Bound Google Search with a budget, Built-in tools and streamed thoughts, Capabilities, Construct, First call, Install, List models, Multimodal input maps to `inlineData` (+81 more)
 
 ### Community 25 - "services/engine.ts"
 Cohesion: 0.08
-Nodes (40): Cache, Policies, access (priority 9), Assign / revoke, When you still need `access.flush`, accessConfig, resetAccessConfig(), setAccessConfig() (+32 more)
+Nodes (39): Cache, Policies, access (priority 9), Assign / revoke, When you still need `access.flush`, accessConfig, resetAccessConfig(), setAccessConfig() (+31 more)
 
 ### Community 26 - "vitest-setup.ts"
-Cohesion: 0.02
-Nodes (205): Who fills the container, and when, Why top-level access returns `undefined`, A complete unit test, Caveats and trade-offs, Ephemeral ports, Fakes — on by default, In-process server with the production plugins, Keep Vitest setup out of development (+197 more)
+Cohesion: 0.04
+Nodes (118): Who fills the container, and when, Why top-level access returns `undefined`, Continue when the preload fails, Step 3 — The `preload` knob, One runtime per fork, Release gate, Runtime lifetime, unit projects and setup profiling, Worker dictionaries and owned runtime resources (+110 more)
 
 ### Community 27 - "navigation-root.tsx"
 Cohesion: 0.01
-Nodes (286): RFC-7231, Connect the existing socket client, Live loader dependencies, Guard against leaving a page, ActionSubmitOptions, ActionSubmitRuntime, ActionSubmitter, connectActionSubmitter() (+278 more)
+Nodes (280): RFC-7231, Events remain for analytics, Connect the existing socket client, Live loader dependencies, ActionSubmitOptions, ActionSubmitOutcome, ActionSubmitRuntime, ActionSubmitter (+272 more)
 
 ### Community 28 - "reports/aggregate.ts"
-Cohesion: 0.02
-Nodes (167): attachAiReports(), DEVTOOLS_MOUNTED_KEY, DevtoolsAiReports, DevtoolsMountedMarker, breakdown(), bucketOf(), bucketStarts(), buildSeries() (+159 more)
-
-### Community 29 - "DriverContract"
 Cohesion: 0.03
-Nodes (38): DriverContract, RemoverContract, RemoverOptions, RemoverResult, RestorerContract, RestorerOptions, RestorerResult, BuildUpdateOperationsResult (+30 more)
+Nodes (140): DevtoolsMountedMarker, breakdown(), bucketOf(), bucketStarts(), buildSeries(), byKey(), countErrors(), errorGroups() (+132 more)
+
+### Community 29 - "orchestrator/execution.ts"
+Cohesion: 0.02
+Nodes (174): The callback contract, Climbing is cheap — the same envelope, the same tool surface, Rung 1 — `ai.agent` for a single task, Rung 2 — `ai.workflow` for a fixed, known sequence, Rung 3 — `ai.supervisor` for dynamic multi-agent dispatch, Rung 4 — `ai.orchestrator` for a stateful, multi-turn session, See also, The decision table (+166 more)
+
+### Community 30 - "boolean-validator.ts"
+Cohesion: 0.07
+Nodes (19): booleanCoerceMutator(), formBooleanMutator(), stringMutator(), ACCEPTED_VALUES, acceptedIfPresentRule, acceptedIfRequiredRule, acceptedIfRule, acceptedRule (+11 more)
 
 ### Community 31 - "02-modifiers.md"
-Cohesion: 0.02
-Nodes (101): Absent vs empty vs invalid — what comes back, `.catch(fallback)`, `.default(value | callback)`, `.label("Display Name")` — field display name, Membership rules, Mutability — `.mutable` / `.immutable`, `.nullable()` / `.nullish()`, `.omit()` / `.exclude()` (+93 more)
+Cohesion: 0.01
+Nodes (137): Booleans, Dates, Escape hatch — `v.any`, Instances, Literals, Numbers — pick by what you accept, Quick map, Related (+129 more)
 
 ### Community 32 - "seal/src/types/index.ts"
 Cohesion: 0.03
-Nodes (99): humanizeSize(), resolveFileSize(), getFieldValue(), isEmptyValue(), invalidRule(), VALID_RULE, booleanCoerceMutator(), formBooleanMutator() (+91 more)
+Nodes (105): existsExceptCurrentIdRule, existsExceptCurrentUserRule, uniqueExceptCurrentIdRule, uniqueExceptCurrentUserRule, humanizeSize(), resolveFileSize(), getFieldValue(), isEmptyValue() (+97 more)
 
 ### Community 33 - "query.ts"
-Cohesion: 0.03
-Nodes (146): Source files and reachability, Errors under `--json`, MCP tools, Approve and reject, 5.63.0 (2026-11-22), T-154 [bug] Flow steps list the whole import closure, through type-only imports; flow answers reach megabytes, T-162 [bug] Grimoire search indexes only a flow's ref and heading, so flows by title, summary, case or criterion words never show, T-188 [bug] Grimoire cache spec flakes when the fixture is copied in the same millisecond as the open (+138 more)
+Cohesion: 0.02
+Nodes (162): Source files and reachability, MCP tools, 5.58.0 (2026-11-18), 5.63.0 (2026-11-22), T-152 [bug] Flows have no summary, T-153 [bug] Flow page shows "does not apply: does not apply: …", T-154 [bug] Flow steps list the whole import closure, through type-only imports; flow answers reach megabytes, T-155 [feature] Grimoire tab UX: flow page, grouped Check tab, Overview ranking, phone layout, display bugs (+154 more)
 
 ### Community 34 - "BaseValidator"
 Cohesion: 0.05
-Nodes (38): forbiddenKeyRule, isForbiddenKey(), maxDepthRule, maxItemsRule, maxKeysRule, resolveSealLimit(), SealLimitName, setKeyPath() (+30 more)
+Nodes (46): forbiddenKeyRule, isForbiddenKey(), maxDepthRule, maxItemsRule, maxKeysRule, resolveSealLimit(), SealLimitName, isPlainObjectValue() (+38 more)
 
 ### Community 35 - "ColumnBuilder"
 Cohesion: 0.01
-Nodes (52): databaseTransactionContext, TableIndexInformation, ColumnDefinition, ColumnType, ForeignKeyDefinition, FullTextIndexOptions, GeoIndexOptions, IndexDefinition (+44 more)
+Nodes (44): TableIndexInformation, ColumnDefinition, ColumnType, ForeignKeyDefinition, FullTextIndexOptions, GeoIndexOptions, IndexDefinition, MigrationDriverContract (+36 more)
 
 ### Community 36 - "GrimoireError"
-Cohesion: 0.04
-Nodes (96): GrimoireCode, GrimoireError, GrimoireMatrix, MatrixCell, MatrixCellState, MatrixCriterionRow, MatrixFeatureRow, MatrixFlowRow (+88 more)
+Cohesion: 0.03
+Nodes (133): fakeModelClass(), entries(), build(), mobileFiles, page(), row(), withText(), proposedSnapshot() (+125 more)
 
 ### Community 37 - "idempotency.middleware.ts"
 Cohesion: 0.02
-Nodes (122): WL1003, Going further, Gotchas, How locale flows through a request, Placeholders, Setting the locale outside a request, Step 1 — Configure the app locale, Step 2 — How the locale is resolved (+114 more)
+Nodes (148): End-to-end: one Redis window across two servers, Rate limiting, Adding a localized column to a model, Going further, Gotchas, How locale flows through a request, Placeholders, Setting the locale outside a request (+140 more)
 
 ### Community 38 - "access.ts"
-Cohesion: 0.11
-Nodes (38): `cache.ttl`, Booleans, What it gives you, Decision semantics, Middleware, Permission checks, Role checks, Gotchas (+30 more)
+Cohesion: 0.13
+Nodes (34): `cache.ttl`, Booleans, What it gives you, Decision semantics, Middleware, Permission checks, Role checks, Documentation (+26 more)
 
 ### Community 39 - "ref_vitest"
 Cohesion: 0.01
-Nodes (181): findRawTables(), htmlFiles(), collectPackageSkills(), generateSkills(), Snapshot, hasBuiltinSqlite(), Snapshot, env (+173 more)
+Nodes (309): findRawTables(), htmlFiles(), DOCS_ROOT, here, HOST_LIMIT_BYTES, htmlFiles(), kib(), main() (+301 more)
 
 ### Community 40 - "features/index.ts"
-Cohesion: 0.07
-Nodes (42): packageJson, aiAnthropicFeature, aiBedrockFeature, aiFeature, aiGoogleFeature, aiOllamaFeature, aiOpenaiFeature, aiPanopticFeature (+34 more)
+Cohesion: 0.06
+Nodes (44): packageJson, aiAnthropicFeature, aiBedrockFeature, aiFeature, aiGoogleFeature, aiOllamaFeature, aiOpenaiFeature, aiPanopticFeature (+36 more)
 
 ### Community 41 - "tool/index.ts"
-Cohesion: 0.02
-Nodes (133): Defer rarely used tools, `description` vs `action` — two roles, Discover tools from a stable catalogue, Events, Images and text parts, Inspecting tool calls, Measure the fixed tool cost, `memoize` — reuse results of read-only tools (+125 more)
-
-### Community 42 - "Usage"
 Cohesion: 0.01
-Nodes (273): Adaptive re-planning — `replan` and `onStep`, Capabilities, DAG execution — `dag` and `maxConcurrency`, Delegating a step with `ai.spawnSubAgent()`, Plan-only and approval — `mode: "plan-only"`, `approvedPlan`, Plan steps and sequential execution, Related, Structured output (+265 more)
+Nodes (220): Composing — `asTool()`, Avoid list, Budget the schemas — measure, then go compact where names speak for themselves, Keep each tool single-purpose — one verb, one job, Lazily import heavy SDKs — keep the dependency off the boot path, Make `execute` idempotent — the model may call it twice, Make the schema the contract — constrain the input so garbage can't pass, Pass system-only data through `ctx.artifacts` — don't round-trip IDs through the model (+212 more)
+
+### Community 42 - "planner-run.ts"
+Cohesion: 0.04
+Nodes (87): Adaptive re-planning — `replan` and `onStep`, Capabilities, DAG execution — `dag` and `maxConcurrency`, Plan-only and approval — `mode: "plan-only"`, `approvedPlan`, Plan steps and sequential execution, Related, Structured output, The report (+79 more)
 
 ### Community 43 - "files-orchestrator.ts"
-Cohesion: 0.03
-Nodes (41): DevelopmentAppModuleEntry, DevelopmentAppModules, DevelopmentAppModuleRegistry, getDevelopmentAppModuleRegistry(), normalizeKey(), classifyCycle(), DependencyGraph, FileEventHandler (+33 more)
+Cohesion: 0.02
+Nodes (115): ../../src/app/orders/models/order.model, ../../src/app/orders/resources/order.resource, ../app/orders/tracker.service, ../../src/app/users/models/user.model, command(), getFilesFromDirectory, load, ConfigManager (+107 more)
 
 ### Community 44 - "createFinding"
 Cohesion: 0.03
-Nodes (123): fakeModelClass(), entries(), build(), mobileFiles, page(), row(), withText(), CHECK_RULES (+115 more)
+Nodes (117): CHECK_RULES, checkGrimoire(), compareFindings(), compareText(), finishReport(), isProposed(), proposedWork(), severityRank() (+109 more)
 
 ### Community 45 - "ref_fastify"
-Cohesion: 0.04
-Nodes (106): What a record has, RequestLogFilter, RequestLogRecord, RequestLogSummary, Request history survives restarts, wireDevelopmentAiReports(), listPanelInfos(), MountedPanelFiles (+98 more)
+Cohesion: 0.03
+Nodes (116): DevtoolsAiEvaluator, EvaluateConfigLike, EvaluateModule, ModelLike, listPanelInfos(), MountedDevtoolsPanel, processesDevtoolsPanel(), ProcessPanel (+108 more)
 
 ### Community 46 - "hardening-suite.ts"
-Cohesion: 0.06
-Nodes (55): RFC-8949, InvalidPasskeyError, counterRegressed(), generatePasskeyAuthenticationOptions(), presentedCounter(), verifyPasskeyAuthentication(), assertPasskeyOrigin(), PasskeyCeremony (+47 more)
+Cohesion: 0.04
+Nodes (75): RFC-8949, Phone code (OTP), Phone code (OTP), InvalidOneTimeTokenError, InvalidPasskeyError, OneTimeTokenPurpose, oneTimeTokenSchema, codeMatches() (+67 more)
 
 ### Community 47 - "auth/src/contracts/types.ts"
 Cohesion: 0.03
-Nodes (74): `AuthConfigurations`, `LogoutWithoutTokenBehavior`, Related, FIXED — refresh-secret fallback now implemented (was: documented but not implemented), Page routes: redirect to login instead of the JSON 401, minimalPageAuth, typedConfigWithPageAuth, AccessTokenConfig (+66 more)
+Nodes (95): Cookies and lifetime, Header over cookie, In a page action, Login needs an Origin, Multi-instance, Options, `AuthConfigurations`, `LogoutWithoutTokenBehavior` (+87 more)
 
 ### Community 48 - "cascade/src/index.ts"
-Cohesion: 0.03
-Nodes (71): What happens on save, accessTokenSchema, AccessTokenFamilyAssociationMigration, AccessTokenMigration, authTokenFamilySchema, AuthTokenFamilyMigration, authMigrations, OneTimeTokenMigration (+63 more)
+Cohesion: 0.04
+Nodes (37): getLegacyModelEvent(), getModelDeletedEvent(), getModelEvent(), getModelEventKey(), getModelEventListeners(), getModelUpdatedEvent(), MODEL_EVENT_PREFIX, ModelSyncEventType (+29 more)
 
 ### Community 49 - "auth/src/contracts/types.ts"
 Cohesion: 0.03
@@ -1337,311 +1328,315 @@ Nodes (81): Apple, Google, Google request deadlines and controlled providers, In
 
 ### Community 50 - "MigrationRunner"
 Cohesion: 0.02
-Nodes (142): Going further, `confirmRollback(options?)`, `exportMigrationsSQL(options?)`, `freshMigrate()`, `listExecutedMigrations()`, Migration operations, `rollbackMigrations(options?)`, `runMigrations()` (+134 more)
+Nodes (128): Going further, `confirmRollback(options?)`, `exportMigrationsSQL(options?)`, `freshMigrate()`, `listExecutedMigrations()`, Migration operations, `rollbackMigrations(options?)`, `runMigrations()` (+120 more)
 
-### Community 51 - "atomic-operations.mdx"
-Cohesion: 0.11
-Nodes (18): Best practices, Conditional writes — `onConflict`, Distributed lock recipe, Distributed rate limiter — full example, Idempotency keys, Increment and decrement, Memory / file drivers, Performance characteristics (+10 more)
+### Community 51 - "ConsoleLog"
+Cohesion: 0.04
+Nodes (54): Built-in channels, Channel initialization, Fan-out, Filtering, Minimum level — `minLevel`, Showing context, Terminal escapes in messages, Terminal output (+46 more)
 
 ### Community 52 - "DateValidator"
 Cohesion: 0.02
-Nodes (75): 2026-05-12 — Replace stringly-inspected transformer detection in date JSON Schema, Decisions to lock with Hasan, Risks, Scope, Skills + docs lockstep, Summary, Tasks, The fix (+67 more)
+Nodes (61): 3. JSON-Schema-influencing transformers must declare a marker; source-string inspection is forbidden, 2026-05-12 — Replace stringly-inspected transformer detection in date JSON Schema, Decisions to lock with Hasan, Risks, Scope, Skills + docs lockstep, Summary, Tasks (+53 more)
 
 ### Community 53 - "generate-image-variants.ts"
 Cohesion: 0.03
-Nodes (146): Bound cache storage and age, Image variant cache, Variants of other disks, Bound the cache and render remote disks, Cached image variants follow their source, UPLOADS_DEFAULTS, uploadsConfig(), ascii() (+138 more)
+Nodes (145): Bound cache storage and age, Image variant cache, Variants of other disks, Bound the cache and render remote disks, HttpError, UPLOADS_DEFAULTS, uploadsConfig(), ascii() (+137 more)
 
 ### Community 54 - "string-validator.ts"
 Cohesion: 0.02
-Nodes (72): RFC-4122, `v.string(errorMessage?)`, Common chains, Filter mutators, alphanumericOnlyMutator(), alphaOnlyMutator(), appendMutator(), base64DecodeMutator() (+64 more)
+Nodes (74): RFC-4122, `v.string(errorMessage?)`, Common chains, Filter mutators, alphanumericOnlyMutator(), alphaOnlyMutator(), appendMutator(), base64DecodeMutator() (+66 more)
 
 ### Community 55 - "WorkspacePolicyError"
-Cohesion: 0.03
-Nodes (65): Composition — `readonly()` and `scope()`, `grep` patterns run in linear time, `run_shell`/`exec` run argv, NOT a shell, WorkspacePolicyError, runAfterEdit(), wrap(), assertGlobLength(), capOutput() (+57 more)
+Cohesion: 0.04
+Nodes (51): Composition — `readonly()` and `scope()`, `grep` patterns run in linear time, WorkspacePolicyError, assertGlobLength(), createGlobPacer(), lowerOf(), Ops, spilledField() (+43 more)
 
-### Community 56 - "Query data"
-Cohesion: 0.13
-Nodes (14): By ID, Count and existence, First match, Full-text search — `whereFullText` / `whereSearch`, Get many — `.all(filter?)`, Get one record, Order and paginate, Plain objects — `.lean()` (+6 more)
+### Community 56 - "PostgresMigrationDriver"
+Cohesion: 0.05
+Nodes (14): fullTextIndexWeight(), PostgresMigrationDriver, driverIds, driverJobs, getDriverId(), loadPostgresTTLPurgeJobs(), postgresTTLPurgeComment(), PostgresTTLPurgeDriver (+6 more)
 
 ### Community 57 - "Auth"
-Cohesion: 0.03
-Nodes (77): `cookie.name` / `cookie.path` — New in 5.12, Cookie-based sessions — `setAuthCookie` / `clearAuthCookie`, Tell a wrong password from a refused account, `AccessTokenOutput`, `Authenticable`, Contracts + types, `DeviceInfo`, `LoginResult<UserType>` (+69 more)
+Cohesion: 0.02
+Nodes (91): Custom access-token payload per type, `AccessToken`, `AccessTokenOutput`, `Auth<Schema>`, `Authenticable`, `authMigrations`, `AuthTokenFamily`, Contracts + types (+83 more)
 
 ### Community 58 - "provider-login.ts"
-Cohesion: 0.03
-Nodes (107): GitHub, Discord, LinkedIn, Facebook, X, Gotchas, Passwordless login features, ProviderEmailNotVerifiedError, loginThrottleMiddleware, User, User, User (+99 more)
+Cohesion: 0.02
+Nodes (129): Gotchas, `AuthErrorCodes`, Utilities, `add <features...>`, AI features, Choosing a UI kit, Passwordless login features, Shared design system (+121 more)
 
-### Community 60 - "contracts/snapshot.ts"
-Cohesion: 0.03
-Nodes (103): Flow book map, T-194 [bug] Dev tab reports route facts "fresh" for about a minute after a route file changed, grimoireVersion(), compareVersions(), featureBookmap(), featuresIndex(), flowBookmap(), flowCriteria() (+95 more)
+### Community 59 - "QueryBuilderContract"
+Cohesion: 0.02
+Nodes (3): QueryBuilderContract, FilterApplicator, FilterOptions
+
+### Community 60 - "ref_vite"
+Cohesion: 0.04
+Nodes (41): devBase, proxied, cssModulesConfig(), devConfig(), __dirname, WEB_ROOT, aliasMatches(), CORE_OPTIONAL_PEERS (+33 more)
 
 ### Community 61 - "FileLog"
 Cohesion: 0.03
-Nodes (94): Logger output, Gotchas, Per-channel additive, What it does, Async drain — `log.flush()`, Graceful shutdown — the easy way, Graceful shutdown — the manual way, Logging is fire-and-forget (+86 more)
+Nodes (79): Async drain — `log.flush()`, Graceful shutdown — the easy way, Graceful shutdown — the manual way, Logging is fire-and-forget, See also, What can be lost?, When does a write hit the disk?, When flushSync is a no-op (+71 more)
 
-### Community 62 - "route-registration-child.ts"
-Cohesion: 0.08
-Nodes (34): CollectOpenApiDocumentOptions, isRecord(), OPENAPI_PROTOCOL_VERSION, OPENAPI_RESULT_MESSAGE, OpenApiChildRequestOptions, OpenApiChildResult, parseOpenApiChildOptions(), parseOpenApiChildResult() (+26 more)
+### Community 62 - "stylesheet-urls.ts"
+Cohesion: 0.05
+Nodes (52): Early Hints — `web.earlyHints`, 1. Resolve the theme, publish it through `shared`, 2. Render from the map, 3. CSS: `linkStylesheetsFor(request, sourceFile)`, 4. Page cache: keyed by host, plus `varyBy`, Gotchas, See also, T-277 [bug] Dev stylesheet lookup scans the whole module graph on every miss (D3) (+44 more)
 
 ### Community 63 - "EmbedderContract"
-Cohesion: 0.05
-Nodes (28): Related, Embeddings, No embeddings, BedrockEmbedderConfig, BedrockEmbedder, TitanEmbeddingResponse, EmbedderConfig, EmbedderContract (+20 more)
+Cohesion: 0.07
+Nodes (33): Memory, resolveDefaultStore(), EmbedderContract, EpisodicMemoryConfig, MemoryConfig, ProceduralMemoryConfig, SemanticMemoryConfig, WorkingMemoryConfig (+25 more)
 
 ### Community 64 - "auth/harness.ts"
 Cohesion: 0.11
 Nodes (28): active(), setup(), LAPTOP, signedInWithFactors(), stepUp(), authOf(), baseOptions(), createFakeCrypto() (+20 more)
 
 ### Community 65 - "features/index.ts"
-Cohesion: 0.07
-Nodes (79): writeNewFile(), completeAccessInstallation(), registerAccessLocale(), scaffoldAccessFiles(), addDashboardConfigBlock(), bullBoardFeature, completeBullBoardInstallation(), isQueueInstalled() (+71 more)
+Cohesion: 0.05
+Nodes (105): writeNewFile(), completeAccessInstallation(), registerAccessLocale(), scaffoldAccessFiles(), addDashboardConfigBlock(), bullBoardFeature, completeBullBoardInstallation(), isQueueInstalled() (+97 more)
 
 ### Community 66 - "runtime/matcher.ts"
-Cohesion: 0.06
-Nodes (60): compareSpecificity(), CompiledRoute, compileRoutes(), createClientRouteMatcher(), decodeParameter(), decodeReservedCharacter(), escapeRegExp(), isMixedCandidate() (+52 more)
+Cohesion: 0.04
+Nodes (82): T-286 [feature] Start loading the page chunk while the page data is still on its way (T-281's P1), compareSpecificity(), CompiledRoute, compileRoutes(), createClientRouteMatcher(), decodeParameter(), decodeReservedCharacter(), escapeRegExp() (+74 more)
 
 ### Community 67 - "ai-bedrock/src/model.ts"
 Cohesion: 0.03
-Nodes (58): The per-model `reasoning` override, BedrockModelConfig, BedrockSDKConfig, inferPdfCapability(), inferPromptCachingCapability(), inferReasoningCapability(), matchesAny(), PDF_CAPABLE_SUBSTRINGS (+50 more)
+Nodes (56): The per-model `reasoning` override, BedrockModelConfig, BedrockSDKConfig, inferPdfCapability(), inferPromptCachingCapability(), inferReasoningCapability(), matchesAny(), PDF_CAPABLE_SUBSTRINGS (+48 more)
 
 ### Community 68 - "generations/stubs.ts"
-Cohesion: 0.06
-Nodes (50): accessFeature, files, notificationControllers, notificationsFeature, contents, directories, existing, givenFile() (+42 more)
+Cohesion: 0.05
+Nodes (62): accessFeature, files, notificationControllers, notificationsFeature, contents, directories, existing, givenFile() (+54 more)
 
 ### Community 69 - "S3Driver"
 Cohesion: 0.05
-Nodes (40): Cleanup of orphans, Cloud bucket / region, Cloud-only operations, Common patterns, Configuration, Direct browser upload via presigned URL, Per-environment switching, Persisting a StorageFile to a model (+32 more)
+Nodes (39): Cleanup of orphans, Cloud bucket / region, Cloud-only operations, Common patterns, Configuration, Direct browser upload via presigned URL, End-to-end: variants on a non-default disk, Per-environment switching (+31 more)
 
 ### Community 70 - "OpenAISDK"
 Cohesion: 0.02
-Nodes (113): Capabilities, Construct, Install, List models, Model lifecycle, OpenAI-compatible wire behavior, Pricing and usage, Provider body options and token estimates (+105 more)
+Nodes (97): Context window, Qwen / DashScope, xAI, API surface, Capabilities, Embeddings & images, License, Models (+89 more)
 
-### Community 71 - "recipes/custom-cli-command.md"
-Cohesion: 0.17
-Nodes (11): Framework commands — read-only, Gotchas, Listing every command, Plugin / package commands — explicit factory, Project commands — auto-discovered, Step 2 — How options work, Step 3 — The `preload` knob, Step 4 — Fill in the business logic (+3 more)
+### Community 71 - "ai-google/src/model.ts"
+Cohesion: 0.05
+Nodes (26): inferContextWindow(), WINDOW_1M_PREFIXES, WINDOW_2M_PREFIXES, inferVisionCapability(), VISION_CAPABLE_SUBSTRINGS, EFFORT_THINKING_BUDGET, GoogleModel, messages (+18 more)
 
 ### Community 72 - "cache/src/index.ts"
 Cohesion: 0.04
-Nodes (45): Facts, drivers, observer, port, BloomFilter, nativeOf(), StructureContext, CuckooFilter (+37 more)
+Nodes (49): Facts, drivers, observer, port, BloomFilter, nativeOf(), StructureContext, CuckooFilter (+41 more)
 
 ### Community 73 - "devtools-connector.ts"
 Cohesion: 0.02
-Nodes (165): JSON API, T-150 [feature] Modern devtools UI, a readable Grimoire tab with a Features view, faster Grimoire loads, Agent traces, AI runs alongside HTTP requests, Registering a panel, loadAiFeed(), DEVTOOLS_AI_FLUSH_INTERVAL_MS, DEVTOOLS_AI_RETENTION_DAYS (+157 more)
+Nodes (182): Picking a priority, JSON API, Dev SSR shares the app's framework package instances, 5.57.0 (2026-11-18), T-150 [feature] Modern devtools UI, a readable Grimoire tab with a Features view, faster Grimoire loads, Agent traces, AI runs alongside HTTP requests, Registering a panel (+174 more)
 
-### Community 74 - "App.tsx"
-Cohesion: 0.04
-Nodes (85): DevtoolsApiErrorBody, DevtoolsAuthStepResult, DevtoolsSessionView, DevtoolsShareOpenAnswer, DevtoolsTotpEnrolment, ApiError, apiFetch(), ApiRequest (+77 more)
+### Community 74 - "ref_react"
+Cohesion: 0.05
+Nodes (124): DevtoolsAuthStepResult, DevtoolsPanelInfo, AccountPage(), PasskeysSection(), PasswordSection(), RecoverySection(), Reload, SessionsSection() (+116 more)
 
 ### Community 75 - "metadata.ts"
 Cohesion: 0.02
-Nodes (174): buildHydrationDocument(), describeHydrationMismatch(), formatHydrationMismatch(), HydrationMismatch, Control(), ControlProps, Page(), payload (+166 more)
+Nodes (187): buildHydrationDocument(), DefaultErrorBoundary, describeHydrationMismatch(), formatHydrationMismatch(), HydrationMismatch, Control(), ControlProps, Page() (+179 more)
 
 ### Community 76 - "skills/index.ts"
 Cohesion: 0.04
-Nodes (98): Clear old tool results, Native providers, `ai.tools` / `ai.workspace` / `ai.mcp` is undefined, Skills, Factory config — `SkillsConfig`, How `loadSkill` works, Injection — `inject` (`SkillInjectMode`), `maxLoadsPerRun` (+90 more)
+Nodes (104): Clear old tool results, Native providers, `ai.tools` / `ai.workspace` / `ai.mcp` is undefined, Skills, Factory config — `SkillsConfig`, How `loadSkill` works, Injection — `inject` (`SkillInjectMode`), `maxLoadsPerRun` (+96 more)
 
 ### Community 77 - "inspect-app.ts"
-Cohesion: 0.04
-Nodes (96): Facts from the running dev server, Programmatic use, From code, inspectCommand, formatInspectSummary(), inspectCommandAction(), stringOption(), SPECIAL_TYPES (+88 more)
+Cohesion: 0.03
+Nodes (150): Facts from the running dev server, Programmatic use, getAllModelsFromRegistry(), From code, explainCommand, explainCommandAction(), ExplainedErrorCode, explainPackageCode() (+142 more)
 
 ### Community 78 - "normalize-page-module.ts"
-Cohesion: 0.11
-Nodes (38): isLivePageOptions(), MODULE_CONFIG_KEYS, MODULE_EXPORT_NAMES, PageModuleKind, ACTION_CONFIG_KEYS, allowedKeySet(), allowedKeySets, assertExactKeys() (+30 more)
+Cohesion: 0.10
+Nodes (40): isLivePageOptions(), MODULE_CONFIG_KEYS, MODULE_EXPORT_NAMES, PageModuleKind, resolveErrorPageMetadata(), ACTION_CONFIG_KEYS, allowedKeySet(), allowedKeySets (+32 more)
 
 ### Community 79 - "LoggingData"
-Cohesion: 0.02
-Nodes (67): `LogChannel` members, Don't let a flaky webhook crash your app, Redact before it leaves your machine, Register it for errors only, See also, The Slack channel, DatabaseLog, DatabaseLogOptions (+59 more)
+Cohesion: 0.03
+Nodes (54): `LogChannel` members, Don't let a flaky webhook crash your app, Redact before it leaves your machine, Register it for errors only, See also, The Slack channel, DatabaseLog, DatabaseLogOptions (+46 more)
 
 ### Community 80 - "load-hook.ts"
-Cohesion: 0.05
-Nodes (39): Environment note, Final verification, Round 5 — second wave of 4.9.0 (Hasan: "go with your rec"), initialize(), InitializeData, configureTranspile(), load(), LoadContext (+31 more)
+Cohesion: 0.04
+Nodes (49): binDir, bootFromSource(), directoryIndexOf(), resolve(), [nodeMajor, nodeMinor], publishedEntry, Environment note, Final verification (+41 more)
 
 ### Community 81 - "CacheKey"
-Cohesion: 0.04
-Nodes (6): Inherited-for-free from `BaseCacheDriver`, 3.2 Behavior, BaseCacheDriver, RedisCacheDriver, CacheKey, CacheSwrOptions
+Cohesion: 0.05
+Nodes (5): Inherited-for-free from `BaseCacheDriver`, 3.2 Behavior, BaseCacheDriver, RedisCacheDriver, CacheKey
 
 ### Community 82 - "RelationLoader"
 Cohesion: 0.02
-Nodes (171): `currentContextScope()`, What a cache hit returns, Relations system (audited 2026-05-12), S1 — Critical, S2 — High, S3 — Medium, S4 — Low, Tasks (+163 more)
+Nodes (160): What a cache hit returns, Relations system (audited 2026-05-12), S1 — Critical, S2 — High, S3 — Medium, S4 — Low, Tasks, Summary (partial — 2026-05-12) (+152 more)
 
-### Community 83 - "collect-files.ts"
-Cohesion: 0.09
-Nodes (38): aiRoot, collectGraph(), coreRoot, coreRootEntry, Edge, resolveCore(), resolveRelative(), runtimeSpecifiers() (+30 more)
+### Community 83 - "core-import-graph.spec.ts"
+Cohesion: 0.27
+Nodes (8): aiRoot, collectGraph(), coreRoot, coreRootEntry, Edge, resolveCore(), resolveRelative(), runtimeSpecifiers()
 
 ### Community 84 - ".validated"
-Cohesion: 0.02
-Nodes (107): WL9005, Image transforms, Mental model, Reading files from the request, Adding validation to a new controller, Customize the list controller, Next, Step 1 — Scaffold the module (+99 more)
+Cohesion: 0.01
+Nodes (248): Next, Phase 1 — Bootstrap, Phase 2 — Connectors, Phase 3 — The request lands, See also, Step 1 — Router match, Step 2 — Middleware chain, Step 3 — Schema validation (+240 more)
 
 ### Community 85 - "track-request-log.ts"
-Cohesion: 0.03
-Nodes (110): Step 1 — Router match, Headers, Answering like an unknown URL from a plugin, DEVTOOLS_PRODUCTION_REQUESTED, devtoolsProductionEnabled(), resolveDatabaseConnectionConfig(), escapeHeaderValue(), buildRequestLogRecord() (+102 more)
+Cohesion: 0.02
+Nodes (143): Gotchas, Keep a private path out of the log, Privacy rules you can rely on, Read it, Turn it on, Warlock — request log, What a record has, logsCommand (+135 more)
 
 ### Community 86 - "login-throttle.middleware.ts"
-Cohesion: 0.05
-Nodes (59): Fails open, How attempts are counted, Keep strangers from locking an account, Keys never carry the credential, Options, Related, Throttle the passkey options route, What is throttled by default (+51 more)
+Cohesion: 0.02
+Nodes (100): Email verification — new in 5.13, Fails open, How attempts are counted, Keep strangers from locking an account, Keys never carry the credential, Options, Related, Throttle the passkey options route (+92 more)
 
 ### Community 87 - "ai-workspace/src/index.ts"
-Cohesion: 0.04
-Nodes (84): WorkspaceCommandDecision, WorkspaceCommandRule, WorkspaceShellAsk, WorkspaceShellAskDecision, WorkspaceShellAskReason, WorkspaceShellAskRequest, WorkspaceShellClassification, WorkspaceShellOnAsk (+76 more)
+Cohesion: 0.03
+Nodes (98): destroyStreams(), HOST_STOP_SIGNALS, installSignalHooks(), killLiveProcesses(), killTree(), liveProcessKills, LocalBackend, onHostStopSignal() (+90 more)
 
-### Community 88 - "memory/memory.ts"
-Cohesion: 0.06
-Nodes (41): Configuration, Delegated, not reinvented, Episodic & procedural tiers, Isolation — `scope`, Memory in an orchestrator, Related, The contract, The working tier is size-bounded (+33 more)
+### Community 88 - "best-practices/memory.md"
+Cohesion: 0.29
+Nodes (6): Don't treat memory as a dumping ground, Isolate per user or tenant — a shared store must never leak, Remember durable facts and preferences, not raw transcripts, See also, Separate working scratch from semantic recall, Tune `k` and `threshold` for signal, not recall volume
 
 ### Community 89 - "release-family.ts"
 Cohesion: 0.03
-Nodes (122): assertMatrixScopeAgreesWithRows(), MatrixScope, ARTIFACT_ROOT, ArtifactInspection, assertArtifactHash(), assertEffectiveOrigin(), assertExactVersion(), assertGeneratedPins() (+114 more)
+Nodes (122): Bumping the version does NOT bump every family spec, assertMatrixScopeAgreesWithRows(), MatrixScope, ARTIFACT_ROOT, ArtifactInspection, assertArtifactHash(), assertBuiltManifest(), assertEffectiveOrigin() (+114 more)
 
 ### Community 90 - "src/http/index.ts"
-Cohesion: 0.02
-Nodes (106): WL1004, `compression` — response compression (5.53.0), `csp` — Content-Security-Policy (5.12.0), `securityHeaders` — security response headers (5.42.0), `serverOptions` — native Fastify/Node server options (5.30.0), The shape, isAllowedHost(), normalizeHost() (+98 more)
+Cohesion: 0.03
+Nodes (82): `compression` — response compression (5.53.0), `csp` — Content-Security-Policy (5.12.0), `securityHeaders` — security response headers (5.42.0), `serverOptions` — native Fastify/Node server options (5.30.0), The shape, isAllowedHost(), normalizeHost(), registerAllowedHosts() (+74 more)
 
 ### Community 91 - "DevtoolsApiError"
-Cohesion: 0.04
-Nodes (91): MountedDevtoolsPanel, panelContentType(), DevtoolsAuthDeps, DevtoolsAuthenticated, DevtoolsAuthStep, DevtoolsRequestMeta, DEVTOOLS_FAILURE_AUDIT_TYPES, DevtoolsAuditType (+83 more)
+Cohesion: 0.06
+Nodes (62): checkDevtoolsPanels(), panelContentType(), DevtoolsAuthenticated, DevtoolsAuthStep, DevtoolsRequestMeta, DEVTOOLS_FAILURE_AUDIT_TYPES, DEVTOOLS_SHARE_LABEL_MAX, DevtoolsErrorCode (+54 more)
 
 ### Community 92 - "transaction.ts"
-Cohesion: 0.04
-Nodes (86): Consistent reads, Durable intent and recovery, Idempotent results, Preconditions and staging, Scope and platform limits, What it doesn't protect against, Multi-file transactions, findOneAndUpdate() (+78 more)
+Cohesion: 0.05
+Nodes (82): Consistent reads, Durable intent and recovery, Idempotent results, Preconditions and staging, Scope and platform limits, What it doesn't protect against, Multi-file transactions, findOneAndUpdate() (+74 more)
 
 ### Community 93 - "local-registry-gate.ts"
 Cohesion: 0.05
 Nodes (37): assertCandidate(), assertLoopbackRegistry(), assertNpmCommand(), assertOwnedRegistryServer(), canConnect(), CandidateArtifact, CommandRequest, CommandResult (+29 more)
 
 ### Community 94 - "sitemap-lifecycle.ts"
-Cohesion: 0.07
-Nodes (54): publicPath(), CollectedSitemapEntries, registerRobotsRoute(), RegisterRobotsRouteOptions, fileFromManifest(), generationRequestHandler(), isGzipped(), latestBareShardHandler() (+46 more)
+Cohesion: 0.05
+Nodes (59): publicPath(), CollectedSitemapEntries, generateSitemap(), registerRobotsRoute(), RegisterRobotsRouteOptions, fileFromManifest(), generationRequestHandler(), isGzipped() (+51 more)
 
-### Community 95 - "ref_react"
+### Community 95 - "web/components/ui/dialog.tsx"
 Cohesion: 0.04
-Nodes (47): Components, Button(), buttonVariants, Calendar(), CalendarDayButton(), Checkbox(), DialogContent(), DialogOverlay() (+39 more)
+Nodes (13): Components, Button(), buttonVariants, Calendar(), CalendarDayButton(), Checkbox(), Command(), CommandDialog() (+5 more)
 
 ### Community 96 - "MockCacheDriver"
-Cohesion: 0.04
+Cohesion: 0.03
 Nodes (45): Choosing between mock, memory, and null, Framework Redis integration checks, Inspect the raw store, Match keys however you wrote them, `MemoryCacheDriver` — full-stack integration tests, `MockCacheDriver` — behavioral assertions, `NullCacheDriver` — cache disabled, Related (+37 more)
 
 ### Community 97 - "ai/src/index.ts"
-Cohesion: 0.03
-Nodes (82): Guardrails, The verdict model, GuardOptions, GuardrailBlockEvent, GuardrailEscalation, InjectionDetectorOptions, LinkFilterOptions, OpenAiModerationOptions (+74 more)
+Cohesion: 0.08
+Nodes (40): Guardrails, GuardOptions, GuardrailBlockEvent, GuardrailEscalation, InjectionDetectorOptions, LinkFilterOptions, OpenAiModerationOptions, PiiCategory (+32 more)
 
 ### Community 98 - "store/types.ts"
 Cohesion: 0.03
-Nodes (97): CLI_AUDIT_IP, CliOutput, createAdmin(), DevtoolsCliContext, reportStoreError(), ResetAdminContext, resolveAdminEmail(), runEnable() (+89 more)
+Nodes (96): DevtoolsAuthDeps, DevtoolsRequestSource, DevtoolsSampleRedactor, DevtoolsAuditEntry, DevtoolsAuditType, DevtoolsInstanceReport, DevtoolsPasswordSource, DevtoolsSampleDetail (+88 more)
 
 ### Community 99 - "migrate-action.ts"
-Cohesion: 0.06
-Nodes (42): Capabilities and the container, listPendingMigrations(), PendingMigration, AI input measurement, AI tool lint and agent traces, Built-in framework commands, Database + migrations, Misc (+34 more)
+Cohesion: 0.08
+Nodes (34): listPendingMigrations(), PendingMigration, allMigrationsFilesAction(), confirmDestructiveRollback(), listMigrationsAction(), loadAllMigrations(), loadMigrationFile(), migrateAction() (+26 more)
 
 ### Community 100 - "ai-openai/src/utils/index.ts"
 Cohesion: 0.04
-Nodes (60): GoogleContents, partsOf(), mergeAdjacentContents(), stringifyContent(), toGoogleContents(), toGooglePart(), toResponseObject(), stringifyContent() (+52 more)
+Nodes (46): stringifyContent(), toMultipartMessage(), toOllamaMessages(), UsageCounts, finishReasonMap, mapFinishReason(), mapResponsesFinishReason(), ResponsesTerminalState (+38 more)
 
-### Community 101 - "cli-commands.manager.ts"
+### Community 101 - "CLICommand"
 Cohesion: 0.02
-Nodes (108): `CLICommandOptions`, Gotchas, Inside `action` — `CommandActionData`, Options — the flag shape, Output and exit codes, Package-exported commands, Preload — lazy-loaded subsystems, The factory (+100 more)
+Nodes (118): Commands, `registerAuthCleanupCommand`, `registerJWTSecretGeneratorCommand`, Checking what will run next, `CLICommandOptions`, `create-database <name>`, Database, `drop.tables` (+110 more)
 
 ### Community 102 - "locales-ts-deprecated.check.ts"
-Cohesion: 0.11
-Nodes (25): WL1007, assertNamespaceSegment(), assertSegment(), collectEntries(), defaultGroup(), explicitGroup(), fail(), FORBIDDEN_SEGMENTS (+17 more)
+Cohesion: 0.14
+Nodes (24): WL1007, assertNamespaceSegment(), assertSegment(), collectEntries(), defaultGroup(), explicitGroup(), fail(), FORBIDDEN_SEGMENTS (+16 more)
 
 ### Community 103 - "loaders.ts"
-Cohesion: 0.01
-Nodes (224): WL9007, Content-Security-Policy — new in 5.12, Layout composition, A complete pair, Browser-reachable API routes, Duplicate declarations and development, Server and browser work, Abandoned requests — `signal` (+216 more)
+Cohesion: 0.02
+Nodes (145): Where errors live, The error classes, The `payload` argument, Error classes, Phase 2 — guards, Abandoned requests — `signal`, Avoiding a circular config type, Environment values (+137 more)
 
 ### Community 104 - "CacheDriver"
 Cohesion: 0.02
-Nodes (73): A 30-second example, The 4-primitive ladder, What's in this section, Where to go after, Why a separate package, Persisting traces across a restart, `ai.config({ defaultStore })` — set once at boot, Fresh run vs. resume (+65 more)
+Nodes (73): Persisting traces across a restart, `ai.config({ defaultStore })` — set once at boot, Checkpoint rules, Fresh run vs. resume, Persistence — `@warlock.js/cache` everywhere, Picking a driver, Recovery paths, Resolution order — two separate defaults (+65 more)
 
 ### Community 105 - ".env"
 Cohesion: 0.01
-Nodes (176): Branching on environment in a config, Building an absolute path to a static asset, Common patterns, Environment, Framework version, Gotchas, Health check endpoint, Process timing (+168 more)
+Nodes (172): Branching on environment in a config, Building an absolute path to a static asset, Common patterns, Environment, Framework version, Gotchas, Health check endpoint, Process timing (+164 more)
 
 ### Community 106 - "mcp-tools.ts"
-Cohesion: 0.04
-Nodes (102): lazyInspectOptions(), mcpCommandAction(), mcpTransportFromOptions(), routeConsoleToStderr(), stringOption(), TestRunReport, DevtoolsClient, InspectSection (+94 more)
+Cohesion: 0.03
+Nodes (125): Errors cross the boundary as one class, Fresh sessions — `sessionScope: "fresh"`, Nest it, or keep it top-level?, Production notes, Related, Setup, Shared sessions — `sessionScope: "shared"`, The boundary is opaque — and the session id is deliberately NOT on it (+117 more)
 
 ### Community 107 - "Response"
-Cohesion: 0.04
-Nodes (30): Throw vs. `response.notFound()`, Which events actually fire, What core gives you, Returning output, Compression, Gotchas, Mental model, Success helpers (+22 more)
+Cohesion: 0.02
+Nodes (89): The report, Throw vs. `response.notFound()`, Which events actually fire, The 30-second look, The mental model, What Warlock is _not_, Where to next, Read by intent (+81 more)
 
-### Community 108 - "responses-model.spec.ts"
-Cohesion: 0.04
-Nodes (68): AnthropicErrorShape, buildContext(), HeaderBag, isClientStatus(), isHeaderBag(), isTimeout(), parseRetryAfter(), readHeader() (+60 more)
+### Community 108 - "packages_ai_src_index_invalidrequesterror"
+Cohesion: 0.09
+Nodes (37): AnthropicErrorShape, buildContext(), HeaderBag, isClientStatus(), isHeaderBag(), isTimeout(), parseRetryAfter(), readHeader() (+29 more)
 
 ### Community 109 - "strictness-gate.ts"
-Cohesion: 0.05
-Nodes (56): Advisory, AdvisoryFinding, AdvisoryGateDependencies, collectDeclarations(), DEPENDENCY_FIELDS, DependencyDeclaration, findExcludedPatchedRanges(), formatFindings() (+48 more)
+Cohesion: 0.03
+Nodes (97): Advisory, AdvisoryFinding, AdvisoryGateDependencies, collectDeclarations(), DEPENDENCY_FIELDS, DependencyDeclaration, findExcludedPatchedRanges(), formatFindings() (+89 more)
 
-### Community 110 - "file-exporter.ts"
-Cohesion: 0.09
-Nodes (20): `fileExporter` — JSON-Lines `TraceRecord`, Exporters, License, Quick start, Tests, @warlock.js/ai-panoptic, 1. Attach to the event stream, 2. Wire it as agent middleware (+12 more)
+### Community 110 - "Observe a run with Panoptic — the one-call subscriber"
+Cohesion: 0.14
+Nodes (11): 1. Attach to the event stream, 2. Wire it as agent middleware, 3. Collect a report directly, Bring your own collector or store, Failure isolation, Imperative — `panoptic(...)`, the one-call subscriber, Lifecycle, Observe a run with Panoptic — the one-call subscriber (+3 more)
 
 ### Community 111 - "contracts.ts"
-Cohesion: 0.04
-Nodes (72): DEVTOOLS_LATENCY_BUCKETS_MS, DEVTOOLS_SHARE_LABEL_MAX, DevtoolsAccountView, DevtoolsAiCostTotals, DevtoolsAiErrorsView, DevtoolsAiLatencyTotals, DevtoolsAiModelsView, DevtoolsAiRangePreset (+64 more)
+Cohesion: 0.03
+Nodes (95): DEVTOOLS_LATENCY_BUCKETS_MS, DevtoolsAiBreakdownRow, DevtoolsAiCostTotals, DevtoolsAiErrorsView, DevtoolsAiLatencyTotals, DevtoolsAiModelsView, DevtoolsAiReportView, DevtoolsAiSeriesSet (+87 more)
 
 ### Community 112 - "security-conventions.ts"
-Cohesion: 0.06
-Nodes (99): ApiRouteFacts, apiRouteReferenceFindings(), clientHiddenRouteNamesOf(), collectApiRouteFacts(), declaresApiRoutesOf(), objectProperty(), ROUTE_CALLS, routeArgumentOf() (+91 more)
+Cohesion: 0.04
+Nodes (146): isAuthGuardName(), isMutatingHttpMethod(), MUTATING_HTTP_METHODS, ApiRouteFacts, apiRouteReferenceFindings(), clientHiddenRouteNamesOf(), collectApiRouteFacts(), declaresApiRoutesOf() (+138 more)
 
 ### Community 113 - "written-model.ts"
-Cohesion: 0.05
-Nodes (67): Borrowed files, From code, Indexes, The files behind a step, When they are written, Who owns a file, T-160 [bug] GR3006 "owned file no flow reaches" fires on route middleware, migrations, seeds, commands, layouts and spec-only helpers, route() (+59 more)
+Cohesion: 0.04
+Nodes (86): Borrowed files, Flow book map, From code, Indexes, The files behind a step, When they are written, Who owns a file, route() (+78 more)
 
 ### Community 114 - "ai-ollama/src/model.ts"
 Cohesion: 0.03
-Nodes (38): kindOfActions(), Construction, Streaming, OllamaEmbedderConfig, OllamaModelConfig, OllamaSDKConfig, OllamaEmbedder, inferReasoningCapability() (+30 more)
+Nodes (53): Capabilities, First call, Install, List models, Pricing and usage, Provider body options, Set up the daemon, Streamed thinking and provider tools (+45 more)
 
 ### Community 115 - "http-connector.ts"
-Cohesion: 0.02
-Nodes (112): Boot lifecycle, It's a latch, not an event, Paths, Shutdown — release resources before the app stops, The boot context, What it's for, When it fires, When the uploads path differs from the default (+104 more)
+Cohesion: 0.03
+Nodes (84): Boot lifecycle, It's a latch, not an event, Paths, Shutdown — release resources before the app stops, The boot context, What it's for, When it fires, When the uploads path differs from the default (+76 more)
 
 ### Community 116 - "ai-live/src/mock/index.ts"
-Cohesion: 0.04
-Nodes (60): Cost-truth — one rollup, two metering models, Generation options, OpenAI — gpt-image (token-metered) + DALL·E (per-image), Real-world — catalog thumbnail in a workflow step, Related, Testing, The core API, The result envelope (+52 more)
+Cohesion: 0.03
+Nodes (78): Cost-truth — one rollup, two metering models, Generation options, OpenAI — gpt-image (token-metered) + DALL·E (per-image), Real-world — catalog thumbnail in a workflow step, Related, Testing, The core API, The result envelope (+70 more)
 
 ### Community 117 - "UploadedFile"
-Cohesion: 0.02
-Nodes (71): Accepting uploads only on routes that take them (5.53), Configuring the upload size limit, See also, Spooling large files to disk (5.54), Total size per request (5.53), Gotchas, Multi-file uploads, Private bucket, presigned URLs (+63 more)
+Cohesion: 0.03
+Nodes (69): Accepting uploads only on routes that take them (5.53), Configuring the upload size limit, Spooling large files to disk (5.54), Total size per request (5.53), Gotchas, Multi-file uploads, Private bucket, presigned URLs, Public bucket, public URLs (+61 more)
 
-### Community 118 - "localization.md"
-Cohesion: 0.07
-Nodes (24): 1. Register, 2. Log in, 3. Hit a protected route, 4. Refresh, 5. Log out, The lifecycle, Adding a localized column to a model, Step 5 — Localized resource fields (+16 more)
+### Community 118 - "EmbeddingBatchResult"
+Cohesion: 0.05
+Nodes (20): Embeddings, BedrockEmbedderConfig, BedrockEmbedder, TitanEmbeddingResponse, EmbeddingBatchResult, EmbeddingResult, EmbeddingUsage, DeterministicEmbedder (+12 more)
 
 ### Community 119 - "Every option, explained"
-Cohesion: 0.03
-Nodes (72): Access tokens, Cleanup, Device info, Issuance entry points, Per-user cap, Refresh tokens, Related, Revocation entry points (+64 more)
+Cohesion: 0.11
+Nodes (18): `accessToken.issuer` / `accessToken.audience` — New in 5.53, `accessToken.previousSecrets` / `refreshToken.previousSecrets` — New in 5.54, `cookie.hostPrefix` — New in 5.53, `csrf.allowedOrigins` — New in 5.12, `encryption.previousKeys` and `encryption.password.driver` — New in 5.54, Every option, explained, `hashTokensAtRest` — New in 5.53, `jwt.algorithm` (+10 more)
 
 ### Community 120 - "rag/index.ts"
 Cohesion: 0.04
-Nodes (68): The retrieval primitive — `ai.rag` for grounding an agent in documents, `ai.rag.keywordReranker(options?)` — free, lexical, `ai.rag.llmReranker(options)` — precise, model-backed, `asTool()` — hand retrieval to an agent loop, Chunkers — `ChunkOptions`, Failure modes (all graceful), `index()` — chunk, embed (batched), store, Reranking — OFF by default (+60 more)
+Nodes (72): The retrieval primitive — `ai.rag` for grounding an agent in documents, `ai.rag.pgVectorStore(options)` — production pgvector, `ai.rag.keywordReranker(options?)` — free, lexical, `ai.rag.llmReranker(options)` — precise, model-backed, `asTool()` — hand retrieval to an agent loop, Chunkers — `ChunkOptions`, Failure modes (all graceful), `index()` — chunk, embed (batched), store (+64 more)
 
-### Community 121 - "packages_core_src_index_request"
-Cohesion: 0.03
-Nodes (91): A site's own locales, Configuration and boot errors, Configure fixed and tenant sites, Folder layout, Local development, Named API routes per site, Route dictionaries, Routes and links (+83 more)
+### Community 121 - "site-dispatch.ts"
+Cohesion: 0.02
+Nodes (179): T-113 [decision] `web.robots` is one policy for every site, Configure locale and URL strategy, stripLocalePrefix(), localizedPath(), prefixForActiveLocale(), CrawlerDetectionOptions, WebConfigurations, WebFormsConfigurations (+171 more)
 
 ### Community 122 - "compression.ts"
 Cohesion: 0.09
 Nodes (31): applyEncodingHeaders(), brotliCompress, canCompressResponse(), compressBuffer(), COMPRESSIBLE_TYPES, COMPRESSION_SETTINGS, CompressionEncoding, compressionSettingsFor() (+23 more)
 
 ### Community 123 - "cli-commands.md"
-Cohesion: 0.03
-Nodes (58): `build`, Development, `generate.openapi`, `generate.postman`, `generate.typings`, Generators, Going further, Production (+50 more)
+Cohesion: 0.06
+Nodes (32): `build`, Development, `generate.openapi`, `generate.postman`, `generate.typings`, Generators, Going further, Installation and packages (+24 more)
 
 ### Community 124 - "04-check.mdx"
 Cohesion: 0.15
 Nodes (12): Codes, Expected findings, GR8001, GR8002, GR8003, GR8004, GR8xxx: building the book, Look up a code (+4 more)
 
 ### Community 125 - "ValidationResult"
-Cohesion: 0.02
-Nodes (74): Attaching to a controller, Custom failure responses, Locale-aware error messages, The error shape, What gets validated, At the framework boundary, Basic flow, Branching on a specific rule (+66 more)
+Cohesion: 0.03
+Nodes (70): Attaching to a controller, Custom failure responses, The error shape, What gets validated, At the framework boundary, Basic flow, Branching on a specific rule, Bridge to Standard Schema (+62 more)
 
 ### Community 126 - "MongoQueryParser"
-Cohesion: 0.04
-Nodes (37): `whereRaw(expression, bindings?)` / `orWhereRaw(expression, bindings?)`, Raw expressions — `.whereRaw()` / `.orWhereRaw()`, isPlainObject(), mergeConditionEntry(), MongoQueryParser, MongoQueryParserOptions, resolveMongoLikePattern(), isPipelineStageObject() (+29 more)
-
-### Community 127 - "HttpErrorCodes"
 Cohesion: 0.03
-Nodes (66): WL5001, WL5002, WL5003, WL5004, WL5005, WL5xxx — http, How a thrown error becomes a response, Importing the errors without the framework (+58 more)
+Nodes (51): `whereRaw(expression, bindings?)` / `orWhereRaw(expression, bindings?)`, Get many — `.all(filter?)`, By ID, Count and existence, First match, Full-text search — `whereFullText` / `whereSearch`, Get many — `.all(filter?)`, Get one record (+43 more)
+
+### Community 127 - "ai/src/middleware/index.ts"
+Cohesion: 0.05
+Nodes (23): BudgetFallbackSignal, BudgetPricing, BudgetSpend, ScopedBudgetOptions, DedupeOptions, guardrail(), GuardrailCheck, GuardrailCheckResult (+15 more)
 
 ### Community 128 - "QueryBuilder"
 Cohesion: 0.03
@@ -1649,43 +1644,43 @@ Nodes (20): FullTextSearchOptions, GroupByInput, HavingInput, JoinOptions, LeanD
 
 ### Community 129 - "RepositoryManager"
 Cohesion: 0.04
-Nodes (8): Active-record convenience, Cache keys, Invalidation cost: `"namespace"` or `"generation"`, Options from the request, The pagination shape — page-based, The `RepositoryOptions` shape, NotesRepository, RepositoryManager
+Nodes (14): Stage 2 — Automatic invalidation, When automatic invalidation isn't enough, Active-record convenience, Cache keys, Caching, Invalidation, Invalidation cost: `"namespace"` or `"generation"`, Options from the request (+6 more)
 
 ### Community 130 - "shell-check.ts"
 Cohesion: 0.04
-Nodes (82): Choosing the shell, `run_shell`/`exec` run argv, NOT a shell, WorkspaceShellRefusalReason, aliasKey(), BY_NAME, canonicalPowerShellArgv(), FAMILIES, Family (+74 more)
+Nodes (77): Choosing the shell, `run_shell`/`exec` run argv, NOT a shell, WorkspaceShellRefusalReason, aliasKey(), BY_NAME, canonicalPowerShellArgv(), FAMILIES, Family (+69 more)
 
 ### Community 131 - "http/app.ts"
-Cohesion: 0.03
-Nodes (76): RFC-4648, One-time codes — `generateTotpSecret` / `verifyTotp`, One-time codes — `generateTotpSecret`, `totpCode`, `verifyTotp`, `totpUri`, base32Decode(), base32Encode(), codeForStep(), generateTotpSecret(), RFC-6238 (+68 more)
+Cohesion: 0.04
+Nodes (58): RFC-4648, One-time codes — `generateTotpSecret` / `verifyTotp`, One-time codes — `generateTotpSecret`, `totpCode`, `verifyTotp`, `totpUri`, base32Decode(), base32Encode(), codeForStep(), generateTotpSecret(), RFC-6238 (+50 more)
 
 ### Community 132 - "WorkspacePolicyError"
-Cohesion: 0.05
-Nodes (39): Oversized output — `output`, 1. Minimal build-loop agent, 2. Read-only reviewer (least privilege via `tools.pick`), 3. Direct programmatic use (no LLM), Install, Security: a policy jail, not OS isolation, Skills, Usage (+31 more)
+Cohesion: 0.03
+Nodes (65): A policy jail, NOT OS isolation, A todo list — `todo_write` / `todo_read`, Argument rules: `denyPatterns` and `allowCommand`, Background commands, Command rules (allow / ask / deny), Diagnostics after an edit — `hooks.afterEdit`, Errors flow as data, not throws, Find files and text — `glob` and `grep` (+57 more)
 
 ### Community 133 - "request.ts"
 Cohesion: 0.01
-Nodes (133): RFC-5987, RFC-6265, RFC-6266, RFC-7807, WL1001, WL1002, WL1005, WL1008 (+125 more)
+Nodes (153): RFC-5987, RFC-6265, RFC-6266, RFC-7807, Artifact pages, Convention checks, WL1008, Importing the errors without the framework (+145 more)
 
 ### Community 134 - "Image"
 Cohesion: 0.04
-Nodes (40): Batch transforms — `apply(options)`, Cloning, Common patterns, Constructors, Crop, Effects, Format and quality, Format conversion only — strip EXIF, resize, save as WebP (+32 more)
+Nodes (36): Batch transforms — `apply(options)`, Cloning, Common patterns, Constructors, Crop, Effects, Format and quality, Format conversion only — strip EXIF, resize, save as WebP (+28 more)
 
 ### Community 135 - "consume-message.md"
 Cohesion: 0.03
-Nodes (86): Broker, Channel, Message, Next, Schema-validated channels, Connect at boot, never in a handler, Graceful shutdown, Listen for lifecycle events (+78 more)
+Nodes (74): Broker, Channel, Message, Next, Schema-validated channels, Connect at boot, never in a handler, Graceful shutdown, Next (+66 more)
 
 ### Community 136 - "ast.ts"
 Cohesion: 0.03
-Nodes (18): importsForbiddenModule(), listSourceFiles(), sourceRoot, applyConventionFixes(), applyFixes(), ProblemFix, FunctionDeclaration, FunctionExpression (+10 more)
+Nodes (10): FunctionDeclaration, FunctionExpression, Identifier, isComputedPropertyName(), keyName(), PARENT, parentOf(), sourceOf() (+2 more)
 
 ### Community 137 - "encrypt"
-Cohesion: 0.05
-Nodes (60): Common patterns, Configuration, Empty-string passthrough, `encrypt` / `decrypt` — reversible secrets, Encrypt + fingerprint together, Encryption boundary inside a model accessor, Gotchas, `hmacHash` — deterministic fingerprints (+52 more)
+Cohesion: 0.08
+Nodes (38): Common patterns, Configuration, Empty-string passthrough, `encrypt` / `decrypt` — reversible secrets, Encrypt + fingerprint together, Encryption boundary inside a model accessor, Gotchas, `hmacHash` — deterministic fingerprints (+30 more)
 
 ### Community 138 - "transport.ts"
 Cohesion: 0.03
-Nodes (48): MCP servers, Options, Client options, Direction A — consume an external MCP server, Errors, Long-running calls over http, Response size and body timeout, Selecting one discovered tool (+40 more)
+Nodes (54): MCP servers, Options, Client options, Direction A — consume an external MCP server, Errors, Long-running calls over http, Response size and body timeout, Selecting one discovered tool (+46 more)
 
 ### Community 139 - "skill-snippet-gate.ts"
 Cohesion: 0.07
@@ -1693,287 +1688,299 @@ Nodes (52): ALLOWANCES_PATH, BlockLang, buildPackagePaths(), buildTsconfig(), Cl
 
 ### Community 140 - "features.ts"
 Cohesion: 0.04
-Nodes (149): T-152 [bug] Flows have no summary, Located, SourceLocation, CollectedListText, ReleaseCollection, ReleaseEntry, WriteReleaseResult, CODE_RULES (+141 more)
+Nodes (144): Located, SourceLocation, CollectedListText, ReleaseCollection, ReleaseEntry, WriteReleaseResult, CODE_RULES, DEFAULT_GRIMOIRE_SETTINGS (+136 more)
+
+### Community 141 - "share.spec.ts"
+Cohesion: 0.05
+Nodes (31): headers(), DEVTOOLS_BUILT_IN_PANELS, ADMIN, ALL_STEPS, Method, pending(), productionRouteAccess(), PUBLIC (+23 more)
 
 ### Community 142 - "run-check.ts"
-Cohesion: 0.06
-Nodes (75): stringOption(), typecheckCommandAction(), typecheckCommand, affectedFiles(), EXCLUDE_DEPENDENCIES, gitProblem(), GitResult, GitRunner (+67 more)
+Cohesion: 0.04
+Nodes (102): checkCommandAction(), isStepName(), parseSkippedSteps(), stringOption(), childTypecheckRunner(), isTypecheckResult(), formatCheckSummary(), formatProblemLines() (+94 more)
 
 ### Community 143 - "production-builder.ts"
 Cohesion: 0.02
-Nodes (106): esbuild settings, The `build` config keys, The output directory is written all-or-nothing, `warlock build`, Next release, T-263 [bug] 40 pages on warlockjs.dev answer 403 (ModSecurity rule 951240), T-264 [bug] One e2e timeout covers both the production build and app startup, T-266 [bug] Phone viewport can report a 980 px layout width (unconfirmed) (+98 more)
+Nodes (133): T-267 [feature] Page budgets can only be absolute sizes, so they drift as the baseline grows — DONE, Fix — bake the array at build time, src/connectors/register-configured-connectors.ts, src/production/production-builder.ts, B3 — Part 2: prod entry registers config-declared connectors (core), NEW src/connectors/register-configured-connectors.ts, src/connectors/connectors-manager.ts, src/connectors/index.ts (+125 more)
 
 ### Community 144 - "config-loader.ts"
-Cohesion: 0.08
-Nodes (25): registerAppConfig(), configKeyFromPath(), ConfigLoader, executed, mailSchema, modules, SpecialConfigHandler, assertValidConfigModules() (+17 more)
+Cohesion: 0.05
+Nodes (41): ../../src/app/users/resources/user.resource, loadSchemaModuleWithAppLoader(), registerAppConfig(), configKeyFromPath(), ConfigLoader, executed, mailSchema, modules (+33 more)
 
 ### Community 145 - "gate-a-resolve.ts"
-Cohesion: 0.07
-Nodes (38): BOUNDARY_DECLARATION_PACKAGES, boundaryDeclarationOf(), BROWSER_SAFE_MODULE_DIRECTORIES, classifyImportKinds(), collectRuntimeSpecifiers(), completeBareLocalModulePath(), completeLocalModulePath(), createEnvironmentClassifier() (+30 more)
+Cohesion: 0.05
+Nodes (70): T-285 [chore] The two dev SSR gates each project and parse every client-reachable module, Renaming fields, moduleKey(), toPosix(), BOUNDARY_DECLARATION_PACKAGES, boundaryDeclarationOf(), BROWSER_SAFE_MODULE_DIRECTORIES, classifyImportKinds() (+62 more)
 
-### Community 146 - "AuthErrorCodes"
-Cohesion: 0.04
-Nodes (51): Add device info to the refresh token, Don't leak the hash, Email verification — new in 5.13, Hash on the way in — always, Related, Schema enforcement, Side effects via events, The minimal controller (+43 more)
+### Community 146 - "load-html.ts"
+Cohesion: 0.07
+Nodes (42): `ai.rag.cacheVectorStore(driver)` — adapt any cache driver, `loadPdf` — lazy optional peer, page-precise citations, Real-world — a knowledge base from a website, backed by pgvector, Stores, The two contracts, `loadPdf` — lazy optional peer, page-precise citations, PDF_PARSE_INSTALL_INSTRUCTIONS, BLOCK_TAGS (+34 more)
 
 ### Community 147 - "warlock-config.manager.ts"
-Cohesion: 0.05
-Nodes (46): `cli` — custom commands, `database` — package migrations, `devServer` — dev-mode behaviour, `release` — deploy pipeline, `server` — top-level server hints, `testing` — test discovery (optional), The 30-second look, The `defineConfig` helper (+38 more)
+Cohesion: 0.02
+Nodes (111): The 30-second look, The `defineConfig` helper, WL1006, esbuild settings, The `build` config keys, The output directory is written all-or-nothing, `warlock build`, See also (+103 more)
 
 ### Community 148 - "fakes.spec.ts"
 Cohesion: 0.05
-Nodes (46): cacheFake, driver(), clockFake, DEFAULT_FAKE_NOW, FakeAssertionError, Interceptor, idsFake, mailFake (+38 more)
+Nodes (49): replaceSecretsBackend(), cacheFake, driver(), clockFake, DEFAULT_FAKE_NOW, describeRecorded(), FakeAssertionError, Interceptor (+41 more)
 
 ### Community 149 - "translation-usage.ts"
-Cohesion: 0.09
-Nodes (44): T-004 [feature] `config.translations` cannot cover a computed lookup, T-005 [bug] A string equal to a group name ships the whole group, combine(), EMPTY_TRANSLATION_USAGE, escapesAsValue(), analyzePageTranslationUsage(), analyzeTranslationGraph(), isFile() (+36 more)
+Cohesion: 0.07
+Nodes (55): Translation keys in pages (5.36), combine(), EMPTY_TRANSLATION_USAGE, escapesAsValue(), analyzePageTranslationUsage(), analyzeTranslationGraph(), CachedDeclaration, CachedScan (+47 more)
 
 ### Community 150 - "Logger"
-Cohesion: 0.04
-Nodes (64): Bootstrap hook — unhandled rejections, Levels, Mental model, See also, `log` vs `Logger`, Next, No channels = no output, `addChannel(channel)` — append one (+56 more)
-
-### Community 151 - "Trace"
 Cohesion: 0.06
-Nodes (31): The JSON API, The trace list returns summaries, Bounding retention with `capacity`, Correlate traces with HTTP requests, Filtering with `TraceQuery`, Hosted-tool rollups, Persisting across a restart — `createCacheTraceStore`, Query traces — the in-memory queryable store (+23 more)
+Nodes (49): Bootstrap hook — unhandled rejections, Levels, Mental model, See also, `log` vs `Logger`, `addChannel(channel)` — append one, Adding channels, `configure({ channels, autoFlushOn, minLevel, redact })` — object-style setup (+41 more)
+
+### Community 151 - "supervisor/execution.ts"
+Cohesion: 0.02
+Nodes (167): When a workflow isn't the right shape, Batch the offline work — don't pay interactive latency for bulk jobs, When NOT to use a workflow, Production notes, Setup, Surface the tool-call event stream, The agent, The three tools (+159 more)
 
 ### Community 152 - "board.ts"
-Cohesion: 0.09
-Nodes (68): agentOf(), BOARD_ACTIONS, BOARD_WATCH_TIMEOUT_EXIT_CODE, boardCommandAction(), BoardInvocation, BoardOutcome, formatBoardItemLine(), formatMessage() (+60 more)
+Cohesion: 0.08
+Nodes (71): agentOf(), BOARD_ACTIONS, BOARD_WATCH_TIMEOUT_EXIT_CODE, boardCommandAction(), BoardInvocation, BoardOutcome, formatBoardItemLine(), formatMessage() (+63 more)
 
 ### Community 153 - "blog-check.mjs"
 Cohesion: 0.07
 Nodes (79): appendOverrides(), assertDevtoolsRefusedInProduction(), assertDisposableRunner(), assertNoShadowingEnvFiles(), assertStillRunning(), checkAnonymousGuards(), checkApiDocsInDev(), checkApiRole() (+71 more)
 
 ### Community 154 - "stringField"
-Cohesion: 0.14
-Nodes (53): Rules for a good adapter, analyticsUsage(), BANNER, createAiderParser(), createAntigravityParser(), stepUsage(), ClaudeStreamUsage, createClaudeStreamParser() (+45 more)
+Cohesion: 0.16
+Nodes (47): Rules for a good adapter, analyticsUsage(), BANNER, createAiderParser(), createAntigravityParser(), stepUsage(), ClaudeStreamUsage, createClaudeStreamParser() (+39 more)
 
 ### Community 155 - "fetch-url.ts"
 Cohesion: 0.03
-Nodes (64): `fetch_url` — read a page you have the URL for, `fetch_url` — read a page you have the URL for, CallDeadline, createDeadline(), HttpPolicyError, WebToolError, ALL_METHODS, baseHostAllowlist() (+56 more)
+Nodes (73): `fetch_url` — read a page you have the URL for, `http_request` — a guarded REST client, Add the belt to a discovery catalogue, `ai.tools.measure` — what the belt costs per model call, Errors flow as data, not throws, `fetch_url` — read a page you have the URL for, `http_request` — a guarded REST client, See also (+65 more)
 
 ### Community 156 - "SentryLog"
-Cohesion: 0.04
-Nodes (44): Custom filter predicate, Filter by level, Shared channel options, Timestamp format, Draining on shutdown, How levels map to Sentry, If `@sentry/node` isn't installed, Let the channel initialize Sentry (+36 more)
+Cohesion: 0.05
+Nodes (42): Draining on shutdown, How levels map to Sentry, If `@sentry/node` isn't installed, Let the channel initialize Sentry, Options, Reuse an existing Sentry client, See also, Wiring it up (+34 more)
 
 ### Community 157 - "column-helpers.ts"
-Cohesion: 0.03
-Nodes (77): Rollback for `alter`, Rolling back on SQL versus MongoDB, Rolling back safely, Schema evolution — `Migration.alter`, Column helpers — the building blocks, Data-source-aware migrations, File naming convention, Foreign-key columns that match the app's PK type — `this.foreignId` (+69 more)
-
-### Community 158 - "05-repositories.md"
 Cohesion: 0.04
-Nodes (43): Next, Phase 1 — Bootstrap, Phase 2 — Connectors, Phase 3 — The request lands, See also, Step 2 — Middleware chain, Step 3 — Schema validation, Step 4 — Controller (+35 more)
+Nodes (67): Column helpers — the building blocks, Data-source-aware migrations, File naming convention, Foreign-key columns that match the app's PK type — `this.foreignId`, How ordering actually works, Imperative escape hatch — `extends Migration`, Minimal example — `Migration.create`, Raw SQL migrations (+59 more)
+
+### Community 158 - "how-it-works.md"
+Cohesion: 0.17
+Nodes (11): A note on stability, Decorators, models, and registries, The bootstrap and connectors, The dev server's file watcher, The ESM loader hook, The HMR loop, The manifest cache, The production builder (+3 more)
 
 ### Community 159 - "web/src/index.ts"
 Cohesion: 0.01
-Nodes (476): RFC-3986, Web and response contract conventions, WL9019, CRUD UI, Forms, Pages, Preview and existing files, Declare response types with `responseSchema` (+468 more)
+Nodes (383): RFC-3986, Web and response contract conventions, WL9019, CRUD UI, Forms, Pages, Preview and existing files, Declare response types with `responseSchema` (+375 more)
 
 ### Community 160 - "mcp/serve.ts"
 Cohesion: 0.06
-Nodes (43): Return native MCP results, Return native MCP results, McpHttpServeHandle, McpHttpServeTransport, McpServeHandle, McpServeOptions, McpServer, McpServeSource (+35 more)
+Nodes (47): Return native MCP results, JsonSchemaTarget, Return native MCP results, McpHttpServeHandle, McpHttpServeTransport, McpServeHandle, McpServeOptions, McpServer (+39 more)
 
 ### Community 161 - "book/build.ts"
-Cohesion: 0.05
-Nodes (117): T-195 [bug] Every `warlock scry` call rebuilds the whole book's derived data, about 6.6 s of an 8.8 s call, From code, absolutePath(), BookCheck, bootState(), buildBook(), changedFiles(), checkBook() (+109 more)
+Cohesion: 0.06
+Nodes (90): absolutePath(), BookCheck, bootState(), buildBook(), changedFiles(), checkBook(), collectBootFacts(), defaultRouteInputs() (+82 more)
 
 ### Community 162 - "redact/redact.ts"
-Cohesion: 0.08
-Nodes (41): What about the `message` field?, `maskEmail(address)` / `maskEmailsInText(text)`, `WL9008` — redacted logs, Client text inside a message: `escapeLogValue()`, Email addresses inside strings, reportChannelError(), DEFAULT_REDACT_KEY_SET, DEFAULT_REDACT_KEYS (+33 more)
+Cohesion: 0.06
+Nodes (54): WL9008, What about the `message` field?, `maskEmail(address)` / `maskEmailsInText(text)`, See also, `WL9008` — redacted logs, 2026-05-29 — Logger docs review findings, Axis 1 — Documentation quality & drift, Axis 2 — Broken links (+46 more)
 
 ### Community 163 - "factories.ts"
 Cohesion: 0.08
 Nodes (26): Model factories, Define one per model, Gotchas, See also, The seed, Use it, Warlock — model factories, See also (+18 more)
 
 ### Community 164 - "ai-tools/src/index.ts"
-Cohesion: 0.07
-Nodes (63): Authenticated context and call policy, Custom authentication refusals, Extra authenticated HTTP routes, ToolRequestContext, JsonSchemaTarget, Authenticated context, policy and cancellation, Control discovery, call envelopes and HTTP side routes, Customize HTTP authentication refusals (+55 more)
+Cohesion: 0.08
+Nodes (64): Authenticated context and call policy, Custom authentication refusals, Extra authenticated HTTP routes, ToolRequestContext, Authenticated context, policy and cancellation, Control discovery, call envelopes and HTTP side routes, Customize HTTP authentication refusals, HttpMethod (+56 more)
 
 ### Community 165 - "agents-md/index.ts"
 Cohesion: 0.07
-Nodes (52): agentsMdCommandAction(), formatWriteStatus(), AGENTS_MD_END, AGENTS_MD_FILE, AGENTS_MD_START, lineBreakOf(), occurrences(), upsertGeneratedSection() (+44 more)
+Nodes (55): From code, Rules, See also, `warlock dev` keeps it fresh, Warlock — `warlock agents-md`, What it writes, agentsMdCommandAction(), formatWriteStatus() (+47 more)
 
 ### Community 166 - "Resource"
-Cohesion: 0.04
-Nodes (52): A real example end-to-end, Field types, Gotchas, Nested resources — for relations, Next, Picking which columns to serialize, Renaming an input key, See also (+44 more)
+Cohesion: 0.03
+Nodes (66): `add <features...>`, `--dry-run` and `--json` on every generator, `generate.controller <module>/<name>`, `generate <generator> [args...]` (master), `generate.migration <model-path>`, `generate.model <module>/<name>`, `generate.module <name>`, `generate.repository <module>/<name>` (+58 more)
 
 ### Community 167 - "ai/index.tsx"
 Cohesion: 0.05
-Nodes (89): DevtoolsAiEvaluatePrompt, DevtoolsAiReportView, DevtoolsAiUsageView, ApiState, KpiDelta(), ShareBar(), DASH, formatCost() (+81 more)
+Nodes (97): DevtoolsAiFilterOptions, DevtoolsAiPricingState, DevtoolsAiRangePreset, DevtoolsAiRunGroup, DevtoolsAiRunRow, DevtoolsAiRunsView, DevtoolsAiUnavailableView, DevtoolsAiUsageView (+89 more)
 
 ### Community 168 - "confined.ts"
 Cohesion: 0.06
-Nodes (43): Errors, What it guarantees, What each guard stops, Conventions and pitfalls, Following links that stay inside, Handling refusals, Limits to know, Read a folder you do not control (+35 more)
+Nodes (45): Errors, What it guarantees, Choosing the folder, See also, The import, What each guard stops, Following links that stay inside, Handling refusals (+37 more)
 
 ### Community 169 - "endpoint.generator.ts"
-Cohesion: 0.07
-Nodes (62): createEndpointGenerator(), displayPath(), EndpointInputError, fail(), generateEndpoint, isInside(), isSchemaLike(), logEdit() (+54 more)
+Cohesion: 0.06
+Nodes (63): createEndpointGenerator(), displayPath(), EndpointInputError, fail(), generateEndpoint, isInside(), isSchemaLike(), logEdit() (+55 more)
 
 ### Community 170 - "PgCacheDriver"
-Cohesion: 0.07
-Nodes (9): What gets cached, T-084 [bug] Web page cache, multi-site and sitemaps, Testing the `pg` driver without a real Postgres, PgCacheDriver, FakePool, make(), Row, PgCacheOptions (+1 more)
+Cohesion: 0.08
+Nodes (6): What gets cached, T-084 [bug] Web page cache, multi-site and sitemaps, Testing the `pg` driver without a real Postgres, PgCacheDriver, FakePool, make()
 
-### Community 171 - "SystemPromptContract"
-Cohesion: 0.02
-Nodes (184): `ai.prompt` — the facade, `diff` — compare two versions, `export` / `import` — portable snapshots, Isolated registries, Pinning a tag, Registering a prompt, Related, Resolving — `get`, `resolve`, tags (+176 more)
+### Community 171 - "prompt/prompt.ts"
+Cohesion: 0.09
+Nodes (32): `ai.prompt(...)` — now a thin facade (⚠ breaking vs the old registry), buildJudgeAgent(), loadLangfuse(), PROMPT_LANGFUSE_INSTALL_INSTRUCTIONS, resolveClient(), syncLangfusePrompts(), toEntry(), LangfuseClientLike (+24 more)
 
 ### Community 172 - "fn"
-Cohesion: 0.05
-Nodes (48): 1. Shorthand — prefix only, 2. Shorthand — prefix + TTL, 3. Options form — full control, Three shapes, Across servers, Good to know, In-flight dedupe only: `ttl: 0`, Options (+40 more)
+Cohesion: 0.04
+Nodes (60): 1. Shorthand — prefix only, 2. Shorthand — prefix + TTL, 3. Options form — full control, Three shapes, Across servers, Good to know, In-flight dedupe only: `ttl: 0`, Options (+52 more)
 
 ### Community 173 - "defineNotification"
-Cohesion: 0.04
-Nodes (59): Built-in vs custom, Next, Routing — a channel concern, not a model concern, The registry — `NotificationChannels`, When a route can't be resolved, Idempotency, Next, The read API — recipient-scoped by construction (+51 more)
+Cohesion: 0.03
+Nodes (76): Built-in vs custom, Next, Routing — a channel concern, not a model concern, The registry — `NotificationChannels`, When a route can't be resolved, Idempotency, Next, The read API — recipient-scoped by construction (+68 more)
 
 ### Community 174 - "guardedFetch"
-Cohesion: 0.03
-Nodes (111): Loaders, `loadPdf` — lazy optional peer, page-precise citations, `loadWeb` is SSRF-safe — never a raw `fetch`, Real-world — a knowledge base from a website, backed by pgvector, Related, The two contracts, `assertUrlAllowed(url, resolvedPolicy)`, Enforcing a fetch (+103 more)
+Cohesion: 0.04
+Nodes (83): Loaders, `loadWeb` is SSRF-safe — never a raw `fetch`, Related, Security, `assertUrlAllowed(url, resolvedPolicy)`, Enforcing a fetch, Errors, `fetchTextWithPolicy(url, policy, init?)` — the convenience entry (+75 more)
 
-### Community 175 - "dashboard/serve.ts"
-Cohesion: 0.06
-Nodes (45): Enable it, Evaluate a trace's system prompt from the dashboard, `EvaluateConfig`, See also, The building blocks (for embedding elsewhere), The route, The UI, Advanced — build the handler yourself (+37 more)
+### Community 175 - "agent-trace-recorder.ts"
+Cohesion: 0.09
+Nodes (36): Agent traces and the tool-use contract, Agent traces (development), ToolUseContractEvent, AgentTraceDiff, diffAgentTraces(), formatAgentTrace(), lineDifference(), toolHashes() (+28 more)
 
 ### Community 176 - "release-notes.spec.ts"
-Cohesion: 0.10
-Nodes (44): Entry, formatRange(), newerFooter(), Output, Overrides, runReleaseNotesCommand(), text(), extractBreaking() (+36 more)
+Cohesion: 0.09
+Nodes (45): releaseNotesCommand, Entry, formatRange(), newerFooter(), Output, Overrides, runReleaseNotesCommand(), text() (+37 more)
 
-### Community 177 - "dl"
-Cohesion: 0.21
-Nodes (23): Al(), dl(), el(), fe(), fl(), ga(), gl(), hl() (+15 more)
+### Community 177 - "nf"
+Cohesion: 0.22
+Nodes (18): af(), bf(), ef(), gf(), ho(), If(), jf(), kf() (+10 more)
 
 ### Community 178 - "Sitemap"
 Cohesion: 0.04
-Nodes (69): XML, Next, Options, `saveTo()` owns the whole directory, Serving the result, Sources are factories, Also exported, Duplicates are silent, but not hidden (+61 more)
+Nodes (72): XML, Next, Options, `saveTo()` owns the whole directory, Serving the result, Sources are factories, Also exported, Duplicates are silent, but not hidden (+64 more)
 
 ### Community 179 - "ref_warlock_js_core"
 Cohesion: 0.03
-Nodes (23): appConfigurations, httpConfigurations, storageOptions, appConfigurations, cacheConfigurations, httpConfigurations, channels, logConfigurations (+15 more)
+Nodes (21): appConfigurations, httpConfigurations, storageOptions, appConfigurations, cacheConfigurations, httpConfigurations, channels, logConfigurations (+13 more)
 
 ### Community 180 - "collector/index.ts"
-Cohesion: 0.04
-Nodes (63): Seed eval datasets from real Panoptic traces, Exporters at a glance, `panoptic()` — the one-call entry point, Querying traces, Related, The pipeline, Register it, then query it, Capturing content — `input` / `output` (+55 more)
+Cohesion: 0.02
+Nodes (101): Exporters at a glance, `panoptic()` — the one-call entry point, Querying traces, Related, The pipeline, A tiny in-process spend monitor, Bounding retention with `capacity`, Filtering with `TraceQuery` (+93 more)
 
 ### Community 181 - "warlock/src/app/auth/routes.ts"
-Cohesion: 0.07
-Nodes (33): What gets generated, loginController(), logoutAllController(), logoutController(), meController(), refreshTokenController(), adminMiddleware(), GuardedRequest (+25 more)
+Cohesion: 0.09
+Nodes (23): Typing the controller, What gets generated, meController(), adminMiddleware(), GuardedRequest, GuardedRequestHandler, createNewUserController(), listUsersController() (+15 more)
 
 ### Community 182 - "queries/index.tsx"
 Cohesion: 0.07
-Nodes (132): DevtoolsInstancesView, DevtoolsUserListView, AccountPage(), PasskeysSection(), PasswordSection(), RecoverySection(), Reload, SessionsSection() (+124 more)
+Nodes (101): DevtoolsInstancesView, isDown(), StreamEvent, useApi(), useInterval(), useStream(), PercentileBar(), EmptyState() (+93 more)
+
+### Community 183 - "WorkspaceImpl"
+Cohesion: 0.09
+Nodes (6): make(), build(), makeWorkspace(), SHELL_POLICY, workspace(), WorkspaceImpl
 
 ### Community 184 - "BrowserPage"
-Cohesion: 0.10
-Nodes (21): A complete spec, Accessibility checks, CLI, evidence and cleanup, Expected failures and long-lived requests, Page API, Payload checks, Run your production app, Watched development checks (+13 more)
+Cohesion: 0.09
+Nodes (19): A complete spec, Accessibility checks, CLI, evidence and cleanup, Expected failures and long-lived requests, Page API, Payload checks, Run your production app, Watched development checks (+11 more)
 
 ### Community 185 - "TaggedCache"
 Cohesion: 0.04
 Nodes (17): tags(tags), Cache — Architecture, Core primitives, Responsibility boundaries, Shape, 2026-04-23 — Colocated `*.spec.ts` files with a package-local vitest config, 2026-04-23 — Redis driver tests run against a fake client, Cache — Decisions (+9 more)
 
+### Community 186 - "RabbitMQChannel"
+Cohesion: 0.09
+Nodes (5): RabbitMQChannel, RabbitMQSubscription, readRetryCount(), ReplyRouter, replyRouterFor()
+
 ### Community 187 - "ai-tools/src/errors.ts"
-Cohesion: 0.06
-Nodes (54): `calculator` — safe arithmetic (never `eval`), `calculator` — SAFE arithmetic (never `eval`), HttpMethod, HttpRequestInput, HttpRequestOptions, HttpRequestResult, CalculatorInput, CalculatorOptions (+46 more)
+Cohesion: 0.05
+Nodes (53): `calculator` — safe arithmetic (never `eval`), `date_time` — clock + calendar, `calculator` — SAFE arithmetic (never `eval`), `date_time` — clock + calendar, CalculatorError, CalculatorErrorOptions, CalculatorFailure, DateTimeError (+45 more)
 
 ### Community 188 - "platform.ts"
-Cohesion: 0.13
-Nodes (23): launchCommand(), Command, darwinCommand(), defaultPollIntervalMs(), Execute, OwnershipProof, parseDarwinRows(), parseDarwinStart() (+15 more)
+Cohesion: 0.15
+Nodes (19): Command, darwinCommand(), defaultPollIntervalMs(), Execute, OwnershipProof, parseDarwinRows(), parseDarwinStart(), PortablePlatform (+11 more)
 
 ### Community 189 - "ai-mistral/src/sdk.ts"
 Cohesion: 0.05
-Nodes (48): Capabilities, Construct, Install, List models, Model lifecycle, OpenAI-compatible wire behavior, Pricing and usage, Provider body options and token estimates (+40 more)
+Nodes (50): Capabilities, Construct, Install, List models, Model lifecycle, OpenAI-compatible wire behavior, Pricing and usage, Provider body options and token estimates (+42 more)
 
 ### Community 190 - "app.js"
 Cohesion: 0.03
-Nodes (109): Search: `--search`, addEccAndInterleave(), ao(), applyMask(), Bd(), be(), bf(), cn() (+101 more)
+Nodes (102): Search: `--search`, addEccAndInterleave(), ah(), applyMask(), Bo(), bs(), cn(), constructor() (+94 more)
 
 ### Community 191 - "generation.ts"
 Cohesion: 0.07
-Nodes (56): From code, applyGeneration(), ApplyGenerationOptions, capDiff(), describeChange(), GeneratedFile, GenerationBackend, GenerationPlan (+48 more)
+Nodes (53): applyGeneration(), ApplyGenerationOptions, capDiff(), describeChange(), GeneratedFile, GenerationBackend, GenerationPlan, GenerationPlanOptions (+45 more)
 
-### Community 192 - "warlock/AGENTS.md"
-Cohesion: 0.07
-Nodes (28): Redirects, Error codes in code, Exit codes, Explain a source file, From code, Gotchas, One problem, See also (+20 more)
+### Community 192 - "checks/index.ts"
+Cohesion: 0.08
+Nodes (27): DoctorCheck, compressionCheck, configCheck, REQUIRED_CONFIG_SECTIONS, formatBytes(), isSet(), warnOnError(), connectorsCheck (+19 more)
 
 ### Community 193 - "updater/package-manager.ts"
-Cohesion: 0.15
-Nodes (18): chooseLockfile(), detectPackageManager(), detectPackageManagerDetails(), findInstallMarkers(), findLockfiles(), FoundLockfile, INSTALL_MARKERS, lockfileCovers() (+10 more)
+Cohesion: 0.23
+Nodes (12): chooseLockfile(), detectPackageManagerDetails(), findInstallMarkers(), findLockfiles(), FoundLockfile, INSTALL_MARKERS, lockfileCovers(), LOCKFILES (+4 more)
 
 ### Community 194 - "gate-b-secrets.ts"
-Cohesion: 0.15
-Nodes (25): AnyNode, buildScope(), collectExcludedIdentifiers(), collectPatternIdentifiers(), collectScope(), expressionText(), findViolation(), checkNode() (+17 more)
+Cohesion: 0.10
+Nodes (30): AnyNode, buildScope(), collectExcludedIdentifiers(), collectPatternIdentifiers(), collectScope(), expressionText(), findViolation(), checkNode() (+22 more)
 
 ### Community 195 - "query-builder-api.md"
-Cohesion: 0.03
-Nodes (64): `atomic(operations, options?)`, `chunk(size, callback)`, `count()`, `crossJoin(table)`, `cursor(after?, before?)`, `cursorPaginate(options)`, `distinct<T>(field)` / `countDistinct(field)`, Execution / terminators (+56 more)
+Cohesion: 0.04
+Nodes (54): `atomic(operations, options?)`, `chunk(size, callback)`, `clone()`, `count()`, `cursor(after?, before?)`, `cursorPaginate(options)`, `distinct<T>(field)` / `countDistinct(field)`, Execution / terminators (+46 more)
 
 ### Community 196 - "unit/cli/issue-command.test.ts"
-Cohesion: 0.07
-Nodes (44): `whereIn(field, values)` / `whereNotIn(field, values)`, `useComputedSlug(field?, scope?)` — auto-slug from another field, collectIssueConfig(), collectIssueEnvironment(), field(), installedPackages(), installedVersion(), IssueConfigSummary (+36 more)
+Cohesion: 0.05
+Nodes (56): `orWhere(...)`, Where clauses, `whereBetween(field, range)` / `whereNotBetween(field, range)`, `whereColumn` / `orWhereColumn` / `whereColumns` / `whereBetweenColumns`, `whereContains` / `orWhereContains`, `whereDate` / `whereDateEquals` / `whereDateBefore` / `whereDateAfter` / `whereDateBetween` / `whereDateNotBetween`, `whereExists(...)` / `whereNotExists(...)`, `whereFullText` / `orWhereFullText` / `whereSearch` / `textSearch` (+48 more)
 
-### Community 197 - "repositories-deep.md"
-Cohesion: 0.06
-Nodes (33): Running code around writes, 1. `perform` callback, 2. A custom method on the repository, 3. Drop to the query builder directly, A real example end-to-end, App-level config, Bulk read, Cached read (+25 more)
+### Community 197 - "05-repositories.md"
+Cohesion: 0.04
+Nodes (53): A complete cached list endpoint, Going further, Gotchas, How the cache key is built, How the repository reads from cache, Manual invalidation, Measuring the win, Stage 0 — Configure the cache (+45 more)
 
 ### Community 198 - "design-system-mantine-ssr.spec.ts"
-Cohesion: 0.10
-Nodes (40): element(), render(), submit(), base, controls, options, CheckboxInput(), DatePickerInput() (+32 more)
+Cohesion: 0.16
+Nodes (30): render(), base, controls, options, CheckboxInput(), EmailInput(), FieldFrame(), FrameProps (+22 more)
 
 ### Community 199 - "event-map.type.ts"
-Cohesion: 0.03
-Nodes (99): Cancellation, Events — three subscription tiers, One agent, one trip loop, Related, Sessions, Streaming, Structured output, Tool dispatch (+91 more)
+Cohesion: 0.09
+Nodes (49): stringSchema, AgentCacheMissCausePayload, AgentCompletedPayload, AgentContextEditedPayload, AgentErrorPayload, AgentReasoningPayload, AgentStartingPayload, AgentStreamingPayload (+41 more)
 
 ### Community 200 - "EventConsumer"
 Cohesion: 0.04
-Nodes (40): EventConsumer + `@Consumable` — class-based consumers, Class-based consumers, Channel admin, Consume messages, Dead-letter queue, Decorator-style consumers — `@Consumable` + `EventConsumer`, `defineConsumer` — no-class shorthand, Message context — flow control (+32 more)
+Nodes (47): EventConsumer + `@Consumable` — class-based consumers, Class-based consumers, Channel admin, Consume messages, Dead-letter queue, Decorator-style consumers — `@Consumable` + `EventConsumer`, `defineConsumer` — no-class shorthand, Message context — flow control (+39 more)
 
 ### Community 201 - "use-case.ts"
 Cohesion: 0.08
-Nodes (47): When each fires, App-level config, `$cleanup`, The registry, Global config, Pipeline phases, Key Exports, Key Files (+39 more)
+Nodes (50): Auto-integration with use-cases, When each fires, See also, App-level config, `$cleanup`, Phase 3 — schema validation, The registry, Global config (+42 more)
 
-### Community 202 - "lazy-static.ts"
-Cohesion: 0.08
-Nodes (24): state, FileRoute, fileRoutes(), LazyStaticMount, optionError(), pair(), roots, servers (+16 more)
+### Community 202 - "system-prompt.ts"
+Cohesion: 0.10
+Nodes (20): Immutability — safe forking, System prompts, Immutability — safe forking, Placeholders, InstructionContract, PersonaContract, planModel(), versionToContract() (+12 more)
 
-### Community 203 - "RequestHandler"
-Cohesion: 0.05
-Nodes (41): ConditionalRequestInput, ConditionalRequestOutcome, EntityTag, evaluateConditionalRequest(), isPresent(), matchesIfMatch(), matchesIfNoneMatch(), parseEntityTag() (+33 more)
+### Community 203 - "conditional-request.ts"
+Cohesion: 0.14
+Nodes (22): ConditionalRequestInput, ConditionalRequestOutcome, EntityTag, evaluateConditionalRequest(), isPresent(), matchesIfMatch(), matchesIfNoneMatch(), parseEntityTag() (+14 more)
 
 ### Community 204 - "trace-request.ts"
-Cohesion: 0.09
-Nodes (42): connectDevtools(), ConnectDevtoolsOptions, DevtoolsEndpoint, DevtoolsFetch, DevtoolsPhaseRecord, DevtoolsRequestRecord, DevtoolsRequestSummaryRecord, errorMessage() (+34 more)
+Cohesion: 0.08
+Nodes (46): Customising response keys, `returnOn` — list-after-write, DEV_SERVER_STATE_FILE, ConnectDevtoolsOptions, DEFAULT_DEVTOOLS_PATH, DevtoolsEndpoint, DevtoolsFetch, DevtoolsPhaseRecord (+38 more)
 
 ### Community 205 - "NumberValidator"
-Cohesion: 0.03
-Nodes (31): `v.number(errorMessage?)`, absMutator(), booleanMutator(), ceilMutator(), floorMutator(), isNumberLike(), numberMutator(), numericMutator() (+23 more)
+Cohesion: 0.05
+Nodes (29): `v.number(errorMessage?)`, absMutator(), booleanMutator(), ceilMutator(), floorMutator(), isNumberLike(), numberMutator(), numericMutator() (+21 more)
 
 ### Community 206 - "CheckpointStore"
 Cohesion: 0.01
-Nodes (192): Compaction, Concurrency, Fork and truncate, Related, Resume after a crash, Stores, Streaming, What is stored (+184 more)
+Nodes (127): Stores, Run the schema migration — once, yourself, Running it through a real migration tool, The exact DDL each `schema()` emits, Manual compaction outside the auto-trigger, One turn, Production notes, Related (+119 more)
 
-### Community 208 - "backends/local.ts"
+### Community 208 - "refined-system-prompt.ts"
 Cohesion: 0.08
-Nodes (23): destroyStreams(), HOST_STOP_SIGNALS, installSignalHooks(), killLiveProcesses(), killTree(), liveProcessKills, LocalBackend, onHostStopSignal() (+15 more)
+Nodes (19): Options, PromptRefineOptions, RefinedPromptStoreLike, RefinedSystemPromptContract, RefinedSystemPromptOptions, buildRefineInput(), buildRepairInput(), collectPlaceholderTokens() (+11 more)
 
 ### Community 209 - "Id"
-Cohesion: 0.09
-Nodes (22): The repository — derived from `columnMap`, Behind the scenes — `columnMap` drives everything, `columnMap` — map logical roles → your columns, `createFor` write side — no IDOR either (since 4.15.0), databaseChannel(), BaseNotificationsRepository, NotificationModelClass, NotificationsFilter (+14 more)
+Cohesion: 0.08
+Nodes (28): Recipient types — identities that share an id, The repository — derived from `columnMap`, Upgrading an existing table, `inApp`, Behind the scenes — `columnMap` drives everything, `columnMap` — map logical roles → your columns, `createFor` write side — no IDOR either (since 4.15.0), Recipient types — identities that share an id (+20 more)
 
 ### Community 210 - "json-schemas.ts"
-Cohesion: 0.06
-Nodes (52): MAX_MULTI_EDITS, inputSchema, makeEditFileTool(), globInputSchema, MakeGlobToolOptions, grepInputSchema, MakeGrepToolOptions, APPLY_PATCH_JSON_SCHEMA (+44 more)
+Cohesion: 0.05
+Nodes (61): MAX_TODOS, TODO_STATUSES, inputSchema, makeEditFileTool(), globInputSchema, MakeGlobToolOptions, grepInputSchema, MakeGrepToolOptions (+53 more)
 
 ### Community 211 - "page.spec.ts"
-Cohesion: 0.07
-Nodes (23): CdpConnection, CdpEvents, CdpMethods, CdpTimeoutError, ExceptionDetails, Pending, RemoteObject, cleanups (+15 more)
+Cohesion: 0.08
+Nodes (21): CdpConnection, CdpEvents, CdpMethods, CdpTimeoutError, ExceptionDetails, Pending, RemoteObject, cleanups (+13 more)
 
 ### Community 212 - "create-new-app/index.ts"
-Cohesion: 0.09
-Nodes (39): directoryExists, ProcessExit, getAppPath(), createDefaultInteractive(), createFullWizard(), createNewApp(), createNonInteractive(), resolveAppOptions() (+31 more)
+Cohesion: 0.11
+Nodes (36): getAppPath(), createDefaultInteractive(), createFullWizard(), createNewApp(), createNonInteractive(), resolveAppOptions(), resolveLintToolchain(), scaffold() (+28 more)
 
 ### Community 213 - "json-schema-to-standard.ts"
-Cohesion: 0.10
-Nodes (15): AJV_INSTALL_INSTRUCTIONS, AjvConstructorLike, AjvErrorObject, AjvInstanceLike, AjvModuleLike, AjvValidateFunctionLike, exposeSchema(), JsonSchemaStandard (+7 more)
+Cohesion: 0.09
+Nodes (18): What `tools()` does, Selecting one discovered tool, What `tools()` does, AJV_INSTALL_INSTRUCTIONS, AjvConstructorLike, AjvErrorObject, AjvInstanceLike, AjvModuleLike (+10 more)
 
 ### Community 214 - "captureAnyUnhandledRejection"
-Cohesion: 0.06
-Nodes (32): Phase 0 — bootstrap(), Behavior & gotchas, Flushing the fatal entry, Rolling your own, See also, Shutdown with captured unhandled errors, Bootstrap, Dependencies (+24 more)
+Cohesion: 0.05
+Nodes (47): Phase 0 — bootstrap(), See also, Censor variants, Immutability and edge cases, Layer 0 — the default denylist (no configuration needed), Logger-wide floor, Path syntax, Per-channel additive (+39 more)
 
 ### Community 215 - "mcp/serve.ts"
 Cohesion: 0.11
@@ -1984,176 +1991,176 @@ Cohesion: 0.12
 Nodes (32): element(), submit(), CheckboxInput(), DatePickerInput(), DateTimePickerInput(), EmailInput(), FieldFrame(), FileInput() (+24 more)
 
 ### Community 217 - "warlock/adapter.ts"
-Cohesion: 0.02
-Nodes (99): A route, Sections, Top-level fields, Budgets relative to the lightest route, Deltas and machine-readable output, Inline payload budget, Measured at build, Measured at runtime (+91 more)
+Cohesion: 0.04
+Nodes (67): A block file, A layout, A page or screen, Check, Describe an app, How a page is reached, and what it requires, Mobile screens, Screenshots (+59 more)
 
 ### Community 218 - "benchmark/index.ts"
-Cohesion: 0.08
-Nodes (35): `BenchmarkChannel` — where stats go, `BenchmarkProfiler` — rolling percentiles, `BenchmarkSnapshots` — raw captures, Selective error capture — `shouldBenchmarkError`, The mental model, `BenchmarkProfiler` — rolling percentiles, Custom channel, Selective error capture — `shouldBenchmarkError` (+27 more)
+Cohesion: 0.09
+Nodes (31): `BenchmarkChannel` — where stats go, `BenchmarkProfiler` — rolling percentiles, `BenchmarkResult` — what you get back, `BenchmarkSnapshots` — raw captures, Composing with `measure()`, `BenchmarkProfiler` — rolling percentiles, `BenchmarkResult` — what you get back, Custom channel (+23 more)
 
-### Community 219 - "WL9xxx — conventions and hygiene"
-Cohesion: 0.05
-Nodes (40): Boundary, barrel and locale conventions, Progress and the per-rule time budget, WL9001, WL9002, WL9003, WL9004, WL9009, WL9010 (+32 more)
+### Community 219 - "guard/guard.ts"
+Cohesion: 0.06
+Nodes (22): `ai.guardrail(options)`, Options, The verdict model, CTX, ctx, block(), FlagRecord, flagsKey() (+14 more)
 
 ### Community 220 - "ReleaseFamilyDependencies"
 Cohesion: 0.06
 Nodes (12): DevtoolsUiGateResult, CommandRequest, defaultRunDevtoolsUiGate(), defaultRunStrictnessGate(), ReleaseFamilyDependencies, StrictnessGateRunResult, FAMILY, fixture() (+4 more)
 
 ### Community 221 - "redact"
-Cohesion: 0.05
-Nodes (58): Security, `ai.guardrail.links(options?)`, `ai.guardrail.moderation(options?)` — optional `openai` peer, `ai.guardrail(options)`, `ai.guardrail.pii(options?)`, `ai.guardrail.topic(options)`, Built-in detectors, Custom detectors (+50 more)
+Cohesion: 0.04
+Nodes (53): Devtools, Did these two versions send the same thing?, From the terminal, Reading traces in code, Redaction, Related, What is recorded, When it records (+45 more)
 
 ### Community 222 - "T"
-Cohesion: 0.03
-Nodes (59): The everyday methods, Authoring a schema, Composing with `v.email`, `v.string`, etc., Composition, Modifiers, Primitives, The validator surface, 1.1 `interface` for contracts, `type` for data (+51 more)
+Cohesion: 0.05
+Nodes (42): The everyday methods, Bulk read, Cached read, Read — by id, Read — counts, Read — first / last by filter, Read — listing, The class shape (+34 more)
 
 ### Community 223 - "best-practices.mdx"
 Cohesion: 0.04
 Nodes (44): Batch Operations, Choose the Right Driver, Common Patterns, Do's ✅, Don't Cache Everything, Don't Cache Sensitive Data, Don't Cache User-Specific Data in Shared Drivers, Don't Ignore Memory Limits (+36 more)
 
 ### Community 224 - "sitemap/src/index.ts"
-Cohesion: 0.06
-Nodes (62): Images, Images, assertOutDirIsOwned(), publishAtomically(), validateShards(), DuplicatePathTracker, InvalidBaseUrlError, InvalidSitemapEntryError (+54 more)
+Cohesion: 0.05
+Nodes (58): Building blocks, assertOutDirIsOwned(), publishAtomically(), validateShards(), DuplicatePathTracker, InvalidBaseUrlError, InvalidSitemapEntryError, formatLastmod() (+50 more)
 
 ### Community 225 - "closeQueue"
-Cohesion: 0.11
-Nodes (12): Delivery, setQueueConfig(), bootGuardedDashboard(), buildGuard(), GuardPayload, pingRedis(), redisTestsAvailable(), servers (+4 more)
+Cohesion: 0.08
+Nodes (27): Programmatic API, Durable local jobs, In-memory execution in tests, Leases, crashes, and shutdown, The same job API, `setQueueConfig` / `getQueueConfig` / `resetQueueConfig`, Delivery, Define, dispatch, inspect, and retry (+19 more)
 
-### Community 226 - "Request"
-Cohesion: 0.03
-Nodes (37): The report, Forwarding everything plus an injected field, Identity, Mixing validated + extra, Original path and the trailing slash, `path` and `url`, Reading a header for tracing, Reading a typed param (+29 more)
+### Community 226 - "serializeLoaderData"
+Cohesion: 0.20
+Nodes (9): isDevalueNativeValue(), isPlainObject(), isThenable(), PostOutput, PostResourceLike, serializeItem(), serializeLoaderData(), settleAndSerialize() (+1 more)
 
 ### Community 227 - "PostgresQueryParser"
-Cohesion: 0.05
-Nodes (22): 9. Postgres `groupBy(fields, aggregates)` — builder-side decompose, dialect-owned aggregate→SQL, parse-time HAVING rewrite, 1. Dialect owns aggregate → SQL (`SqlDialectContract.aggregateToSql`), 2. Postgres QB `groupBy` override + alias map, 3. Parse-time HAVING rewrite (`applyGroupByAggregates`), Design — three parts, Primitive spec — `groupBy(fields, aggregates)` on Postgres, `processHavingRaw` consistency fix (+ latent bug), The gap this closes (+14 more)
+Cohesion: 0.04
+Nodes (36): 9. Postgres `groupBy(fields, aggregates)` — builder-side decompose, dialect-owned aggregate→SQL, parse-time HAVING rewrite, 1. Dialect owns aggregate → SQL (`SqlDialectContract.aggregateToSql`), 2. Postgres QB `groupBy` override + alias map, 3. Parse-time HAVING rewrite (`applyGroupByAggregates`), Design — three parts, Primitive spec — `groupBy(fields, aggregates)` on Postgres, `processHavingRaw` consistency fix (+ latent bug), The gap this closes (+28 more)
 
-### Community 228 - "files-orchestrator.ts"
-Cohesion: 0.05
-Nodes (54): T-100 [bug] `warlock generate.typings` reported to hang on Windows, ../../src/app/audit/audit.resource, exitAfterFlush(), devLogInfo(), devLogSuccess(), devServeLog, collectFromCall(), collectLeaves() (+46 more)
+### Community 228 - "type-generator.ts"
+Cohesion: 0.02
+Nodes (117): WL2005, T-100 [bug] `warlock generate.typings` reported to hang on Windows, Round 4 — the code (all approved items built), Verification, Crash recovery, Default Oxlint file checks, `devServer.*` config knobs, Flags (+109 more)
 
 ### Community 229 - "add-command.action.ts"
 Cohesion: 0.06
-Nodes (52): dispatchGenerator(), recorded(), addCommandAction(), allowedFeatures, appendAgentKitPick(), approvePnpmBuilds(), installDependencies(), isWarlockPackage() (+44 more)
+Nodes (49): dispatchGenerator(), recorded(), addCommandAction(), allowedFeatures, appendAgentKitPick(), approvePnpmBuilds(), installDependencies(), isWarlockPackage() (+41 more)
 
 ### Community 230 - "seed-command-action.ts"
-Cohesion: 0.15
-Nodes (13): getDatabaseDriver(), transaction(), clearAllTables(), dropSeedRecords(), listSeedsFiles(), loadSeedFile(), seedCommandAction(), SeedCommandOverrides (+5 more)
+Cohesion: 0.31
+Nodes (9): getDatabaseDriver(), transaction(), clearAllTables(), dropSeedRecords(), listSeedsFiles(), loadSeedFile(), seedCommandAction(), SeedCommandOverrides (+1 more)
 
 ### Community 231 - "BaseValidator"
 Cohesion: 0.04
 Nodes (18): 2026-05-12 — Carry `.nullable()`, `.default()`, and `.nullish()` through `Infer<>`, Brand declarations, Bug 1 — `.nullable()` doesn't widen output, Bug 2 — `.default()` doesn't narrow output, Decisions to lock with Hasan, Hand-test matrix, `Infer<>` rewrite (sketch — actual code will need careful conditional ordering), `nullish()` implementation (+10 more)
 
 ### Community 232 - "FileCacheDriver"
-Cohesion: 0.04
-Nodes (40): `CacheConcurrencyError`, `CacheConfigurationError`, `CacheConnectionError`, `CacheDriverNotInitializedError`, `CacheUnsupportedError`, Catch-all at the application boundary, Driver-missing fallback, Error hierarchy (+32 more)
+Cohesion: 0.09
+Nodes (11): AnyDriver, directories, file(), memory(), delay(), FileCacheDriver, ignoreMissing(), isExpiredEntry() (+3 more)
 
-### Community 233 - "ref_node_events"
-Cohesion: 0.07
-Nodes (21): Split producer and consumer, BrokerOptions, brokerRegistry, Consumable(), ConsumableOptions, pendingSubscribers, ConsumerOptions, defineConsumer() (+13 more)
+### Community 233 - "config-getter.ts"
+Cohesion: 0.06
+Nodes (29): bootContext, countEntries(), keyRotationCheck, rotationSettings, bootContext, bootContext, OtherDriver, bootContext (+21 more)
 
 ### Community 234 - "createDevtoolsAuth"
-Cohesion: 0.08
-Nodes (82): COMMON_PASSWORDS, defaultDevtoolsCrypto(), checkPasswordPolicy(), generateRecoveryCode(), generateTemporaryPassword(), generateToken(), hashRecoveryCode(), hashToken() (+74 more)
+Cohesion: 0.07
+Nodes (89): DevtoolsAppInfo, installedVersion(), readAppInfo(), readVersions(), versionIn(), Versions, COMMON_PASSWORDS, defaultDevtoolsCrypto() (+81 more)
 
 ### Community 235 - "QueryBuilderContract"
-Cohesion: 0.04
-Nodes (28): The shape, The class shape, The `filterBy` rules, AggregateExpressionInput, AggregateExpressions, GroupByFields, QueryBuilderContract, AllRepositoryOptions (+20 more)
+Cohesion: 0.03
+Nodes (26): AggregateExpressionInput, QueryBuilderContract, RepositoryAdapterContract, AllRepositoryOptions, CachedRepositoryOptions, ChunkCallback, CursorPaginationOptions, CursorPaginationResult (+18 more)
 
-### Community 236 - "prepare-attachment-part.ts"
+### Community 236 - "setup-test-lifecycle.test.ts"
 Cohesion: 0.05
-Nodes (55): `agent.execute(input, options)`, `agent.stream(input, options)`, `ai.batch(executable, items, opts?)`, `ai.fallbackModel(models, opts?)`, `ai.router()`, `ai.fanOut()`, `ai.mockRouter()`, `ai.systemPrompt.fromFile(path)`, Anonymous agents, Attachment security (+47 more)
+Nodes (35): TEST_LIFECYCLE_REGISTRY_KEY, TestLifecycleHost, TestLifecycleRegistry, TestLifecycleState, TestSetupAttempt, TestTimeoutScheduler, configGetMock, freshSetupTest() (+27 more)
 
 ### Community 237 - "seeders-manager.test.ts"
-Cohesion: 0.19
-Nodes (13): resetSeedLedger(), SeedContext, seedRecordsTableName, seedsTableName, createInMemoryDriver(), InMemoryDriver, Row, model() (+5 more)
+Cohesion: 0.11
+Nodes (20): Tracking — the `seeds` table, SeedersManagerOptions, SeedsTableMigration, SeedContext, SeederMetadata, TrackableModel, seedRecordsTableName, seedsTableName (+12 more)
 
 ### Community 238 - "serve/serve.ts"
 Cohesion: 0.08
 Nodes (40): Bearer auth, Client disconnects cancel the run, Serve over SSE, T-020 [feature] Refuse non-string input inside the agent run, T-082 [bug] AI serve and guardrails, createPublicErrorDescriber(), ServePublicError, BodyTooLargeError (+32 more)
 
-### Community 239 - "development-server.ts"
-Cohesion: 0.05
-Nodes (63): WL2005, Round 4 — the code (all approved items built), Verification, isRespawnedWorker(), displayStartupBanner(), getTextColorMethod(), devServerCommand, BootPreconditionError (+55 more)
+### Community 239 - "cli-commands.manager.ts"
+Cohesion: 0.04
+Nodes (66): WL7001, `cli-commands.manager.ts`, CLICommandsManager, CommandRunVerdict, configuredEarlyConnectorNames(), exitAfterFlush(), isRespawnedWorker(), config (+58 more)
 
-### Community 240 - "metadata.ts"
-Cohesion: 0.06
-Nodes (45): Gotchas, The metadata rule, HttpContext, PageRoute, SharedContext, DeepReadonlyMetadataValue, MetadataChild, MetadataContext (+37 more)
+### Community 240 - "loaders.ts"
+Cohesion: 0.01
+Nodes (161): Client: `onClientError`, Generated form identifiers, Layout composition, Page middleware return values, Reporting errors to your own service, Server: `onPageError` (register at runtime), Server: `web.errors.report`, The error boundary (+153 more)
 
 ### Community 241 - "logger/domains/backlog.md"
-Cohesion: 0.04
-Nodes (47): 2026-04-25 — Phase B: Context revolution, Critical files, Estimate, Goal, Open questions, Verification, 2026-04-25 — Phase C: Integrations sprint, Architecture (+39 more)
+Cohesion: 0.06
+Nodes (32): 2026-04-25 — Phase C: Integrations sprint, Architecture, Critical files, Error tracking, Estimate, Goal, Log aggregators, Messaging / alerting (+24 more)
 
-### Community 242 - "evaluate.ts"
-Cohesion: 0.12
-Nodes (13): createAiEvaluator(), DevtoolsAiEvaluator, EvaluateConfigLike, EvaluateModule, ModelLike, DevtoolsAiEvaluateRequest, DevtoolsAiEvaluateResult, DevtoolsAiEvaluateView (+5 more)
+### Community 242 - "PromptsManager"
+Cohesion: 0.07
+Nodes (14): The result envelope, The `ai` namespace, The result envelope, GeneratedAudio, blockFromSnapshot(), blocksFromTemplate(), contentSignature(), PromptsManagerContract (+6 more)
 
 ### Community 243 - "cli-agent.ts"
 Cohesion: 0.06
-Nodes (49): Windows spawn rules, CliAgent, CliHost, createCliAgent(), currentHost(), isRunnableFile(), unsupported(), CliProbeResult (+41 more)
+Nodes (40): CliAgent, CliHost, createCliAgent(), currentHost(), isRunnableFile(), unsupported(), CliError, CliErrorOptions (+32 more)
 
 ### Community 244 - "Resource"
-Cohesion: 0.07
-Nodes (19): Gotchas, The field builder — fluent API, Key Exports, Key Files, Resource, Used By, RegisterResource(), isArrayOfSchema() (+11 more)
+Cohesion: 0.08
+Nodes (17): The field builder — fluent API, Key Exports, Key Files, Resource, Used By, RegisterResource(), isArrayOfSchema(), A (+9 more)
 
 ### Community 245 - "start-http-development-server.ts"
 Cohesion: 0.02
-Nodes (168): Common pitfalls, Keep Vitest setup out of development, Running on a port of your own, Step 1 — Install test support, Step 2 — Verify the bootstrap, Step 3 — Write the first test, Step 4 — Add a create-and-read flow, Step 5 — Test the validation path (+160 more)
+Nodes (144): Common pitfalls, Keep Vitest setup out of development, Running on a port of your own, Step 1 — Install test support, Step 2 — Verify the bootstrap, Step 3 — Write the first test, Step 4 — Add a create-and-read flow, Step 5 — Test the validation path (+136 more)
 
-### Community 246 - "guarded"
-Cohesion: 0.03
-Nodes (73): WL9006, Custom guards in groups, Step 3 — The project-local router helpers, A complete `routes.ts`, API versioning, Gotchas, Middleware groups, Next (+65 more)
+### Community 246 - "WL9xxx — conventions and hygiene"
+Cohesion: 0.02
+Nodes (132): Boundary, barrel and locale conventions, Progress and the per-rule time budget, WL9001, WL9002, WL9003, WL9004, WL9006, WL9007 (+124 more)
 
 ### Community 247 - "update-warlock-packages.ts"
-Cohesion: 0.09
-Nodes (33): T-117 [bug] `warlock update` rewrites `package.json` before the install has succeeded, LockEntry, MIN_NPM_VERSION, NpmLockfile, oldNpmMessage(), packageNameOfKey(), parseNpmVersion(), pruneFamilyLockEntries() (+25 more)
+Cohesion: 0.08
+Nodes (37): T-117 [bug] `warlock update` rewrites `package.json` before the install has succeeded, Verification, updateCommand, LockEntry, MIN_NPM_VERSION, NpmLockfile, oldNpmMessage(), packageNameOfKey() (+29 more)
 
 ### Community 248 - "ArrayValidator"
-Cohesion: 0.05
-Nodes (26): Common chains, Inner validator notes, JSON Schema mapping, Length, Mutators (pre-validation reshape), Uniqueness & sort, `v.array(itemValidator)` — method reference, A note on cascade Models (+18 more)
+Cohesion: 0.06
+Nodes (31): Common chains, Inner validator notes, JSON Schema mapping, Length, Mutators (pre-validation reshape), Uniqueness & sort, `v.array(itemValidator)` — method reference, Common chains (+23 more)
 
 ### Community 249 - "ref_node_module"
-Cohesion: 0.04
-Nodes (60): createWorker(), CreateWorkerOptions, require, COMMAND_TOO_LONG_CODES, commandLineLimit(), CONFIG_FILES, coordinate(), errorCodeOf() (+52 more)
+Cohesion: 0.08
+Nodes (34): COMMAND_TOO_LONG_CODES, commandLineLimit(), CONFIG_FILES, coordinate(), errorCodeOf(), findOxlint(), hasOxlintConfig(), healthy() (+26 more)
 
 ### Community 250 - "codemods/index.ts"
 Cohesion: 0.08
-Nodes (39): headViewport, importedLocalNames(), importsFrom(), manualAt(), objectProperty(), objectPropertyNames(), removeNode(), replaceNode() (+31 more)
+Nodes (38): headViewport, importedLocalNames(), importsFrom(), manualAt(), objectProperty(), objectPropertyNames(), removeNode(), replaceNode() (+30 more)
 
 ### Community 251 - "postgres-driver.ts"
 Cohesion: 0.02
-Nodes (102): Atomic upsert with `atomic()` / `findOneAndUpdate()` / `findAndUpdate()`, Postgres upsert, `trustedFilter` — conditional reservations, 5.63.1 (2026-11-22), T-204 [bug] PostgreSQL `date` columns read back as server-local midnight; `clientOptions.types` is discarded, DatabaseTransactionContext, SavepointScope, savepointScopes (+94 more)
+Nodes (93): Atomic upsert with `atomic()` / `findOneAndUpdate()` / `findAndUpdate()`, Postgres upsert, `trustedFilter` — conditional reservations, 5.63.1 (2026-11-22), T-204 [bug] PostgreSQL `date` columns read back as server-local midnight; `clientOptions.types` is discarded, hasLocalMongodb(), hasLocalPostgres(), LocalDatabaseHarness (+85 more)
 
 ### Community 252 - "grimoire-view.js"
 Cohesion: 0.06
-Nodes (48): appIcon(), bindShortcut(), BIRD_DRIFT_WORDS, BIRD_STATE_ORDER, BIRD_STATES, birdFilter(), birdMatcher(), copyText() (+40 more)
+Nodes (46): appIcon(), bindShortcut(), BIRD_DRIFT_WORDS, BIRD_STATE_ORDER, BIRD_STATES, birdFilter(), birdMatcher(), copyText() (+38 more)
 
-### Community 253 - "ProductionBuilder"
+### Community 253 - "action-state.ts"
 Cohesion: 0.07
-Nodes (33): isBareSpecifier(), packageNameOfSpecifier(), clearNativePackageCache(), containsNodeBinary(), copyPackageFiles(), findPackageDirectory(), IGNORED_DIRECTORIES, isNativePackage() (+25 more)
+Nodes (37): `ActionState` and `useActionData`, Caching, Concurrent submissions, CSRF, Export an action, `<Form>`, Middleware, Observe every submission outcome (+29 more)
 
 ### Community 254 - "ResourceFieldBuilder"
 Cohesion: 0.06
 Nodes (27): Dates — three output shapes, T-072 [feature] App-wide date output default for resources, Absolute API URL in a webhook payload, Asset URL in an HTML email, Full inventory, Gotchas, Override per-request for a multi-tenant CDN, Patterns (+19 more)
 
 ### Community 255 - "file-log.ts"
-Cohesion: 0.05
-Nodes (41): 2026-05-29 — Logger docs review findings, Axis 1 — Documentation quality & drift, Axis 2 — Broken links, Axis 3 — Sidebar & DX, Priority, 2026-04-25 — Phase E: DX polish, Critical files, E1 — Pretty-print dev mode (+33 more)
+Cohesion: 0.06
+Nodes (33): All config options, Custom file names — `fileName`, Error objects, File format, File naming and chunking, File rotation, Grouping into sub-directories, Message escaping — `escape` (+25 more)
 
 ### Community 256 - "Shell.tsx"
-Cohesion: 0.06
-Nodes (51): DevtoolsPanelInfo, Build, Design tokens and themes, Devtools dashboard (source), Size budget and the release gate, Specs, Where things live, Work on it (+43 more)
+Cohesion: 0.08
+Nodes (30): Build, Design tokens and themes, Devtools dashboard (source), Size budget and the release gate, Specs, Where things live, Work on it, Header() (+22 more)
 
 ### Community 257 - "generate-changelog.mjs"
 Cohesion: 0.08
 Nodes (44): DEFAULT_CHANGELOG_PATH, DOCS_ROOT, errorMessage(), evaluateFreshness(), FreshnessDataError, FreshnessUnreachableError, getLocalNewestVersion(), getRegistryNewestVersion() (+36 more)
 
 ### Community 258 - "e2e/types.ts"
-Cohesion: 0.07
-Nodes (52): browserCandidates(), browserFlags(), findBrowserBinary(), OwnedBrowser, AppFixture, isolatedEnvironment(), linkDependencies(), linkModules() (+44 more)
+Cohesion: 0.06
+Nodes (55): browserCandidates(), browserFlags(), findBrowserBinary(), OwnedBrowser, AppFixture, isolatedEnvironment(), linkDependencies(), linkModules() (+47 more)
 
 ### Community 259 - "zero-edit-generator-gate.ts"
-Cohesion: 0.05
-Nodes (60): BROWSER_ORACLE, FEATURE_ADAPTER, harness(), makeApp(), json(), NPM_CLI, OUTPUT_ORACLE, temporaryRoots (+52 more)
+Cohesion: 0.07
+Nodes (54): defaultResolveNpmCliPath(), resolvePkgistCli(), discoverARealNpmCliJs(), nodeAdjacentNpmCli(), addFeatures(), assertContext(), assertExactCandidatePins(), assertGeneratedAndInstalled() (+46 more)
 
 ### Community 260 - "to-anthropic-messages.ts"
 Cohesion: 0.08
@@ -2164,76 +2171,76 @@ Cohesion: 0.08
 Nodes (22): ResponseStatus, ACCEPTED, BAD_REQUEST, CONFLICT, CONTENT_TOO_LARGE, CREATED, FORBIDDEN, FOUND (+14 more)
 
 ### Community 262 - "router/router.ts"
-Cohesion: 0.02
-Nodes (140): Runtime mode, Step 1 — One routes file, two version blocks, Step 5 — Deprecation, the right way, See also, Guarded routes and the route table, Keep a route out of the browser, Named API route metadata, Offer a route to some sites only (+132 more)
+Cohesion: 0.01
+Nodes (236): Configuration, Rate limits on served files, Going further, Gotchas, Per-module-version vs flat routing, Picking what to break per version, Step 1 — One routes file, two version blocks, Step 2 — Folder layout for versioned controllers (+228 more)
 
-### Community 263 - "`@warlock.js/ai-google`"
-Cohesion: 0.10
-Nodes (21): Bounding Google Search, Capabilities — what's auto-set, Context window, Embeddings, Finish-reason mapping, List models, Multipart messages (image / PDF / audio input), Pricing (+13 more)
+### Community 263 - "prompts"
+Cohesion: 0.05
+Nodes (40): `ai.prompt` — the facade, `diff` — compare two versions, `export` / `import` — portable snapshots, Isolated registries, Pinning a tag, Registering a prompt, Related, Resolving — `get`, `resolve`, tags (+32 more)
 
 ### Community 264 - "capability.ts"
-Cohesion: 0.08
-Nodes (35): Declare, provide, use, In tests, Seeing and checking the wiring, The API, When to provide, loadAjv(), Gotchas, Providing at the right time (+27 more)
+Cohesion: 0.04
+Nodes (60): WL2001, WL2002, WL2003, WL2004, WL2006, WL2007, WL2008, WL2xxx — boot (+52 more)
 
 ### Community 265 - "FileHealthCheckerContract"
-Cohesion: 0.04
-Nodes (29): BaseHealthChecker, CheckerFile, OxlintHealthChecker, TypescriptHealthChecker, defaultHealthCheckers(), BuiltInHealthCheckerOptions, FileHealthCheckerContract, HealthCheckerFilesStats (+21 more)
+Cohesion: 0.02
+Nodes (68): here, here, here, here, here, importsForbiddenModule(), listSourceFiles(), sourceRoot (+60 more)
 
-### Community 266 - "build-request-body.ts"
-Cohesion: 0.25
-Nodes (19): buildRequestBody(), formFields(), isFileSchema(), isJsonContentType(), pickContentType(), RequestBodyParts, stringifyValue(), exampleFromSchema() (+11 more)
+### Community 266 - "prompts-manager.ts"
+Cohesion: 0.14
+Nodes (29): Prompt registry — `ai.prompts`, SystemPromptBlockContract, SystemPromptMergeSource, PromptsManagerEntry, PromptsManagerRegisterOptions, ExportedPrompt, ExportedPromptVersion, ExportedRegistry (+21 more)
 
 ### Community 267 - "Job"
 Cohesion: 0.07
 Nodes (17): Interval methods, 10. Jitter — `withJitter(maxMs)`, What it gives you, Basic usage, Common IANA strings, DST is automatic, Interaction with `at()`, `on()`, cron, Multi-region fan-out (+9 more)
 
-### Community 268 - "apply-panoptic-config.ts"
-Cohesion: 0.05
-Nodes (60): Evaluate, Gotchas, How the side-effect import wires it, Idempotency, Related, The imperative API still works, The `PanopticConfig` shape, `DashboardOptions` (+52 more)
+### Community 268 - "Trace"
+Cohesion: 0.02
+Nodes (154): `ai.openai.model is not a function` (or `ai.openai` is undefined), An "install this package" error at first use, "`execute()` never throws" — but I got an exception, My model ignores the output schema, `OrchestratorDriftError` on resume, Passing `attachments` throws at the boundary, Related, The Panoptic dashboard won't start off-loopback (+146 more)
 
 ### Community 269 - "list-endpoint.ts"
-Cohesion: 0.11
-Nodes (20): Typed domain failures, What a record holds, Typed domain failures, AppError, listEndpoint(), ListEndpointBody, ListEndpointOptions, ListEndpointRepositoryOptions (+12 more)
+Cohesion: 0.06
+Nodes (38): Typed domain failures, Typed domain failures, AppError, listEndpoint(), ListEndpointBody, ListEndpointOptions, ListEndpointRepositoryOptions, ListQuery (+30 more)
 
-### Community 270 - "dev-server-config.ts"
-Cohesion: 0.03
-Nodes (82): DevelopmentModelModuleEntry, DevelopmentModelModules, canonicalPath(), DevelopmentModelModuleRegistry, normalizeInputPath(), StoredEntry, devBase, proxied (+74 more)
+### Community 270 - "core-app-modules.spec.ts"
+Cohesion: 0.07
+Nodes (38): AppConventionAlias, appConventionAliases(), AppModuleGraphScanner, AppModuleGraphScanOptions, createAppModuleGraphScanner(), infoOf(), isInsideWebDirectory(), readInfo() (+30 more)
 
-### Community 271 - "`migrate`"
-Cohesion: 0.25
-Nodes (8): Checking what will run next, `create-database <name>`, Database, `drop.tables`, Failures, timeouts and shutdown, Gating a deploy on `--pending`, `migrate`, `seed`
+### Community 271 - "middleware-context.type.ts"
+Cohesion: 0.10
+Nodes (24): Middleware, Failure isolation, Guard agent input, output, and tool args, Input-redaction limitation (v1), Install order, Scope tool detectors to specific tools, See also, Streaming (`agent.stream()`, `ai.serve`) (+16 more)
 
 ### Community 272 - "warlock-versions.ts"
 Cohesion: 0.11
-Nodes (22): Latent bugs — logged, not fixed (would change behavior / model), executeCommand(), startCommand(), __dirname, __filename, packageRoot(), template(), allDone() (+14 more)
+Nodes (23): Latent bugs — logged, not fixed (would change behavior / model), isInsidePnpmWorkspace(), executeCommand(), startCommand(), __dirname, __filename, Template, template() (+15 more)
 
 ### Community 273 - "published-react-gate.mjs"
 Cohesion: 0.09
 Nodes (48): args, artifactRoot, assertArtifact(), assertion(), assertOutsideWorkspace(), bindAndReleasePort(), breakReactOptimization(), captureServerOutput() (+40 more)
 
 ### Community 274 - "use-cases-deep.md"
-Cohesion: 0.05
-Nodes (38): A real example end-to-end, Gotchas, Next, Phase 1 — guards, Phase 2 — schema validation, Phase 3 — before middleware, Phase 4 — handler, Phase 5 — after middleware (+30 more)
+Cohesion: 0.06
+Nodes (36): A real example end-to-end, Gotchas, Next, Phase 1 — guards, Phase 2 — schema validation, Phase 3 — before middleware, Phase 4 — handler, Phase 5 — after middleware (+28 more)
 
 ### Community 275 - "conventions-step.ts"
-Cohesion: 0.07
-Nodes (56): EMPTY_API_ROUTE_FACTS, barrelFindings(), findings(), chainToClientModule(), ClientBoundaryCache, clientBoundaryProblems(), createClientBoundaryCache(), importsOfFile() (+48 more)
+Cohesion: 0.05
+Nodes (74): barrelFindings(), findings(), chainToClientModule(), ClientBoundaryCache, clientBoundaryProblems(), createClientBoundaryCache(), importsOfFile(), isClientModule() (+66 more)
 
 ### Community 276 - "adapters/index.ts"
-Cohesion: 0.07
-Nodes (26): context(), fixtures, fullContext(), helpVerified, StreamCase, streamCases, aiderAdapter, parseAiderCount() (+18 more)
-
-### Community 277 - "otel-exporter.ts"
 Cohesion: 0.06
-Nodes (38): Transcription (speech-to-text), Install the optional peers, Production notes, Register both exporters, Related, Reuse a client you already built, Run it — the same trace reaches both backends, Teardown — flush before exit (+30 more)
+Nodes (30): context(), fixtures, fullContext(), helpVerified, parse(), StreamCase, streamCases, aiderAdapter (+22 more)
 
-### Community 278 - "afterCommit"
-Cohesion: 0.05
-Nodes (43): Bulk score adjustment, Going further, Inventory decrement with guard, Patterns, Race-safe counter, Rate limiter, The atomic form (query builder), The lost-update problem (instance form) (+35 more)
+### Community 277 - "ModelEvents"
+Cohesion: 0.08
+Nodes (14): Global listeners, Gotchas, 2026-05-12 — Relation lifecycle events, Backward-compat, Decisions to lock, Event scoping — per-model class, Key implementation notes, Recursion risk (+6 more)
+
+### Community 278 - "LocalDriver"
+Cohesion: 0.16
+Nodes (3): LocalDriver, StorageFileData, makeDriver()
 
 ### Community 279 - "prepare-fonts.ts"
 Cohesion: 0.07
-Nodes (45): T-231 [bug] web fonts: an unsupported `fallback` from a JSON manifest fails every page render, T-252 [feature] Font fallback metrics for DejaVu Sans and other Linux defaults, fallbackLocalSources(), fallbackMetrics(), fallbackOverrides(), percent(), app(), criticalFace (+37 more)
+Nodes (47): T-231 [bug] web fonts: an unsupported `fallback` from a JSON manifest fails every page render, T-252 [feature] Font fallback metrics for DejaVu Sans and other Linux defaults, fallbackLocalSources(), fallbackMetrics(), fallbackOverrides(), percent(), app(), criticalFace (+39 more)
 
 ### Community 280 - "job.ts"
 Cohesion: 0.08
@@ -2244,28 +2251,28 @@ Cohesion: 0.09
 Nodes (34): Eager generation at upload time, `<Image>`, Object storage and CDNs, See also, The default loader and named variants, The `ImageDescriptor`, GeneratedImageDescriptor, A CDN or object storage (+26 more)
 
 ### Community 282 - "ai-cli/src/index.ts"
-Cohesion: 0.17
-Nodes (28): CliAdapter, CliAdapterVerification, CliLaunchContext, CliLaunchFile, CliLaunchPlan, CliPermission, CliProbeSpec, CliPromptTransport (+20 more)
+Cohesion: 0.14
+Nodes (32): CliAdapter, CliAdapterVerification, CliLaunchContext, CliLaunchFile, CliLaunchPlan, CliPermission, CliProbeSpec, CliPromptTransport (+24 more)
 
 ### Community 283 - "auth.service.spec.ts"
 Cohesion: 0.04
 Nodes (49): accessTokenDeleteAllForUser, accessTokenDeleteFamilyAndLegacyForUser, accessTokenDeleteForUser, accessTokenFind, accessTokenFindByToken, accessTokenFindNeverExpiring, accessTokenIssue, accessTokenPurgeExpired (+41 more)
 
-### Community 284 - "WarlockError"
+### Community 284 - "SystemPromptContract"
 Cohesion: 0.09
-Nodes (36): WL3001, explainCommand, explainCommandAction(), ExplainedErrorCode, explainPackageCode(), formatCodeList(), formatExplanation(), formatRegisteredExplanation() (+28 more)
+Nodes (17): `ai.prompts` — the unified prompt registry, Compose registered prompts — `systemPrompt().merge(name, { fromVersion })`, `create()` — build + register in one entry point, `define()` — bulk-register many versions, `diff()` — block-level version diff, `export()` / `import()` — portable JSON round-trip, Identity — `SystemPromptMeta` (`meta.name` / `version` / `description` / `required` / `composedFrom`), Register / resolve — `register` / `get` / `resolve` / `has` / `list` / `versions` (+9 more)
 
 ### Community 285 - "Code Standards"
-Cohesion: 0.05
-Nodes (39): 10. Testing, 11. Tooling, 12. Review checklist, 2.1 Use the project's path aliases, not deep relatives, 2.2.1 Small types beside the code that uses them, 2.2 Barrel files — optional, sub-folder level, never module level, 2.3 No file extension in import paths, 2. Imports (+31 more)
+Cohesion: 0.04
+Nodes (45): 10. Testing, 11. Tooling, 12. Review checklist, 1.1 `interface` for contracts, `type` for data, 1.2 Access modifiers on every class member, 1.3 No `any`, 1.4 No inline-duplicated unions or literals, 1.5 Constrain generics (+37 more)
 
 ### Community 286 - "Data & persistence"
 Cohesion: 0.04
 Nodes (46): 10. Review checklist, 1.1 The rule, 1.2 Why never floats, 1.3 The AI-pricing exception, 1.4 Display formatting at the edge, 1. Money — integer minor units, always, 2.1 Storage, 2.2 Naming — `<verb>At` (+38 more)
 
 ### Community 287 - "core/src/validation/types.ts"
-Cohesion: 0.06
-Nodes (8): File validators (`v.file()`), Optional file field, Gotchas, File rules, Optional file field, FileValidator, ImageRuleOptions, uploadedFileMetadataSchema
+Cohesion: 0.05
+Nodes (10): File validators (`v.file()`), Optional file field, Locale-aware error messages, Layer 2 — the translation hook (project-wide + i18n), Gotchas, File rules, Optional file field, FileValidator (+2 more)
 
 ### Community 288 - "generated-output-oracle.mjs"
 Cohesion: 0.16
@@ -2275,109 +2282,109 @@ Nodes (32): AMBIENT_ENV_KEYS_TO_CLEAR, assembleCertificate(), bindAndReleasePort
 Cohesion: 0.14
 Nodes (20): inSet(), parsePowerShellLine(), POWERSHELL_KEYWORDS, PowerShellParser, PowerShellRefusal, unsupported(), CMD_RESERVED_WORDS, PARAMETER_EXPANSION (+12 more)
 
-### Community 290 - "request-log-store.ts"
-Cohesion: 0.08
-Nodes (37): logsCommand, clock(), failure(), formatRequestLogRecord(), formatRequestLogRows(), logsCommandAction(), LogsCommandResult, runLogsCommand() (+29 more)
+### Community 290 - "cache.md"
+Cohesion: 0.07
+Nodes (27): Cache-aside read, Common patterns, Configuration, Counters, Driver picks at a glance, Events and metrics, `forever`, Gotchas (+19 more)
 
 ### Community 291 - "ai-command.action.ts"
-Cohesion: 0.07
-Nodes (40): AI_COMMAND_USAGE, aiCommandAction(), AiCommandDependencies, aiMeasureAction(), formatMeasurement(), isMeasureModule(), isModel(), isTool() (+32 more)
+Cohesion: 0.08
+Nodes (36): AI_COMMAND_USAGE, aiCommandAction(), AiCommandDependencies, aiMeasureAction(), formatMeasurement(), isMeasureModule(), isModel(), isTool() (+28 more)
 
 ### Community 292 - "Observability & resilience"
 Cohesion: 0.04
 Nodes (45): 10. Review checklist, 1.1 One ID per request, 1.2 Include it in every log line, 1.3 Propagate downstream, 1. Request ID propagation, 2.1 HTTP — `@warlock.js/http`, 2.2 AI calls, 2.3 Database queries (+37 more)
 
 ### Community 293 - "human-approval.ts"
-Cohesion: 0.09
-Nodes (28): `escalation.onBlock` — hand a block to a human, Remember an approval for the session, ApprovalBindingInput, createApprovalBindingKey(), makePending(), stableStringify(), approvalMemory(), entryKey() (+20 more)
+Cohesion: 0.05
+Nodes (76): Human-in-the-loop, `escalation.onBlock` — hand a block to a human, `ai.human.approval(options)`, Decisions — what the reviewer returns, Options, Per-tool modes, Policies — which calls get gated, Remember an approval for the session (+68 more)
 
 ### Community 294 - "request-tracing.md"
-Cohesion: 0.03
-Nodes (64): WL9008, Identity and generated settings, Readiness and shutdown, Rolling reloads and sockets, Shared-server operations, Assertions and timers, Auto-flush on shutdown, Channels (+56 more)
+Cohesion: 0.04
+Nodes (45): Identity and generated settings, Logger output, Readiness and shutdown, Rolling reloads and sockets, Shared-server operations, Assertions and timers, Auto-flush on shutdown, Channels (+37 more)
 
 ### Community 295 - "SchemaRegistry"
-Cohesion: 0.09
-Nodes (31): baseCastSchema(), castToJsonSchema(), DEFAULT_DATE_SCHEMA, makeNullable(), bodyValueSchema(), buildDeclaredResponses(), isRecord(), objectSchema() (+23 more)
+Cohesion: 0.14
+Nodes (19): baseCastSchema(), castToJsonSchema(), DEFAULT_DATE_SCHEMA, makeNullable(), bodyValueSchema(), buildDeclaredResponses(), isRecord(), objectSchema() (+11 more)
 
 ### Community 296 - "PosixParser"
 Cohesion: 0.17
 Nodes (5): CmdParser, PosixParser, ShellSyntaxRefusal, unbalanced(), unsupported()
 
-### Community 297 - "FileManager"
-Cohesion: 0.04
-Nodes (36): loadSchemaModuleWithAppLoader(), ConfigManager, configManager, formatModuleNotFoundError(), DEV_SERVER_EVENTS, CleanupFunction, FileManager, isEnoentError() (+28 more)
+### Community 297 - "app-singleton.ts"
+Cohesion: 0.12
+Nodes (21): `appSingleton`, Releasing resources on reload, `supervisor()` from `@warlock.js/process`, Rules, Use `appSingleton`, Warlock — module singletons in dev, appSingleton(), AppSingletonOptions (+13 more)
 
-### Community 298 - "parse-imports.ts"
-Cohesion: 0.08
-Nodes (27): ConfigAppImport, configAppImportsCheck, findConfigAppImports(), cachedFileExists(), clearFileExistsCache(), extractImportPathsWithRegex(), fileExistsCache, hasRuntimeImports() (+19 more)
+### Community 298 - "config-app-imports.check.ts"
+Cohesion: 0.43
+Nodes (4): ConfigAppImport, configAppImportsCheck, findConfigAppImports(), tsconfigManager
 
 ### Community 299 - "move-directory.ts"
-Cohesion: 0.07
-Nodes (40): 30-second tour, Directory moves with concurrent writers, Full documentation, Install, License, One naming convention, Server-only package, Tests (+32 more)
+Cohesion: 0.10
+Nodes (29): 30-second tour, Directory moves with concurrent writers, Full documentation, Install, License, One naming convention, Server-only package, Tests (+21 more)
 
 ### Community 300 - "StorageFile"
 Cohesion: 0.02
 Nodes (63): A real save flow, Choosing the storage driver, Gotchas, Inline validation, Properties, `save(directory, options?)`, `saveAs(location, options?)`, Saving files (+55 more)
 
-### Community 301 - "ai/src/index.ts"
-Cohesion: 0.05
-Nodes (34): Batch + eval, Vitest matchers + `ai.mockRouter` — test report trees, asSupervisorReport(), asWorkflowReport(), DataResult, dispatchedIntents(), matchConverge(), MatcherVerdict (+26 more)
+### Community 301 - "ai-groq/src/sdk.ts"
+Cohesion: 0.04
+Nodes (56): Capabilities, Construct, Install, List models, Model lifecycle, OpenAI-compatible wire behavior, Pricing and usage, Provider body options and token estimates (+48 more)
 
 ### Community 302 - "serialized.ts"
 Cohesion: 0.05
-Nodes (37): Binary, DataKeys, DevalueNative, Flatten, HasNonPublicMembers, IsAny, IsFunctionValued, IsUndefinable (+29 more)
+Nodes (38): Binary, DataKeys, DevalueNative, Flatten, HasNonPublicMembers, IsAny, IsFunctionValued, IsUndefinable (+30 more)
 
 ### Community 303 - "design-system-mantine-controls.spec.ts"
-Cohesion: 0.07
-Nodes (19): Confirm dialogs, Forms with Mongez React Form, Install, Notifications after a submit, Paginated table, Switching kits, PaginatedColumn, PaginatedTable() (+11 more)
+Cohesion: 0.06
+Nodes (18): Confirm dialogs, Forms with Mongez React Form, Install, No hydration mismatch, Notifications after a submit, Switching kits, Theme, element() (+10 more)
 
 ### Community 304 - "i"
-Cohesion: 0.11
-Nodes (71): a(), aa(), as(), bc(), ca(), cc(), cd(), cf() (+63 more)
+Cohesion: 0.08
+Nodes (67): aa(), ao(), as(), bc(), Bd(), be(), C(), ca() (+59 more)
 
 ### Community 305 - "collect-sitemap-entries.ts"
-Cohesion: 0.08
-Nodes (31): collectSitemapEntries(), CollectSitemapEntriesOptions, collectSitemapModelDependencies(), collectSupplierUrls(), isDynamicRoute(), readSitemapPages(), resolveSupplier(), runWithConcurrency() (+23 more)
+Cohesion: 0.06
+Nodes (39): Page policy and dynamic URLs, collectSitemapEntries(), CollectSitemapEntriesOptions, collectSitemapModelDependencies(), collectSupplierUrls(), isDynamicRoute(), readSitemapPages(), resolveSupplier() (+31 more)
 
 ### Community 306 - "defineJob"
 Cohesion: 0.05
-Nodes (39): Backend selection, Dispatch-only process, `QueueConfig`, The connector, Carry request context into jobs, Dispatch, Job context, Read a job (+31 more)
+Nodes (41): Backend selection, Dispatch-only process, `QueueConfig`, The connector, Carry request context into jobs, Dispatch, Job context, Read a job (+33 more)
 
-### Community 307 - "json-stream-guard.spec.ts"
-Cohesion: 0.08
-Nodes (23): Common questions, Configuration, Constraints, How the guard decides, Passed through (fenced JSON the model is documenting), Passed through (legitimate JSON the developer asked for), Performance, Quick start (+15 more)
+### Community 307 - "Middleware — agent-level pipeline"
+Cohesion: 0.07
+Nodes (25): `ai.middleware.compose(...sources)`, `ai.middleware.forTool(name | names, middleware)`, `ai.middleware.guardrail`, Caveats, Helpers, Install order at a glance, Ordering invariants — read before shipping, Rules (+17 more)
 
 ### Community 308 - "grimoire/src/rules/index.ts"
 Cohesion: 0.09
-Nodes (37): CodeRuleName, findFocusedTests(), FocusedHit, allowedLines(), isRuleFile(), modeOf(), RULE_CODES, runCodeRules() (+29 more)
+Nodes (35): CodeRuleName, allowedLines(), modeOf(), RULE_CODES, runCodeRules(), CLASS_TOKEN, classSuggestion(), eachMatch() (+27 more)
 
 ### Community 309 - "sitemap-artifact-store.ts"
 Cohesion: 0.08
-Nodes (19): compareIdentity(), createSitemapArtifactStore(), invalid(), isLower(), safeDigest(), safeDirectory(), safeFileName(), safeGenerationId() (+11 more)
+Nodes (20): compareIdentity(), invalid(), isLower(), safeDigest(), safeDirectory(), safeFileName(), safeGenerationId(), safeNonNegativeInteger() (+12 more)
 
 ### Community 310 - "state"
-Cohesion: 0.01
-Nodes (155): A minimal orchestrator, Commands, Composing — `asTool()`, Drift detection, History compaction, Memory, Related, The mental model (+147 more)
+Cohesion: 0.02
+Nodes (80): A minimal orchestrator, Commands, Drift detection, History compaction, Memory, Related, The mental model, Three-tier events (+72 more)
 
 ### Community 311 - "belongsTo"
 Cohesion: 0.05
-Nodes (41): Merge predefined blocks, `@BelongsToMany` — the many-to-many shape, Common pitfalls, Eager-loading the wrong relation in lists, Extra columns on the pivot, Foreign-key naming surprises, Forgetting to declare the inverse, Going further (+33 more)
+Nodes (48): Merge predefined blocks, Common pitfalls, Eager-loading the wrong relation in lists, Foreign-key naming surprises, Forgetting to declare the inverse, Going further, N+1 in loops, Nested constraints (+40 more)
 
 ### Community 312 - "Storage"
 Cohesion: 0.03
-Nodes (25): storage (priority 6), Scoped storage — `storage.use(name)`, storageConfig(), StorageDriverContext, registerLocalDiskConfigurations(), fakeDriver(), storages(), Dependencies (+17 more)
+Nodes (22): Scoped storage — `storage.use(name)`, storageConfig(), fakeDriver(), storages(), makeStorage(), Dependencies, External, Internal (within `core/src`) (+14 more)
 
-### Community 313 - "`v.date()` — method reference"
+### Community 313 - "production-builder.contributions.test.ts"
 Cohesion: 0.08
-Nodes (26): What you can rely on at each step, HTTP verbs, Multiple paths, one handler, Path parameters, The basics, Validate page input, Common chains, Conditional variants — accepted (+18 more)
+Nodes (14): BuilderInternals, NO_APP_FILES, putFileAsync, BuilderInternals, builderInternals(), bundleWith(), configIsLoaded, configuredConnectors (+6 more)
 
 ### Community 314 - "n"
-Cohesion: 0.08
-Nodes (45): T-219 [bug] web: chunk-cycle members can get the same output file, ae(), b(), bs(), C(), ce(), cs(), De() (+37 more)
+Cohesion: 0.09
+Nodes (62): T-219 [bug] web: chunk-cycle members can get the same output file, ae(), Al(), at(), b(), Cl(), De(), dh() (+54 more)
 
 ### Community 315 - "ai-xai/src/sdk.ts"
 Cohesion: 0.03
-Nodes (70): Capabilities, Construct, Embeddings and images, First call, Inherited from the OpenAI adapter, Install, List models, Models (+62 more)
+Nodes (57): Construct, Construct, Embeddings and images, First call, Install, List models, Models and capabilities, Native web search and X search (+49 more)
 
 ### Community 316 - "vector-search.md"
 Cohesion: 0.05
@@ -2388,8 +2395,8 @@ Cohesion: 0.07
 Nodes (19): Configuration, Events, Getters, Job management, Lifecycle, Run history, `Scheduler`, scheduler (+11 more)
 
 ### Community 318 - "App"
-Cohesion: 0.07
-Nodes (39): getPackageManager, run(), runPackageManagerCommand, showSuccessScreen, spinnerMessage, spinnerStart, spinnerStop, FakeChild (+31 more)
+Cohesion: 0.09
+Nodes (28): FakeChild, logError, ProcessExit, spawnFn, spawnSync, originalIsTTY, reasonFrom(), ScaffoldOutcome (+20 more)
 
 ### Community 319 - "Testing strategy"
 Cohesion: 0.04
@@ -2405,27 +2412,27 @@ Nodes (10): DecoratorLoweringPlugin, JsxCompilerOptions, jsxOptionsByDirectory, 
 
 ### Community 322 - "DatabaseDirtyTracker"
 Cohesion: 0.05
-Nodes (36): The universal `register()` hook, Dirty-tracker Date-merge bug, Fix, Not done, Tests — `tests/unit/dirty-tracker-object-values.test.ts`, 10 cases, Verification, Verification — report is correct, canBeFlatten() (+28 more)
+Nodes (32): `increment` / `decrement` — atomic-style numeric updates, Dirty-tracker Date-merge bug, Fix, Not done, Tests — `tests/unit/dirty-tracker-object-values.test.ts`, 10 cases, Verification, Verification — report is correct, canBeFlatten() (+24 more)
 
 ### Community 323 - "build-openapi-document.spec.ts"
 Cohesion: 0.06
-Nodes (35): `$agg` helpers — six cross-driver, four MongoDB-only, Date-bucketed rollups — `.groupByDate(column, unit, aggregates?)`, Driver-specific escape hatch, Gotchas, Grouped rollups — two-arg `groupBy(fields, aggregates)`, `.having(...)` — filter groups by a computed aggregate, OrderBy on aggregates, Pipeline stages — `.unwind()` / `.addFields()` / pipeline `join()` (MongoDB) (+27 more)
+Nodes (34): `$agg` helpers — six cross-driver, four MongoDB-only, Date-bucketed rollups — `.groupByDate(column, unit, aggregates?)`, Driver-specific escape hatch, Gotchas, Grouped rollups — two-arg `groupBy(fields, aggregates)`, `.having(...)` — filter groups by a computed aggregate, OrderBy on aggregates, Pipeline stages — `.unwind()` / `.addFields()` / pipeline `join()` (MongoDB) (+26 more)
 
 ### Community 324 - "ChannelContract"
-Cohesion: 0.08
-Nodes (19): Ack semantics, Stop a subscription, Subscribe options, Publish options, Why, Subscription handle, ChannelContract, ChannelOptions (+11 more)
+Cohesion: 0.06
+Nodes (28): Ack semantics, Subscribe options, Publish options, Why, Subscription handle, ChannelContract, EventMessage, EventMessageClass (+20 more)
 
 ### Community 325 - "web/src/vite/index.ts"
 Cohesion: 0.06
-Nodes (29): bundle(), createPublicEnvTracker(), gateBSecrets(), buildEntry(), __dirname, FIXTURE_ROOT, transformSource(), gateCVerify() (+21 more)
+Nodes (45): bundle(), BuildHydrationClientResult, HydrationClientBuildOutput, EnvironmentClassifier, EnvironmentClassifierOptions, createPublicEnvTracker(), PublicEnvTracker, buildPublicEnvManifest() (+37 more)
 
 ### Community 326 - "auth/harness.ts"
 Cohesion: 0.03
-Nodes (67): Cross-type behavior, Captured errors (`errors`), Data routes, Images (`files`), Passing options to a panel, Security, Share a panel, The factory receives `mode` (+59 more)
+Nodes (68): Cross-type behavior, Captured errors (`errors`), Data routes, Images (`files`), Passing options to a panel, Security, Share a panel, The factory receives `mode` (+60 more)
 
-### Community 327 - "createProblem"
-Cohesion: 0.06
-Nodes (45): checkCommandAction(), isStepName(), parseSkippedSteps(), stringOption(), childTypecheckRunner(), isTypecheckResult(), checkCommand, formatCheckSummary() (+37 more)
+### Community 327 - "ModelInfo"
+Cohesion: 0.14
+Nodes (9): kindOfActions(), kindOf(), numberOf(), secondsOf(), toModelInfo(), ListModelsOptions, ModelInfo, ModelKind (+1 more)
 
 ### Community 329 - "essentials/events.mdx"
 Cohesion: 0.12
@@ -2433,19 +2440,19 @@ Nodes (16): Advanced Event Handling, Async Event Handlers, Available Events, Bes
 
 ### Community 330 - "data.ts"
 Cohesion: 0.03
-Nodes (139): What changes with the top hits, T-165 [feature] Product map: show a missing test-results file as neutral grey "not measured", not "Needs attention", From the 2026-11-22 app findings page (5.62.0), T-206 [decision] scry: put "changes together" files in `--search` output and make agents use it, FlowBookmapStep, FLOW_STEP_DIRECT_LIMIT, GrimoireCheckFilter, GrimoireCheckGroup (+131 more)
+Nodes (139): What changes with the top hits, T-165 [feature] Product map: show a missing test-results file as neutral grey "not measured", not "Needs attention", From the 2026-11-22 app findings page (5.62.0), T-206 [decision] scry: put "changes together" files in `--search` output and make agents use it, Questions the book answers, isGrimoireCode(), ScryFlowResult, StepType (+131 more)
 
 ### Community 331 - "CloudDriver"
 Cohesion: 0.13
-Nodes (5): CloudDriver, loadS3Sync(), CloudStorageFileData, FileVisibility, PutOptions
+Nodes (4): CloudDriver, loadS3Sync(), CloudStorageFileData, FileVisibility
 
 ### Community 332 - "warlock/src/web/home/index.page.tsx"
-Cohesion: 0.09
-Nodes (24): capabilities, getHomeService(), HomePageData, packages, localeController(), localeSchema, LocaleSchema, isLocaleCode() (+16 more)
+Cohesion: 0.11
+Nodes (20): capabilities, getHomeService(), HomePageData, packages, isLocaleCode(), LocaleCode, ContentSections(), ContentSectionsProps (+12 more)
 
 ### Community 333 - "create-warlock — scaffold a new project"
-Cohesion: 0.04
-Nodes (53): Model and effort, Permission behaviour, Stream notes per vendor, Summary, AI choice in Customize, App-owned form controls, Client asset limits, End-to-end runs (+45 more)
+Cohesion: 0.09
+Nodes (21): Model and effort, Permission behaviour, Stream notes per vendor, Summary, claude(), After scaffolding: the decisions summary, `--agents` and agent-kit targets, create-warlock — scaffold a new project (+13 more)
 
 ### Community 334 - "CronParser"
 Cohesion: 0.08
@@ -2456,16 +2463,16 @@ Cohesion: 0.09
 Nodes (52): PRODUCT_CASE_SENTENCES, PRODUCT_CHANGE, PRODUCT_CHANGE_ORDER, PRODUCT_HEALTH_ORDER, PRODUCT_LIGHT, PRODUCT_PROOF, PRODUCT_SORTS, PRODUCT_STATUS (+44 more)
 
 ### Community 336 - "mail/index.ts"
-Cohesion: 0.11
-Nodes (34): The test mailbox, Step 5 — Test it without sending, What test mode does _not_ do, Configuration, Global event hooks, Observe captured development and test mail, getMailEventName(), assertMailCount() (+26 more)
+Cohesion: 0.04
+Nodes (108): mailer (priority 1), How each environment gets set, Connection pooling, Gotchas, Mail modes — production / development / test, Mental model, Sending — the functional API, The test mailbox (+100 more)
 
 ### Community 337 - "linear-regex.ts"
 Cohesion: 0.08
 Nodes (28): compileGrepPattern(), anchoredAtStart(), Assertion, assertionHolds(), canonicalGroups(), canonicalize(), caseVariants(), CharTest (+20 more)
 
 ### Community 338 - "shell-jobs.ts"
-Cohesion: 0.07
-Nodes (18): The coding-agent tool belt, WorkspaceBackendProcess, WorkspaceOutputStream, WorkspaceJobError, ShellOutputSource, ShellOutputStreamer, OpsRuntime, DEFAULT_MAX_BACKGROUND_JOBS (+10 more)
+Cohesion: 0.08
+Nodes (15): WorkspaceOutputStream, WorkspaceJobError, ShellOutputStreamer, OpsRuntime, DEFAULT_MAX_BACKGROUND_JOBS, delay(), MAX_EXIT_WAIT_MS, MAX_OUTPUT_WAIT_MS (+7 more)
 
 ### Community 339 - "Category: Brand Awareness (Long-Term)"
 Cohesion: 0.05
@@ -2477,7 +2484,7 @@ Nodes (35): args, assertOverridesMatch(), buildFamily(), buildsDirectory, cleanE
 
 ### Community 341 - "RedisInterruptStore"
 Cohesion: 0.13
-Nodes (12): RedisClientLike, buildRedisClient(), redis(), REDIS_INSTALL_INSTRUCTIONS, RedisInterruptStore, RedisModuleLike, makeFakeRedis(), makeFakeRedisWithSets() (+4 more)
+Nodes (12): RedisClientLike, buildRedisClient(), REDIS_INSTALL_INSTRUCTIONS, RedisInterruptStore, RedisModuleLike, makeFakeRedis(), makeFakeRedisWithSets(), CommandFn (+4 more)
 
 ### Community 342 - "generated-browser-oracle.mjs"
 Cohesion: 0.13
@@ -2485,7 +2492,7 @@ Nodes (37): buildCertificate(), counterAdvancedByOne(), countPrecedingButtons(),
 
 ### Community 343 - "Upgrade an application from 5.29"
 Cohesion: 0.07
-Nodes (25): Documentation, Installation, Optional peer dependencies, @warlock.js/core, What's in the box, 5.30 to 5.31 test fakes are on by default, 5.30 to 5.31: `warlock dev` keeps a section of AGENTS.md, 5.32 to 5.33 (+17 more)
+Nodes (26): Documentation, Installation, Optional peer dependencies, @warlock.js/core, What's in the box, 5.30 to 5.31 cut-off agent answers, 5.30 to 5.31 test fakes are on by default, 5.30 to 5.31: `warlock dev` keeps a section of AGENTS.md (+18 more)
 
 ### Community 344 - "panel-tokens.spec.ts"
 Cohesion: 0.33
@@ -2497,7 +2504,7 @@ Nodes (13): describeServerAddress(), DISPLAY_AS_LOCALHOST, effectivePort(), isLo
 
 ### Community 346 - "check-upgrade.ts"
 Cohesion: 0.09
-Nodes (33): releaseNotesPointer(), getInstallCommand(), printReleaseNotesPointer(), CheckCommand, CheckCommandOutcome, childEnv(), collectHits(), commandStep() (+25 more)
+Nodes (34): releaseNotesPointer(), getInstallCommand(), printReleaseNotesPointer(), CheckCommand, CheckCommandOutcome, childEnv(), collectHits(), commandStep() (+26 more)
 
 ### Community 347 - "passkey-browser.spec.ts"
 Cohesion: 0.14
@@ -2520,20 +2527,24 @@ Cohesion: 0.12
 Nodes (32): assertInside(), assertOutsideCheckout(), assertPortFree(), bindAndClose(), candidate, capture(), checkout, delay() (+24 more)
 
 ### Community 352 - "WorkspaceOps"
-Cohesion: 0.05
-Nodes (50): A policy jail, NOT OS isolation, A todo list — `todo_write` / `todo_read`, Argument rules: `denyPatterns` and `allowCommand`, Background commands, Command rules (allow / ask / deny), Diagnostics after an edit — `hooks.afterEdit`, Errors flow as data, not throws, Find files and text — `glob` and `grep` (+42 more)
+Cohesion: 0.06
+Nodes (36): Patch several files — `apply_patch`, ApplyPatchInput, ApplyPatchResult, WorkspaceOps, WorkspaceEditError, WorkspaceEditErrorOptions, WorkspaceEditFailure, WorkspaceJobErrorOptions (+28 more)
 
 ### Community 353 - "Basic Operations"
 Cohesion: 0.06
 Nodes (35): Advanced Features, Basic Operations, Cache Keys, Disconnect, Driver Management, Driver Options, Extend, Flush (+27 more)
 
+### Community 354 - "warlock/src/app/auth/routes.ts"
+Cohesion: 0.14
+Nodes (14): forgotPasswordController(), loginController(), logoutAllController(), logoutController(), refreshTokenController(), loginSchema, LoginSchema, LoginCredentials (+6 more)
+
 ### Community 355 - "request-locals-isolation.spec.ts"
-Cohesion: 0.07
-Nodes (27): `currentUser`, Single-instance state, Step 5 — Read the user inside the controller, Auth, create-warlock, CSRF Origin check for cookie auth (`@warlock.js/auth`), Fifteen-minute checklist, New, not breaking (+19 more)
+Cohesion: 0.11
+Nodes (17): `currentUser`, Single-instance state, Step 5 — Read the user inside the controller, After 5.55.0: Grimoire follow-ups, T-007 [decision] Coding-CLI adapters inherit the whole host environment by default, T-009 [decision] Next-major default flips, T-014 [chore] Run the service-backed integration suites against the 5.53.0 changes, T-033 [decision] Captured messages: text-only `content` for multipart messages (+9 more)
 
 ### Community 356 - "bench-types.mjs"
-Cohesion: 0.04
-Nodes (48): binDir, bootFromSource(), directoryIndexOf(), resolve(), [nodeMajor, nodeMinor], publishedEntry, e2eCommand, e2eCommandAction() (+40 more)
+Cohesion: 0.10
+Nodes (21): args, baselinePath, cleanUp(), entities, entityModule(), flag(), GATED_METRICS, option() (+13 more)
 
 ### Community 357 - "ai-panoptic/scripts/generate-llms.mjs"
 Cohesion: 0.13
@@ -2545,79 +2556,83 @@ Nodes (5): add, capture, tenantContext, tenantStore, add
 
 ### Community 359 - "cascade/the-basics/validation.md"
 Cohesion: 0.07
-Nodes (29): Appending to an array, Going further, Partial updates with `merge`, Putting it together — a settings update service, Race-safe counters inside JSON, Setting a nested path — `.set` with dot-notation, Unsetting a nested field, Updating an array entry by id (+21 more)
+Nodes (28): Appending to an array, Going further, Partial updates with `merge`, Putting it together — a settings update service, Race-safe counters inside JSON, Setting a nested path — `.set` with dot-notation, Unsetting a nested field, Updating an array entry by id (+20 more)
 
 ### Community 360 - "model/model.ts"
-Cohesion: 0.01
-Nodes (181): Global listeners, `orWhere(...)`, `where(...)`, Where clauses, `whereBetween(field, range)` / `whereNotBetween(field, range)`, `whereColumn` / `orWhereColumn` / `whereColumns` / `whereBetweenColumns`, `whereContains` / `orWhereContains`, `whereDate` / `whereDateEquals` / `whereDateBefore` / `whereDateAfter` / `whereDateBetween` / `whereDateNotBetween` (+173 more)
+Cohesion: 0.02
+Nodes (173): `where(...)`, A column is not a property, Dot-notation paths, Exact types from the schema, `has(field)` — is it present?, `isFilled(field)` — does it hold a value?, Read-only snapshots, Reading — `get(field, default?)` (+165 more)
 
 ### Community 361 - "Warlock — translate keys + pick localized values"
-Cohesion: 0.07
-Nodes (30): Step 6 — Localized dates and numbers, Why this isn't in the framework, Use `request.locale`, Caller overrides locale via query string, Gotchas, Locale detection — `request.getLocaleCode()`, Locale on a specific lookup, Localized columns — `getLocalized` (+22 more)
+Cohesion: 0.04
+Nodes (50): Step 6 — Localized dates and numbers, Why this isn't in the framework, Caller overrides locale via query string, Declaring translations — module `locales.json`, Every key needs every configured locale, Gotchas, Legacy `groupedTranslations`, Locale detection — `request.getLocaleCode()` (+42 more)
 
 ### Community 362 - "openapi-child-output.ts"
-Cohesion: 0.10
-Nodes (32): ../../src/app/posts/resources/post.resource, AppPackage, buildOpenApiForChild(), BuildOpenApiForChildOptions, readAppPackage(), resolveDefaultServer(), stringOr(), OpenApiValidationResponseConfig (+24 more)
+Cohesion: 0.08
+Nodes (37): ../../src/app/posts/resources/post.resource, buildDevelopmentOpenApiDocument(), warned, collectDevelopmentApiRoutes(), warned, AppPackage, buildOpenApiForChild(), BuildOpenApiForChildOptions (+29 more)
 
 ### Community 363 - "Element Audit Framework"
 Cohesion: 0.06
 Nodes (35): Above Fold (Mobile), Button Copy Evaluation, Clarity Test, Color Contrast Checks, Common Speed Issues to Flag, Critical Metrics, CTA Audit Criteria, CTA Commitment Ladder (+27 more)
 
 ### Community 364 - "Context"
-Cohesion: 0.03
-Nodes (47): Pattern: queue consumer, T-074 [chore] Export the `ContextStorage` type, TenantContext, 2026-06-01 — Release polish (skills + tests + docs), Done this pass, Open / noted (not changed this pass), `@warlock.js/context` — backlog, Conventions and pitfalls (+39 more)
+Cohesion: 0.04
+Nodes (41): Pattern: queue consumer, T-074 [chore] Export the `ContextStorage` type, TenantContext, 2026-06-01 — Release polish (skills + tests + docs), Done this pass, Open / noted (not changed this pass), `@warlock.js/context` — backlog, Conventions and pitfalls (+33 more)
 
-### Community 365 - "queue/src/types.ts"
-Cohesion: 0.08
-Nodes (40): Checking whether it actually ran twice, Combine with delay for debounced work, Why this works, `defineJob(definition)`, `DispatchOptions`, Errors, assertValidDefinition(), toMilliseconds() (+32 more)
+### Community 365 - "drivers/local.ts"
+Cohesion: 0.05
+Nodes (58): Listing failed jobs, Checking whether it actually ran twice, Combine with delay for debounced work, Why this works, `defineJob(definition)`, `DispatchOptions`, Errors, `JobContext` (+50 more)
 
 ### Community 366 - "TraceSpan"
-Cohesion: 0.05
-Nodes (63): Ask what the prompt was made of, not only how big it was, Attach Panoptic to every production run — not just the one you're debugging, Avoid list, Export to OTel or Langfuse in prod; console or file in dev, Read the rolled-up `Usage.cost` to attribute spend per tenant or feature, See also, The running scenario, Use the trace tree — children and lineage — for forensics (+55 more)
+Cohesion: 0.03
+Nodes (102): Ask what the prompt was made of, not only how big it was, Attach Panoptic to every production run — not just the one you're debugging, Avoid list, Export to OTel or Langfuse in prod; console or file in dev, Read the rolled-up `Usage.cost` to attribute spend per tenant or feature, See also, The running scenario, Use the trace tree — children and lineage — for forensics (+94 more)
 
 ### Community 367 - "GR2xxx: names that point at nothing"
 Cohesion: 0.04
-Nodes (54): Features, `features/<feature>/CHANGELOG.md`, `features/<feature>/flows/<flow>.md`, `features/<feature>/README.md`, `features/<feature>/versions/v<n>.md`, Reading the files from code, Releases, Rules for every file (+46 more)
+Nodes (55): Features, `features/<feature>/CHANGELOG.md`, `features/<feature>/flows/<flow>.md`, `features/<feature>/README.md`, `features/<feature>/versions/v<n>.md`, Reading the files from code, Releases, Rules for every file (+47 more)
 
-### Community 368 - "routing-deep.md"
-Cohesion: 0.03
-Nodes (81): Configuration, End-to-end: one Redis window across two servers, Idempotency, Rate limiting, Repository cache, Sockets, Rate limits on served files, URLs (+73 more)
+### Community 368 - ".rawBody"
+Cohesion: 0.29
+Nodes (8): Exact body bytes, Raising the body limit for one route, Reading the raw body for signatures, Route options, The handler shape, Verb routes, T-230 [feature] Capability requests from the Mentor Me findings (decided 2026-11-26), Webhook signatures: `rawBody: true`
 
 ### Community 369 - "ObjectValidator"
 Cohesion: 0.02
-Nodes (50): Server-set fields — declare once, Composing objects, Server-set fields — `.internal()`, `v.object` — fixed-key records, `.extend(schemaOrValidator)` — add fields, keep your config, `.merge(otherValidator)` — combine fields and config, `.partial(...keys?)` / `.requiredFields(...keys?)`, `.pick(...keys)` / `.without(...keys)` (+42 more)
+Nodes (93): Server-set fields — declare once, Mental model, Composing objects, Server-set fields — `.internal()`, `v.object` — fixed-key records, Patterns beyond `StringValidator`, `.extend(schemaOrValidator)` — add fields, keep your config, `.merge(otherValidator)` — combine fields and config (+85 more)
 
 ### Community 370 - "Alter a migration"
-Cohesion: 0.07
-Nodes (27): Add a column + foreign key together, `add` — new columns, Alter a migration, CHECK constraints — `addCheck` / `dropCheck`, Column operations, Common recipes, Constraints, `drop` — remove columns (+19 more)
+Cohesion: 0.06
+Nodes (34): T-210 [bug] `whereSearch` / `whereFullText` on PostgreSQL always use the `english` configuration, Add a column + foreign key together, `add` — new columns, Alter a migration, CHECK constraints — `addCheck` / `dropCheck`, Column operations, Common recipes, Constraints (+26 more)
 
 ### Community 371 - "features-map.ts"
-Cohesion: 0.08
-Nodes (26): components, root, shadcnRoot, templates, ALLOWED_GROUPS, CANCEL, { select, multiselect }, aiPackages (+18 more)
+Cohesion: 0.09
+Nodes (26): components, root, shadcnRoot, templates, ALLOWED_GROUPS, resolveNonInteractiveOptions(), DatabaseDriver, databaseDrivers (+18 more)
 
-### Community 373 - "supervisor"
-Cohesion: 0.17
-Nodes (26): @warlock.js/process, owns(), ProcessNotOwnedError, taskkillCommand(), attachCgroup(), cgroupMemory(), cleanCgroup(), mountedCgroup() (+18 more)
+### Community 372 - "LRUMemoryCacheDriver"
+Cohesion: 0.10
+Nodes (4): cloneValue(), InMemoryTagIndex, CacheNode, LRUMemoryCacheDriver
+
+### Community 373 - "src/supervisor.ts"
+Cohesion: 0.08
+Nodes (49): @warlock.js/process, Configuration validation and guardian credentials, Supervise app-owned processes, Terminals, launchCommand(), owns(), ProcessNotOwnedError, defaultSetupTimeoutMs() (+41 more)
 
 ### Community 374 - "JsonStreamGuard"
-Cohesion: 0.19
-Nodes (4): JsonStreamGuard, readObject(), readString(), safeParseJson()
+Cohesion: 0.11
+Nodes (11): JsonStreamGuard, JsonStreamGuardOptions, readObject(), readString(), safeParseJson(), Capture, makeCapture(), searchCatalogSchema (+3 more)
 
 ### Community 375 - "serve-http.ts"
-Cohesion: 0.13
-Nodes (31): McpServeError, acceptsJson(), AUTH_REFUSAL_HEADERS, Authentication, authorized(), BodyResult, cancellationScope(), copyRefusalBody() (+23 more)
+Cohesion: 0.14
+Nodes (30): McpServeError, acceptsJson(), AUTH_REFUSAL_HEADERS, Authentication, authorized(), BodyResult, cancellationScope(), copyRefusalBody() (+22 more)
 
 ### Community 376 - "ref_standard_schema_spec"
-Cohesion: 0.03
-Nodes (109): Full-history capture — `captureMessages` → `AgentReport.messages`, Workflows, Prices, spend hook and per-session caps, Full-history capture — `captureMessages` → `AgentReport.messages`, `ai.workflow()` — static, deterministic pipelines, Cancellation, Design reference, Events — three-tier subscription (+101 more)
+Cohesion: 0.02
+Nodes (139): Observability, Choosing what gets observed, Pattern A — opt-in (observeAll off, default), Pattern B — observe-all with surgical opt-outs, Pattern C — a flow-local collector, A minimal custom collector, Full-history capture — `captureMessages` → `AgentReport.messages`, Per-flow `observe` option (+131 more)
 
-### Community 377 - "querying-traces.md"
-Cohesion: 0.12
-Nodes (16): A custom `ExporterContract`, A tiny in-process spend monitor, Bounding retention with `capacity`, Building blocks for custom pipelines, `createCollector()` — the source end by hand, Filtering with `TraceQuery`, Hosted-tool usage in aggregates, Persisting traces across restarts (+8 more)
+### Community 377 - "react-module-resolution.test.ts"
+Cohesion: 0.11
+Nodes (16): DOCS_ROOT, failingPages(), here, main(), parseArgs(), sitemapPaths(), sitemap(), T-238 [chore] README first screen, npm metadata and missing package READMEs (+8 more)
 
 ### Community 378 - "CascadeQueryBuilder"
-Cohesion: 0.07
-Nodes (4): CascadeQueryBuilder, builder(), makeInnerQuery(), Row
+Cohesion: 0.06
+Nodes (6): CascadeQueryBuilder, AggregateExpressions, GroupByFields, builder(), makeInnerQuery(), Row
 
 ### Community 379 - "Module boundaries"
 Cohesion: 0.06
@@ -2628,32 +2643,32 @@ Cohesion: 0.26
 Nodes (13): ChunkState, createReplacer(), digest(), EmittedChunk, escapeRegExp(), finalizeChunkNames(), FinalizedChunkNames, renameSourceMapFile() (+5 more)
 
 ### Community 381 - "herald"
-Cohesion: 0.04
-Nodes (47): herald (priority 3, message broker), The shape, Connection options, verdict(), Available Features, Config Stubs, Implementation Approach, Technical Details (+39 more)
+Cohesion: 0.06
+Nodes (35): herald (priority 3, message broker), verdict(), Available Features, Config Stubs, Implementation Approach, Technical Details, Foundations, Herald basics (+27 more)
 
-### Community 382 - "Login + logout"
-Cohesion: 0.20
-Nodes (9): Auth events, Device info, Login — `authService.login(Model, credentials, deviceInfo?)`, Login + logout, Logout — `authService.logout(user, accessToken?, refreshToken?)`, Logout-everywhere, Refresh tokens — `authService.refreshTokens(refreshTokenString, deviceInfo?)`, See also (+1 more)
+### Community 382 - "session-cookies.spec.ts"
+Cohesion: 0.08
+Nodes (17): Auth events, Browser sessions for Web pages, Device info, Login — `authService.login(Model, credentials, deviceInfo?)`, Login + logout, Logout — `authService.logout(user, accessToken?, refreshToken?)`, Logout-everywhere, Refresh tokens — `authService.refreshTokens(refreshTokenString, deviceInfo?)` (+9 more)
 
 ### Community 383 - "Competitor Intel"
 Cohesion: 0.06
 Nodes (31): 1. Check for Business Context (Optional), 2. Extract Input, 3. Research Phase — MANDATORY WEB SEARCH, 4. Compile Verified Metrics, 5. Identify Leverage Opportunities, 6. Predict Next Moves, 7. Format Output, Advertising Research (+23 more)
 
 ### Community 384 - "🗄️ Storage Module"
-Cohesion: 0.07
-Nodes (29): Architecture, Basic Operations, Batch Operations, Cloud Presigned URLs, Cloud-Specific Features, Cloud-Specific Methods, Configuration, Content Methods (+21 more)
+Cohesion: 0.06
+Nodes (30): Architecture, Atomic Create-If-Absent (`putIfAbsent`), Basic Operations, Batch Operations, Cloud Presigned URLs, Cloud-Specific Features, Cloud-Specific Methods, Configuration (+22 more)
 
 ### Community 385 - "🔮 Warlock Seal"
 Cohesion: 0.06
 Nodes (30): Array Validation, Available Validators, Common Methods, ✅ Conditional Validation, 🤝 Contributing, 🎯 Core Concepts, ✅ Custom Validation, Date Range Validation (+22 more)
 
 ### Community 386 - "utils/paths.ts"
-Cohesion: 0.05
-Nodes (49): Configure, In CI, `release activate [--preflight] [--dry-run] [--allow-same]`, `release candidate [--commit <sha>] [--allow-dirty]`, `release gate`, `release list`, `release status`, `release prune --keep <n>`, `release migrations [--prove] [--target <name>]`, `release rollback [--dry-run]` (+41 more)
+Cohesion: 0.07
+Nodes (37): Compute an absolute upload destination, Gotchas, Locate a config file, Overriding the uploads root, Patterns, Read a file inside a module, Read framework metadata (rare), Sanitize a user-supplied filename before joining (+29 more)
 
-### Community 387 - "ssr-client-view.ts"
-Cohesion: 0.11
-Nodes (33): moduleKey(), toPosix(), BROWSER_GLOBALS, BrowserGlobalAccess, clientModuleSsrWarning(), clientModuleSsrWarningPlugin(), isFunctionBoundary(), transformWith() (+25 more)
+### Community 387 - "client-module-ssr-warning.ts"
+Cohesion: 0.24
+Nodes (9): BROWSER_GLOBALS, BrowserGlobalAccess, clientModuleSsrWarning(), clientModuleSsrWarningPlugin(), isFunctionBoundary(), transformWith(), warn(), testsForGlobal() (+1 more)
 
 ### Community 388 - "scheduler/essentials/configuration.mdx"
 Cohesion: 0.07
@@ -2668,16 +2683,16 @@ Cohesion: 0.07
 Nodes (51): buildOpenApiDocument(), describeAuth(), OPENAPI_JSON_SCHEMA_DIALECT, sortResponses(), UNSAFE_METHODS, buildCustomValidationFailedResponse(), buildUnauthorizedResponse(), buildValidationFailedResponse() (+43 more)
 
 ### Community 391 - "CacheListAccessor"
-Cohesion: 0.08
-Nodes (8): Cache — Backlog, Future work, Known issues, Recommended next features (2026-06-01 cache-excellence pass), Resolved, MemoryCacheList, CacheListAccessor, LRUMemoryCacheOptions
+Cohesion: 0.09
+Nodes (7): Cache — Backlog, Future work, Known issues, Recommended next features (2026-06-01 cache-excellence pass), Resolved, MemoryCacheList, CacheListAccessor
 
 ### Community 392 - "build-client.ts"
 Cohesion: 0.09
-Nodes (42): Tuning merged chunks, assertBuildOptions(), assertEntryFile(), buildHydrationClient(), BuildHydrationClientOptions, BuildHydrationClientResult, ClientCodeSplitting, clientCodeSplitting() (+34 more)
+Nodes (40): Tuning merged chunks, assertViteVersion(), REQUIRED_VITE_MAJOR, viteMajorOf(), assertBuildOptions(), assertEntryFile(), buildHydrationClient(), BuildHydrationClientOptions (+32 more)
 
 ### Community 393 - "test-setup-reporter.ts"
-Cohesion: 0.06
-Nodes (36): Measure and size CI workers, Test projects, Measure and size CI workers, BODY_STEP, BootPhase, BootProfile, buildBootProfile(), formatBootProfile() (+28 more)
+Cohesion: 0.10
+Nodes (21): Measure and size CI workers, Measure and size CI workers, BODY_STEP, BootPhase, BootProfile, buildBootProfile(), formatBootProfile(), formatMs() (+13 more)
 
 ### Community 394 - "ref_mongez_react_form"
 Cohesion: 0.09
@@ -2689,27 +2704,27 @@ Nodes (17): ALLOWLIST, AllowlistEntry, BUILDER_ROOT, collectConfiguredPackages()
 
 ### Community 396 - "notifications-worker.ts"
 Cohesion: 0.06
-Nodes (31): 5.31 to 5.32 notifications with the herald queue, Current limits, Idempotency, Queue notifications (async), Run the herald worker, See also, Send, Use BullMQ for delayed or retried delivery (+23 more)
+Nodes (38): Behaviour, `bullmqQueue` options, Configure, 5.31 to 5.32 notifications with the herald queue, Conventions and pitfalls, Current limits, Idempotency, Queue notifications (async) (+30 more)
 
 ### Community 397 - "herald/scripts/generate-llms.mjs"
 Cohesion: 0.13
 Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, pkgJson, pkgRoot, scriptDir (+3 more)
 
 ### Community 398 - "Warlock — memoize work for one request"
-Cohesion: 0.07
-Nodes (30): Access no longer chooses the type of `request.user`, Arbitrary properties can no longer be attached to `Request`, `fromRequest()` is removed, Optional Seal fields no longer skip validation for present empty values, Required changes, Route handlers and middleware receive one context object, After — v5 `requestMemo()`, Before — v4 `fromRequest()` (+22 more)
+Cohesion: 0.09
+Nodes (23): `fromRequest()` is removed, After — v5 `requestMemo()`, Before — v4 `fromRequest()`, Key design, Lifetime and isolation, Migrate from v4 to v5, See also, Single-flight behavior (+15 more)
 
-### Community 399 - "payload-budget.ts"
-Cohesion: 0.10
-Nodes (29): NamedApiRouteMetadata, cachedPayloadBudgetFor(), compiledPatterns, compilePayloadPattern(), DEFAULT_PAYLOAD_BUDGET_BYTES, formatBytes, formatPayloadBudgetReport(), isPlainRecord() (+21 more)
+### Community 399 - "invocation.ts"
+Cohesion: 0.17
+Nodes (19): Windows spawn rules, buildInvocation(), CMD_LINE_LIMIT, fitsCommandLine(), POSIX_ARGUMENT_LIMIT, POSIX_TOTAL_LIMIT, quoteForCmd(), WINDOWS_LINE_LIMIT (+11 more)
 
 ### Community 400 - "notifications/scripts/generate-llms.mjs"
 Cohesion: 0.13
 Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, pkgJson, pkgRoot, scriptDir (+3 more)
 
 ### Community 401 - "drivers/local.ts"
-Cohesion: 0.09
-Nodes (22): `JobContext`, Carry request context into jobs, ActiveJob, LocalDriver, LocalWorker, newestFirst(), ownsLease(), positiveInteger() (+14 more)
+Cohesion: 0.17
+Nodes (6): LocalDriver, newestFirst(), ownsLease(), positiveInteger(), LocalStore, validateOptions()
 
 ### Community 402 - "seal/scripts/generate-llms.mjs"
 Cohesion: 0.13
@@ -2724,48 +2739,44 @@ Cohesion: 0.02
 Nodes (103): Construct, Construction, AnthropicCallOptions, AnthropicClearThinking, AnthropicClearToolUses, AnthropicContextManagement, AnthropicModelConfig, AnthropicSDKConfig (+95 more)
 
 ### Community 405 - "windows-helper.ts"
-Cohesion: 0.11
-Nodes (15): T-095 [bug] A Windows script that awaits a supervisor call exits with code 13, Row, Batch, Flight, helperArguments(), HelperChild, helperScript, HelperSpawn (+7 more)
+Cohesion: 0.10
+Nodes (17): T-095 [bug] A Windows script that awaits a supervisor call exits with code 13, parseWindowsRows(), Row, windowsRows(), Batch, Flight, helperArguments(), HelperChild (+9 more)
 
 ### Community 406 - "result"
-Cohesion: 0.11
+Cohesion: 0.10
 Nodes (20): Building blocks, Durable multi-turn serving, Migrate body-based `toOptions`, Options, Related, Request and size contract, Server-owned sessions and execution options, SSE response (+12 more)
 
 ### Community 407 - "ai-panoptic/src/index.ts"
-Cohesion: 0.04
-Nodes (27): Continue reading, The JSON API, aggregateByType(), costSumObj(), ERROR_STATUSES, filterTraces(), groupByPrompt(), groupBySession() (+19 more)
+Cohesion: 0.03
+Nodes (57): Continue reading, The trace list returns summaries, Theme, search, grouping, deep-links, What the page shows, The SSRF guard — fail closed, `@BelongsToMany` — the many-to-many shape, Extra columns on the pivot, Loading the related models (+49 more)
 
-### Community 408 - "page-registry-plugin.ts"
-Cohesion: 0.08
-Nodes (25): siteFolder(), formatBuildLogMessage(), siteOfHydrationEntryId(), makeApp(), page(), roots, SITES, captureSkeleton() (+17 more)
+### Community 408 - "guard-unit-project.ts"
+Cohesion: 0.14
+Nodes (17): What it does for 5.30 and 5.31, Module dictionaries in unit tests and setup files, 5.37 to 5.38 test runtime defaults, APP_EXPORTS, APP_TEST_EXPORTS, callArguments(), describeUnitGuardViolations(), findUnitGuardViolations() (+9 more)
 
 ### Community 409 - "01-the-context-model.md"
 Cohesion: 0.05
 Nodes (43): One context per request, Reading: `get`, `getStore`, `hasContext`, Related, `run()` vs `enter()` — the auto-cleanup difference, The rules, summarized, Two requests, zero leaks, What "propagates through awaits" means, What `run()` actually does (+35 more)
 
 ### Community 410 - "RegisterModel"
-Cohesion: 0.05
-Nodes (49): BelongsTo, BelongsToMany, HasMany, HasOne, CreateAuthorsTable, CreateBooksTable, CreateEventsTable, CreateWidgetsTable (+41 more)
+Cohesion: 0.06
+Nodes (23): CreateAuthorsTable, CreateBooksTable, CreateEventsTable, CreateWidgetsTable, ARTICLES_TABLE, ORDERS_TABLE, QArticle, QOrder (+15 more)
 
 ### Community 411 - "otp.service.ts"
 Cohesion: 0.08
-Nodes (35): BadRequestError, Row, state, forgotPasswordController(), resetPasswordController(), resetPasswordSchema, ResetPasswordSchema, forgotPasswordService() (+27 more)
+Nodes (34): BadRequestError, Row, state, resetPasswordController(), resetPasswordSchema, ResetPasswordSchema, forgotPasswordService(), issuePasswordResetCode() (+26 more)
 
-### Community 412 - "list-endpoint.ts"
-Cohesion: 0.08
-Nodes (25): 10. Review checklist, 3.1 Offset pagination — the default, 3.2 Cursor pagination — for time-ordered firehoses, 3.3 Request shape, 3.4 Filter and sort, 3.5 Validate the query — schema first, strip unknown, 3. Pagination, 4.1 Naming (+17 more)
+### Community 412 - "detectors/links.ts"
+Cohesion: 0.15
+Nodes (20): compileHosts(), Destination, Edit, isAllowedUrl(), isWhitespace(), LinkHit, LinkKind, ParsedTag (+12 more)
 
 ### Community 413 - "production/options.ts"
-Cohesion: 0.11
-Nodes (24): body, instance, load(), measure(), noopHooks, off, offMedian, on (+16 more)
+Cohesion: 0.07
+Nodes (42): body, instance, load(), measure(), noopHooks, off, offMedian, on (+34 more)
 
 ### Community 414 - "charts/index.ts"
 Cohesion: 0.10
-Nodes (35): bucketLabel(), bucketTitle(), clock(), monthDay, niceCeil(), time, weekday, ChartFrame() (+27 more)
-
-### Community 415 - "dev-agent-mcp-tools.spec.ts"
-Cohesion: 0.26
-Nodes (11): roots, roots, DEV_SERVER_STATE_FILE, DevServerState, isRecord(), parseDevServerState(), readDevServerState(), removeDevServerState() (+3 more)
+Nodes (35): DevtoolsAiRatePoint, bucketLabel(), bucketTitle(), clock(), monthDay, niceCeil(), time, weekday (+27 more)
 
 ### Community 416 - "oxc-toolchain.spec.ts"
 Cohesion: 0.13
@@ -2784,32 +2795,32 @@ Cohesion: 0.07
 Nodes (27): 1. MANDATORY: Read Reference Files FIRST, 2. Check for Business Context, 3. Analyze Input, 4. Generate Lead Magnet Posts, 5. Format and Verify, Content Check, Core Rules, CTA Check (+19 more)
 
 ### Community 420 - "SeederDependencyCycleError"
-Cohesion: 0.13
-Nodes (17): WL6001, WL6002, WL6xxx — database, `batchSize` — bulk-insert hint, Gotchas, `now` — the injectable clock, Ordering and dependencies, See also (+9 more)
+Cohesion: 0.10
+Nodes (19): WL6001, WL6002, WL6xxx — database, `batchSize` — bulk-insert hint, Gotchas, `now` — the injectable clock, Ordering and dependencies, See also (+11 more)
 
 ### Community 421 - "Outreach Specialist"
 Cohesion: 0.07
 Nodes (27): 1. MANDATORY: Read Reference Files FIRST, 2. Check for Business Context, 3. Analyze Input & Determine What's Missing, 4. Ask Diagnostic Questions (If Needed), 5. Select Templates & Build the Sequence, 6. Write the Sequence, 7. Format and Verify, Core Rules (+19 more)
 
 ### Community 422 - "Release the warlock family"
-Cohesion: 0.06
-Nodes (36): Guard a change, Protected areas, The code rules, The task body fields, What it checks, When it fails, 1. Open a task, 0. The family pins itself EXACTLY, so a partial release CANNOT install (+28 more)
+Cohesion: 0.04
+Nodes (44): Behavior, Deploy one build in parts, It refuses a `dist` no successful build produced (5.2), Output streams — what a supervisor may trust, pnpm needs esbuild's install script allowed, Reading a failed start (5.2), Signal handling, Source maps (+36 more)
 
 ### Community 423 - "ai-xai/scripts/generate-llms.mjs"
 Cohesion: 0.14
 Nodes (10): fullLines, indexLines, llmsFullPath, llmsTxtPath, pkgJson, pkgRoot, scriptDir, shortName (+2 more)
 
-### Community 424 - "skill-coverage-gate.ts"
-Cohesion: 0.08
-Nodes (41): ALLOWANCES_PATH, codeText(), CoverageIssue, CoverageReport, __dirname, ExportedName, __filename, frontmatterField() (+33 more)
+### Community 424 - "static-asset-rate-limit.spec.ts"
+Cohesion: 0.13
+Nodes (11): assertRelativePublicFile(), InvalidProductionPublicFileError, MissingProductionPublicFileError, registerProductionPublicFiles(), temporaryDirectories, warnIfPublicBuildIsStale(), assetUrls, boot() (+3 more)
 
 ### Community 425 - "check.types.ts"
-Cohesion: 0.02
-Nodes (134): Running checks yourself, CheckResult, CheckStatus, DoctorBootContext, DoctorCheck, DoctorReport, ModelModule, ModuleFailure (+126 more)
+Cohesion: 0.06
+Nodes (30): Running checks yourself, CheckResult, CheckStatus, DoctorBootContext, DoctorReport, ModelModule, ModuleFailure, capabilitiesCheck (+22 more)
 
 ### Community 427 - "agent.contract.ts"
-Cohesion: 0.03
-Nodes (109): Keep the deterministic and judge suites apart, Write a failing eval case the moment you fix a bug, How scoring resolves, Production notes, Related, Setup, The agent under test and the judge, The scenario (+101 more)
+Cohesion: 0.02
+Nodes (190): `ai.fallbackModel(models, opts?)`, `ai.router()`, `ai.fanOut()`, `ai.mockRouter()`, `ai.systemPrompt.fromFile(path)`, DX helpers around agents, Evaluation — `agent.eval(...)`, Executables auto-adapt in `tools: [...]`, Avoid list, Drive routing with `ai.mockRouter`, not a hand-rolled stub (+182 more)
 
 ### Community 428 - "multi-site-pages.test.ts"
 Cohesion: 0.12
@@ -2831,21 +2842,21 @@ Nodes (10): fullLines, indexLines, llmsFullPath, llmsTxtPath, pkgJson, pkgRoot, 
 Cohesion: 0.08
 Nodes (19): aiBestPracticesGroup, aiRecipesGroup, aiSections, cacheTopic, cascadeSections, contextSections, coreSections, docsRedirects (+11 more)
 
-### Community 433 - "human/index.ts"
-Cohesion: 0.17
-Nodes (25): Human-in-the-loop, `ResumeOptions` and `ResumeResult`, ApprovalDecision, ApprovalDecisionType, ApprovalHandler, ApprovalRemember, ApprovalRequestContext, InterruptPolicy (+17 more)
+### Community 433 - "fresh-module-graph.ts"
+Cohesion: 0.14
+Nodes (17): APP_MODULES_LOADED_KEY, APP_MODULES_ROOT_KEY, forgetLoadedAppModules(), hasLoadedAppModules(), LoadedHolder, CONNECTORS_MANAGER_LOST_MESSAGE, connectorsManagerSurvived(), FreshModuleGraphReport (+9 more)
 
 ### Community 434 - "database-cache-driver.ts"
-Cohesion: 0.09
+Cohesion: 0.10
 Nodes (9): T-036 [feature] Database cache driver: one upsert per `set`, lean `get`, cacheMigration, CacheModel, DatabaseCacheDriver, DatabaseCacheOptions, hasUniqueKeyIndex(), Target, targets (+1 more)
 
-### Community 435 - "`@warlock.js/ai-ollama`"
-Cohesion: 0.12
-Nodes (15): Capabilities — what's auto-set, Context window, Embeddings, Finish-reason mapping, List models, Multipart messages (vision), Producing a model, Reasoning / thinking (+7 more)
+### Community 435 - "password.ts"
+Cohesion: 0.16
+Nodes (17): BcryptBackend, BCRYPTJS_INSTALL_INSTRUCTIONS, bcryptjsLoading, deriveScrypt(), getDriver(), getScryptParams(), guardPasswordLength(), hashPassword() (+9 more)
 
 ### Community 436 - "Queue"
-Cohesion: 0.04
-Nodes (40): Durable local jobs, In-memory execution in tests, Leases, crashes, and shutdown, The same job API, Behaviour, `bullmqQueue` options, Configure, Read by intent (+32 more)
+Cohesion: 0.09
+Nodes (17): Read by intent, Try it in fifteen lines, Queue, Configure, Define and dispatch, Failed jobs, Install, License (+9 more)
 
 ### Community 437 - ".preventOverlap"
 Cohesion: 0.08
@@ -2855,13 +2866,13 @@ Nodes (27): Basic Usage, Checking Run State Programmatically, Checking Skip Even
 Cohesion: 0.04
 Nodes (49): Action items (not plans), Active, Deferred — revisit when signal appears, Doc drift fixed (verified against source), Fixed (behavior-preserving), Recently closed, Release-polish pass — 2026-06-01 (newest first), Remaining ideas folded from the deleted `FEATURE_COMPARISON.md` (low priority, revisit on signal) (+41 more)
 
-### Community 439 - "`@warlock.js/ai-anthropic`"
-Cohesion: 0.03
-Nodes (77): Effort → budget buckets, How each adapter maps the option, Reasoning off — and why it unblocks tools, Related, The neutral option, When the model isn't reasoning-capable, Cost truth — `usage`, Finish reasons and provider blocks (+69 more)
-
-### Community 440 - "core.spec.ts"
+### Community 439 - "supported-runtimes.md"
 Cohesion: 0.10
-Nodes (18): parse(), cli, CliResult, toUsage(), addUsage(), ResultAggregator, buildEnvironment(), BuildEnvironmentInput (+10 more)
+Nodes (18): Build on Node, Running the CLI from a source checkout, See also, Start on Bun, Start on Deno, The matrix, What the verification covers, Why `dev` is Node only (+10 more)
+
+### Community 440 - "run-supervisor.md"
+Cohesion: 0.10
+Nodes (19): `ack` — fast preamble, `asTool()` — supervisor as a tool, Callback intents — dispatching from inside callbacks, Classifier — `classifier`, Deterministic — `route(ctx)`, Iteration model, Observability, Per-call options (+11 more)
 
 ### Community 441 - "bm25Rank"
 Cohesion: 0.26
@@ -2876,28 +2887,28 @@ Cohesion: 0.08
 Nodes (24): `build`, `build:all`, `build:family`, Build pipeline (per package), CLI reference, Common flags, Configuration, Developing the bundler itself (+16 more)
 
 ### Community 444 - "insights/index.ts"
-Cohesion: 0.04
-Nodes (74): DevtoolsErrorsView, DevtoolsHealthReport, DevtoolsInstanceInfo, DevtoolsInstanceReport, DevtoolsJobsReport, DevtoolsQueueInfo, DevtoolsResourcePoint, DevtoolsResourceSnapshot (+66 more)
+Cohesion: 0.08
+Nodes (45): capReportSize(), LISTS, ListSetter, sizeOf(), coreReadiness(), createHealthHistory(), check(), report() (+37 more)
 
 ### Community 445 - "FakeNode"
 Cohesion: 0.05
-Nodes (36): Styling a panel, releases(), featureAnswer, flowAnswer, makeContext(), mapAnswer, Mod, modulePath (+28 more)
+Nodes (38): Styling a panel, What a change reaches: `--impact`, features(), releases(), featureAnswer, flowAnswer, makeContext(), mapAnswer (+30 more)
 
 ### Community 446 - "projection.ts"
-Cohesion: 0.06
-Nodes (42): ALWAYS_SAFE_STATEMENT_TYPES, assertSetupRegisterSurface(), BabelTraverse, collectIdentifierNames(), collectPatternNames(), collectValidationNames(), context, transform() (+34 more)
+Cohesion: 0.08
+Nodes (32): ALWAYS_SAFE_STATEMENT_TYPES, assertSetupRegisterSurface(), BabelTraverse, collectIdentifierNames(), collectPatternNames(), collectValidationNames(), configValidationRootNames(), DECLARATION_STATEMENT_TYPES (+24 more)
 
 ### Community 447 - "generation-manifest.ts"
-Cohesion: 0.23
-Nodes (18): artifactPath(), fail(), generatedAt(), GENERATION_MANIFEST_VERSION, generationIdentifier(), InvalidSitemapGenerationManifestError, MANIFEST_FENCE_WIDTH, manifestFile() (+10 more)
+Cohesion: 0.20
+Nodes (19): artifactPath(), fail(), generatedAt(), GENERATION_MANIFEST_VERSION, generationIdentifier(), InvalidSitemapGenerationManifestError, MANIFEST_FENCE_WIDTH, manifestFile() (+11 more)
 
 ### Community 448 - "pm2-config.ts"
-Cohesion: 0.11
-Nodes (25): Configuration — `src/config/socket.ts`, Multiple servers, pm2Command, pm2CommandAction(), runPm2(), state, stringOption(), assertClusterSockets() (+17 more)
+Cohesion: 0.10
+Nodes (27): Configuration — `src/config/socket.ts`, Multiple servers, AppConfigurations, pm2Command, pm2CommandAction(), runPm2(), state, stringOption() (+19 more)
 
 ### Community 449 - "01-crud-basics.md"
 Cohesion: 0.06
-Nodes (30): Audit log of every change, Common patterns, Conditional validation, Direct `model.data` mutation, Fire an event only on a specific change, Going further, Mutating arrays / objects in place, Reading the dirty state (+22 more)
+Nodes (29): Audit log of every change, Common patterns, Conditional validation, Direct `model.data` mutation, Fire an event only on a specific change, Going further, Mutating arrays / objects in place, Reading the dirty state (+21 more)
 
 ### Community 450 - "release-command.action.ts"
 Cohesion: 0.06
@@ -2905,50 +2916,50 @@ Nodes (90): ACTIONS, allowOptions(), asObject(), flag(), openCascadeMigrations()
 
 ### Community 451 - "02-querying.md"
 Cohesion: 0.06
-Nodes (31): The 30-second look, The mental model, What Cascade is _not_, What you'll get, Where to next, A hint about scopes, By ID — `Model.find(id)`, Compound conditions (+23 more)
+Nodes (29): The 30-second look, The mental model, What Cascade is _not_, What you'll get, Where to next, A hint about scopes, By ID — `Model.find(id)`, Compound conditions (+21 more)
 
-### Community 452 - "seeders.manager.ts"
-Cohesion: 0.12
-Nodes (12): The `Seeder` type, The shape, Undo — `seed_records` + `--drop`, SeedRecordsTableMigration, seeder(), SeedersManagerOptions, SeedClock, SeederMetadata (+4 more)
+### Community 452 - "SchemaContext"
+Cohesion: 0.10
+Nodes (18): Step 1 — The anatomy of a rule, Derived values — `v.computed` and `v.managed`, `v.computed` and `v.managed` — derived values, Types, Derived: `v.computed` and `v.managed`, AttributeTranslation, SchemaContext, ContextualizedTransformer (+10 more)
 
-### Community 454 - "SDKAdapterContract"
-Cohesion: 0.07
-Nodes (26): Adapter overview, Cancellation is part of the contract, Capabilities matter, Decision tree, Multi-provider apps, Native input-token preflight, Related, The adapter contract (+18 more)
+### Community 454 - "migrations.md"
+Cohesion: 0.10
+Nodes (18): Backfilling a non-nullable column, Column helpers — the full vocabulary, Column modifiers, Compound index on a large live table (Postgres), Compound indexes and unique constraints, Foreign keys, GIN index on a JSON column, Going further (+10 more)
 
 ### Community 455 - "resource/types.ts"
 Cohesion: 0.08
-Nodes (27): Mapping a model to its resource, Serialized output on the wire, Declaring response types with `responseSchema`, DefineResourceOptions, NullableResource, DateOutput, OrderJson, PostJson (+19 more)
+Nodes (31): Declaring response types with `responseSchema`, DefineResourceOptions, isNullableResource(), nullable(), NULLABLE_RESOURCE, NullableResource, NullableResourceTarget, UserResource (+23 more)
 
 ### Community 456 - "namespaces.mdx"
 Cohesion: 0.08
 Nodes (24): Avoid Colons or Other Separators, Basic Usage, Best Practices, Blog Application, Clearing a scope, E-commerce Application, Escape Values From Requests, Examples (+16 more)
 
 ### Community 457 - "InterruptStore"
-Cohesion: 0.08
-Nodes (22): Durable mode — pause, persist, resume, Errors, Interrupt stores — `ai.human.interrupt.{memory,pg,redis}()`, Lifecycle at a glance, Memory, Postgres (lazy optional `pg` peer), Redis (lazy optional `redis` peer), Related (+14 more)
+Cohesion: 0.05
+Nodes (34): Checkpoint granularity, Idempotency — what does and doesn't re-run, Opt in — `durable` on the config, Real-world — a boot-drain resume loop, Run with a stable `runId`, then resume, Durable mode — pause, persist, resume, Errors, Interrupt stores — `ai.human.interrupt.{memory,pg,redis}()` (+26 more)
 
 ### Community 458 - "Mail"
 Cohesion: 0.05
-Nodes (18): Going further, Gotchas, Mode switching, Naming and from-overrides, Previewing in your browser, Step 1 — Configure mail, Step 2 — Write the React template, Step 3 — Send via the Mail builder (+10 more)
+Nodes (18): Going further, Mode switching, Naming and from-overrides, Previewing in your browser, Step 1 — Configure mail, Step 2 — Write the React template, Step 3 — Send via the Mail builder, Step 4 — Wire it into the register flow (+10 more)
 
 ### Community 459 - "define-notification.ts"
-Cohesion: 0.08
-Nodes (44): Errors, Config, `defineChannel<P>(channel): Channel<P>`, `defineNotification<Data>(def): DefinedNotification<Data>`, Dispatch, Errors, `notify`, Tests (+36 more)
+Cohesion: 0.10
+Nodes (36): Errors, Errors, `notify`, ChannelMap, getNotificationConfig(), deliveryFailure(), dispatchAll(), dispatchToRecipient() (+28 more)
 
 ### Community 460 - "gate-a-resolve.spec.ts"
-Cohesion: 0.08
-Nodes (35): root, warningsFor(), displayName(), gateAResolve(), boundarySummary(), buildChain(), displayBoundarySource(), isTypeOnlyEdge() (+27 more)
+Cohesion: 0.09
+Nodes (33): warningsFor(), gateAResolve(), boundarySummary(), buildChain(), displayBoundarySource(), isTypeOnlyEdge(), reportModuleBoundary(), shouldPrintWarning() (+25 more)
 
 ### Community 461 - "scheduler/getting-started/introduction.mdx"
 Cohesion: 0.07
 Nodes (26): Cron Expressions, Fluent API, Installation, Quick Start, The Scheduler Singleton, Two Scheduling Styles, What's Next, A throwing listener (+18 more)
 
 ### Community 462 - "pg-vector-store.ts"
-Cohesion: 0.09
-Nodes (20): `ai.rag.cacheVectorStore(driver)` — adapt any cache driver, `ai.rag.pgVectorStore(options)` — production pgvector, Stores, `clear()`, `ai.rag.cacheVectorStore(driver)` — adapt any `@warlock.js/cache` driver, `ai.rag.pgVectorStore(options)` — production pgvector, Stores, buildPgClient() (+12 more)
+Cohesion: 0.12
+Nodes (15): `clear()`, Cost + testing, buildPgClient(), distanceToScore(), parseValue(), PG_INSTALL_INSTRUCTIONS, PgClientLike, PgModuleLike (+7 more)
 
 ### Community 463 - "auth/src/index.ts"
-Cohesion: 0.12
+Cohesion: 0.14
 Nodes (9): authArabicTranslations, authDefaultTranslations, inventory, originalLocale, SOURCE_ROOT, AuthErrorTranslations, AuthTranslations, authEnglishTranslations (+1 more)
 
 ### Community 464 - "Sync System"
@@ -2960,16 +2971,16 @@ Cohesion: 0.09
 Nodes (22): API Reference, Combining with ContextManager, `Context<TStore>` (Abstract Class), `ContextManager`, Creating a Custom Context, Features, Global Context Manager, Installation (+14 more)
 
 ### Community 466 - "expressions.md"
-Cohesion: 0.06
-Nodes (29): A worked example — bringing it together, Driver-agnostic aggregates — `$agg.*`, Driver-specific aggregates — raw expressions inside `groupBy`, Going further, `groupByRaw(expression, bindings?)` / `havingRaw(expression, bindings?)`, `joinRaw(expression, bindings?)`, `orderByRaw(expression, bindings?)`, `raw(builder)` and `selectDriverProjection(callback)` (+21 more)
+Cohesion: 0.07
+Nodes (27): A worked example — bringing it together, Driver-agnostic aggregates — `$agg.*`, Driver-specific aggregates — raw expressions inside `groupBy`, Going further, `groupByRaw(expression, bindings?)` / `havingRaw(expression, bindings?)`, `joinRaw(expression, bindings?)`, `orderByRaw(expression, bindings?)`, `raw(builder)` and `selectDriverProjection(callback)` (+19 more)
 
 ### Community 467 - "devtools-ui-gate.ts"
 Cohesion: 0.08
 Nodes (38): DASHBOARD_BUILD_DEPENDENCIES, dashboardSourceHash(), EXCLUDED_UI_DIRECTORIES, EXCLUDED_UI_FILES, isBuildInput(), listFiles(), assertBundleShape(), ASSET_FILES (+30 more)
 
 ### Community 468 - "repository.manager.ts"
-Cohesion: 0.04
-Nodes (17): RequestContext, RequestContextStore, useRequest(), requestMemoStores, Products, warnedUnvalidated, captureTestRouterSnapshot(), flushRealMemoryCache() (+9 more)
+Cohesion: 0.06
+Nodes (3): UPDATE_MANY_BATCH_SIZE, FilterRules, noOptions
 
 ### Community 469 - "📯 Warlock Herald"
 Cohesion: 0.09
@@ -2980,8 +2991,8 @@ Cohesion: 0.13
 Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, pkgJson, pkgRoot, scriptDir (+3 more)
 
 ### Community 471 - "react/index.ts"
-Cohesion: 0.11
-Nodes (19): createHtmlPage(), renderReactMail(), Dependencies, External, Internal (within `core/src`), ErrorWithCause, ErrorWithCauseConstructor, isModuleMissing() (+11 more)
+Cohesion: 0.09
+Nodes (22): createHtmlPage(), renderReactMail(), Dependencies, External, Internal (within `core/src`), Key Files, Mail, Used By (+14 more)
 
 ### Community 472 - "check-mdx-in-md.mjs"
 Cohesion: 0.26
@@ -2996,7 +3007,7 @@ Cohesion: 0.08
 Nodes (21): Adding Jobs to the Scheduler, Boundary Shortcuts — `beginOf()` / `endOf()`, Cron Expressions, Custom Intervals, Preset Intervals, Reading Job State, Targeting a Specific Day — `on()`, Targeting a Specific Time — `at()` (+13 more)
 
 ### Community 475 - "RequestDetailView.tsx"
-Cohesion: 0.10
+Cohesion: 0.09
 Nodes (21): Code(), ExplainBox(), ExplainOutcome, isRecord(), PlanTree(), canExplainDevelopment(), queryText(), pretty() (+13 more)
 
 ### Community 476 - "notification-columns.ts"
@@ -3007,53 +3018,53 @@ Nodes (13): Configure (once, in `config/notifications.ts`), Custom repository (a
 Cohesion: 0.12
 Nodes (19): AI_ROOT, aiFilesNow, CONTENT_ROOT, __dirname, DOCS_ROOT, edits, failures, mapOldAiPath() (+11 more)
 
-### Community 478 - "defineNotification"
-Cohesion: 0.05
-Nodes (36): Read by intent, License, Quick start, Server-only package, Skills, @warlock.js/notifications, Channel keys must match the registry, Configure notifications (+28 more)
+### Community 478 - "notifications/src/index.ts"
+Cohesion: 0.10
+Nodes (14): Config, Configure notifications, Full surface, `inApp.configure({ model | repository })`, Minimal, `preferences` — pre-send opt-in gate (optional), `rateLimit` — pre-send safety valve (optional), Reading the config back (+6 more)
 
-### Community 479 - "extend-with-plugins.md"
-Cohesion: 0.08
-Nodes (26): Step 4 — Install the plugin at boot, A larger example — postal codes per country, Introspection, Registering plugins, Related, The plugin shape, Things to avoid, TypeScript — declare the new methods (+18 more)
+### Community 479 - "SitemapRegenerationCoordinator"
+Cohesion: 0.14
+Nodes (6): RegenerationWaiter, SitemapRegenerationCoordinator, SitemapRegenerationCoordinatorDisposedError, SitemapRegenerationCoordinatorOptions, SitemapRegenerationRunner, Deferred
 
 ### Community 480 - "Warlock — use a repository"
 Cohesion: 0.09
-Nodes (21): Aggregation, Cache control, Cached vs uncached, Calling from a service, Chunking, Common patterns, Counting, CRUD (+13 more)
+Nodes (22): Aggregation, Cache control, Cached vs uncached, Calling from a service, Chunking, Common patterns, Counting, CRUD (+14 more)
 
 ### Community 481 - "html-to-markdown.ts"
 Cohesion: 0.13
 Nodes (21): attributeEnds(), BLOCKS, CHROME, decodeEntities(), findMainRegion(), findOpeningTagEnd(), htmlToMarkdown(), HtmlToMarkdownOptions (+13 more)
 
-### Community 482 - "src/logger.ts"
-Cohesion: 0.05
-Nodes (29): `clearMessage` utility, Complete example — SlackLog, The `init()` hook, Initialization timing, See also, `BasicLogConfigurations`, `DebugMode`, `LogContract` (+21 more)
+### Community 482 - "LogContract"
+Cohesion: 0.07
+Nodes (26): Complete example — SlackLog, `LogContract` vs `LogChannel`, The `init()` hook, Initialization timing, See also, `BasicLogConfigurations`, `DebugMode`, `LogContract` (+18 more)
 
 ### Community 483 - "agent-kit-targets.ts"
-Cohesion: 0.20
-Nodes (17): AGENT_KIT_FETCH_TIMEOUT_MS, BUILTIN_AGENT_KIT_TARGETS, cacheFilePath(), dedupe(), DEFAULT_AGENT_KIT_TARGET, fetchRemoteAgentKitTargets(), getValidAgentKitTargets(), readCache() (+9 more)
+Cohesion: 0.12
+Nodes (26): CANCEL, { select, multiselect }, AGENT_KIT_FETCH_TIMEOUT_MS, BUILTIN_AGENT_KIT_TARGETS, cacheFilePath(), dedupe(), DEFAULT_AGENT_KIT_TARGET, fetchRemoteAgentKitTargets() (+18 more)
 
 ### Community 484 - "check-permissions.md"
-Cohesion: 0.06
-Nodes (28): Permissions (RBAC) — the grant, Policies (ABAC) — the condition, The combined decision, The litmus test, When it's just RBAC, How the docs are organized, The mental model in one paragraph, The two-stage model (+20 more)
+Cohesion: 0.09
+Nodes (19): Permissions (RBAC) — the grant, Policies (ABAC) — the condition, The combined decision, The litmus test, When it's just RBAC, 1. Gate a route (class-level), 2. Assert on a specific record (instance-level), 3. Branch in code (+11 more)
 
-### Community 485 - "qt"
-Cohesion: 0.22
-Nodes (7): Bt(), Ht(), jt(), ut(), Vt(), Yt(), zt()
-
-### Community 486 - "ops.spec.ts"
-Cohesion: 0.11
-Nodes (3): FakeBackend, SlowReadBackend, StatBackend
-
-### Community 487 - "DevServerShortcuts"
+### Community 485 - "r"
 Cohesion: 0.08
-Nodes (14): DevServerShortcut, DevServerShortcuts, devServerShortcuts, KeypressEvent, devServer, isSupported, list, output (+6 more)
+Nodes (45): `dev`, Keyboard shortcuts, Per-phase reload timings — new in 5.12, Restart on config change, The supervisor, The update notice, Keyboard shortcuts, Building blocks (+37 more)
+
+### Community 486 - "ops.ts"
+Cohesion: 0.03
+Nodes (27): createLocalBackend(), runAfterEdit(), wrap(), capOutput(), clipUtf8(), DEFAULT_LIST_IGNORE, describeAsk(), linePrefix() (+19 more)
+
+### Community 487 - "check-for-updates.ts"
+Cohesion: 0.04
+Nodes (46): Decisions & approvals, Dev-server update check: offline safety + `u` shortcut, Docs done (round 2), Findings (verified by reading source), Next step, Not done (deliberate), Open questions I asked, Round 2 — Hasan's answers (all three) (+38 more)
 
 ### Community 488 - "CRO Optimization"
 Cohesion: 0.07
 Nodes (26): 1. MANDATORY: Read Reference Files FIRST, 2. Check for Business Context, 3. Fetch and Extract Landing Page, 4. Element Extraction, 5. Audit Against CRO Principles, 6. Compare to High-Converting Patterns, 7. Generate Recommendations, 8. Format and Verify (+18 more)
 
-### Community 489 - "RepositoryAdapterContract"
-Cohesion: 0.06
-Nodes (5): RepositoryAdapterContract, HookRepository, OrdersRepository, Row, TestRepository
+### Community 489 - "mcp.md"
+Cohesion: 0.11
+Nodes (16): Exit codes, Related, `warlock logs request <id>`, `warlock logs requests`, Connect a client, Error codes, How it boots, HTTP transport (+8 more)
 
 ### Community 490 - "Go-to-Market Plan"
 Cohesion: 0.07
@@ -3064,8 +3075,8 @@ Cohesion: 0.10
 Nodes (19): Basic Usage, Basic Usage, Batch Load Products, Best Practices, Best Practices, Cache Warming on Startup, Comparison, E-Commerce Examples (+11 more)
 
 ### Community 492 - "store/models/index.ts"
-Cohesion: 0.07
-Nodes (24): devtoolsMigrations, DevtoolsAccountsMigration, DevtoolsAccountRow, DevtoolsAiRollupsMigration, DevtoolsAiRollupRow, DevtoolsAuditMigration, DevtoolsAuditRow, DevtoolsRowModel (+16 more)
+Cohesion: 0.08
+Nodes (21): DevtoolsAccountsMigration, DevtoolsAccountRow, DevtoolsAiRollupsMigration, DevtoolsAiRollupRow, DevtoolsAuditMigration, DevtoolsAuditRow, DevtoolsRowModel, DevtoolsInvitesMigration (+13 more)
 
 ### Community 493 - "Category: Acquisition"
 Cohesion: 0.07
@@ -3076,28 +3087,28 @@ Cohesion: 0.07
 Nodes (26): 1. Read Business Context, 2. Diagnose Current Situation, 3. Ask Diagnostic Questions (When Needed), 4. Analyze and Identify Opportunities, 5. Generate 3 Next Moves, 6. Format and Verify, Analysis Check, Context-Based Adaptation (+18 more)
 
 ### Community 495 - "safe-fetch.ts"
-Cohesion: 0.07
+Cohesion: 0.06
 Nodes (36): expandIpv6(), extractEmbeddedIpv4(), Ipv4Octets, isPrivateIpv4(), isPrivateIpv6(), isPrivateOrReservedIp(), parseIpv4(), forms() (+28 more)
 
 ### Community 496 - "a"
-Cohesion: 0.11
-Nodes (66): am(), ap(), bp(), cp(), dd(), dm(), dp(), $e() (+58 more)
+Cohesion: 0.12
+Nodes (65): a(), am(), ap(), bp(), cp(), dd(), dm(), dp() (+57 more)
 
 ### Community 497 - "retention.spec.ts"
-Cohesion: 0.08
-Nodes (19): addToCounts(), jsonCopy(), LocalJob, RetentionWindow, MemoryStore, READY_STATES, DatabaseSync, decode() (+11 more)
-
-### Community 498 - "sitemap-local-runtime.ts"
 Cohesion: 0.07
-Nodes (31): SitemapGenerationManifest, artifactsFor(), assertGenerationId(), buildSitemapGeneration(), BuildSitemapGenerationOptions, BuiltSitemapGeneration, SitemapGenerationArtifact, GeneratedSitemapArtifacts (+23 more)
+Nodes (21): addToCounts(), jsonCopy(), LocalJob, RetentionWindow, MemoryStore, READY_STATES, DatabaseSync, decode() (+13 more)
+
+### Community 498 - "sitemap-lifecycle.ts"
+Cohesion: 0.05
+Nodes (53): Not in this package, `app.publicUrl` — the app's public origin (5.15.0), Per-env knobs, getPublicUrl(), SitemapSetResult, artifactsFor(), assertGenerationId(), buildSitemapGeneration() (+45 more)
 
 ### Community 499 - "SitemapRefreshScheduler"
 Cohesion: 0.16
 Nodes (8): defaultTimers, SitemapRefreshErrorReporter, SitemapRefreshReason, SitemapRefreshScheduler, SitemapRefreshSchedulerOptions, SitemapRefreshTimer, SitemapRefreshTimerPort, SitemapRefreshTrigger
 
-### Community 500 - "model-property-reads.ts"
-Cohesion: 0.16
-Nodes (31): annotatedModel(), checkMember(), checkMerge(), child(), children(), classFact(), collectModelFacts(), EMPTY_MODEL_FACTS (+23 more)
+### Community 500 - "testing.md"
+Cohesion: 0.11
+Nodes (18): A complete unit test, Caveats and trade-offs, Ephemeral ports, In-process server with the production plugins, Keep Vitest setup out of development, Mode 1 — Unit tests, One world per worker, Picking the right mode (+10 more)
 
 ### Community 501 - "Use vector search"
 Cohesion: 0.18
@@ -3108,24 +3119,24 @@ Cohesion: 0.11
 Nodes (18): Best Practices for Performance, Cart Cache with User Tags, Combine Multiple Tag Levels, Complex Tagging Patterns, E-Commerce Examples, How Tags Work Internally, Limitations, Multi-dimensional User + Product Tags (+10 more)
 
 ### Community 503 - "files-watcher.ts"
-Cohesion: 0.10
-Nodes (15): createIgnoredMatcher(), DEFAULT_EXCLUDE, ENV_FILES, expandIncludes(), FileAddCallback, FileAddDirCallback, FileChangeCallback, FileDeleteCallback (+7 more)
+Cohesion: 0.08
+Nodes (17): createIgnoredMatcher(), DEFAULT_EXCLUDE, ENV_FILES, expandIncludes(), FileAddCallback, FileAddDirCallback, FileChangeCallback, FileDeleteCallback (+9 more)
 
 ### Community 504 - "01-development-and-production.mdx"
 Cohesion: 0.09
 Nodes (21): Assets and the rate limiter, Browser regression checks, Client asset budgets, Client bundle files, Client file names and the integrity check, Component edits and Fast Refresh, Dev: app modules can load twice, Dev dependency cache (+13 more)
 
 ### Community 505 - "config"
-Cohesion: 0.02
-Nodes (87): Container vs `app` vs the helpers, `get` throws for a missing key — new in 5.12, Gotchas, See also, The 30-second look, The `app` accessor, The container, Typed keys (+79 more)
+Cohesion: 0.03
+Nodes (79): Container vs `app` vs the helpers, `get` throws for a missing key — new in 5.12, Gotchas, See also, The 30-second look, The `app` accessor, The container, Broadcast from a use-case `after` hook (+71 more)
 
 ### Community 506 - "match.ts"
-Cohesion: 0.18
-Nodes (15): applyReplacement(), clipLine(), describeMiss(), detectEol(), EditLocation, EditRange, findAll(), findByLines() (+7 more)
+Cohesion: 0.19
+Nodes (16): AppliedReplacement, applyReplacement(), clipLine(), describeMiss(), detectEol(), EditLocation, EditRange, findAll() (+8 more)
 
 ### Community 507 - "warlock-family.ts"
-Cohesion: 0.14
-Nodes (23): BuildProvenance, createFixture(), FAMILY_NAMES, temporaryRoots, writeManifest(), canonicalPath(), comparePublishOrder(), compareText() (+15 more)
+Cohesion: 0.13
+Nodes (24): BuildProvenance, withDefaults(), createFixture(), FAMILY_NAMES, temporaryRoots, writeManifest(), canonicalPath(), comparePublishOrder() (+16 more)
 
 ### Community 508 - "queue/scripts/generate-llms.mjs"
 Cohesion: 0.13
@@ -3133,7 +3144,7 @@ Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, 
 
 ### Community 509 - "benchmark.md"
 Cohesion: 0.08
-Nodes (22): Constructor signature, Fire-and-forget after-hooks, Gotchas, How a flush works, `Queue<T>` — the in-process batching utility, See also, The 30-second look, Where real background work lives (+14 more)
+Nodes (23): Constructor signature, Fire-and-forget after-hooks, Gotchas, How a flush works, `Queue<T>` — the in-process batching utility, See also, The 30-second look, Where real background work lives (+15 more)
 
 ### Community 510 - "create-new-app.spec.ts"
 Cohesion: 0.11
@@ -3144,36 +3155,36 @@ Cohesion: 0.19
 Nodes (16): extractBlocks(), extractGlobArrays(), findConfigFiles(), findLeafTestBlocks(), findOrphans(), gitTrackedSpecFiles(), listPackageDirs(), main() (+8 more)
 
 ### Community 512 - "Header.astro"
-Cohesion: 0.05
-Nodes (26): isV4, year, docRoutes, latestHref, navLinks, normalizePath(), onAiDocs, v4Href (+18 more)
+Cohesion: 0.06
+Nodes (16): isV4, year, docRoutes, latestHref, navLinks, normalizePath(), onAiDocs, v4Href (+8 more)
+
+### Community 513 - "DevtoolsAuthService"
+Cohesion: 0.06
+Nodes (7): DevtoolsAuthService, DevtoolsAccountView, DevtoolsCreatedInvite, DevtoolsRole, DevtoolsSessionInfo, DevtoolsTotpEnrolment, DevtoolsUserListView
 
 ### Community 514 - "stampede-prevention.mdx"
 Cohesion: 0.11
 Nodes (15): Best Practices, Best Practices, Distributed Locking (Cross-Process), Error Handling, How It Works, Lock Mechanism, Other Usage Examples, Performance Benefits (+7 more)
 
 ### Community 515 - "RabbitMQDriver"
-Cohesion: 0.08
-Nodes (11): Architecture — How The Pieces Fit, Conventions When Modifying Code, Debugging Tips, Do, Don't, Key design decisions, Package Structure, @warlock.js/herald — Package Internals (+3 more)
+Cohesion: 0.11
+Nodes (5): Key design decisions, loadAmqplibModule(), RabbitMQDriver, redactAmqpCredentials(), prepareConsumerSubscription()
 
 ### Community 516 - "no-pnpm-in-shipped-docs.ts"
 Cohesion: 0.16
 Nodes (19): ALLOWLIST, __dirname, discoverDocFiles(), DocFile, fileExists(), __filename, findViolationsInFile(), findViolationsInText() (+11 more)
-
-### Community 517 - "stores/pg.ts"
-Cohesion: 0.13
-Nodes (10): PgClientLike, buildPgClient(), pg(), PG_INSTALL_INSTRUCTIONS, PgInterruptStore, PgModuleLike, rowToRecord(), FakePgClient (+2 more)
 
 ### Community 518 - "ref_warlock_js_web"
 Cohesion: 0.08
 Nodes (7): config, loader(), webConfigurations, config, config, config, config
 
 ### Community 519 - "codex.ts"
-Cohesion: 0.33
-Nodes (8): codexMcpOverrides(), tomlString(), inlineValue(), isTable(), tomlKey(), TomlTable, TomlValue, toToml()
+Cohesion: 0.22
+Nodes (14): codexAdapter, codexMcpOverrides(), codexMcpTable(), tomlString(), TOOL_ITEMS, toolCall(), grokMcp(), unsupportedOption() (+6 more)
 
 ### Community 520 - ".require"
-Cohesion: 0.08
-Nodes (22): `actWhenAsked`, `backstops`, Eval checks, `onToolRefusal`, Related, Seeing what happened, `build` — production bundler, `esmShim` — why a bundled build used to crash at runtime (+14 more)
+Cohesion: 0.06
+Nodes (31): `actWhenAsked`, `backstops`, Eval checks, `onToolRefusal`, Related, Seeing what happened, `build` — production bundler, `esmShim` — why a bundled build used to crash at runtime (+23 more)
 
 ### Community 521 - "LinkedIn Writer"
 Cohesion: 0.08
@@ -3188,36 +3199,36 @@ Cohesion: 0.08
 Nodes (25): Category: Acquisition, Category: Buzz Generation (One-Time Stunts), Category: Crushing Competitors, Category: Customer Retention, Category: Customer Sharing & Virality, Category: Retention, Category: Winning at Events, How to Add New Ideas (+17 more)
 
 ### Community 524 - "RecordingQuery"
-Cohesion: 0.17
-Nodes (4): apply(), expandGroup(), noOptions, RecordingQuery
+Cohesion: 0.19
+Nodes (3): apply(), expandGroup(), RecordingQuery
 
 ### Community 525 - "implement-resolver.md"
 Cohesion: 0.17
 Nodes (10): A single role column, permissions in code, Direct permissions per user (role is a label), Hybrid — role permissions plus direct grants, Rules, The DB-backed resolver (the eject), Assign and revoke, Extend the model, Manage the catalog (+2 more)
 
 ### Community 526 - "process/index.mdx"
-Cohesion: 0.13
-Nodes (14): Cancellation and timeouts, Capability probe, Config homes, Environment, Exit codes and errors, Secrets never travel in argv, API, Install and application lifecycle (+6 more)
+Cohesion: 0.18
+Nodes (11): Web feature, API, Configuration validation and guardian credentials, Install and application lifecycle, Launch a worker, Limits and platform support, Platform defaults and Windows notes, Terminals (+3 more)
 
 ### Community 527 - "recipient-type.test.ts"
-Cohesion: 0.06
+Cohesion: 0.07
 Nodes (7): FakeModel, FakeRepo, customer, makeRepo(), staff, stubModel(), typed
 
-### Community 528 - "mail/config.ts"
-Cohesion: 0.17
-Nodes (21): How each environment gets set, Mail modes — production / development / test, Mail modes, mockedGetMailer, defaultConfigurations, getDefaultMailConfig(), getMailerConfig(), getMailMode() (+13 more)
+### Community 528 - "drop-tables-action.ts"
+Cohesion: 0.14
+Nodes (12): dropAllTables(), dropTablesCommand, confirm(), select(), dropTablesAction(), Database, Dependencies, External (+4 more)
 
 ### Community 529 - "link"
-Cohesion: 0.21
-Nodes (33): appsView(), body(), chipList(), countsLine(), crumbs(), facts(), featureCodeGroups(), featureMapView() (+25 more)
+Cohesion: 0.25
+Nodes (24): appsView(), body(), chipList(), crumbs(), facts(), featuresView(), fileChips(), fileView() (+16 more)
 
-### Community 530 - "Warlock — add web to an app"
-Cohesion: 0.07
-Nodes (25): `.client` modules are a client-only boundary, `Intl` output can differ between Node and the browser, Path aliases from tsconfig, Read environment data in a loader, Static assets, The build-time public escape hatch, What browser code may import from an app module, What the build refuses (+17 more)
+### Community 530 - "http/ip.ts"
+Cohesion: 0.23
+Nodes (15): firstValue(), forwardedClient(), hostnameOf(), resolveClient(), compile(), compiled, ipMatches(), ipv6Groups() (+7 more)
 
 ### Community 531 - "release-family.spec.ts"
-Cohesion: 0.10
-Nodes (21): script(), assertSinglePhysicalCore(), NPM_ORIGIN, npmLsAndExecute(), commitFixture(), fakeGitRuntime(), fakeGitRuntimeByRoot(), FAMILY (+13 more)
+Cohesion: 0.09
+Nodes (22): script(), defaultRunCommand(), formatCommandFailureOutput(), NPM_ORIGIN, qualityCheckEnvironment(), commitFixture(), fakeGitRuntime(), fakeGitRuntimeByRoot() (+14 more)
 
 ### Community 532 - "ai-groq/scripts/generate-llms.mjs"
 Cohesion: 0.14
@@ -3227,9 +3238,9 @@ Nodes (10): fullLines, indexLines, llmsFullPath, llmsTxtPath, pkgJson, pkgRoot, 
 Cohesion: 0.06
 Nodes (31): `at(time)`, `beginOf(type)` / `endOf(type)`, Cron, `cron(expression)`, Day & time methods, Execution control, Execution options, Getters (+23 more)
 
-### Community 534 - "cached-list.md"
-Cohesion: 0.08
-Nodes (19): A complete cached list endpoint, Going further, Gotchas, How the cache key is built, How the repository reads from cache, Manual invalidation, Measuring the win, Stage 0 — Configure the cache (+11 more)
+### Community 534 - "auth/src/index.ts"
+Cohesion: 0.17
+Nodes (6): Errors & types, AccessConfigurations, AccessContext, PolicyContext, PolicyFn, RolesMap
 
 ### Community 535 - "place-order.service.ts"
 Cohesion: 0.07
@@ -3243,17 +3254,17 @@ Nodes (25): 1. MANDATORY: Read Reference Files FIRST, 2. MANDATORY: Read Busines
 Cohesion: 0.08
 Nodes (25): 1. MANDATORY: Read Reference Files FIRST, 2. Skip Business Context, 3. Analyze Initial Input, 4. Ask Clarifying Questions, 5. Generate the PRD, 6. Save and Convert to PDF, 7. Confirm Output, Core Rules (+17 more)
 
-### Community 539 - "07-apps.mdx"
-Cohesion: 0.20
-Nodes (9): An app, App codes, Block files, Differs by app, How a page is reached, and what it requires, Layouts, Pages and the Blocks table, Screens: file-based or declared (+1 more)
+### Community 539 - "WL1xxx — config"
+Cohesion: 0.11
+Nodes (18): WL1001, WL1002, WL1003, WL1004, WL1005, WL1009, WL1010, WL1011 (+10 more)
 
 ### Community 540 - "Consuming Events"
 Cohesion: 0.12
 Nodes (16): Boot — How Herald Connects, Consumer with schema validation, Consuming Events, Error Handling, Factory-based consumer (quick one-off), File Placement Conventions, Option 1 — Class-based (recommended for domain events), Option 2 — Factory-based (quick one-off events) (+8 more)
 
-### Community 541 - "bullmq.ts"
-Cohesion: 0.08
-Nodes (18): Listing failed jobs, `setDispatchInterceptor(interceptor)` / `getDispatchInterceptor()`, DispatchInterceptor, getDispatchInterceptor(), INTERCEPTOR_KEY, InterceptorHolder, setDispatchInterceptor(), DriverDispatch (+10 more)
+### Community 541 - "dispatch-interceptor.ts"
+Cohesion: 0.07
+Nodes (23): `closeQueue(options?)`, Configuration & lifecycle, Failed jobs, `failedJobs(options?)`, `getQueue(name)` / `runningWorkers()`, Jobs, `JobSnapshot<TPayload, TResult>`, Notifications (+15 more)
 
 ### Community 542 - "projection/root.tsx"
 Cohesion: 0.15
@@ -3264,8 +3275,8 @@ Cohesion: 0.16
 Nodes (19): chunk(), DEFAULT_CHUNK_OVERLAP, DEFAULT_CHUNK_SIZE, fixedChunk(), markdownChunk(), SectionSpan, splitSections(), AnchoredPiece (+11 more)
 
 ### Community 544 - "build-request-body.ts"
-Cohesion: 0.06
-Nodes (57): DevelopmentOpenApiProvider, DevelopmentPostmanResult, BASE_URL_HOST, buildHeaderParameters(), buildRequestUrl(), parameterValue(), queryRows(), stringifyValue() (+49 more)
+Cohesion: 0.05
+Nodes (77): DevelopmentOpenApiProvider, DevelopmentPostmanResult, buildRequestBody(), formFields(), isFileSchema(), isJsonContentType(), pickContentType(), RequestBodyParts (+69 more)
 
 ### Community 545 - "Product Hunt Launch Plan"
 Cohesion: 0.08
@@ -3277,15 +3288,15 @@ Nodes (25): 10. Myth-Busting, 11. Reset Expectations, 12. Opposite/Contrarian, 1
 
 ### Community 547 - "rabbitmq-channel.ts"
 Cohesion: 0.04
-Nodes (23): PendingReply, readRetryCount(), ReplyRouter, replyRouterFor(), replyRouters, AMQPLIB_INSTALL_INSTRUCTIONS, AmqplibModule, prepareConsumerSubscription() (+15 more)
+Nodes (19): PendingReply, replyRouters, AMQPLIB_INSTALL_INSTRUCTIONS, AmqplibModule, FakeAmqpChannel, SentMessage, OrderPayload, OrderPayload (+11 more)
 
 ### Community 548 - "release-family-tarball-entries.spec.ts"
-Cohesion: 0.36
-Nodes (9): inspectArtifact(), normalizeTarEntry(), tarText(), addBinTargets(), addExportTargets(), addPathTarget(), assertTarballContainsItsEntryPoints(), collectTarballEntryTargets() (+1 more)
+Cohesion: 0.24
+Nodes (12): inspectArtifact(), normalizeTarEntry(), tarText(), addBinTargets(), addExportTargets(), addPathTarget(), assertTarballContainsItsEntryPoints(), collectTarballEntryTargets() (+4 more)
 
-### Community 549 - "hooks.ts"
-Cohesion: 0.11
-Nodes (31): getCsrfToken(), ConnectionPhase, ConnectionState, getConnection(), initial, isConnectionFailure(), isDown(), listeners (+23 more)
+### Community 549 - "helpers/api.ts"
+Cohesion: 0.04
+Nodes (68): DevtoolsShareList, DevtoolsShareOpenAnswer, DevtoolsShareView, drawBars(), renderTestPanel(), getCsrfToken(), NOT_FOUND_EVENT, ConnectionPhase (+60 more)
 
 ### Community 550 - "GR1xxx: written files"
 Cohesion: 0.06
@@ -3296,40 +3307,40 @@ Cohesion: 0.12
 Nodes (15): Agent, Call convention — four positional args, Capture all framework log entries in a test, Events vs. logs — two channels, one source, Installation — configure at boot, Level mapping, Logging — `log` from `@warlock.js/logger`, Patterns (+7 more)
 
 ### Community 552 - "components/common/index.ts"
-Cohesion: 0.14
-Nodes (18): ConfirmDialogProps, EmptyStateProps, ErrorMessageProps, errorText(), Bytes(), BytesProps, Duration(), DurationProps (+10 more)
+Cohesion: 0.08
+Nodes (33): DevtoolsAiEvaluatePrompt, DevtoolsAiEvaluateRequest, DevtoolsAiEvaluateResult, DevtoolsAiEvaluateView, RecoveryCodesProps, ConfirmDialogProps, CopyButton(), CopyButtonProps (+25 more)
 
-### Community 553 - "spill.ts"
-Cohesion: 0.13
-Nodes (11): byteLength(), resolveSpillDir(), headOf(), OutputSpiller, select(), SpilledList, SpilledText, splitLines() (+3 more)
+### Community 553 - "locales-ts-deprecated.check.ts"
+Cohesion: 0.18
+Nodes (14): fixLocaleSources(), flattenLiteral(), inspect(), inspectLocaleSources(), literalObject(), LocaleInspection, LocaleSource, localeSources() (+6 more)
 
-### Community 554 - "mailer-pool.ts"
+### Community 554 - "Directory Structure Details"
 Cohesion: 0.11
-Nodes (15): Connection pooling, closeMailer(), createConfigHash(), getMailer(), getMailerHash(), getPoolStats(), getSesMailer(), isSesConfig() (+7 more)
+Nodes (17): 10. events/ (Auto-imported), 11. services/mail/ (or separate mail/ folder), 12. components/, 13. types/, 14. utils/, 1. main.ts (Auto-imported), 2. routes.ts (Auto-imported), 3. controllers/ (+9 more)
 
 ### Community 555 - "scaffolder.spec.ts"
-Cohesion: 0.11
-Nodes (16): main(), main(), createNewApp, oxfmt, oxlint, packageRoot, roots, scaffold() (+8 more)
+Cohesion: 0.08
+Nodes (28): main(), main(), createNewApp, oxfmt, oxlint, packageRoot, roots, scaffold() (+20 more)
 
 ### Community 556 - "banner.ts"
 Cohesion: 0.26
 Nodes (11): getIntroBanner(), getSuccessScreen(), showIntroBanner(), showSuccessScreen(), warlockLogoAnsi, warlockTextAnsi, segmenter, StyledSegment (+3 more)
 
-### Community 557 - "password.ts"
-Cohesion: 0.05
-Nodes (53): bcryptjs, or native `bcrypt` when installed, Before and after, `hashPassword` / `verifyPassword` — only for passwords, Keeping existing hashes, Raising the cost, or switching to scrypt (New in 5.54), The 72-byte limit, T-227 [bug] core: `useHashedPassword()` re-hashes an existing hash, useModelTransformer() (+45 more)
+### Community 557 - "database/utils.ts"
+Cohesion: 0.09
+Nodes (27): `ai.batch(executable, items, opts?)`, T-227 [bug] core: `useHashedPassword()` re-hashes an existing hash, items(), See also, Conditional compute, Derived total from line items, Gotchas, Hash + computed slug on the same model (+19 more)
 
 ### Community 558 - "X Writer"
 Cohesion: 0.08
 Nodes (25): 1. MANDATORY: Read Reference Files FIRST, 2. Check for Business Context, 3. Analyze Input & Select Voice, 4. Generate 3 Viral Posts, 5. Format and Verify, Content Verification, Core Rules (Apply to ALL posts), Defaults & Assumptions (+17 more)
 
 ### Community 559 - "remark-validate-mdx-components.mjs"
-Cohesion: 0.23
-Nodes (14): checkEsmOrdering(), checkJsxBindings(), walk(), checkTextParsedEsm(), walk(), collectBindings(), walk(), collectDeclarationNames() (+6 more)
+Cohesion: 0.25
+Nodes (13): checkEsmOrdering(), checkJsxBindings(), walk(), checkTextParsedEsm(), walk(), collectBindings(), walk(), collectDeclarationNames() (+5 more)
 
-### Community 560 - "ApprovalRejectedError"
-Cohesion: 0.10
-Nodes (17): `ai.human.approval(options)`, Decisions — what the reviewer returns, Options, Per-tool modes, The `ApprovalRequest` a handler sees, The middleware never throws out of the pipeline, Approve tool calls — the human-in-the-loop gate, Edge cases (+9 more)
+### Community 560 - "openapi.md"
+Cohesion: 0.12
+Nodes (15): Build the document yourself, Declare what you want documented, Gotchas, Live API docs in development, Options, See also, Use the file in a client, Warnings (+7 more)
 
 ### Community 561 - "log-ai-calls.md"
 Cohesion: 0.13
@@ -3337,47 +3348,47 @@ Nodes (14): Agent, Call convention, Capture all framework log entries in a test,
 
 ### Community 562 - "joins.md"
 Cohesion: 0.08
-Nodes (23): `.crossJoin()` — Cartesian product, Decision table — which join to reach for, Driver caveats — single reference, `.fullJoin()` — full outer, Going further, `.innerJoin()` — explicit INNER, `.join()` — default, `.joinRaw()` — escape hatch (+15 more)
+Nodes (22): `.crossJoin()` — Cartesian product, Decision table — which join to reach for, Driver caveats — single reference, `.fullJoin()` — full outer, Going further, `.innerJoin()` — explicit INNER, `.join()` — default, `.joinRaw()` — escape hatch (+14 more)
 
 ### Community 563 - "GR6xxx: versions, changelogs and releases"
 Cohesion: 0.22
 Nodes (9): GR6001, GR6002, GR6003, GR6004, GR6005, GR6006, GR6007, GR6008 (+1 more)
 
-### Community 564 - "cache/src/types.ts"
-Cohesion: 0.04
-Nodes (44): 2026-05-29 — Cache docs review findings, Axis 1 — Drift, Axis 2 — Broken links (HIGH, systemic — the dominant problem), Priority, AnyDriver, directories, file(), memory() (+36 more)
+### Community 564 - "src/logger.ts"
+Cohesion: 0.15
+Nodes (9): Gotchas, `clearMessage` utility, The `terminal` flag + ANSI stripping, DEFAULT_FLUSH_TIMEOUT_MS, redactionFailedEntry(), reportChannelError(), SIGNAL_EVENTS, CaptureUnhandledOptions (+1 more)
 
 ### Community 565 - "vm"
-Cohesion: 0.16
-Nodes (19): Ad(), bm(), Bo(), cm(), em(), fm(), gm(), Id() (+11 more)
+Cohesion: 0.31
+Nodes (10): bm(), cm(), em(), fm(), nm(), Om(), pm(), tm() (+2 more)
 
 ### Community 566 - "Run coding CLIs as agents"
-Cohesion: 0.17
-Nodes (10): Conventions and pitfalls, The 80% path, @warlock.js/ai-cli, MCP servers, secrets and homes, Permissions — bypass is opt-in, Pitfalls, Resume, cancel, time out, Run a prompt and read the events (+2 more)
+Cohesion: 0.11
+Nodes (16): Documentation, Install, License, Quick start, @warlock.js/ai-cli, What you get, Conventions and pitfalls, The 80% path (+8 more)
 
-### Community 567 - "site"
-Cohesion: 0.09
-Nodes (22): Apps, `apps/<app>/layouts/<layout>.md`, `apps/<app>/pages/<page>/blocks/<block>.md`, `apps/<app>/pages/<page>/README.md` and `apps/<app>/screens/<screen>/README.md`, `apps/<app>/README.md`, The blocks table, A file entry, Building it (+14 more)
+### Community 567 - "pages"
+Cohesion: 0.03
+Nodes (77): `selectWindow` — window functions, A route, Sections, Top-level fields, Budgets relative to the lightest route, Deltas and machine-readable output, Inline payload budget, Measured at build (+69 more)
 
 ### Community 568 - "createMockBackend"
 Cohesion: 0.05
-Nodes (49): Cancelling a command, setup(), createLocalBackend(), createMockBackend(), isMockBackendSeed(), MockBackendSeed, MockExecResult, normalizeSeed() (+41 more)
+Nodes (40): Cancelling a command, setup(), ancestorsOf(), canonicalize(), createMockBackend(), isMockBackendSeed(), MockBackend, MockBackendSeed (+32 more)
 
 ### Community 569 - "queue/src/index.ts"
-Cohesion: 0.06
-Nodes (59): Programmatic API, Install and mount, Optional peers, Options, Protect it yourself, Dashboard, `getQueueDriver()` / `currentQueueDriver()` / `QueueDriver`, `queueDashboard(server, options?)` (+51 more)
+Cohesion: 0.05
+Nodes (56): Install and mount, Optional peers, Options, Protect it yourself, Dashboard, `getQueueDriver()` / `currentQueueDriver()` / `QueueDriver`, `queueDashboard(server, options?)`, Dashboard (optional) (+48 more)
 
-### Community 570 - "01-primitives.md"
-Cohesion: 0.02
-Nodes (93): Step 1 — The anatomy of a rule, Booleans, Dates, Derived values — `v.computed` and `v.managed`, Escape hatch — `v.any`, Instances, Literals, Numbers — pick by what you accept (+85 more)
+### Community 570 - "seal/reference/api.md"
+Cohesion: 0.03
+Nodes (70): Step 4 — Install the plugin at boot, A larger example — postal codes per country, Introspection, Registering plugins, Related, The plugin shape, Things to avoid, TypeScript — declare the new methods (+62 more)
 
 ### Community 571 - "aggregates.md"
 Cohesion: 0.09
 Nodes (21): A complete report, `$agg.sumRaw` — the raw escape hatch, `countDistinct` and `distinct`, Date-bucketed grouping — `groupByDate`, Driver-specific aggregates — the raw escape hatch, Empty results return `0`, not `null`, Expression-aware sums — `$agg.sum(expr)` and `$agg.sumRaw`, Filtering grouped results — `having` (+13 more)
 
 ### Community 572 - "BrokerDriverContract"
-Cohesion: 0.13
-Nodes (10): Adding a New Driver (e.g. Kafka), Step 1 — Create the driver class, Step 2 — Create the channel class, Step 3 — Register the driver, Step 4 — Verify, BrokerDriverContract, BrokerDriverType, BrokerEvent (+2 more)
+Cohesion: 0.10
+Nodes (17): T-243 [bug] Package descriptions and docs promise more than ships, Adding a New Driver (e.g. Kafka), Architecture — How The Pieces Fit, Conventions When Modifying Code, Debugging Tips, Do, Don't, Package Structure (+9 more)
 
 ### Community 573 - "High-Converting Landing Page Patterns"
 Cohesion: 0.08
@@ -3393,23 +3404,23 @@ Nodes (24): 1. MANDATORY: Read Reference Files FIRST, 2. Check for Business Cont
 
 ### Community 576 - "tests/supervisor.test.ts"
 Cohesion: 0.13
-Nodes (21): guardianAddress(), guardianProof(), guardianScript, parseGuardianProof(), execute, executeCommand(), exiting(), Identity (+13 more)
+Nodes (24): guardianAddress(), guardianProof(), guardianScript, parseGuardianProof(), execute, executeCommand(), exiting(), Identity (+16 more)
 
-### Community 577 - "resolve-sitemap-config.ts"
-Cohesion: 0.07
-Nodes (32): Not in this package, Page policy and dynamic URLs, MissingPublicUrlError, SitemapLayoutDeclarationError, CHANGE_FREQS, isPlainObject(), LayoutSitemapDeclaration, LayoutSitemapSource (+24 more)
+### Community 577 - "sitemap-model-subscriptions.ts"
+Cohesion: 0.23
+Nodes (8): afterCommitFrom(), loadAfterCommit(), SitemapAfterCommit, SitemapAfterCommitLoader, SitemapAfterCommitUnavailableError, SitemapModelSubscriptions, SitemapModelSubscriptionsDependencies, subscribeSitemapModels()
 
 ### Community 578 - "page-registry-plugin.spec.ts"
-Cohesion: 0.10
-Nodes (9): applyEdit(), callHookWith(), __dirname, halves(), makeAppRoot(), makeProofAppRoot(), strippedComplement(), tempRoots (+1 more)
+Cohesion: 0.07
+Nodes (20): formatBuildLogMessage(), siteOfHydrationEntryId(), makeApp(), page(), roots, SITES, CLIENT_PAGE_REGISTRY_ID, clientPageRegistry() (+12 more)
 
 ### Community 579 - "ContextManager"
-Cohesion: 0.05
-Nodes (49): `enterAll` — the no-callback escape hatch, One instance, one store per registration name, One storage for every context, Order matters, Related, The pyramid you are avoiding, The two-step flow, What `contextManager` actually is (+41 more)
+Cohesion: 0.04
+Nodes (55): `enterAll` — the no-callback escape hatch, One instance, one store per registration name, One storage for every context, Order matters, Related, The pyramid you are avoiding, The two-step flow, What `contextManager` actually is (+47 more)
 
-### Community 580 - "app.spec.ts"
-Cohesion: 0.06
-Nodes (12): executeCommand, getPackageManager, initializeGitRepository, makeApp(), runCommand, LintToolchain, App, app() (+4 more)
+### Community 580 - "App"
+Cohesion: 0.09
+Nodes (12): getPackageManager, run(), runPackageManagerCommand, showSuccessScreen, spinnerMessage, spinnerStart, spinnerStop, AppOptions (+4 more)
 
 ### Community 581 - "Define and query relations"
 Cohesion: 0.11
@@ -3428,8 +3439,8 @@ Cohesion: 0.10
 Nodes (19): Common patterns, Composing scopes, Conditional scopes via `.when()`, Going further, Local scopes, Removing a local scope, Scopes with arguments, Soft-delete hiding (+11 more)
 
 ### Community 585 - "flowView"
-Cohesion: 0.19
-Nodes (19): birdCountPills(), birdCounts(), birdFlow(), birdView(), changesView(), codeText(), findingGroups(), findingItem() (+11 more)
+Cohesion: 0.17
+Nodes (31): changesView(), codeText(), featureCodeGroups(), featureCriteria(), featureHealthStrip(), featureMapView(), featureView(), fileGroupsView() (+23 more)
 
 ### Community 586 - "Warlock — create a module"
 Cohesion: 0.13
@@ -3440,28 +3451,28 @@ Cohesion: 0.07
 Nodes (29): Cancel a long retry loop, Common patterns, Exponential backoff with a cap and jitter, Fetch with limited retries, Going further, Gotchas, Optimistic-concurrency DB write, Pre-bind options with `retryable` (+21 more)
 
 ### Community 588 - "`defineNotification` — reusable multi-channel notification"
-Cohesion: 0.10
-Nodes (19): Add the reporter, Check, Criterion status, Prove a criterion, Show a criterion, What is recorded, Where the tab reads the results, results() (+11 more)
+Cohesion: 0.14
+Nodes (13): Where the tab reads the results, results(), Database channel — `type` is defaulted, `defineNotification` — reusable multi-channel notification, Dynamic `via` per recipient, Failure isolation, Fan-out, `.only(...)` — restrict channels (+5 more)
 
 ### Community 589 - "verify-and-reset.spec.ts"
 Cohesion: 0.04
-Nodes (75): Phone code (OTP), Configuration (`src/config/auth.ts`), Email verification, Gotchas, Password reset, Prerequisites, Related, Tokens (+67 more)
+Nodes (55): Add device info to the refresh token, Don't leak the hash, Hash on the way in — always, Related, Schema enforcement, Side effects via events, The minimal controller, Things to avoid (+47 more)
 
 ### Community 590 - "Name"
-Cohesion: 0.13
-Nodes (13): Barrels are optional, Best practices, Customizing the stubs, Going further, Gotchas, Naming transformations, Notification controller specs, The mental model (+5 more)
+Cohesion: 0.18
+Nodes (10): Barrels are optional, Best practices, Customizing the stubs, Going further, Gotchas, Notification controller specs, The workflows, Where the generators differ from the rest (+2 more)
 
 ### Community 591 - "routes-diff.action.ts"
-Cohesion: 0.10
-Nodes (27): bootForDiagnostics(), bootPhase(), discoverModels(), loadAppModules(), messageOf(), shouldSkipBoot(), comparePageRoutes(), diffPageRoutes() (+19 more)
+Cohesion: 0.09
+Nodes (30): bootForDiagnostics(), bootPhase(), discoverModels(), loadAppModules(), messageOf(), shouldSkipBoot(), comparePageRoutes(), diffPageRoutes() (+22 more)
 
-### Community 592 - "Broker"
-Cohesion: 0.15
-Nodes (5): Broker registry, Broker, BrokerRegistry, BrokerRegistryEvent, BrokerRegistryListener
+### Community 592 - "ref_node_events"
+Cohesion: 0.05
+Nodes (22): Multi-broker, Stop a subscription, Health checks, `Broker`, Broker registry, Channel options, `ChannelContract<TPayload>`, Errors (+14 more)
 
 ### Community 593 - "development-openapi-provider.ts"
-Cohesion: 0.19
-Nodes (12): Gotchas, Live in development, Options, Postman, Programmatic use, See also, Use the file in a client, Warlock — generate an OpenAPI document (+4 more)
+Cohesion: 0.15
+Nodes (15): Custom validation failure bodies, Gotchas, Live in development, Options, Postman, Programmatic use, Responses from `responseSchema`, See also (+7 more)
 
 ### Community 594 - "Detailed Feature Comparison"
 Cohesion: 0.14
@@ -3473,87 +3484,87 @@ Nodes (13): Advanced: conditional writes, Core Patterns, Duration strings, Insta
 
 ### Community 596 - "secret-store.ts"
 Cohesion: 0.06
-Nodes (32): Application secret store, Built-app tests with the memory driver, Configuration and backend decisions, Error and logging contract, Isolated tests and explicit stores, SecretStoreError, SecretStoreErrorCode, digest() (+24 more)
+Nodes (33): Application secret store, Built-app tests with the memory driver, Configuration and backend decisions, Error and logging contract, Isolated tests and explicit stores, SecretStoreError, SecretStoreErrorCode, digest() (+25 more)
 
-### Community 597 - "load-environment.ts"
-Cohesion: 0.17
-Nodes (14): mocks, detectEnvironmentOverrides(), EnvironmentOverride, parseEnvLine(), candidateEnvFiles(), environmentLoaderOptions, loadEnvironmentFiles(), resetLoadedEnvironment() (+6 more)
+### Community 597 - "src/http/index.ts"
+Cohesion: 0.03
+Nodes (57): http (priority 5), Phase 3 — Late-phase connectors, socket (priority 7), Connectors, Dependencies, External, Internal (within `core/src`), Key Files (+49 more)
 
 ### Community 598 - "Paginate results"
-Cohesion: 0.22
-Nodes (8): Chunked processing — `.chunk(size, callback)`, Cursor pagination — `.cursorPaginate({ limit, cursor? })`, Paginate results, Pagination + relations, Pagination shape, Row-by-row iteration — `.stream(batchSize?)`, See also, Things NOT to do
+Cohesion: 0.20
+Nodes (9): Chunked processing — `.chunk(size, callback)`, Cursor pagination — `.cursorPaginate({ limit, cursor? })`, Offset pagination — `.paginate({ page, limit })`, Paginate results, Pagination + relations, Pagination shape, Row-by-row iteration — `.stream(batchSize?)`, See also (+1 more)
 
 ### Community 599 - "Open tasks"
-Cohesion: 0.08
-Nodes (23): 5.58.0: Grimoire flow pages, type-only reach and product map, After 5.56.0: production monitor follow-ups, From the 2026-11-19 app reviews, From the 2026-11-21 scry field report, From the 2026-11-27 go-to-market plan, From the 5.60.0 release, From the 5.61.0 release, From the 5.62.0 release (+15 more)
+Cohesion: 0.07
+Nodes (29): 5.58.0: Grimoire flow pages, type-only reach and product map, After 5.56.0: production monitor follow-ups, From the 2026-11-19 app reviews, From the 2026-11-21 scry field report, From the 2026-11-27 go-to-market plan, From the 2026-12-03/06 findings pages (5.66.0), From the 5.60.0 release, From the 5.61.0 release (+21 more)
 
 ### Community 600 - "DataSource"
 Cohesion: 0.02
-Nodes (143): The shape of `connectToDatabase`, Going further, Mental model — the data source registry, Migrations across data sources, Multi-tenant — one database per tenant, Observe queries across data sources, Per-data-source defaults, Reaching a non-default data source explicitly (+135 more)
+Nodes (136): The shape of `connectToDatabase`, Going further, Mental model — the data source registry, Migrations across data sources, Multi-tenant — one database per tenant, Per-data-source defaults, Reaching a non-default data source explicitly, Reaching the right driver helpers (+128 more)
 
 ### Community 601 - "import-package-docs.mjs"
 Cohesion: 0.22
 Nodes (10): copySection(), DEST_ROOT, __dirname, DOCS_ROOT, PROJECT_ROOT, rootFiles, sections, SOURCE_ROOT (+2 more)
 
 ### Community 602 - "t"
-Cohesion: 0.13
-Nodes (59): ac(), af(), ah(), at(), Au(), bl(), bu(), ci() (+51 more)
+Cohesion: 0.18
+Nodes (45): ac(), Au(), bl(), bu(), ci(), Cu(), Du(), ec() (+37 more)
 
 ### Community 603 - "Warlock — benchmark code"
-Cohesion: 0.11
-Nodes (17): `BenchmarkResult` — what you get back, Composing with `measure()`, `BenchmarkResult` — what you get back, `BenchmarkSnapshots` — raw captures, Common patterns, Compose with `retry()`, `enabled: false` — pass-through, Globals via `src/config/benchmark.ts` (+9 more)
+Cohesion: 0.13
+Nodes (14): `BenchmarkSnapshots` — raw captures, Common patterns, Compose with `retry()`, `enabled: false` — pass-through, Globals via `src/config/benchmark.ts`, Gotchas, Hooks, `latencyRange` — classifying speed (+6 more)
 
 ### Community 604 - "update-post.controller.ts"
 Cohesion: 0.08
 Nodes (24): 1. The spec, 2. Preview, then generate, 3. What it writes (`src/app/posts/`), 4. Run its test, `--dry-run` and `--json` everywhere, `public: true`, See also, Warlock — make an endpoint (+16 more)
 
-### Community 605 - "grimoire.feature.ts"
-Cohesion: 0.11
-Nodes (28): hasDevtools(), mountDevtoolsPanel(), registerCommands(), registerReporter(), addProperty(), codeOnly(), escapeForRegExp(), insertCliCommandEntry() (+20 more)
+### Community 605 - "ai-anthropic/scripts/generate-llms.mjs"
+Cohesion: 0.13
+Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, pkgJson, pkgRoot, scriptDir (+3 more)
 
 ### Community 606 - "Lead Magnet Post Patterns"
 Cohesion: 0.08
 Nodes (23): Common Mistakes to Avoid, Common Trigger Words by Lead Magnet Type, CTA Patterns, Detailed Format Structure, Direct Price Anchors, Example 1: SaaS Framework (Quick Format), Example 2: AI Prompting Guide (Detailed Format), Example 3: Product Hunt Skill (Quick Format) (+15 more)
 
-### Community 607 - "helpers/package-manager.ts"
-Cohesion: 0.10
-Nodes (23): ExecCallback, execMock, execSyncMock, loadModule(), whichPmMock, getDefaultFeatureKeys(), assertPackageManagerAllowed(), assertPackageManagerAvailable() (+15 more)
+### Community 607 - "specs/package-manager.spec.ts"
+Cohesion: 0.29
+Nodes (5): ExecCallback, execMock, execSyncMock, loadModule(), whichPmMock
 
 ### Community 608 - "DatabaseNotification"
-Cohesion: 0.11
-Nodes (14): `columnMap` — map roles to columns, Recipient types — identities that share an id, The model, Upgrading an existing table, `BaseNotificationsRepository<TModel>`, `DatabaseNotification`, In-app, `inApp` (+6 more)
+Cohesion: 0.10
+Nodes (15): `columnMap` — map roles to columns, The model, `BaseNotificationsRepository<TModel>`, Channels, Contracts, `DatabaseNotification`, `defineChannel<P>(channel): Channel<P>`, `defineNotification<Data>(def): DefinedNotification<Data>` (+7 more)
 
 ### Community 609 - "SOP Creator"
 Cohesion: 0.09
 Nodes (22): 1. Check for Business Context, 2. Analyze Initial Input, 3. Ask Clarifying Questions (If Needed), 4. Generate the SOP, 5. Format and Verify, Audience Rules, Content Check, Core Rules (+14 more)
 
-### Community 610 - "05-your-first-model.md"
-Cohesion: 0.10
-Nodes (17): Next, Prerequisites, Recap, Step 1 — Install Cascade and seal, Step 2 — Install your database driver, Step 3 — Turn on decorators, Going further, Next (+9 more)
+### Community 610 - "cascade/getting-started/02-installation.mdx"
+Cohesion: 0.29
+Nodes (6): Next, Prerequisites, Recap, Step 1 — Install Cascade and seal, Step 2 — Install your database driver, Step 3 — Turn on decorators
 
-### Community 611 - "src/supervisor.ts"
+### Community 611 - "ai-bedrock/scripts/generate-llms.mjs"
 Cohesion: 0.13
-Nodes (18): defaultSetupTimeoutMs(), Active, info(), ProcessStartupError, Pty, PtyModule, sameProcessSupervisors(), SUPERVISORS (+10 more)
+Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, pkgJson, pkgRoot, scriptDir (+3 more)
 
 ### Community 612 - "helpers/app.ts"
-Cohesion: 0.10
-Nodes (22): filesUnder(), scaffold(), templateRoot, Application, AGENT_KIT_SKILL_SCOPES, agentKitSkillPackages(), installEnvironment(), isInsidePnpmWorkspace() (+14 more)
+Cohesion: 0.06
+Nodes (30): executeCommand, getPackageManager, initializeGitRepository, makeApp(), runCommand, nativeBuildFeatures, templateDir, scaffold() (+22 more)
 
-### Community 613 - "gate-c-verify.ts"
-Cohesion: 0.14
-Nodes (17): EnvironmentClassifierOptions, PublicEnvTracker, buildPublicEnvManifest(), BundleLike, collectServerExportNames(), findLeakedServerExports(), findLeakedServerImportEdges(), GateCOptions (+9 more)
+### Community 613 - "ai-openai/scripts/generate-llms.mjs"
+Cohesion: 0.13
+Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, pkgJson, pkgRoot, scriptDir (+3 more)
 
-### Community 614 - "01-redaction.md"
-Cohesion: 0.07
-Nodes (29): Censor variants, Immutability and edge cases, Layer 0 — the default denylist (no configuration needed), Logger-wide floor, Path syntax, Performance, Registered secret values, The model (+21 more)
+### Community 614 - "ai-tools/scripts/generate-llms.mjs"
+Cohesion: 0.13
+Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, pkgJson, pkgRoot, scriptDir (+3 more)
 
 ### Community 615 - "inject-request-context.ts"
-Cohesion: 0.03
-Nodes (81): A throwing hook never breaks a request, Enabling it, Example: log phases slower than a threshold, Gotchas, Response header: no new one, See also, The `TracingHooks` shape, Trace id derivation (+73 more)
+Cohesion: 0.02
+Nodes (91): A throwing hook never breaks a request, Enabling it, Example: log phases slower than a threshold, Gotchas, Response header: no new one, See also, The `TracingHooks` shape, Trace id derivation (+83 more)
 
 ### Community 616 - "capture/engine.ts"
 Cohesion: 0.02
-Nodes (130): createCollector(), wireDevelopmentInsights(), detectNPlusOne(), mostFrequentCaller(), truncate(), attachDevelopmentStats(), createCaptureEngine(), DevtoolsCaptureEngine (+122 more)
+Nodes (120): detectNPlusOne(), mostFrequentCaller(), truncate(), attachDevelopmentStats(), createCaptureEngine(), DevtoolsCaptureEngine, DevtoolsCaptureHooks, DevtoolsQueryEvent (+112 more)
 
 ### Community 617 - "silent-tools.md"
 Cohesion: 0.14
@@ -3561,43 +3572,43 @@ Nodes (13): Constraints for silent tool authors, How it works, MUST be cheap and
 
 ### Community 618 - "CacheConfigurationError"
 Cohesion: 0.02
-Nodes (133): Build the memory store, Production notes, Related, Setup, Use it across turns, Wire memory into the orchestrator, Build a semantic-only memory, Production notes (+125 more)
+Nodes (122): Build the memory store, Production notes, Related, Setup, Use it across turns, Wire memory into the orchestrator, Build a semantic-only memory, Production notes (+114 more)
 
 ### Community 619 - "CascadeAdapter"
-Cohesion: 0.06
-Nodes (9): CascadeAdapter, UPDATE_MANY_BATCH_SIZE, Dependencies, External, Internal (within `core/src`), Key Exports, Key Files, Repositories (+1 more)
+Cohesion: 0.10
+Nodes (8): CascadeAdapter, Dependencies, External, Internal (within `core/src`), Key Exports, Key Files, Repositories, Used By
 
 ### Community 620 - "json-fields.md"
 Cohesion: 0.11
 Nodes (18): A complete worked example, A note on indexes, Array-specific helpers, Before you reach for these — `.where()` already does dot-notation, `deselectJson(path)`, Driver translation reference, Filtering with JSON helpers, Going further (+10 more)
 
-### Community 621 - "03-relationships.md"
-Cohesion: 0.11
-Nodes (18): `@BelongsTo` — "this model points at another", `@BelongsToMany` — many-to-many through a pivot, Constraints on the related query, `.doesntHave()` / `.whereDoesntHave()`, Going further, `.has()` — "rows with at least one related record", `@HasMany` — "this model owns many of another", `@HasOne` — "this model owns exactly one of another" (+10 more)
+### Community 621 - "ai-workspace/scripts/generate-llms.mjs"
+Cohesion: 0.13
+Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, pkgJson, pkgRoot, scriptDir (+3 more)
 
 ### Community 622 - "WL8xxx — this machine"
-Cohesion: 0.11
-Nodes (17): WL8001, WL8002, WL8003, WL8004, WL8005, WL8006, WL8007, WL8008 (+9 more)
+Cohesion: 0.12
+Nodes (16): WL8001, WL8002, WL8003, WL8004, WL8005, WL8006, WL8007, WL8008 (+8 more)
 
-### Community 623 - "CacheTtl"
-Cohesion: 0.04
-Nodes (35): Axis 3 — Sidebar & DX (MED), Phase 1 — TTL parser & options object foundation, messages, NormalizedSetOptions, REDIS_CAS_SET_SCRIPT, REDIS_COMPARE_DELETE_SCRIPT, REDIS_GET_DEL_SCRIPT, REDIS_INCREMENT_SCRIPT (+27 more)
+### Community 623 - "cache/src/types.ts"
+Cohesion: 0.03
+Nodes (74): 2026-05-29 — Cache docs review findings, Axis 1 — Drift, Axis 2 — Broken links (HIGH, systemic — the dominant problem), Axis 3 — Sidebar & DX (MED), Priority, Phase 1 — TTL parser & options object foundation, cache, idempotent() (+66 more)
 
-### Community 624 - "PendingInterrupt"
-Cohesion: 0.19
-Nodes (4): ApprovalRequest, PendingInterrupt, memory(), MemoryInterruptStore
+### Community 624 - "Create Warlock"
+Cohesion: 0.13
+Nodes (14): CI, Client performance budgets, Create Warlock, Developing this package locally, Flags, Grouped custom feature selection, Interactive database and AI choices, License (+6 more)
 
 ### Community 625 - "configuration.md"
 Cohesion: 0.04
-Nodes (55): A complete example — production Postgres config, Data-source-wide delete defaults, Driver-specific options — `driverOptions`, Going further, `logging`, Migration defaults — `migrationOptions`, Migration runtime config — `migrations`, MongoDB driver options (+47 more)
+Nodes (48): A complete example — production Postgres config, Data-source-wide delete defaults, Driver-specific options — `driverOptions`, Going further, `logging`, Migration defaults — `migrationOptions`, Migration runtime config — `migrations`, MongoDB driver options (+40 more)
 
 ### Community 626 - "virtual-pages.contract.ts"
 Cohesion: 0.15
 Nodes (12): WarlockAssertLocaleRoutingExportName, WarlockAssertRegistryExportName, WarlockAssertRegistryId, WarlockAssertStrictModeExportName, WarlockClientLocaleRoutingExportName, WarlockClientPageRegistryId, WarlockClientRegistryExportName, WarlockClientStrictModeExportName (+4 more)
 
 ### Community 627 - "Tasks"
-Cohesion: 0.11
-Nodes (19): T-138 [chore] Build a book of the release gate's blog app in CI, T-139 [bug] Tooling commands exit before Grimoire's cached-routes fallback when the app's preload fails, T-140 [feature] Top-level files of a mobile app folder are missing from the book, T-147 [chore] Real passkey sign-in in a browser, T-168 [feature] Stamp releases from the app's release flow and add a "What's new" view to the Product map, T-172 [bug] Product map and developer UI issues seen in screenshots, no runnable repro yet, T-181 [chore] Testcontainers-based integration suites cannot start on this server, T-182 [feature] Production monitor: closed URLs hit with a request body differ from an unknown URL (+11 more)
+Cohesion: 0.17
+Nodes (12): T-138 [chore] Build a book of the release gate's blog app in CI, T-139 [bug] Tooling commands exit before Grimoire's cached-routes fallback when the app's preload fails, T-140 [feature] Top-level files of a mobile app folder are missing from the book, T-147 [chore] Real passkey sign-in in a browser, T-168 [feature] Stamp releases from the app's release flow and add a "What's new" view to the Product map, T-172 [bug] Product map and developer UI issues seen in screenshots, no runnable repro yet, T-181 [chore] Testcontainers-based integration suites cannot start on this server, T-182 [feature] Production monitor: closed URLs hit with a request body differ from an unknown URL (+4 more)
 
 ### Community 628 - "Category: Buzz Generation (One-Time Stunts)"
 Cohesion: 0.09
@@ -3627,57 +3638,57 @@ Nodes (10): changedFiles(), DEPENDENCY_FIELDS, main(), parseArgs(), readPackageD
 Cohesion: 0.17
 Nodes (12): 1.1 Auto-completion Support, 1.2 Verbose/Debug Mode, 1.3 Command Timing Breakdown, 2.1 Graceful Shutdown, 2.2 Execute Validation, 3.1 Parallel Preloading, 3.2 Cache Version String, 3.3 Binary Compilation (+4 more)
 
-### Community 635 - "auth.middleware.spec.ts"
-Cohesion: 0.12
-Nodes (11): AUTH_MIDDLEWARE_DESCRIPTOR, accessTokenFindByToken, canAuthenticate, configKey, fakeResolveCsrfOriginVerdict(), jwtVerify, liveRow(), renewAutomaticSession (+3 more)
+### Community 635 - "logger/scripts/generate-llms.mjs"
+Cohesion: 0.13
+Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, pkgJson, pkgRoot, scriptDir (+3 more)
 
 ### Community 636 - "error-codes.md"
-Cohesion: 0.04
-Nodes (45): From code, Kept fresh by `warlock dev`, See also, The markers, What the section contains, Actions, agent-kit, Exit codes and JSON (+37 more)
+Cohesion: 0.05
+Nodes (37): From code, Kept fresh by `warlock dev`, See also, The markers, What the section contains, Going further, Gotchas, How a check is shaped (+29 more)
 
 ### Community 638 - "Warlock — write a use case"
-Cohesion: 0.10
-Nodes (17): Before / after middleware, Benchmark, Broadcast, Gotchas, Guards, Lifecycle callbacks, Runtime options, See also (+9 more)
+Cohesion: 0.15
+Nodes (12): Before / after middleware, Benchmark, Broadcast, Gotchas, Guards, Lifecycle callbacks, Runtime options, See also (+4 more)
 
-### Community 639 - "Warlock — write a seeder"
-Cohesion: 0.11
-Nodes (15): Auto-discovery, `batchSize` — bulk-insert hint, Bulk dev fixtures (no `once`, large batch), CLI flags, Idempotent seed (safe to re-run without `once`), `now` — the injectable clock, Patterns, Run-once admin user (depends on roles) (+7 more)
+### Community 639 - "SeedersManager"
+Cohesion: 0.09
+Nodes (22): The shape, Auto-discovery, `batchSize` — bulk-insert hint, Bulk dev fixtures (no `once`, large batch), CLI flags, Idempotent seed (safe to re-run without `once`), `now` — the injectable clock, Patterns (+14 more)
 
 ### Community 640 - "@warlock.js/scheduler"
 Cohesion: 0.12
 Nodes (12): Graceful Shutdown, `scheduler:stopped`, Graceful Shutdown and Overlap, Conventions and pitfalls, See also, Server-only package, The 80% path, The mental model in one paragraph (+4 more)
 
-### Community 641 - "packages_logger_src_index_log"
-Cohesion: 0.03
-Nodes (62): T-223 [bug] web: build accepts route locales that boot refuses; `warlock start` keeps running after a failed boot, registerJWTSecretGeneratorCommand(), generateJWTSecret(), environment, filesExists, filesGet, filesPut, randomToken (+54 more)
+### Community 641 - "validation/init.ts"
+Cohesion: 0.05
+Nodes (32): Finding fields without a label, Customizing error messages, Global translation, Per-rule, What it checks, translateAttribute(), translateMessageKey(), translateRule() (+24 more)
 
 ### Community 642 - "observability-trace-cost-dashboard.md"
 Cohesion: 0.18
 Nodes (10): Collect from both an agent and an orchestrator, Drill into one expensive session, Failure cost — the question finance actually asked next, Production notes, Related, Setup, The dashboard query layer, The per-run table (with p95 latency) (+2 more)
 
 ### Community 643 - "pii.ts"
-Cohesion: 0.14
-Nodes (15): RFC-5322, T-233 [bug] ai guard: `pii` credit-card category has no Luhn check and swallows the next space, ALL_CATEGORIES, applyMask(), CATEGORY_PATTERNS, escapeRegExp(), isLocalPartChar(), isWordBoundary() (+7 more)
+Cohesion: 0.07
+Nodes (23): RFC-5322, T-233 [bug] ai guard: `pii` credit-card category has no Luhn check and swallows the next space, BUILT_IN_MARKERS, CompiledMarker, compileMarkers(), CONFUSABLES, InjectionDetector, NormalizedText (+15 more)
 
-### Community 644 - "sitemap-lifecycle.ts"
-Cohesion: 0.05
-Nodes (27): HTTP behavior, Images and robots.txt, Page entries and invalidation, Storage and generation lifecycle, Example support files, Generate a sitemap and robots.txt, Locales, shards and HTTP caching, Refreshing after changes (+19 more)
+### Community 644 - "resolveHost"
+Cohesion: 0.08
+Nodes (25): HTTP behavior, Images and robots.txt, Page entries and invalidation, Storage and generation lifecycle, A site's own locales, Configuration and boot errors, Configure fixed and tenant sites, Folder layout (+17 more)
 
 ### Community 645 - "file-log-naming-retention.spec.ts"
 Cohesion: 0.13
 Nodes (10): dataFor(), NOW, rotateOnce(), TEST_ROOT, waitForCondition(), waitForInit(), TEST_ROOT, waitForCondition() (+2 more)
 
-### Community 646 - "http-response.md"
-Cohesion: 0.05
-Nodes (39): Client-error helpers, Conditional 404 vs 200, Cookies, Created with a Location header, Heavy file with cache, Long-lived and high-volume streams, Patterns by use-case, Precedence (+31 more)
+### Community 646 - "conversation-session.ts"
+Cohesion: 0.04
+Nodes (59): Compaction, Concurrency, Fork and truncate, Related, Resume after a crash, Streaming, What is stored, Rules (+51 more)
 
-### Community 647 - "Auth"
-Cohesion: 0.01
-Nodes (106): A minimal `User`, Confirming a password without logging in, Related, The `userType` slot, `User.attempt` — static credential check, What `Auth` gives you, Custom access-token payload per type, Define a model per type (+98 more)
+### Community 647 - "RefreshToken"
+Cohesion: 0.02
+Nodes (90): Red evidence, captured before any change (temporary probe specs, deleted after capture), Auth basics, Foundations, Hardening options (5.53), Install, Minimal wire-up, Pick a skill, Things NOT to do (+82 more)
 
 ### Community 648 - "pill"
-Cohesion: 0.19
-Nodes (17): checkGroupCard(), checkTarget(), checkView(), expander(), featureCriteria(), featureHealthStrip(), filterLink(), filterSelect() (+9 more)
+Cohesion: 0.27
+Nodes (11): checkGroupCard(), checkTarget(), checkView(), expander(), filterLink(), filterSelect(), list(), pagedFindings() (+3 more)
 
 ### Community 649 - "create.module"
 Cohesion: 0.18
@@ -3689,11 +3700,11 @@ Nodes (11): Arguments, Example, generate.module, Generated Files, Generated Stru
 
 ### Community 651 - "warlock/shows.ts"
 Cohesion: 0.04
-Nodes (60): GR4001, GR4002, GR4003, GR4004, GR4005, GR4006, GR4007, GR4008 (+52 more)
+Nodes (62): GR4001, GR4002, GR4003, GR4004, GR4005, GR4006, GR4007, GR4008 (+54 more)
 
-### Community 652 - "extract-span-attributes.ts"
-Cohesion: 0.16
-Nodes (12): 5.62.0 (2026-11-20), T-185 [bug] Production monitor: the Runs and Agents tabs can be turned on but never collect, T-186 [bug] Image runs carry no model in Panoptic span attributes, T-187 [bug] Anthropic: `cacheControl.breakpoints` drops the automatic request-level cache marker, addAgentAttributes(), addMediaAttributes(), addOrchestratorAttributes(), addSupervisorAttributes() (+4 more)
+### Community 652 - "create-warlock/index.mdx"
+Cohesion: 0.14
+Nodes (13): App-owned form controls, Client asset limits, End-to-end runs, Formatting only your own files, Mantine instead of shadcn, Migrate existing apps, pnpm versions, Project skills and starter contracts (+5 more)
 
 ### Community 653 - "TODO"
 Cohesion: 0.18
@@ -3704,32 +3715,28 @@ Cohesion: 0.18
 Nodes (11): Acceptance Criteria, Database Options, Dependencies, Environment Variables Updated, Files Modified, Notes, Tasks, Technical Details (+3 more)
 
 ### Community 655 - "WL7xxx — CLI and checked code"
-Cohesion: 0.11
-Nodes (18): WL7001, WL7002, WL7003, WL7004, WL7005, WL7101, WL7102, WL7103 (+10 more)
+Cohesion: 0.12
+Nodes (17): WL7002, WL7003, WL7004, WL7005, WL7101, WL7102, WL7103, WL7201 (+9 more)
 
 ### Community 656 - "Framework Details"
 Cohesion: 0.10
 Nodes (20): 10. 4P (Picture → Promise → Prove → Push), 11. PPPP (Picture → Promise → Prove → Push), 12. STAR Story Solution (Situation → Task → Action → Result → Solution), 13. G.R.A.B (Get Attention → Relate → Action → Benefit), 14. SLAP (Stop → Look → Act → Purchase), 1. AIDA (Attention → Interest → Desire → Action), 2. PAS (Problem → Agitate → Solution), 3. BAB (Before → After → Bridge) (+12 more)
 
-### Community 657 - "postman-generator.action.ts"
-Cohesion: 0.13
-Nodes (17): WL1006, DEFAULT_OPENAPI_OUTPUT, generateOpenApiAction(), OptionValue, stringOption(), openApiGeneratorCommand, countRequests(), DEFAULT_POSTMAN_OUTPUT (+9 more)
+### Community 658 - "@warlock.js/logger"
+Cohesion: 0.14
+Nodes (13): 30-second tour, Built-in channels, Capturing unhandled errors, Custom channels, Full documentation, Graceful shutdown, Install, License (+5 more)
 
-### Community 658 - "Dev-server update check: offline safety + `u` shortcut"
-Cohesion: 0.12
-Nodes (14): Decisions & approvals, Dev-server update check: offline safety + `u` shortcut, Docs done (round 2), Findings (verified by reading source), Next step, Not done (deliberate), Open questions I asked, Round 2 — Hasan's answers (all three) (+6 more)
-
-### Community 659 - "inspect-report.schema.ts"
-Cohesion: 0.11
-Nodes (17): authSource, configKey, event, INSPECT_REPORT_JSON_SCHEMA, installedPackage, job, jsonSchema, model (+9 more)
+### Community 659 - "process/scripts/generate-llms.mjs"
+Cohesion: 0.14
+Nodes (10): fullLines, indexLines, llmsFullPath, llmsTxtPath, pkgJson, pkgRoot, scriptDir, shortName (+2 more)
 
 ### Community 660 - "base-cache-driver.mdx"
 Cohesion: 0.12
 Nodes (14): Core Implemented Methods, Data Storage Format, Example: Custom Driver with BaseCacheDriver, Example: Extending BaseCacheDriver, getExpiresAt(ttl), log(operation, key?), Logging Method, parseCachedData(key, data) (+6 more)
 
-### Community 661 - "check-for-updates.test.ts"
-Cohesion: 0.12
-Nodes (14): clearCachedLatestVersion, devServer, fetchLatestVersion, getConfig, getWarlockVersion, output, readCachedLatestVersion, register (+6 more)
+### Community 661 - "deepseek.mdx"
+Cohesion: 0.15
+Nodes (12): Capabilities, Embeddings and images, First call, Inherited from the OpenAI adapter, Install, List models, Models, Pricing and usage (+4 more)
 
 ### Community 662 - "Category: Retention"
 Cohesion: 0.10
@@ -3743,25 +3750,29 @@ Nodes (20): 1. MANDATORY: Read FOUNDER_CONTEXT.md, 2. Determine Which Questions 
 Cohesion: 0.12
 Nodes (15): Adding a relation count, Cursor pagination — when offset breaks down, Going further, The service, Choosing between the patterns, Computed and formatted fields, Going further, Loaded relations (+7 more)
 
-### Community 665 - "rag-with-cache-similarity.md"
-Cohesion: 0.20
-Nodes (9): Add semantic response caching, Build the retrieval tool, Index your documents, Related, Setup, The agent, Use it, What's NOT here (+1 more)
+### Community 665 - "semanticCache"
+Cohesion: 0.05
+Nodes (41): Configuration, Delegated, not reinvented, Episodic & procedural tiers, Isolation — `scope`, Memory in an orchestrator, Related, The contract, The working tier is size-bounded (+33 more)
 
 ### Community 666 - "lru"
-Cohesion: 0.03
-Nodes (68): Which drivers are atomic across servers, Accepted `ttl` values, Driver behaviour, It resets the deadline, it does not add to it, Works everywhere keys do, API, Basic usage, Bounded sliding window (+60 more)
+Cohesion: 0.02
+Nodes (84): Best practices, Conditional writes — `onConflict`, Distributed lock recipe, Distributed rate limiter — full example, Idempotency keys, Increment and decrement, Memory / file drivers, Performance characteristics (+76 more)
+
+### Community 667 - "explain-codes.ts"
+Cohesion: 0.26
+Nodes (9): Explaining a package's error codes, Registering external-package commands, CLICommandEntry, CodeExplainer, EXPLAIN_CODES, ExplainableCode, explainersOf(), explainRegisteredCode() (+1 more)
 
 ### Community 668 - "CacheConfigurationError"
 Cohesion: 0.02
-Nodes (109): `jwt.expiresIn`, `jwt.refresh.expiresIn`, Back-compat, Conditional writes — `onConflict`, Distributed locking recipe, Inline tags, Options reference, Per-call driver override (+101 more)
+Nodes (120): `jwt.expiresIn`, `jwt.refresh.expiresIn`, Back-compat, Conditional writes — `onConflict`, Distributed locking recipe, Inline tags, Options reference, Per-call driver override (+112 more)
 
 ### Community 669 - "Codes"
 Cohesion: 0.12
 Nodes (16): Codes, Collect the list, GR6001, GR6002, GR6003, GR7001, GR7002, GR7003 (+8 more)
 
-### Community 670 - "ui.html.md-links.spec.ts"
-Cohesion: 0.17
-Nodes (13): dashboardHtml(), encodeForInlineScript(), escapeHtml(), DEL, effectiveHrefSchemes(), EXECUTABLE_SCHEMES, expectNeutralized(), extractMdRuntime() (+5 more)
+### Community 670 - "Warlock — write a middleware"
+Cohesion: 0.15
+Nodes (12): Combining auth with a custom check, Common patterns, Conditional pass-through, Enriching the request, Per-group (preferred for modules), Per-route, Registration — three scopes, Short-circuit vs continue (+4 more)
 
 ### Community 671 - "Terminal UI & Branding"
 Cohesion: 0.20
@@ -3792,12 +3803,12 @@ Cohesion: 0.20
 Nodes (9): Combining everything, Creating an isolated Logger, Order matters — ANSI stripping across channels, Recommended pattern — one dedicated file, See also, Setup — registering channels at startup, The three channel-registration methods, What `configure({ autoFlushOn })` does (+1 more)
 
 ### Community 678 - "check-apps.ts"
-Cohesion: 0.04
-Nodes (60): 5.56.0 (2026-11-17), 5.57.0 (2026-11-18), 5.58.0 (2026-11-18), 5.59.0 (2026-11-19), 5.60.0 (2026-11-19), 5.61.0 (2026-11-20), 5.64.0 (2026-11-23), 5.65.1 (2026-11-26) (+52 more)
+Cohesion: 0.03
+Nodes (62): 5.55.0 (2026-11-17), 5.56.0 (2026-11-17), 5.59.0 (2026-11-19), 5.60.0 (2026-11-19), 5.61.0 (2026-11-20), 5.62.0 (2026-11-20), 5.64.0 (2026-11-23), 5.65.1 (2026-11-26) (+54 more)
 
-### Community 679 - "swr.mdx"
-Cohesion: 0.12
-Nodes (15): Background refresh failures don't break callers, Common patterns, Concurrent callers share one refresh, Driver support, Expensive aggregations / dashboards, Per-call driver override, Product detail pages, Related (+7 more)
+### Community 679 - "auth-tokens.check.ts"
+Cohesion: 0.27
+Nodes (10): authSetting(), authTokensCheck, lifetimeFinding(), parseDurationMs(), secretFinding(), bootContext, STRONG, text() (+2 more)
 
 ### Community 680 - "2026-05-29 — Seal docs review findings"
 Cohesion: 0.33
@@ -3809,19 +3820,19 @@ Nodes (15): Best For, Capacity Configuration, Configuration, Example Eviction Sc
 
 ### Community 683 - "warlock/actions.ts"
 Cohesion: 0.04
-Nodes (63): 5.55.0 (2026-11-17), T-122 [feature] MCP server: let packages and the app register tools, T-123 [feature] Devtools: registered panels instead of hard-coded tabs, T-124 [feature] Pages report: setup file, site and full layout chain, T-125 [feature] Grimoire package: skeleton, family wiring, adapter contract, T-126 [feature] Grimoire: the written files and their parser, T-127 [feature] Grimoire book: builder, freshness, per-file mirror, T-128 [feature] Grimoire: ownership, book maps and collected indexes (+55 more)
+Nodes (59): Errors under `--json`, T-130 [feature] Grimoire commands, Warlock adapter and MCP tools, T-193 [bug] `scry --json` prints errors as text on stderr and nothing on stdout, AREA_BY_DIGIT, SKILLS, explainGrimoireCode(), grimoireCodeDocsUrl(), ScryError (+51 more)
 
-### Community 684 - "`add <features...>`"
-Cohesion: 0.25
-Nodes (8): `add <features...>`, AI features, Choosing a UI kit, Installation and packages, Shared design system, `update`, `upgrade`, Web feature
+### Community 684 - "validation-labels.check.ts"
+Cohesion: 0.21
+Nodes (8): collectFields(), definesKey(), hasLabel(), objectShape(), requestSchemaFields(), SchemaLike, bootContext, validationLabelsCheck
 
 ### Community 685 - "sync.md"
-Cohesion: 0.12
-Nodes (15): Defining the embed methods, Deletion semantics — `.unsetOnDelete()` / `.removeOnDelete()`, Depth limiting — `.maxDepth(n)`, Filtering — `.watchFields([...])`, Going further, HMR-safe registration, Lightweight author snapshot, `Model.sync(Target, field)` — single embedded document (+7 more)
+Cohesion: 0.11
+Nodes (17): Defining the embed methods, Deletion semantics — `.unsetOnDelete()` / `.removeOnDelete()`, Depth limiting — `.maxDepth(n)`, Filtering — `.watchFields([...])`, Going further, HMR-safe registration, Lightweight author snapshot, `Model.sync(Target, field)` — single embedded document (+9 more)
 
-### Community 686 - "ref_node_url"
-Cohesion: 0.01
-Nodes (162): DOCS_ROOT, failingPages(), here, main(), parseArgs(), sitemapPaths(), checkTabCodeFences(), collectMdxFiles() (+154 more)
+### Community 686 - "restructure-cascade-docs.mjs"
+Cohesion: 0.12
+Nodes (10): CASCADE_DOCS, __dirname, DOCS_ROOT, PLAN, PROJECT_ROOT, CORE_DOCS, __dirname, DOCS_ROOT (+2 more)
 
 ### Community 687 - "Cross-cutting modifiers + the pipeline"
 Cohesion: 0.12
@@ -3831,9 +3842,9 @@ Nodes (15): Absent vs empty vs invalid — what `data` actually contains, `.attr
 Cohesion: 0.13
 Nodes (15): `addSelect(fields)`, `deselect(fields)` / `clearSelect()` / `selectAll()` / `selectDefault()`, `distinctValues(fields?)`, `select(...)`, Select / projection, `selectAggregate(field, aggregate, alias)`, `selectAs(field, alias)`, `selectCase(cases, otherwise, alias)` / `selectWhen(condition, then, else, alias)` (+7 more)
 
-### Community 689 - "2026-05-12 — Per-request relation query cache (opt-in)"
-Cohesion: 0.13
-Nodes (14): 2026-05-12 — Per-request relation query cache (opt-in), AsyncLocalStorage vs explicit context, Cache key hashing, Cloning on read, Decisions to lock, Investigation note — 2026-05-12, Key implementation notes, Per-request scope only (+6 more)
+### Community 689 - "cascade/domains/backlog.md"
+Cohesion: 0.02
+Nodes (80): Cascade — Backlog, Docs initiative, Migrations & CLI (open — documented as shipped), Notes / no-change-required (documented for accuracy), Pre-existing backlog, Release-prep audit (2026-06-01), Roadmap consolidation (2026-06-01), S1 — Critical (blocks a clean release) (+72 more)
 
 ### Community 690 - "Run auth commands"
 Cohesion: 0.11
@@ -3868,16 +3879,16 @@ Cohesion: 0.22
 Nodes (8): Answer questions with jq, Errors, From code, Gotchas, How the request is matched, See also, The report (schemaVersion 1), Warlock — `warlock trace`
 
 ### Community 698 - "framework-cli-commands.ts"
-Cohesion: 0.04
-Nodes (67): createDatabase(), dropAllTables(), Explaining a package's error codes, Registering external-package commands, config, TestManager, addCommand, agentsMdCommand (+59 more)
+Cohesion: 0.06
+Nodes (42): createDatabase(), addCommand, agentsMdCommand, checkCommand, createDatabaseCommand, defaultDoctorChecks, doctorCommand, generateCommand (+34 more)
 
-### Community 699 - "collect-pages.ts"
-Cohesion: 0.21
-Nodes (12): collectPages(), exportsName(), GraphPageLike, InstalledPageLike, isInstalledPage(), layoutChainOf(), relativeTo(), sortPages() (+4 more)
+### Community 699 - "access/getting-started/01-introduction.md"
+Cohesion: 0.17
+Nodes (9): How the docs are organized, The mental model in one paragraph, The two-stage model, What it does NOT do, When to reach for it, Install, Next, Prefer a fixed catalog? (+1 more)
 
 ### Community 700 - "ChangelogIndex.astro"
-Cohesion: 0.14
-Nodes (9): countsByType(), initChangelogIndex(), rank(), TYPE_ORDER, ChangeLine, initChangelogRelease(), PackageBlock, Props (+1 more)
+Cohesion: 0.10
+Nodes (16): countsByType(), initChangelogIndex(), rank(), TYPE_ORDER, ChangeLine, initChangelogRelease(), PackageBlock, Props (+8 more)
 
 ### Community 701 - "Check permissions"
 Cohesion: 0.29
@@ -3892,12 +3903,12 @@ Cohesion: 0.22
 Nodes (8): Cost note, JSON Schema generation, OpenAI structured outputs (`openai-strict`), OpenAPI 3.0 nullable, The four targets, What's representable, What's silently dropped, When the generated schema rejects valid data
 
 ### Community 704 - "Warlock.js app"
-Cohesion: 0.13
-Nodes (14): Adding features later, AI coding agents, Authentication, Generating code, Getting started, Learn more, Production, Project structure (+6 more)
+Cohesion: 0.07
+Nodes (26): Things to avoid, When to reach for it, Cross-type behavior, Customize user type (multi-user-type auth), Define a model per user type, Gate routes per user type, Login per user type — pass the right Model, Register them in `config.auth` (+18 more)
 
 ### Community 705 - "`v.date()` — method reference"
-Cohesion: 0.05
-Nodes (36): Age, Common chains, Defaults, Format, JSON Schema mapping, Mutators (pre-validation reshape), Range — explicit sibling scope, Range — global value comparison (+28 more)
+Cohesion: 0.04
+Nodes (51): Common chains, Conditional variants — accepted, Conditional variants — declined, Form-style coercion — `accepted` / `declined`, JSON Schema mapping, Strict equality, `v.boolean()` — method reference, Age (+43 more)
 
 ### Community 706 - "generate-site-llms.mjs"
 Cohesion: 0.12
@@ -3907,13 +3918,13 @@ Nodes (11): docsRoot, fullParts, here, indexLines, orderIndex, PACKAGE_ORDER, pa
 Cohesion: 0.13
 Nodes (14): Choosing a strategy — a quick decision guide, Events, Going further, Handling id conflicts on restore, Per-call overrides, `permanent` — the default, Restore all soft-deleted / all from trash, Restore and global scopes (+6 more)
 
-### Community 708 - "`update` and `merge` — atomic read-modify-write"
-Cohesion: 0.29
-Nodes (6): Concurrent-in-process correctness, `merge(key, partial, options?)`, `update` and `merge` — atomic read-modify-write, `update(key, fn, options?)`, What you can't do, When to reach for what
+### Community 708 - "Template drift — verified clean (no change needed)"
+Cohesion: 0.17
+Nodes (11): Rollback for `alter`, Rolling back on SQL versus MongoDB, Rolling back safely, Schema evolution — `Migration.alter`, AlterSchema, ColumnMap, create-warlock — backlog, Folded from the old TODO.md (+3 more)
 
 ### Community 710 - "ToolContract"
 Cohesion: 0.03
-Nodes (81): Authentication, Cancellation, Direction B — expose a Warlock primitive AS an MCP server, Discovery independent of call policy, Driving the protocol yourself, How the protocol maps, Inspect call envelopes and choose protocol errors, Optional peers (+73 more)
+Nodes (57): Authentication, Cancellation, Direction B — expose a Warlock primitive AS an MCP server, Discovery independent of call policy, Driving the protocol yourself, How the protocol maps, Inspect call envelopes and choose protocol errors, Optional peers (+49 more)
 
 ### Community 711 - "agent-silent-tools-ui.md"
 Cohesion: 0.25
@@ -3925,7 +3936,7 @@ Nodes (7): Production notes, Run it, Setup, The classifier agent, The specialist
 
 ### Community 713 - "globalPrefix"
 Cohesion: 0.02
-Nodes (93): Event Types, has(key), Alternatives, Best For, Configuration, Directory Configuration, Example Usage, Expired Cache (+85 more)
+Nodes (97): Event Types, has(key), Alternatives, Best For, Configuration, Directory Configuration, Example Usage, Expired Cache (+89 more)
 
 ### Community 714 - "Define policies (ABAC)"
 Cohesion: 0.25
@@ -3935,13 +3946,13 @@ Nodes (7): Define policies (ABAC), Gotchas, It runs ONLY on an instance check, R
 Cohesion: 0.19
 Nodes (12): Global listeners, Gotchas, Mail events, Per-mail listeners, Per-request events, Response events (static, app-wide), See also, Surfaces at a glance (+4 more)
 
-### Community 716 - "postgres-transaction-settings.spec.ts"
-Cohesion: 0.29
-Nodes (5): connect, connectedDriver(), makeClient(), MockPool, poolQuery
+### Community 716 - "optional-peers.check.ts"
+Cohesion: 0.30
+Nodes (10): cachePeer(), databasePeer(), mailPeer(), optionalPeersCheck, projectRequire, RequiredPeer, requiredPeers(), socketPeer() (+2 more)
 
 ### Community 717 - "build.command.ts"
-Cohesion: 0.22
-Nodes (12): buildCommand, describeJavaScriptRuntime(), detectJavaScriptRuntime(), JavaScriptRuntime, JavaScriptRuntimeName, nodeOnlyCommandError(), RUNTIME_LABELS, bunVersions (+4 more)
+Cohesion: 0.16
+Nodes (14): buildCommand, buildCommandAction(), state, describeJavaScriptRuntime(), detectJavaScriptRuntime(), JavaScriptRuntime, JavaScriptRuntimeName, nodeOnlyCommandError() (+6 more)
 
 ### Community 718 - "create.controller"
 Cohesion: 0.25
@@ -3969,7 +3980,7 @@ Nodes (7): Dependencies, External, Internal (within `core/src`), Key Exports, Ke
 
 ### Community 724 - "framework-cli-commands.ts"
 Cohesion: 0.05
-Nodes (92): generateController(), readEndpointInput(), createMigrationFile(), generateMigration(), generateModel(), generateModule(), generateRepository(), generateResource() (+84 more)
+Nodes (97): Naming transformations, The mental model, commonOptions, endpointOptions, generatorOptionsForDispatch, generators, generateController(), readEndpointInput() (+89 more)
 
 ### Community 725 - "CLI Library Comparison & Decision"
 Cohesion: 0.25
@@ -3983,9 +3994,9 @@ Nodes (3): Acceptance Criteria, Description, US-007: Package Manager Selection
 Cohesion: 0.25
 Nodes (7): Acceptance Criteria, Dependencies, Notes, Tasks, UI/UX, US-003: Features Selection, User Story
 
-### Community 728 - "Use model events"
-Cohesion: 0.15
-Nodes (12): Audit log (combined with dirty tracking), Cache invalidation, Common patterns, Listener signature, `off()` to unsubscribe, See also, Side effects that must only fire after commit, Subscribing — per-model (+4 more)
+### Community 728 - "ChildModel"
+Cohesion: 0.02
+Nodes (119): Atomicity beyond increments, Bulk score adjustment, Going further, Inventory decrement with guard, Patterns, Race-safe counter, Rate limiter, The atomic form (query builder) (+111 more)
 
 ### Community 729 - "Warlock web — build RTL and mixed-direction UI"
 Cohesion: 0.25
@@ -4000,8 +4011,8 @@ Cohesion: 0.13
 Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, pkgJson, pkgRoot, scriptDir (+3 more)
 
 ### Community 732 - "Warlock — process an image"
-Cohesion: 0.14
-Nodes (13): Batch transforms via `apply()`, Common patterns, Composition with `UploadedFile`, Constructors, Gotchas, Installation, Outputs, Read metadata (+5 more)
+Cohesion: 0.12
+Nodes (15): Batch transforms via `apply()`, Common patterns, Composition with `UploadedFile`, Constructors, Gotchas, Installation, Outputs, Read metadata (+7 more)
 
 ### Community 733 - "HighlightFeatures.astro"
 Cohesion: 0.29
@@ -4011,9 +4022,9 @@ Nodes (5): Feature, { kicker, title, subtitle, features }, Props, packages, ../.
 Cohesion: 0.33
 Nodes (5): Giving up after repeated failures, It will not get stuck retrying forever, Knowing whether it limped or sailed, The job, What the timeline looks like
 
-### Community 736 - "code-style-conventions.ts"
-Cohesion: 0.24
-Nodes (12): AWAITED_LOGGER_NAMES, checkAwaitLog(), checkKindDiscriminator(), checkOneControllerPerFile(), codeStyleFindings(), controllerIdentifiers(), hasHandlerType(), isLiteralType() (+4 more)
+### Community 736 - "design-system-mantine/src/web/design-system/components/date-time-picker-input.tsx"
+Cohesion: 0.35
+Nodes (8): DatePickerInput(), DateTimePickerInput(), fromMantine(), toMantine(), calendarDate(), parseCalendarDate(), useDateControl(), DateProps
 
 ### Community 737 - "LinkedIn Post Library"
 Cohesion: 0.11
@@ -4021,15 +4032,15 @@ Nodes (17): Actionable Blueprint, Case Study, How to Add New Posts, Industry Hot
 
 ### Community 738 - "multipart.ts"
 Cohesion: 0.04
-Nodes (45): Finding fields without a label, bufferFilePart(), fieldBytes(), isMultipartRequest(), isPositiveInteger(), multipartFileTooLarge(), MultipartRoutesMode, MultipartState (+37 more)
+Nodes (66): IN_PROCESS_CACHE_CLASSES, IN_PROCESS_CACHE_NAMES, localStorageWarning(), memoryCacheWarning(), anyMatch(), ipMatches(), addPattern(), compileIpMatcher() (+58 more)
 
-### Community 739 - "string/ip.ts"
-Cohesion: 0.20
-Nodes (12): ip4Rule, ip6Rule, ipRule, IPv4Reg, IPv6Reg, isIP(), isIPv4(), isIPv6() (+4 more)
+### Community 739 - "zero-edit-generator-gate.spec.ts"
+Cohesion: 0.21
+Nodes (11): arg(), BROWSER_ORACLE, FEATURE_ADAPTER, harness(), makeApp(), json(), NPM_CLI, OUTPUT_ORACLE (+3 more)
 
 ### Community 740 - "tokens"
-Cohesion: 0.12
-Nodes (16): Read the report, Catalog placement and detail, Inspect an agent run, Lint tool schemas, 5.68.0 (2026-12-09), T-254 [chore] Move the documentation site to warlockjs.dev, T-256 [feature] `defer` on a tool, carried to Anthropic's native tool search, T-257 [bug] The skills catalog was prepended to the system prompt, breaking the cache (+8 more)
+Cohesion: 0.13
+Nodes (15): Read the report, Catalog placement and detail, Inspect an agent run, Lint tool schemas, 5.68.0 (2026-12-09), T-254 [chore] Move the documentation site to warlockjs.dev, T-257 [bug] The skills catalog was prepended to the system prompt, breaking the cache, T-258 [feature] Retire a loaded skill's body from the history (+7 more)
 
 ### Community 741 - "`Context<TStore>`"
 Cohesion: 0.18
@@ -4055,9 +4066,9 @@ Nodes (7): Arguments, Basic Validation, create.validation, Examples, Options, Sy
 Cohesion: 0.29
 Nodes (7): Arguments, Basic Validation, Examples, generate.validation, Options, Syntax, Validation with Request Type
 
-### Community 747 - "cli/custom-cli-command.md"
-Cohesion: 0.15
-Nodes (12): Continue when the preload fails, Framework commands — read-only, Gotchas, Listing every command, Plugin / package commands — explicit factory, Project commands — auto-discovered, Step 2 — How options work, Step 3 — The `preload` knob (+4 more)
+### Community 747 - "agents.md"
+Cohesion: 0.18
+Nodes (10): Cancellation, Events — three subscription tiers, One agent, one trip loop, Related, Sessions, Streaming, Structured output, Tool dispatch (+2 more)
 
 ### Community 748 - "ai/scripts/generate-llms.mjs"
 Cohesion: 0.13
@@ -4075,29 +4086,29 @@ Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, 
 Cohesion: 0.11
 Nodes (17): 11. Data Models, 12. Integration Points, 13. Edge Cases & Error Handling, 14. Testing Requirements, 15. Implementation Notes for AI, 1. Document Header, 2. Executive Summary, 3. Problem Statement (+9 more)
 
-### Community 753 - "Manifest"
-Cohesion: 0.29
-Nodes (6): Dependencies, External, Internal (within `core/src`), Key Files, Manifest, Used By
+### Community 753 - "code-map-index.mjs"
+Cohesion: 0.18
+Nodes (7): Output, files, graph, groups, line(), out, testCounts
 
 ### Community 754 - "5.54.0 (2026-11-16)"
 Cohesion: 0.03
-Nodes (76): 5.54.0 (2026-11-16), T-001 [bug] Multi-site: a `locales.json` above the site folders reaches no page, T-002 [bug] Email sign-in is case-sensitive, T-003 [bug] Repository default `orderBy` is dropped with the caller's, T-006 [bug] An unrelated import aliased as `t` counts as a translator, T-008 [decision] Release workflow: provenance, unprivileged gate job, write token out of the test step, T-010 [decision] Encryption-key and JWT-secret rotation, T-012 [feature] Page-level `uploads` option for web page actions (+68 more)
+Nodes (75): 5.54.0 (2026-11-16), T-001 [bug] Multi-site: a `locales.json` above the site folders reaches no page, T-002 [bug] Email sign-in is case-sensitive, T-003 [bug] Repository default `orderBy` is dropped with the caller's, T-004 [feature] `config.translations` cannot cover a computed lookup, T-005 [bug] A string equal to a group name ships the whole group, T-006 [bug] An unrelated import aliased as `t` counts as a translator, T-008 [decision] Release workflow: provenance, unprivileged gate job, write token out of the test step (+67 more)
 
-### Community 755 - "HttpError"
-Cohesion: 0.11
-Nodes (20): Where errors live, The error classes, The `payload` argument, Error classes, Phase 2 — guards, Gotchas, Service throws — controller stays branch-free, BadRequestError (+12 more)
+### Community 755 - "connection.types.ts"
+Cohesion: 0.20
+Nodes (10): The shape, Connection options, BaseConnectionOptions, BrokerConfigurations, ConnectionOptions, KafkaClientOptions, KafkaConnectionOptions, RabbitMQClientOptions (+2 more)
 
 ### Community 756 - "storage/types.ts"
-Cohesion: 0.03
-Nodes (60): WL2006, here, here, here, here, here, makeSource(), driver (+52 more)
+Cohesion: 0.04
+Nodes (55): makeSource(), driver, migrationDriverWrites, writeMethods, storageConfigurations, StorageDriverContext, storageDriverContext, StorageDriverContextStore (+47 more)
 
 ### Community 758 - "Write the notifications migration"
 Cohesion: 0.29
 Nodes (6): Column naming follows `columnMap`, Common case — one line, Match your app's identifier type, See also, With extras — spread + extend, Write the notifications migration
 
-### Community 759 - "Compute file and content hashes"
-Cohesion: 0.17
-Nodes (11): Available algorithms, Bust a CDN cache when a build artifact changes, Cache key from request input, Common shapes, Compare two files for equality, Compute file and content hashes, Hash a file, Hash in-memory content (+3 more)
+### Community 759 - "Warlock — hash a password"
+Cohesion: 0.18
+Nodes (10): Common patterns, Configuration — `src/config/encryption.ts`, Gotchas, `hashPassword` / `verifyPassword`, Installation, Login flow, Rotate a user's password, The declarative pattern — `useHashedPassword()` (+2 more)
 
 ### Community 760 - "devtools/index.mdx"
 Cohesion: 0.18
@@ -4141,7 +4152,7 @@ Nodes (5): Branch the cadence, Drive it from a table when there are many, Regist
 
 ### Community 770 - "ai.ts"
 Cohesion: 0.01
-Nodes (242): Metering the summary calls, The built-in summarizer, Related, The one thing it adds — a per-task budget, The spec, Tool dispatch, What it actually is, What it does _not_ give you (+234 more)
+Nodes (199): Effort → budget buckets, How each adapter maps the option, Reasoning off — and why it unblocks tools, Related, The neutral option, When the model isn't reasoning-capable, `agent.execute(input, options)`, Metering the summary calls (+191 more)
 
 ### Community 771 - "Bulk operations — `cache.many` / `cache.setMany`"
 Cohesion: 0.33
@@ -4179,9 +4190,9 @@ Nodes (6): Arguments, Example, generate.repository, Options, Syntax, Usage in Se
 Cohesion: 0.33
 Nodes (6): Arguments, Example, generate.resource, Options, Syntax, Usage in Model
 
-### Community 780 - "check-page-size.mjs"
-Cohesion: 0.31
-Nodes (8): DOCS_ROOT, here, HOST_LIMIT_BYTES, htmlFiles(), kib(), main(), MAX_PAGE_BYTES, oversizedPages()
+### Community 780 - "Warlock — `warlock doctor`"
+Cohesion: 0.18
+Nodes (10): CI / pre-release gate, Diagnosing a silent 404 surface, Error codes and `--json`, Exit code, Gotchas, Lint and format checks, Patterns, See also (+2 more)
 
 ### Community 781 - "bulk-inserts.md"
 Cohesion: 0.18
@@ -4192,8 +4203,8 @@ Cohesion: 0.13
 Nodes (14): SqlAggregateFunction, SqlDeleteOperation, SqlGroupClause, SqlHavingClause, SqlInsertOperation, SqlJoinClause, SqlJoinType, SqlOrderClause (+6 more)
 
 ### Community 783 - "ha"
-Cohesion: 0.08
-Nodes (55): `ai.guardrail.injection(options?)`, `dev`, Keyboard shortcuts, Per-phase reload timings — new in 5.12, Restart on config change, The supervisor, The update notice, T-088 [bug] Validation limits (+47 more)
+Cohesion: 0.18
+Nodes (31): `ai.guardrail.injection(options?)`, T-088 [bug] Validation limits, Ba(), bi(), ce(), gi(), ha(), a() (+23 more)
 
 ### Community 784 - "context/scripts/generate-llms.mjs"
 Cohesion: 0.13
@@ -4207,9 +4218,13 @@ Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, 
 Cohesion: 0.13
 Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, pkgJson, pkgRoot, scriptDir (+3 more)
 
-### Community 787 - "`pg` cache driver — Postgres setup"
-Cohesion: 0.18
-Nodes (10): Always-true facts, Configuration, Errors you'll surface, Index strategies (pgvector), KV-only, One-time schema setup, `pg` cache driver — Postgres setup, pgvector mode (+2 more)
+### Community 787 - "env-files.check.spec.ts"
+Cohesion: 0.24
+Nodes (6): envFiles(), envFilesCheck, findCommittableEnvFiles(), bootContext, GIT_ENV_KEYS, savedEnv
+
+### Community 788 - "release-hygiene.check.ts"
+Cohesion: 0.20
+Nodes (5): ChangelogHeading, ProjectManifest, releaseHygieneCheck, FsMock, importCheck()
 
 ### Community 789 - "scheduler/scripts/generate-llms.mjs"
 Cohesion: 0.13
@@ -4255,9 +4270,9 @@ Nodes (5): 1. Use Short Flags, 2. Combine Options, 3. Generate Multiple Componen
 Cohesion: 0.20
 Nodes (3): OTP, otpSchema, OTPSchema
 
-### Community 803 - "2026-04-25 — Phase A: Production credibility"
+### Community 803 - "Testing — code that logs, and asserting on log output"
 Cohesion: 0.18
-Nodes (11): 2026-04-25 — Phase A: Production credibility, A2 — Redaction ✅ (shipped 2026-04-25), A3 — Pino-stream compatibility shim, A4 — Sampling decorator, A5 — Self-observability metrics, Critical files, Estimate, Goal (+3 more)
+Nodes (10): Assert on log output — use a capturing channel, Silence the logger during tests, Test against the singleton, Test an isolated logger (avoid touching the singleton), Testing a custom channel, Testing `captureAnyUnhandledRejection`, Testing — code that logs, and asserting on log output, Testing `FileLog` and `JSONFileLog` (+2 more)
 
 ### Community 804 - "Socket"
 Cohesion: 0.40
@@ -4283,9 +4298,9 @@ Nodes (5): Commands Executed, Final Message, Installation Flow, Package Manager 
 Cohesion: 0.14
 Nodes (10): fullLines, indexLines, llmsFullPath, llmsTxtPath, pkgJson, pkgRoot, scriptDir, shortName (+2 more)
 
-### Community 810 - "Warlock — `warlock inspect`"
-Cohesion: 0.18
-Nodes (10): Agents: ask through MCP instead of shelling out, Answer questions with jq, See also, Session middleware in groups, Source files and reachability, Stability (schemaVersion 1), The route entry, Warlock — `warlock inspect` (+2 more)
+### Community 810 - "page-cache-cookie-bypass.ts"
+Cohesion: 0.27
+Nodes (6): LOCALE_PREFERENCE_COOKIE_NAME, PROVISIONAL_LOCALE_REQUEST_HEADER, hasCookieRequiringPageCacheBypass(), LOCALE_COOKIE_NAME, parseCookieHeaderStrict(), CredentialReadableRequest
 
 ### Community 811 - "case9-outside-web.page.tsx"
 Cohesion: 0.60
@@ -4325,7 +4340,7 @@ Nodes (3): A page and its setup, Choose your starting point, Learn Web by task
 
 ### Community 823 - "DefaultAccessResolver"
 Cohesion: 0.04
-Nodes (43): Roles from a token claim (no database), Skipping the shared cache, The contract, The two starting points, Two independent axes, `resolver` (required), `strictPolicies`, Tenant resolution (+35 more)
+Nodes (44): Roles from a token claim (no database), Skipping the shared cache, The contract, The two starting points, Two independent axes, `resolver` (required), `strictPolicies`, Tenant resolution (+36 more)
 
 ### Community 824 - "Write a CLI adapter"
 Cohesion: 0.50
@@ -4343,13 +4358,13 @@ Nodes (4): Error Handling, File Already Exists, Invalid Module Path, Module Does
 Cohesion: 0.50
 Nodes (4): Adding Validation to Existing Controller, Common Workflows, Creating a Complete CRUD Module, Creating a Simple Feature
 
-### Community 829 - "src/registry.ts"
-Cohesion: 0.33
-Nodes (5): parseRegistry(), record(), Registry, RegistryEntry, strings()
+### Community 829 - "import-core-docs.mjs"
+Cohesion: 0.24
+Nodes (9): copySection(), DEST_ROOT, __dirname, DOCS_ROOT, PROJECT_ROOT, SECTIONS, SOURCE_ROOT, transform() (+1 more)
 
 ### Community 830 - "check.md"
-Cohesion: 0.03
-Nodes (61): `--changed`, Exit codes, Explain a source file, In an agent loop or CI, Legacy lint selection, Programmatic use, Reusing a test result, Steps (+53 more)
+Cohesion: 0.06
+Nodes (35): `--changed`, Exit codes, Explain a source file, In an agent loop or CI, Legacy lint selection, Programmatic use, Reusing a test result, Steps (+27 more)
 
 ### Community 831 - "Low-level primitives (sync + `*Async`)"
 Cohesion: 0.20
@@ -4379,21 +4394,21 @@ Nodes (11): fullLines, indexLines, llmsFullPath, llmsTxtPath, packageIndexPath, 
 Cohesion: 0.22
 Nodes (8): For developers, Health lights, Share the map with a read-only link, The health strip, The static export, What it shows, When something is empty, Write the files so the map reads well
 
-### Community 853 - "auth-cleanup-command.ts"
-Cohesion: 0.25
-Nodes (6): Commands, `registerAuthCleanupCommand`, `registerJWTSecretGeneratorCommand`, What you get from `@warlock.js/auth`, registerAuthCleanupCommand(), cleanupExpiredTokens
+### Community 853 - "format-check-template.mjs"
+Cohesion: 0.20
+Nodes (8): checkedRoot, collectFiles(), defective, files, options, packageRoot, shouldWrite, templateRoot
 
-### Community 872 - "cassette-io.ts"
-Cohesion: 0.33
-Nodes (5): emptyCassette(), FsPromises, loadCassette(), loadFs(), saveCassette()
+### Community 872 - "production-logging.check.ts"
+Cohesion: 0.29
+Nodes (6): ChannelLike, channelList(), isConsoleChannel(), printsDebug(), productionLoggingCheck, bootContext
 
-### Community 880 - "mail-fake.ts"
-Cohesion: 0.27
-Nodes (8): getExplicitMailMode(), resetMailMode(), describeRecorded(), describeMail(), fromAddress(), MailMatcher, matches(), recipients()
+### Community 880 - "HealthRegistry"
+Cohesion: 0.29
+Nodes (3): copyStatus(), HealthRegistry, nonNegativeInteger()
 
 ### Community 932 - "site.ts"
 Cohesion: 0.03
-Nodes (100): T-215 [bug] Grimoire devtools panel rebuilds the book on the main thread at boot, GuardReport, answer(), large(), snapshot(), GrimoireDevtoolsPanel, grimoireDevtoolsPanel(), GrimoireDevtoolsPanelShare (+92 more)
+Nodes (129): T-194 [bug] Dev tab reports route facts "fresh" for about a minute after a route file changed, grimoireVersion(), BookAdapter, ScryQuery, ScryResult, OpenGrimoireOptions, answer(), snapshot() (+121 more)
 
 ### Community 933 - "sitemap/scripts/generate-llms.mjs"
 Cohesion: 0.14
@@ -4419,41 +4434,33 @@ Nodes (12): (a) An agent with tools, An annotated span tree, Attribute catalog, 
 Cohesion: 0.18
 Nodes (9): expected, lines, needsResults, { overall, table, problems }, results, verdict, computeVerdict(), rowKey() (+1 more)
 
-### Community 939 - "use-change-locale-code.spec.ts"
-Cohesion: 0.22
-Nodes (7): changeLocaleCode, containers, HookHandle, mountHook(), handle, Probe(), roots
-
 ### Community 941 - "ai-mistral/scripts/generate-llms.mjs"
 Cohesion: 0.14
 Nodes (10): fullLines, indexLines, llmsFullPath, llmsTxtPath, pkgJson, pkgRoot, scriptDir, shortName (+2 more)
 
-### Community 942 - "ref_node_child_process"
-Cohesion: 0.02
-Nodes (97): sitemap(), T-238 [chore] README first screen, npm metadata and missing package READMEs, MongoHarness, startMongoHarness(), waitForMongo(), buildVitestArguments(), readTestCommandOptions(), resolveProjectVitest() (+89 more)
-
-### Community 943 - "What the UI shows"
-Cohesion: 0.27
-Nodes (9): Theme, search, grouping, deep-links, What the page shows, The SSRF guard — fail closed, Deep-links, Prompt-version linkage, What the UI shows, Strict-by-default policy, Agent (+1 more)
+### Community 942 - "set-version.mjs"
+Cohesion: 0.29
+Nodes (11): bumpFamilyPins(), bumpManifest(), compareVersions(), escapeVersion(), fail(), main(), PKGIST_CONFIG, readMemberDirs() (+3 more)
 
 ### Community 944 - "GR7xxx: tasks"
 Cohesion: 0.14
 Nodes (14): GR7001, GR7002, GR7003, GR7004, GR7005, GR7006, GR7007, GR7008 (+6 more)
 
-### Community 945 - "response-parse.spec.ts"
-Cohesion: 0.17
-Nodes (8): Feature book map, From code, `GR5008` without route facts, What `GR3006` leaves out, Co-located configuration tests, fixtures(), Model, referenceParse()
+### Community 945 - "Joins"
+Cohesion: 0.22
+Nodes (9): `crossJoin(table)`, `fullJoin(table, localField, foreignField)` / `fullJoin(options)`, `innerJoin(table, localField, foreignField)` / `innerJoin(options)`, `join(table, localField, foreignField)` / `join(options)`, `joinRaw(expression, bindings?)`, Joins, `leftJoin(table, localField, foreignField)` / `leftJoin(options)`, `raw(builder)` — MongoDB only (+1 more)
 
 ### Community 946 - "sendMail"
-Cohesion: 0.06
-Nodes (43): AI tool dispatching mail with org-level config, Attachments, AWS SES driver, Cancel a send when the user opted out, Common patterns, Common SMTP providers, Configuration, Global event hooks (+35 more)
+Cohesion: 0.08
+Nodes (23): AI tool dispatching mail with org-level config, Attachments, AWS SES driver, Cancel a send when the user opted out, Common patterns, Common SMTP providers, Configuration, Global event hooks (+15 more)
 
-### Community 947 - "WL2xxx — boot"
-Cohesion: 0.29
-Nodes (7): WL2001, WL2002, WL2003, WL2004, WL2007, WL2008, WL2xxx — boot
+### Community 947 - "board.md"
+Cohesion: 0.22
+Nodes (8): Actions, agent-kit, Exit codes and JSON, Files, From code, Message format, States, The two-agent protocol
 
 ### Community 948 - "grimoire/src/index.ts"
-Cohesion: 0.07
-Nodes (27): 1. Tie tests to criteria, GRIMOIRE_CODES_DOCS_URL, frontMatterList(), FrontMatterResult, frontMatterString(), FrontMatterValue, inlineList(), readFrontMatter() (+19 more)
+Cohesion: 0.05
+Nodes (69): T-195 [bug] Every `warlock scry` call rebuilds the whole book's derived data, about 6.6 s of an 8.8 s call, From code, blockSlug(), checkApps(), checkReached(), checkUncovered(), codeNames(), flowSubject() (+61 more)
 
 ### Community 949 - "Warlock — framework-wide conventions"
 Cohesion: 0.17
@@ -4463,45 +4470,45 @@ Nodes (11): Barrels are optional, `.client.*` is a client-only boundary, Decorat
 Cohesion: 0.25
 Nodes (7): 1. Build the book, 2. Propose the features, 3. Write each feature as inferred, 4. Describe the apps, 5. Check and hand over, Backfill a Grimoire, Size
 
-### Community 953 - "The generators in detail"
-Cohesion: 0.17
-Nodes (12): `add <features...>`, `--dry-run` and `--json` on every generator, `generate.controller <module>/<name>`, `generate <generator> [args...]` (master), `generate.migration <model-path>`, `generate.model <module>/<name>`, `generate.module <name>`, `generate.repository <module>/<name>` (+4 more)
-
-### Community 954 - "agent-trace.md"
+### Community 953 - "5.69.0 (2026-12-11)"
 Cohesion: 0.22
-Nodes (8): Devtools, Did these two versions send the same thing?, From the terminal, Reading traces in code, Redaction, Related, What is recorded, When it records
+Nodes (9): 5.69.0 (2026-12-11), T-264 [bug] One e2e timeout covers both the production build and app startup — DONE, T-265 [bug] Every e2e click centres its target, scrolling the page before the click — DONE, T-268 [bug] A failed budget gate restores the previous build's budget report — DONE, T-269 [bug] `build-budgets.json` mixes raw and gzip bytes with no unit on either — DONE, T-270 [feature] `warlock release-notes` cannot reach notes for releases newer than the installed core — DONE, T-271 [chore] The emitted client page registry is larger than it needs to be — DONE, T-274 [chore] Deploy the 5.69.0 docs site to warlockjs.dev (+1 more)
 
-### Community 955 - "development-server-boot-order.test.ts"
-Cohesion: 0.22
-Nodes (8): executeGenerateAllCommand, loadAll, markBooted, printReadyBlock, runStartupValidators, shutdown, startCheckingHealth, startPhase
+### Community 954 - "snapshot-response.ts"
+Cohesion: 0.31
+Nodes (6): Response snapshots — `snapshotResponse()`, REDACTED, redactPath(), ResponseSnapshot, snapshotResponse(), SnapshotResponseOptions
 
-### Community 956 - "observability-wire-panoptic.md"
+### Community 955 - "@warlock.js/notifications"
 Cohesion: 0.22
-Nodes (8): Other primitives, same shape, Production notes, Query the store after the fact, Related, Run it — capture happens automatically, Setup, Teardown, The agent, plus one attach
+Nodes (7): License, Quick start, Server-only package, Skills, @warlock.js/notifications, The 80% path, @warlock.js/notifications
+
+### Community 956 - "Warlock — `warlock mcp`"
+Cohesion: 0.25
+Nodes (7): From code, Gotchas, HTTP rules, Read-only by default, See also, Source file graph, Warlock — `warlock mcp`
 
 ### Community 958 - "json-file-log.spec.ts"
 Cohesion: 0.28
 Nodes (4): TEST_ROOT, waitForCondition(), waitForFile(), waitForInit()
 
-### Community 959 - "web/getting-started/01-installation.mdx"
-Cohesion: 0.22
-Nodes (8): Add styling now or later, Install the Web layer, Next step, Requirements, The generated starting tree, tailwind(), Valid keys, Tailwind CSS (v4)
+### Community 959 - "Warlock — serve styles"
+Cohesion: 0.10
+Nodes (18): Add styling now or later, Install the Web layer, Next step, Requirements, The generated starting tree, tailwind(), Valid keys, Development delivery (+10 more)
 
-### Community 960 - "@warlock.js/ai-openai"
-Cohesion: 0.22
-Nodes (8): API surface, Capabilities, Embeddings, License, OpenAI-compatible endpoints, Quick start, Tests, @warlock.js/ai-openai
+### Community 960 - "image-sharp-load-failure.test.ts"
+Cohesion: 0.29
+Nodes (7): Attempt, constructTwiceWithFailingSharp(), hookEntry, imageEntry, repoRoot, sharpLibEntry, toUrl()
 
-### Community 961 - "database-log/database-log.ts"
-Cohesion: 0.31
-Nodes (3): DatabaseLogModel, LogSchema, schema
+### Community 962 - "JSON & array helpers"
+Cohesion: 0.29
+Nodes (7): JSON & array helpers, `whereArrayContains` / `whereArrayNotContains` / `whereArrayHasOrEmpty` / `whereArrayNotHaveOrEmpty`, `whereArrayLength(field, operator, value)`, `whereJsonContains(path, value)` / `whereJsonDoesntContain(path, value)`, `whereJsonContainsKey(path)`, `whereJsonIsArray(path)` / `whereJsonIsObject(path)`, `whereJsonLength(path, operator, value)`
 
 ### Community 963 - "standard-schema/types.ts"
-Cohesion: 0.06
-Nodes (29): Why seal forks the Standard Schema types, `schema["~standard"]`, Standard Schema, `StandardJSONSchemaV1`, `StandardSchemaV1<Input, Output>`, 1. An annotation discarded schema details, 2. The schema's inferred shape doesn't match the target type, 3. The error says `Result<unknown>` (+21 more)
+Cohesion: 0.11
+Nodes (18): Why seal forks the Standard Schema types, `schema["~standard"]`, Standard Schema, `StandardJSONSchemaV1`, `StandardSchemaV1<Input, Output>`, 1. An annotation discarded schema details, 2. The schema's inferred shape doesn't match the target type, 3. The error says `Result<unknown>` (+10 more)
 
-### Community 964 - "open"
-Cohesion: 0.28
-Nodes (9): birdCell(), birdDriftWords(), birdFailure(), birdFigure(), birdLanguage(), birdPanel(), open(), send() (+1 more)
+### Community 964 - "birdView"
+Cohesion: 0.16
+Nodes (18): birdCell(), birdCountPills(), birdCounts(), birdDriftWords(), birdFailure(), birdFigure(), birdFlow(), birdLanguage() (+10 more)
 
 ### Community 965 - "LruCap"
 Cohesion: 0.22
@@ -4528,16 +4535,16 @@ Cohesion: 0.40
 Nodes (4): Acceptance criteria, Cases, Reset a forgotten password, Steps
 
 ### Community 971 - "notifications/src/types.ts"
-Cohesion: 0.06
-Nodes (35): Failure semantics, Contracts, `notifications`, Types, SendOptions, The renderer's 3rd arg — `RenderContext`, Events, Fan-out emits N events (+27 more)
+Cohesion: 0.10
+Nodes (25): Types, SendOptions, The renderer's 3rd arg — `RenderContext`, Custom channels, Failure surfaces, `notify.<channel>` — ad-hoc, per-channel sends, Opt into preference/rate-limit gating, Raw target — no model (+17 more)
 
-### Community 972 - "sync-release-notes.test.mjs"
-Cohesion: 0.39
-Nodes (6): assertReleaseNotesInSync(), compareReleaseNotes(), repoRoot, summaries(), syncReleaseNotes(), roots
+### Community 972 - "paginated-table.tsx"
+Cohesion: 0.29
+Nodes (5): Paginated table, PaginatedColumn, PaginatedTable(), PaginatedTableProps, PaginationInfo
 
 ### Community 973 - "render-page.ts"
 Cohesion: 0.03
-Nodes (98): Debugging a failed page request, T-107 [bug] Refusal pages render without layout and root, without the URL locale, and without a request id, T-108 [bug] A noindex 404 page still emits `hreflang` alternates, DevErrorPanel(), devErrorPanelElement(), PageErrorDetails, absolutize(), absolutizeImage() (+90 more)
+Nodes (88): T-107 [bug] Refusal pages render without layout and root, without the URL locale, and without a request id, T-108 [bug] A noindex 404 page still emits `hreflang` alternates, DevErrorPanel(), devErrorPanelElement(), absolutize(), absolutizeImage(), enrichMetadata(), EnrichMetadataContext (+80 more)
 
 ### Community 974 - "Sign in"
 Cohesion: 0.40
@@ -4547,9 +4554,9 @@ Nodes (4): Acceptance criteria, Cases, Sign in, Steps
 Cohesion: 0.44
 Nodes (8): assertArtifactContainsItsEntryPoints(), collectArtifactEntryPoints(), collectExportPaths(), collectManifestPath(), isLocalPathTarget(), normalizeEntry(), normalizeTarget(), wildcardTargetExpression()
 
-### Community 976 - "auth.middleware.ts"
-Cohesion: 0.02
-Nodes (125): Cross-cutting: events, Cross-cutting: persistence, Related, The cast, Custom token payloads, How the surface is organized, Related, The 15-second taste (+117 more)
+### Community 976 - "authMiddleware"
+Cohesion: 0.01
+Nodes (168): 1. Register, 2. Log in, 3. Hit a protected route, 4. Refresh, 5. Log out, Cross-cutting: events, Cross-cutting: persistence, Related (+160 more)
 
 ### Community 977 - "locale-context-hmr.spec.ts"
 Cohesion: 0.29
@@ -4575,9 +4582,9 @@ Nodes (5): Acceptance criteria, Cases, Differs by app, Save a product to the wis
 Cohesion: 0.33
 Nodes (5): Acceptance criteria, Cases, Find a product, Not handled, Steps
 
-### Community 983 - "host"
+### Community 983 - "09-devtools.mdx"
 Cohesion: 0.06
-Nodes (35): `ai.openai.model is not a function` (or `ai.openai` is undefined), An "install this package" error at first use, "`execute()` never throws" — but I got an exception, My model ignores the output schema, `OrchestratorDriftError` on resume, Passing `attachments` throws at the boundary, Related, The Panoptic dashboard won't start off-loopback (+27 more)
+Nodes (31): GR4009, Data routes, Export a static folder, In production, On a phone, Performance, Showing a framework and app name, The Bird view (+23 more)
 
 ### Community 984 - "Fetch an uploaded file"
 Cohesion: 0.40
@@ -4592,8 +4599,8 @@ Cohesion: 0.40
 Nodes (4): Accounts and content, Affects and affected by, Flows, Why
 
 ### Community 987 - "fs/src/index.ts"
-Cohesion: 0.02
-Nodes (186): Options ride along the last argument, When plain is fine, Versus the usual suspects, Where to next, The low-level layer, Claim an unused destination for a directory move, Copy and move, Create-if-absent (+178 more)
+Cohesion: 0.01
+Nodes (309): Async-first — the one naming rule, "I want to…" → use, Next, Options ride along the last argument, The shape of `fs`, What `fs` will not do for you, A quick decision tree, Next (+301 more)
 
 ### Community 988 - "Outreach Message Templates"
 Cohesion: 0.18
@@ -4687,17 +4694,17 @@ Nodes (10): How to Add New Voices, How to Use This File, Voice #1: Alex Hormozi,
 Cohesion: 0.18
 Nodes (11): GR3001, GR3002, GR3003, GR3004, GR3005, GR3006, GR3007, GR3008 (+3 more)
 
-### Community 1062 - "Use delete strategies"
-Cohesion: 0.18
-Nodes (10): Lifecycle hooks fire on all strategies, Override per-call, Querying soft-deleted records — you filter, Cascade doesn't, Restoring — static, by id, See also, Set the default per-model, The three strategies, Things NOT to do (+2 more)
+### Community 1062 - "gate.middleware.spec.ts"
+Cohesion: 0.38
+Nodes (5): can, canAll, canAny, context(), makeCtx()
 
-### Community 1063 - "Warlock — request log"
+### Community 1063 - "Escalate a block to a human"
 Cohesion: 0.29
-Nodes (6): Gotchas, Keep a private path out of the log, Privacy rules you can rely on, Read it, Turn it on, Warlock — request log
+Nodes (6): A plain callback by design, Escalate a block to a human, Producing an escalating verdict, See also, The `GuardrailBlockEvent` payload, When `onBlock` fires
 
-### Community 1066 - "generate-release-notes.mjs"
-Cohesion: 0.29
-Nodes (7): buildReleaseNotes(), DOCS_ROOT, here, main(), OUT_FILE, RELEASES_DIR, RELEASES_META
+### Community 1066 - "translation-usage-graph.spec.ts"
+Cohesion: 0.38
+Nodes (6): createProject(), Project, temporary, tempRoot(), walk(), write()
 
 ### Community 1067 - "column-dsl-parser.ts"
 Cohesion: 0.47
@@ -4720,32 +4727,32 @@ Cohesion: 0.20
 Nodes (9): 1. Install, 2. The smallest possible agent, 3. Add a system prompt, 4. Stream tokens to stdout, 5. Branch on the result, 6. Add a tool, 7. Add structured output, Related (+1 more)
 
 ### Community 1072 - "run-upgrade.ts"
-Cohesion: 0.09
-Nodes (27): CODEMODS, fixturesRoot, listFiles(), materialize(), roots, viteVitest, diffLines(), formatHunks() (+19 more)
+Cohesion: 0.08
+Nodes (29): detectPackageManager(), CODEMODS, testRuntimeDefaults, diffLines(), formatHunks(), Operation, splitLines(), unifiedDiff() (+21 more)
 
-### Community 1073 - "read-and-write-files.md"
-Cohesion: 0.02
-Nodes (112): Async-first — the one naming rule, "I want to…" → use, Next, The shape of `fs`, What `fs` will not do for you, A quick decision tree, Next, The last-write-wins caveat (+104 more)
+### Community 1073 - "safely-overwrite-json-config.md"
+Cohesion: 0.20
+Nodes (8): Computed update, Deep merge, Related, Shallow patch, Related, The recipe, What atomic does _not_ do, When the change isn't a simple patch
 
 ### Community 1074 - "tool-calling-agent.md"
 Cohesion: 0.25
 Nodes (7): Inject context via artifacts, Related, Run it, Setup, The agent, The tools, Tool error handling
 
 ### Community 1075 - "Stale-while-revalidate — `cache.swr(key, options, fn)`"
-Cohesion: 0.20
-Nodes (9): API, Common shapes, Driver support, Key invariants, Stale-while-revalidate — `cache.swr(key, options, fn)`, Things NOT to do, Three windows, Through scoped caches (+1 more)
+Cohesion: 0.11
+Nodes (15): Concurrent-in-process correctness, `merge(key, partial, options?)`, `update` and `merge` — atomic read-modify-write, `update(key, fn, options?)`, What you can't do, When to reach for what, API, Common shapes (+7 more)
 
 ### Community 1076 - "Config"
 Cohesion: 0.25
 Nodes (7): Config, Dependencies, External, Internal (within `core/src`), Key Exports, Key Files, Used By
 
-### Community 1078 - "atomic-write-file.ts"
-Cohesion: 0.43
-Nodes (6): atomicWriteFile(), AtomicWriteFileDeps, defaultDeps, delay(), isTransientRenameError(), renameWithRetry()
+### Community 1078 - "sync-design-system.mjs"
+Cohesion: 0.33
+Nodes (6): collect(), mantine, packageRoot, payloadFor(), shadcn, SHARED_FILES
 
-### Community 1079 - "Warlock — validate a request"
-Cohesion: 0.11
-Nodes (17): Ad-hoc validation (outside a controller), Common patterns, Database-aware rules, Discriminated union, Field names in messages, Gotchas, Inferring the type, Login schema (+9 more)
+### Community 1079 - "locale.controller.ts"
+Cohesion: 0.43
+Nodes (4): localeController(), localeSchema, LocaleSchema, localeCodes
 
 ### Community 1080 - "Lower Stage-3 decorators for Vite/Vitest"
 Cohesion: 0.29
@@ -4755,9 +4762,9 @@ Nodes (6): Lower Stage-3 decorators for Vite/Vitest, See also, Things NOT to do,
 Cohesion: 0.22
 Nodes (9): Numbered List, Post #11, Post #12, Post #13, Post #14, Post #15, Post #16, Post #17 (+1 more)
 
-### Community 1082 - "Phase C — Integrations sprint"
-Cohesion: 0.40
-Nodes (5): Cross-cutting (shared utilities), Error tracking, Log aggregators, Messaging / alerting, Phase C — Integrations sprint
+### Community 1082 - "Observe notifications"
+Cohesion: 0.29
+Nodes (6): Events, Fan-out emits N events, Handler isolation, Observe notifications, See also, Unsubscribe
 
 ### Community 1083 - "Review a change"
 Cohesion: 0.33
@@ -4767,29 +4774,29 @@ Nodes (5): Input, Report shape, Review a change, The question, Then
 Cohesion: 0.22
 Nodes (8): Related, Run it — blocking, Run it — streaming, Setup, The agent, What you got for free, What you'll build, Where to take it
 
-### Community 1085 - "Warlock — send a mail"
-Cohesion: 0.10
-Nodes (19): mailer (priority 1), Attachments, Cancel via beforeSending (e.g. user has opted out), Common patterns, Connection pooling, Content (pick one — `text`, `html`, or `component`), Gotchas, Other knobs (+11 more)
+### Community 1085 - "The fluent builder — `Mail`"
+Cohesion: 0.33
+Nodes (6): Attachments, Content (pick one — `text`, `html`, or `component`), Other knobs, Per-mail event handlers, Recipients + addressing, The fluent builder — `Mail`
 
-### Community 1086 - "unregistered-pages.spec.ts"
-Cohesion: 0.25
-Nodes (6): aboutPage, appRoot, appSrcRoot, homePage, notFoundPage, webRoot
+### Community 1086 - "observability-evaluate-system-prompt.md"
+Cohesion: 0.33
+Nodes (5): Production notes, Related, Setup, The building blocks (scripting it instead of clicking), Using it
 
 ### Community 1087 - "Model defaults — `modelOptions`"
 Cohesion: 0.29
 Nodes (7): `autoGenerateId` (MongoDB), `deleteStrategy` / `trashTable`, `idReservationBlockSize` (model static, MongoDB), Model defaults — `modelOptions`, `namingConvention`, `strictMode`, `timestamps`
 
-### Community 1088 - "Configure access"
-Cohesion: 0.22
-Nodes (8): Caching, Configure access, Quickstart — a fixed, code-defined catalog, Real apps — dynamic, DB-backed roles, See also, `strictPolicies`, Tenant, The full shape
+### Community 1088 - "`hashPassword` / `verifyPassword` — only for passwords"
+Cohesion: 0.33
+Nodes (6): bcryptjs, or native `bcrypt` when installed, Before and after, `hashPassword` / `verifyPassword` — only for passwords, Keeping existing hashes, Raising the cost, or switching to scrypt (New in 5.54), The 72-byte limit
 
 ### Community 1089 - "events-and-hooks.md"
 Cohesion: 0.06
 Nodes (31): Bulk writes don't fire model events, Cleanup linked rows on delete, Common patterns, Diff-aware update logging, Events and tests, Going further, Instance listeners, Listener signature (+23 more)
 
-### Community 1090 - "Patterns"
-Cohesion: 0.29
-Nodes (7): Arrays of objects, Conditional requirements, Custom rule, Discriminated union — different shapes by `type`, Nested objects, Optional fields, Patterns
+### Community 1090 - "Benchmark"
+Cohesion: 0.33
+Nodes (5): Benchmark, Dependencies, External, Internal (within `core/src`), Used By
 
 ### Community 1091 - "Category: Future-Proofing Your Marketing"
 Cohesion: 0.25
@@ -4803,9 +4810,9 @@ Nodes (7): How to Add New Posts, One-Liner (Additional), Post #45, Post #50, Pos
 Cohesion: 0.25
 Nodes (8): Comparison (This vs That), Post #31, Post #31, Post #31, Post #31, Post #32, Post #33, Post #34
 
-### Community 1094 - "Warlock — `warlock agents-md`"
-Cohesion: 0.29
-Nodes (6): From code, Rules, See also, `warlock dev` keeps it fresh, Warlock — `warlock agents-md`, What it writes
+### Community 1094 - "insert-queue-dashboard-block.ts"
+Cohesion: 0.47
+Nodes (4): DashboardBlockInsertion, findMatchingBraceIndex(), insertQueueDashboardBlock(), queueConfigStub
 
 ### Community 1095 - "case5-fs-chain.page.tsx"
 Cohesion: 0.60
@@ -4843,29 +4850,21 @@ Nodes (4): Acceptance criteria, Cases, Error messages say what failed and what t
 Cohesion: 0.40
 Nodes (4): Affects and affected by, Design system, Flows, Why
 
-### Community 1106 - "production-entry-graph.test.ts"
-Cohesion: 0.29
-Nodes (4): coreRoot, DEV_ONLY_DIRECTORIES, GraphInput, productionEntry
-
-### Community 1107 - "finalize-chunk-names.spec.ts"
+### Community 1106 - "Use Cases"
 Cohesion: 0.33
-Nodes (5): build(), Chunk, directories, finalize(), ./lazy-LLLLLLLL.js
+Nodes (5): Dependencies, External, Internal (within `core/src`), Use Cases, Used By
+
+### Community 1107 - "Common patterns"
+Cohesion: 0.40
+Nodes (5): Audit log without leaking the secret, Common patterns, Encrypt before persisting via a model accessor, Encrypt + fingerprint together (the canonical pattern), Idempotency keys
 
 ### Community 1108 - "Cascade integration tests"
 Cohesion: 0.50
 Nodes (3): Cascade integration tests, Default: testcontainers, Existing database from the environment
 
-### Community 1109 - "default-resolver-smoke.spec.ts"
-Cohesion: 0.33
-Nodes (5): defaultResolveNpmCliPath(), resolvePkgistCli(), discoverARealNpmCliJs(), nodeAdjacentNpmCli(), defaultResolveNpmCliPath()
-
-### Community 1110 - "Utility"
-Cohesion: 0.33
-Nodes (6): `clone()`, `extend<R>(extension, ...args)`, `raw(builder)`, `tap(callback)`, Utility, `when<V>(condition, callback, otherwise?)`
-
-### Community 1111 - "Cascade basics"
-Cohesion: 0.33
-Nodes (5): Cascade basics, Foundations, Install, Minimal example — model, write, read, Things NOT to do
+### Community 1109 - "generate/types.ts"
+Cohesion: 0.40
+Nodes (3): Generator, GeneratorOptions, ParsedName
 
 ### Community 1112 - "Category: Leads & Conversions"
 Cohesion: 0.29
@@ -4887,21 +4886,17 @@ Nodes (7): One-Liner, Post #1, Post #2, Post #3, Post #4, Post #5, Post #6
 Cohesion: 0.29
 Nodes (6): Production notes, Run it, Setup, The agent, The schema, What self-repair actually does
 
-### Community 1118 - "Warlock — deploy with `warlock release`"
-Cohesion: 0.33
-Nodes (5): Configure, Layout, Pitfalls, Run the steps, Warlock — deploy with `warlock release`
+### Community 1118 - "current"
+Cohesion: 0.11
+Nodes (19): Configure, In CI, `release activate [--preflight] [--dry-run] [--allow-same]`, `release candidate [--commit <sha>] [--allow-dirty]`, `release gate`, `release list`, `release status`, `release prune --keep <n>`, `release migrations [--prove] [--target <name>]`, `release rollback [--dry-run]` (+11 more)
 
-### Community 1119 - "✅ Recently Implemented Features"
-Cohesion: 0.33
-Nodes (6): 1. Help Command ✅, 2. Option Validation ✅, 3. Command Aliases ✅, 4. Warm Cache ✅, 5. Complete Manifest Storage ✅, ✅ Recently Implemented Features
+### Community 1119 - "route-middleware.ts"
+Cohesion: 0.67
+Nodes (3): countEntries(), onRequest, TocEntry
 
-### Community 1122 - "update-check-cache.test.ts"
-Cohesion: 0.33
-Nodes (5): ensureDirectoryAsync, fileExistsAsync, getJsonFileAsync, putJsonFileAsync, unlinkAsync
-
-### Community 1123 - "write.spec.ts"
-Cohesion: 0.53
-Nodes (5): collected(), featureMap(), file(), flowMap(), read()
+### Community 1122 - "Common patterns"
+Cohesion: 0.50
+Nodes (4): Cancel via beforeSending (e.g. user has opted out), Common patterns, Per-tenant SMTP, Welcome email after signup
 
 ### Community 1124 - "strip-source-map-sources.ts"
 Cohesion: 0.24
@@ -4931,22 +4926,6 @@ Nodes (6): 2.1 Strategic Timing, 2.2 Launch Day Timeline, 2.3 Engagement Strateg
 Cohesion: 0.33
 Nodes (6): BONUS: 20+ ALTERNATIVE LAUNCH PLATFORMS, Submission Strategy, Tier 1: High Impact, Tier 2: Solid Exposure, Tier 3: Niche & Community, Tier 4: AI-Specific (if applicable)
 
-### Community 1131 - "unregistered-page-discovery-cache.spec.ts"
-Cohesion: 0.33
-Nodes (4): aboutPage, appRoot, appSrcRoot, webRoot
-
-### Community 1132 - "vitest-exit-app/vitest.config.ts"
-Cohesion: 0.40
-Nodes (3): core, packages, shared
-
-### Community 1133 - "package-manager.test.ts"
-Cohesion: 0.40
-Nodes (3): existingFiles, packageJsons, projectRoot
-
-### Community 1134 - "Local and memory queues"
-Cohesion: 0.40
-Nodes (4): Define, dispatch, inspect, and retry, Durability and shutdown rules, Local and memory queues, Memory tests and scripts
-
 ### Community 1135 - "4. Objection Handling, Not Hype"
 Cohesion: 0.40
 Nodes (5): 4. Objection Handling, Not Hype, Detection Criteria, Fix Pattern, Requirements, Top 5 Universal Objections
@@ -4962,10 +4941,6 @@ Nodes (5): Humor, Post #46, Post #47, Post #48, Post #49
 ### Community 1138 - "Two-Part Punch"
 Cohesion: 0.40
 Nodes (5): Post #10, Post #7, Post #8, Post #9, Two-Part Punch
-
-### Community 1141 - "assertViteVersion"
-Cohesion: 0.70
-Nodes (3): assertViteVersion(), REQUIRED_VITE_MAJOR, viteMajorOf()
 
 ### Community 1142 - "10. CTA Discipline"
 Cohesion: 0.50
@@ -5015,41 +4990,29 @@ Nodes (4): 9. Friction Audit Framework, Detection Criteria, Fix Pattern, Section
 Cohesion: 0.83
 Nodes (4): stepFilesPanel(), fetchPage(), open(), paint()
 
-### Community 1155 - "group"
-Cohesion: 0.33
-Nodes (5): fileGroupsView(), paint(), group(), toggle(), testsView()
-
-### Community 1156 - "Supervise app-owned processes"
-Cohesion: 0.50
-Nodes (3): Configuration validation and guardian credentials, Supervise app-owned processes, Terminals
-
-### Community 1157 - "object-key-order.test.ts"
-Cohesion: 0.83
-Nodes (3): sleep(), slowFailing(), slowString()
-
 ### Community 1158 - "web/vitest.config.ts"
 Cohesion: 0.67
 Nodes (3): alias, exactAlias(), workspaceSource()
 
 ## Knowledge Gaps
-- **114 isolated node(s):** `DASHBOARD_BUILD_DEPENDENCIES`, `DASHBOARD_FILES`, `DASHBOARD_GZIP_BUDGET_BYTES`, `BodyTooLarge`, `ConcurrencyLimitReached` (+109 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 19798 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **190 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **114 isolated node(s):** `RFC-3986`, `DASHBOARD_BUILD_DEPENDENCIES`, `DASHBOARD_FILES`, `DASHBOARD_GZIP_BUDGET_BYTES`, `./lazy-LLLLLLLL.js` (+109 more)
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 19843 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **183 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `MongoQueryBuilder` connect `MongoQueryBuilder` to `QueryBuilder`, `MongoDbDriver`, `model/model.ts`, `RelationLoader`, `afterCommit`, `DataSource`, `DriverContract`, `MongoQueryParser`?**
-  _High betweenness centrality (0.013) - this node is a cross-community bridge._
-- **What connects `DASHBOARD_BUILD_DEPENDENCIES`, `DASHBOARD_FILES`, `DASHBOARD_GZIP_BUDGET_BYTES` to the rest of the system?**
+- **Why does `Router` connect `router/router.ts` to `core/src/index.ts`, `install-page-routes.ts`, `capability.ts`, `ref_mongez_config`, `config-loader.ts`, `delivery.ts`, `web-connector.ts`, `ref_vitest`, `static-asset-rate-limit.spec.ts`, `validation-labels.check.ts`, `collect-sitemap-entries.ts`, `routes-command.action.ts`, `checks/index.ts`, `inspect-app.ts`, `routes-diff.action.ts`, `src/http/index.ts`, `sitemap-lifecycle.ts`, `inject-request-context.ts`, `config-getter.ts`, `openapi-child-output.ts`, `config`, `http-connector.ts`, `start-http-development-server.ts`, `site-dispatch.ts`?**
+  _High betweenness centrality (0.016) - this node is a cross-community bridge._
+- **What connects `RFC-3986`, `DASHBOARD_BUILD_DEPENDENCIES`, `DASHBOARD_FILES` to the rest of the system?**
   _114 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `supervisor/execution.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.012006914977212006 - nodes in this community are weakly interconnected._
-- **Why does `QueryBuilderContract` connect `QueryBuilderContract` to `Model`, `model/model.ts`, `PostgresQueryBuilder`, `QueryBuilderContract`, `FilterApplicator`, `CascadeQueryBuilder`, `RelationLoader`, `HttpError`, `DataSource`, `RegisterModel`, `postgres-driver.ts`, `DriverContract`?**
+- **Should `supervisor/supervisor.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.01677026677026677 - nodes in this community are weakly interconnected._
+- **Why does `Model` connect `Model` to `ModelContract`, `RefreshToken`, `PostgresQueryBuilder`, `seal/src/index.ts`, `ModelEvents`, `ai-panoptic/src/index.ts`, `RegisterModel`, `column-helpers.ts`, `dispatch-interceptor.ts`, `ColumnBuilder`, `factories.ts`, `serialized.ts`, `cascade/src/index.ts`, `events-and-hooks.md`, `DatabaseDirtyTracker`, `database-log/database-log.ts`, `inspect-app.ts`, `LoggingData`, `Id`, `RelationLoader`, `repository.manager.ts`, `src/http/index.ts`, `ChildModel`, `DataSource`, `DatabaseNotification`, `model/model.ts`, `loaders.ts`, `MongoQueryParser`?**
   _High betweenness centrality (0.013) - this node is a cross-community bridge._
 - **Should `ai/src/errors/index.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.013880289538561989 - nodes in this community are weakly interconnected._
-- **Why does `Migration` connect `ColumnBuilder` to `Model`, `seeders.manager.ts`, `encrypt`, `seeders-manager.test.ts`, `configuration.md`, `MigrationRunner`, `warlock-config.manager.ts`, `Alter a migration`, `DataSource`, `RegisterModel`, `column-helpers.ts`, `Warlock — write a seeder`?**
+  _Cohesion score 0.014050404516617194 - nodes in this community are weakly interconnected._
+- **Why does `QueryBuilderContract` connect `QueryBuilderContract` to `QueryBuilder`, `Model`, `model/model.ts`, `PostgresQueryBuilder`, `CascadeQueryBuilder`, `ChildModel`, `RelationLoader`, `repository.manager.ts`, `ModelEvents`, `DataSource`, `RegisterModel`, `postgres-driver.ts`?**
   _High betweenness centrality (0.013) - this node is a cross-community bridge._
 - **Should `ModelContract` be split into smaller, more focused modules?**
-  _Cohesion score 0.011515293140156826 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.011203147649616899 - nodes in this community are weakly interconnected._

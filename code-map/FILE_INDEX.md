@@ -145,6 +145,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 ## docs
 
 - `docs/README.md`
+- `docs/artifacts.md`
 - `docs/astro.config.mjs` - docsRoot, groupedSectionItems, pkgTopic, fullSections, grimoireSections, sitemapSections, coreSections, cascadeSections
 - `docs/tasks.completed.md`
 - `docs/tasks.md`
@@ -2268,7 +2269,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/context/src/shared-storage.ts` - ContextFrame, ContextStorage, ContextSlot, sharedStorage, NO_SCOPE, currentContextScope, runWithSlots, withSlots
 - `packages/context/vitest.config.ts` - context/vitest.config.ts
 
-## packages/core (697 test files not listed)
+## packages/core (698 test files not listed)
 
 - `packages/core/README.md`
 - `packages/core/TODO.md`
@@ -2866,7 +2867,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/localization/module-locale-paths.ts` - MODULE_LOCALE_JSON_GLOBS, normalize, isModuleLocaleJsonPath, moduleOfLocaleJson, featureOfLocaleJson
 - `packages/core/src/localization/parse-locale-dictionary.ts` - LocaleDictionaryEntries, ParsedLocaleDictionary, JsonValue, JsonObject, LocaleDictionaryError, StrictJsonParser, FORBIDDEN_SEGMENTS, fail
 - `packages/core/src/localization/register-locale-dictionary.ts` - Owner, owners, keysBySource, claim, registerGroupedTranslationKeys, unregisterLocaleDictionary, registerLocaleDictionary
-- `packages/core/src/localization/translation-usage-graph.ts` - TranslationGraphInput, TranslationGraphResult, SOURCE_EXTENSIONS, analyzeTranslationGraph, readDeclarations, unreadable, resolveSourceImport, isFile
+- `packages/core/src/localization/translation-usage-graph.ts` - TranslationGraphInput, TranslationFileScan, TranslationSetupDeclaration, CachedScan, CachedDeclaration, TranslationGraphResult, SOURCE_EXTENSIONS, scanCache
 - `packages/core/src/localization/translation-usage.ts` - TranslationUsage, TranslationDynamicSite, TranslationSourceScan, TranslationDeclaration, KeyCandidate, KeyResolution, TranslatorNames, TranslationDeclarationSource
 - `packages/core/src/localization/translations-revision.ts` - getTranslationsRevision, bumpTranslationsRevision
 - `packages/core/src/logger/README.md`
@@ -3893,7 +3894,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - be, me, pe, ve, xe, ye, ae, C
+- `packages/devtools/ui/dashboard/assets/app.js` - pe, be, C, me, ve, xe, ye, ae
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
@@ -4599,7 +4600,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/sitemap/src/xml.ts` - XML_ESCAPES, escapeXml, XHTML_NAMESPACE_ATTR, IMAGE_NAMESPACE_ATTR, renderUrlBlock, buildSitemapXml, buildSitemapXmlFromBlocks
 - `packages/sitemap/vitest.config.ts` - sitemap/vitest.config.ts
 
-## packages/web (492 test files not listed)
+## packages/web (499 test files not listed)
 
 - `packages/web/README.md`
 - `packages/web/scripts/generate-llms.mjs` - web/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
@@ -4632,7 +4633,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/skills/use-the-mantine-kit/SKILL.md` - use-the-mantine-kit - Choose and use the Mantine kit of the app design-system: `warlock add design-system --kit…
 - `packages/web/skills/use-web-fonts/SKILL.md` - use-web-fonts - Declare self-hosted fonts in web.fonts with metric-matched fallbacks, critical preloads a…
 - `packages/web/skills/write-the-root/SKILL.md` - write-the-root - Author `src/web/root.tsx`, the full-document application root that owns `&lt;html&gt;`, `…
-- `packages/web/src/client/build-hydrated-tree.ts` - HydratedLevelProps, HydratedPageProps, UnknownHydrationPageNameError, MissingHydrationErrorPageError, LevelErrorBoundaryProps, LevelErrorBoundary, describeKnownNames, findEntryByName
+- `packages/web/src/client/build-hydrated-tree.ts` - HydratedLevelProps, HydratedPageProps, UnknownHydrationPageNameError, MissingHydrationErrorPageError, LevelErrorBoundaryProps, LevelErrorBoundary, BuildHydratedTreeOptions, describeKnownNames
 - `packages/web/src/client/build-hydration-document.ts` - buildHydrationDocument
 - `packages/web/src/client/built-in-error-fallback.ts` - renderBuiltInFallback
 - `packages/web/src/client/client-error-status.ts` - statusOf
@@ -4654,7 +4655,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/client/navigation/live-page-data.ts` - LivePageSocket, navigation/live-page-data.ts, configurationListeners, configureLivePageData, isDocumentHidden, startLivePageData
 - `packages/web/src/client/navigation/navigation-pending-store.ts` - Listener, listeners, notify, subscribeNavigationPending, readNavigationPending, readNavigationPendingOnServer, beginNavigationPending, waitForNavigationIdle
 - `packages/web/src/client/navigation/navigation-root.tsx` - NavigationRootProps, Current, applyScrollDecision, NavigationRoot, startNavigation, untilAborted
-- `packages/web/src/client/navigation/prefetch.ts` - PrefetchedPageData, CacheEntry, InFlightPrefetch, PREFETCH_CACHE_LIMIT, PREFETCH_TTL_MS, PREFETCH_HOVER_DELAY_MS, cache, inFlight
+- `packages/web/src/client/navigation/prefetch.ts` - PrefetchedPageData, CacheEntry, InFlightPrefetch, PREFETCH_CACHE_LIMIT, PREFETCH_TTL_MS, PREFETCH_HOVER_DELAY_MS, PREFETCH_MAX_IN_FLIGHT, cache
 - `packages/web/src/client/navigation/refresh.ts` - RefreshablePage, RefreshRuntime, RefreshOptions, Refresher, REFRESH_MODE, createRefresher, connectRefresher, refresh
 - `packages/web/src/client/navigation/resolve-error-page-component.ts` - resolveErrorPageComponent
 - `packages/web/src/client/navigation/scroll-position-lru.ts` - LruCap, DEFAULT_LRU_CAPACITY, createLruCap, touch
@@ -4871,7 +4872,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/render-page.ts` - Bundle, RouteRegistry, RenderPageRequestOptions, RenderedPage, RenderPageFailureOptions, FailureShell, LevelProps, PageLevelProps
 - `packages/web/src/server/report-server-error.ts` - StackFixer, REPORTED_TO_APP_HOOK, createReportQueue, reportQueue, alreadyReportedToAppHook, enqueueAppHookReport, STACK_FIXER, setServerStackFixer
 - `packages/web/src/server/request-abort-signal.ts` - createRequestAbortController
-- `packages/web/src/server/request-hydration-client-url.ts` - hydrationClientUrlForRequest
+- `packages/web/src/server/request-hydration-client-url.ts` - hydrationClientUrlForRequest, hydrationClientModulePreloadUrlsForRequest
 - `packages/web/src/server/request-route-translations.ts` - hasKeyword, bindRequestRouteTranslations
 - `packages/web/src/server/resolve-action-input.ts` - ActionInputRequest, ResolvedActionInput, ACTION_FIELD, DEFAULT_ACTION_NAME, resolveActionInput
 - `packages/web/src/server/resolve-layout-robots.ts` - resolveLayoutRobots
@@ -4890,7 +4891,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/site-dispatch.ts` - RequestSite, Request, Method, SiteTable, SiteDispatch, SiteDispatchInstall, SiteDispatchOptions, RESOLVED_SITE_SHARED
 - `packages/web/src/server/ssr-fetch-timeout.ts` - SsrModuleFetchTimeoutError, isTimeout, resolveSsrFetchTimeoutMs, withSsrFetchTimeout
 - `packages/web/src/server/streaming-config.ts` - ConfigRegistry, LoaderTimeoutConfigError, ShellTimeoutConfigError, LoaderMode, LoaderModeConfigError, @warlock.js/core, resolveDeferTimeoutMs, resolveLoaderTimeoutMs
-- `packages/web/src/server/stylesheet-urls.ts` - StylesheetGraphNode, ManifestEntry, STYLE_EXTENSIONS, VITE_DIRECT_CSS_QUERY, collectStylesheetGraph, devStylesheetUrls, devHandlerStylesheetUrls, findDevModules
+- `packages/web/src/server/stylesheet-urls.ts` - StylesheetGraphNode, ManifestEntry, STYLE_EXTENSIONS, VITE_DIRECT_CSS_QUERY, collectStylesheetGraph, devStylesheetUrls, devHandlerStylesheetUrls, moduleGraphFileKey
 - `packages/web/src/server/tls-ask.ts` - TlsAskAllow, TlsAskHandlerOptions, TlsAskInput, TlsAskResult, validDomain, plainAddress, isLoopback, isPrivateNetwork
 - `packages/web/src/server/translation-delivery.ts` - DeliveredTranslations, TranslationDelivery, DevelopmentPageEntries, CachedUsage, pinSharedTranslationTables, productionTranslationDelivery, fileStamp, createDevelopmentUsageAnalyzer
 - `packages/web/src/server/translation-dev-pages.ts` - existingSetup, developmentTranslationPages, beginDevelopmentRouteUsage, registerDevelopmentRouteUsage, developmentRouteUsageFor
@@ -4977,7 +4978,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/vite/projection.ts` - BabelTraverse, ProjectableModuleKind, ProjectionAmbiguityError, ProjectionResult, LocalDeclaration, ReexportEdit, VariableExportEdit, SERVER_EXPORT_NAMES
 - `packages/web/src/vite/react-refresh-preamble.ts` - ReactPluginFactory, normalizeModuleId, resolveReactFastRefreshPlugins
 - `packages/web/src/vite/server-graph-import-warning.ts` - serverGraphImportWarning, serverGraphImportWarningPlugin
-- `packages/web/src/vite/ssr-client-view.ts` - SsrBoundaryState, ServerReachedClientEdge, createSsrBoundaryState, isClientBoundModule, clientBoundaryKey, isStatelessClientSurface, collectImportSpecifiers, walk
+- `packages/web/src/vite/ssr-client-view.ts` - SsrBoundaryState, ClientViewEntry, ServerReachedClientEdge, createSsrBoundaryState, isClientBoundModule, clientBoundaryKey, isStatelessClientSurface, collectImportSpecifiers
 - `packages/web/src/vite/tsconfig-path-aliases.ts` - TsconfigShape, vite/tsconfig-path-aliases.ts, stripJsonc, readTsconfig, collectPaths, escapeRegExp, tsconfigPathAliases
 - `packages/web/tests/acceptance/published-react-gate.mjs` - gateFile, gateDir, workspaceRoot, defaultArtifactRoot, args, artifactRoot, state, passed
 - `packages/web/vite.config.ts` - web/vite.config.ts, entryFiles, peerPackages, isExternalDependency

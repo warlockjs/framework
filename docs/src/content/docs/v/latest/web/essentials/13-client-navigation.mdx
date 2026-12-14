@@ -22,6 +22,12 @@ found on the server: the browser renders it, the nearest error boundary shows
 the failure, and the client reports it through `web.errors` and `onClientError`
 with the route name.
 
+The browser does not wait for that answer to start loading the page's JavaScript:
+it matches the URL against its route table when the navigation starts and requests
+the likely page's chunk alongside the data. The page the server names still
+decides what renders, so a redirect or a different page costs at most one unused
+chunk.
+
 The app's error and forbidden pages are separate lazy chunks. A route's bundle
 does not carry them: the browser fetches the error page the first time a
 failure needs it, or when the server rendered the document with it.
@@ -31,11 +37,23 @@ failure needs it, or when the server rendered the document with it.
 `<Link prefetch>` fetches the destination's page data before the click. On
 hover it waits until the pointer has rested on the link for 65 ms, and leaving
 earlier sends nothing, so sweeping the pointer across a menu costs no requests.
-Keyboard focus prefetches at once. A click that lands while the prefetch is
+Keyboard focus prefetches at once, and so does a touch on a touch screen, which
+has no hover: the prefetch starts when the finger lands, ahead of the tap. At
+most two prefetch requests run at once; further ones wait their turn and are
+dropped if the pointer leaves first. When the browser reports Save-Data
+(`navigator.connection.saveData`), hover, focus and touch send nothing. A link
+without `prefetch` does none of this. A click that lands while the prefetch is
 still in flight waits for that response instead of sending a second request,
 and the page's JavaScript chunk starts loading as soon as the prefetched data
 arrives. Each prefetched response serves one navigation; a second click on the
 same link fetches again.
+
+`refresh()`, a locale change and a page action make prefetched data stale, so
+each of them clears it: cached responses and hover prefetches still waiting
+out their delay are dropped, queued ones never start, and requests already in
+the air are aborted. A click already waiting on a prefetch is not cut off: it
+discards that answer and fetches the page again. Call `clearPrefetchCache()` to do the same after a
+change the router cannot see, such as a logout.
 
 ## Show pending navigation state
 

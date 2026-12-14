@@ -272,8 +272,10 @@ export function createLocaleChanger(runtime: RefreshRuntime): LocaleChanger {
       let tree: ReactNode;
 
       try {
-        tree = await runtime.buildTree(result.payload);
+        tree = await runtime.buildTree(result.payload, isCurrent);
       } catch (error) {
+        if (!isCurrent()) return;
+
         console.warn("Warlock changeLocaleCode could not build the page tree:", error);
         routerEvents.emitNavigationError({ url, mode, error });
 

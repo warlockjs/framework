@@ -95,7 +95,7 @@ function forEachNode(value: unknown, visit: (node: Node) => void): void {
 
 function isFile(file: string): boolean {
   try {
-    return fs.statSync(file).isFile();
+    return fs.statSync(file, { throwIfNoEntry: false })?.isFile() ?? false;
   } catch {
     return false;
   }
@@ -189,14 +189,89 @@ function ownerKindOf(file: string): "page" | "layout" | "root" {
 /** One file the walk visits: a UI module (projected), a setup file (register hook only), or a plain module. */
 type WalkEntry = { readonly file: string; readonly role: "ui" | "setup" | "module" };
 
+/** Everything one file's text yields in one role: its names, prefixes and import specifiers. */
+type FileScan = {
+  readonly literals: readonly string[];
+  readonly prefixes: readonly string[];
+  readonly specifiers: readonly string[];
+};
+
+type ScanCacheEntry = { readonly stamp: string; readonly value: unknown };
+
+/**
+ * Per-file results shared by every page and every resolver in the process.
+ *
+ * Keyed by role AND absolute path: one file can be reached as a UI module, a
+ * setup file or a plain module, and each role scans a different text. An entry
+ * is trusted only while the file's `mtimeMs:size` stamp is unchanged; a changed
+ * stamp re-reads and replaces it, and a file gone from disk drops it. So the
+ * cache never holds more than the files that existed at their last check.
+ * Import resolution is never cached: it depends on which files exist now.
+ */
+const scanCache = new Map<string, ScanCacheEntry>();
+
+/** Forgets every cached file scan. For specs. */
+export function resetClientApiRouteScanCache(): void {
+  scanCache.clear();
+}
+
+/** Text read during one walk, by file, with the stamp taken before the read. */
+type WalkTexts = Map<string, { readonly stamp: string; readonly text: string }>;
+
+/**
+ * The cached value for `role` + `file`, computed from the file's text when the
+ * stamp changed. Throws what `compute` or the read throws, caching nothing.
+ *
+ * One walk reads a file once even when it needs two roles of it (a page's
+ * config and its scan): `texts` keeps the text beside the stamp it was read
+ * under, and is reused only while the stamp is unchanged.
+ */
+function cachedFileValue<T>(
+  role: string,
+  file: string,
+  texts: WalkTexts,
+  compute: (source: string) => T,
+): T {
+  const key = `${role}\0${file}`;
+  const stamp = stampOf(file);
+
+  if (stamp === "missing") {
+    scanCache.delete(key);
+    return compute(fs.readFileSync(file, "utf8"));
+  }
+
+  const cached = scanCache.get(key);
+  if (cached !== undefined && cached.stamp === stamp) return cached.value as T;
+
+  // The stamp is taken before the read, so an edit during the read is seen next time.
+  const read = texts.get(file);
+  const text =
+    read !== undefined && read.stamp === stamp ? read.text : fs.readFileSync(file, "utf8");
+  texts.set(file, { stamp, text });
+
+  const value = compute(text);
+  scanCache.set(key, { stamp, value });
+  return value;
+}
+
+function scanSource(entry: WalkEntry, source: string): FileScan {
+  const program = parseSync(entry.file, browserSourceOf(entry, source), {
+    sourceType: "module",
+  }).program;
+  const scanned = scanModule(program);
+  return { ...scanned, specifiers: runtimeSpecifiers(program) };
+}
+
 /**
  * Walks the client-visible graph of one page and returns what it can reach.
  *
- * `read` is injectable for tests; production and development read the disk.
+ * `read` is injectable for tests. Without it, files are read from disk through
+ * the shared per-file cache, so a file shared by many pages is read and parsed
+ * once until it changes. An injected `read` bypasses the cache.
  */
 export function analyzeClientApiRoutes(
   sources: ClientApiRouteSources,
-  read: (file: string) => string = (file) => fs.readFileSync(file, "utf8"),
+  read?: (file: string) => string,
 ): ClientApiRouteAnalysis {
   const literals = new Set<string>();
   const prefixes = new Set<string>();
@@ -204,21 +279,35 @@ export function analyzeClientApiRoutes(
   const files: string[] = [];
   const visited = new Set<string>();
   const queue: WalkEntry[] = [];
+  const texts: WalkTexts = new Map();
 
-  // Every read goes through here, so the list of files is exactly what the walk
-  // depended on: development compares their timestamps to know when to re-walk.
-  const readSource = (file: string): string => {
+  // Every file the walk touches is listed here, so the list of files is exactly
+  // what the walk depended on: development compares their timestamps to know
+  // when to re-walk.
+  const track = (file: string): void => {
     if (!files.includes(file)) files.push(file);
-    return read(file);
   };
 
   const declare = (declaringFile: string, kind: ReturnType<typeof ownerKindOf>): void => {
-    const config = readModuleConfig(declaringFile, readSource(declaringFile), kind, {
-      allowMissingDefault: true,
-    });
+    track(declaringFile);
+    const readConfig = (source: string) =>
+      readModuleConfig(declaringFile, source, kind, { allowMissingDefault: true });
+    const config =
+      read === undefined
+        ? cachedFileValue(`config:${kind}`, declaringFile, texts, readConfig)
+        : readConfig(read(declaringFile));
     for (const pattern of config.apiRoutes ?? []) {
       if (!declared.includes(pattern)) declared.push(pattern);
     }
+  };
+
+  const scan = (entry: WalkEntry): FileScan => {
+    track(entry.file);
+    return read === undefined
+      ? cachedFileValue(`scan:${entry.role}`, entry.file, texts, (source) =>
+          scanSource(entry, source),
+        )
+      : scanSource(entry, read(entry.file));
   };
 
   for (const module of sources.modules) {
@@ -233,14 +322,11 @@ export function analyzeClientApiRoutes(
     if (visited.has(next.file)) continue;
     visited.add(next.file);
 
-    const program = parseSync(next.file, browserSourceOf(next, readSource(next.file)), {
-      sourceType: "module",
-    }).program;
-    const scanned = scanModule(program);
+    const scanned = scan(next);
     for (const literal of scanned.literals) literals.add(literal);
     for (const prefix of scanned.prefixes) prefixes.add(prefix);
 
-    for (const specifier of runtimeSpecifiers(program)) {
+    for (const specifier of scanned.specifiers) {
       const target = resolveApplicationImport(specifier, next.file, sources.aliases);
       if (target !== undefined && !visited.has(target))
         queue.push({ file: target, role: "module" });

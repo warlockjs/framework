@@ -7,6 +7,7 @@ import { CLIENT_ASSET_URL_PREFIX } from "./client-asset-url-prefix";
 import {
   resolveHydrationClientModulePreloadUrls,
   resolveHydrationClientUrl,
+  resolveSiteHydrationClientModulePreloadUrls,
   resolveSiteHydrationClientUrls,
   WebClientAssetPrefixViolationError,
   WebClientManifestEntryMissingError,
@@ -341,5 +342,62 @@ describe("resolveSiteHydrationClientUrls", () => {
     expect(() => resolveSiteHydrationClientUrls({ clientDir, sites: ["platform"] })).toThrow(
       /hydration-platform/,
     );
+  });
+});
+
+describe("resolveSiteHydrationClientModulePreloadUrls", () => {
+  const twoSiteManifest = JSON.stringify({
+    "entry.ts?warlock-site=a": {
+      file: "assets/hydration-a-1.js",
+      name: "hydration-a",
+      isEntry: true,
+      imports: ["_shared.js", "_only-a.js"],
+    },
+    "entry.ts?warlock-site=b": {
+      file: "assets/hydration-b-1.js",
+      name: "hydration-b",
+      isEntry: true,
+      imports: ["_shared.js"],
+    },
+    "_shared.js": { file: "assets/shared-1.js" },
+    "_only-a.js": { file: "assets/only-a-1.js" },
+  });
+
+  it("gives each site its own entry's imports, the shared chunk in both", () => {
+    const clientDir = makeClientDir(twoSiteManifest);
+
+    expect(resolveSiteHydrationClientModulePreloadUrls({ clientDir, sites: ["a", "b"] })).toEqual({
+      a: ["/assets/shared-1.js", "/assets/only-a-1.js"],
+      b: ["/assets/shared-1.js"],
+    });
+  });
+
+  it("gives a site with no entry, or a missing manifest, an empty list without throwing", () => {
+    expect(
+      resolveSiteHydrationClientModulePreloadUrls({
+        clientDir: makeClientDir(twoSiteManifest),
+        sites: ["c"],
+      }),
+    ).toEqual({ c: [] });
+
+    expect(
+      resolveSiteHydrationClientModulePreloadUrls({ clientDir: makeClientDir(), sites: ["a"] }),
+    ).toEqual({ a: [] });
+  });
+
+  it("leaves the single-site list exactly as it was", () => {
+    const clientDir = makeClientDir(
+      JSON.stringify({
+        "entry.ts": {
+          file: "assets/hydration-1.js",
+          name: HYDRATION_CLIENT_ENTRY_NAME,
+          isEntry: true,
+          imports: ["_v.js"],
+        },
+        "_v.js": { file: "assets/vendor-1.js" },
+      }),
+    );
+
+    expect(resolveHydrationClientModulePreloadUrls({ clientDir })).toEqual(["/assets/vendor-1.js"]);
   });
 });

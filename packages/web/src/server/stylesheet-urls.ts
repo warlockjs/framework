@@ -206,19 +206,45 @@ export function devHandlerStylesheetUrls(
   return collectStylesheetGraph([...baseline, ...graphRoots]);
 }
 
-/** Finds Vite's module node despite its normalized-path cache keys. */
-function findDevModules(moduleGraph: ModuleGraph, sourceFile: string): ModuleNode[] {
+/**
+ * The key Vite files a module under in its graph: an absolute path with forward
+ * slashes. Vite converts backslashes only when it runs on Windows (a backslash
+ * is a legal file name character elsewhere), so `platform` decides that here
+ * too; it defaults to the running one and exists so a spec can prove the
+ * Windows case on any OS.
+ */
+export function moduleGraphFileKey(
+  file: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  if (platform === "win32") {
+    return path.win32.resolve(file).replace(/\\/g, "/");
+  }
+
+  return path.posix.resolve(file);
+}
+
+/**
+ * Finds Vite's module nodes for a source file with at most two direct lookups
+ * (the path as given, then Vite's own key form). A miss means Vite has not
+ * loaded the file yet, which is a normal answer, so it yields no modules.
+ * Never iterates `fileToModulesMap`: on Vite's mixed module graph every
+ * iteration builds a merged copy of the client and SSR maps, which cost
+ * seconds of start time across a large app's pages.
+ */
+export function findDevModules(
+  moduleGraph: ModuleGraph,
+  sourceFile: string,
+  platform: NodeJS.Platform = process.platform,
+): ModuleNode[] {
   const direct = moduleGraph.getModulesByFile(sourceFile);
   if (direct !== undefined) return [...direct];
 
-  const normalizedSource = path.resolve(sourceFile);
-  const nodes: ModuleNode[] = [];
+  const key = moduleGraphFileKey(sourceFile, platform);
+  if (key === sourceFile) return [];
 
-  for (const [file, modules] of moduleGraph.fileToModulesMap) {
-    if (path.resolve(file) === normalizedSource) nodes.push(...modules);
-  }
-
-  return nodes;
+  const normalized = moduleGraph.getModulesByFile(key);
+  return normalized === undefined ? [] : [...normalized];
 }
 
 /** Turns a Vite CSS module into a browser stylesheet URL when it is served by the app. */

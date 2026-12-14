@@ -7,7 +7,16 @@ import { resolveSsrFetchTimeoutMs, withSsrFetchTimeout } from "./ssr-fetch-timeo
  *
  * Vite's legacy `ssrLoadModule()` compatibility runner hard-codes its
  * transport's 60s invoke timeout. Supplying the transport to our own
- * `ModuleRunner` is the supported seam, and it keeps HMR on Vite's channel.
+ * `ModuleRunner` is the supported seam; the transport still rides Vite's SSR
+ * channel for module fetches.
+ *
+ * The runner is created with `hmr: false`. No server module accepts hot
+ * updates, so with HMR on every save would arrive as a `full-reload`: the
+ * runner would clear every evaluated module and re-import each entry that
+ * reaches the saved file before any request asked for it. With it off a save
+ * only invalidates Vite's module graph; the next `ssrLoadModule()` re-fetches
+ * and re-evaluates the changed module and what imports it, and unrelated
+ * modules keep their evaluation.
  *
  * Its own module so the connector's tests can replace this one step while
  * still driving a fake Vite server.
@@ -35,6 +44,7 @@ export async function installSsrFetchTimeout(vite: ViteDevServer, option?: numbe
   };
 
   const runner = new ModuleRunner({
+    hmr: false,
     transport: {
       ...transport,
       send: transport.send!,

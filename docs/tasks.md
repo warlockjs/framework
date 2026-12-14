@@ -11,6 +11,11 @@ Open work for the framework repository. Finished entries move to `tasks.complete
   from two sibling rules, 952100 and 953100, on the testing, request-tracing and integration-test guides. Adding those
   two ids to the same per-domain file was refused by the session's permission system, so the owner runs it or grants
   the permission; the entry has the exact two lines.
+- T-278, T-279, T-280 (2026-12-14 dev-speed page, https://claude.ai/artifact/RbQDPkSeoGfLPapYCqhhHJ): the three
+  largest numbers in the report (server save 1.2-1.7 s, dev start 22-25 s of 36 s, `generate.typings` 68 s of 72 s)
+  are design work and were left out of 5.70.0. Each needs one timed run on the large app first (the step is named in
+  the entry), then the owner's go-ahead for the design. T-281: the client-side proposals not taken into 5.70.0
+  (P3..P12, C2..C4, and the app-wide half of P2) still wait for a pick.
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
@@ -19,6 +24,10 @@ Open work for the framework repository. Finished entries move to `tasks.complete
   Windows machine or Windows CI runs.
 
 ## Next release
+
+- 5.70.0 shipped T-275, T-276, T-277, T-282, T-283, T-284, T-285, T-286 and T-287 (the 2026-12-14 dev-speed page and
+  the browser findings of its two reviews); see `tasks.completed.md`. T-278, T-279 and T-280 stay open for a measured
+  run on a large app, and T-281 for the owner's pick of the remaining proposals.
 
 - 5.69.0 shipped T-264, T-265 and T-267..T-271 (the 2026-12-11 mentoor.io app findings plus T-269 found while
   checking them); see `tasks.completed.md`. T-266 stays open below: only its loud assertion shipped, the cause is
@@ -143,6 +152,86 @@ Open work for the framework repository. Finished entries move to `tasks.complete
   `SecRuleRemoveById 952100` and `SecRuleRemoveById 953100`, then `apachectl configtest && apachectl -k graceful`.
 - Acceptance: all pages in the sitemap answer 200; `pnpm --filter docs check:live-pages` exits 0 after a deploy.
 - Status: 33 of 40 pages fixed and live. The last 7 wait on the two extra rule ids.
+
+## From the 2026-12-14 dev-speed findings page (5.68.0 app report, checked on 5.69.0)
+
+Source for all six: the owner's page https://claude.ai/artifact/4dsWKgWNDXgs5akSEUqww7 (an app with about 450 routes,
+Windows 11, Vite 8.3.3), extracted in `findings/v70-findings.md` and reviewed in `findings/v6.70-findings-claude.md`
+and `findings/v6.70-findings-codex.md` (2026-12-14). Both reviews, compared, are on one page:
+https://claude.ai/artifact/RbQDPkSeoGfLPapYCqhhHJ. Repro scripts: `findings/v6.70-repro/d1.mts`, `d2.mts`, `d3.mts`
+and `b1.mts`, run with
+`WARLOCK_FRAMEWORK=<repo> node_modules/.bin/tsx <script>`. `findings/` is git-ignored: the files exist on this server
+only. The files named below are unchanged between the 5.68.0 release commit and 5.69.0.
+
+**Scope of 5.70.0 (owner, 2026-12-14: "start working on all points that should be released").** Shipped in 5.70.0
+and moved to `tasks.completed.md`: T-275, T-276, T-277, T-282, T-283, T-284, T-285, T-286, T-287. Still open below:
+T-278, T-279 (its gate memo shipped as T-285) and T-280, which are design work that both reviews put after a
+measurement on a large app; and the rest of T-281. Numbers recorded on 5.69.0 before any change, for the after comparison: d1 with 1,000 shared files reads
+1,006 files for a second page (120 ms) and 1,006 again per page after one save; d2 evaluates `[shared, a, b]` on a
+save; d3 visits 8.1 million graph entries in 2.7 s; b1 leaves page B's API table on page C.
+
+### T-288 [chore] Confirm two 5.70.0 fixes on the hosts they were written for
+
+- Source: the 5.70.0 review, 2026-12-14. Both fixes shipped with specs, but neither ran where its bug lives.
+- T-277 (stylesheet lookup): the Windows key form (`moduleGraphFileKey`, `packages/web/src/server/stylesheet-urls.ts`)
+  is proven only with Node's `win32` path rules on Linux. Step: one `warlock dev` start of an app on Windows, checking
+  that each page's stylesheet links are the same as on 5.69.0 and that no start-up time goes to the module-graph scan.
+- T-283 (multi-site entry preloads): proven against a hand-written two-site manifest, rendered through
+  `renderPageRequest` and the page handler. Step: one real two-site `warlock build`, then a document request per site,
+  checking each site's `modulepreload` links (and Early Hints with `web.earlyHints`) name its own entry's imports only.
+- Acceptance: both checks recorded here with what was seen; a difference becomes a bug entry.
+- Status: open.
+
+### T-278 [feature] A server file save invalidates every transitive importer, barrels included (D4)
+
+- What: saving one server file bumps and re-imports the file plus all transitive runtime importers (the reporter saw
+  `+1521 modules`, 1.2 to 1.7 s). Importers must re-run to see a new module version, but an importer that reaches the
+  file only through a barrel, and uses none of its exports, does not.
+- Evidence: `packages/core/src/dev-server/layer-executor.ts:109-139`, `:147`;
+  `packages/core/src/dev-server/dependency-graph.ts:217-238`. Read in source, not reproduced.
+- Next step before any design: a large-app run with `devServer.timings: true` to split invalidation, re-import and
+  connector restart, and a CPU profile of the first page open after a server save (3.2 s, not improved by T-275..T-277).
+- Possible fix: track the names an importer takes from a barrel and follow each to its defining file; keep the full
+  chain for `export *` and barrels with side effects.
+- Status: open, unconfirmed (no measurement here).
+
+### T-279 [feature] Dev registration loads every page module, in sequence, before the server is ready (D5)
+
+- What: the dev installer evaluates each page (and its layouts) through Vite to read its route identity, one after
+  another. Reporter: 22 to 25 s of a 36 s start.
+- Evidence: `packages/web/src/server/install-page-routes.ts:871-875`, `:887-908`. The lazy path exists already:
+  parse-only error pages (`:805-851`), `packages/web/src/build/read-route-exports.ts`, and the production manifest
+  installer (`packages/web/src/server/install-page-routes-from-manifest.ts:587`). Read in source, not reproduced.
+- Possible fix: register dev routes from statically read exports and load a page module on first request; eager only
+  when the route cannot be read statically.
+- The related gate memo (the two gate plugins each re-projecting and Babel-parsing every client-reachable module)
+  shipped in 5.70.0 as T-285.
+- Status: open, unconfirmed (needs a profiled start of a large app).
+
+### T-280 [feature] `generate.typings` forks a full route-registration process on every run (D6)
+
+- What: the "running connector typings" stage always collects a fresh named-route snapshot in a child process that
+  imports the application. Reporter: 68 s of a 72 s command.
+- Evidence: `packages/core/src/cli/commands/typings-generator.command.ts:38-55`;
+  `packages/core/src/dev-server/run-connector-typings.ts:31-35`;
+  `packages/core/src/production/route-registration-snapshot.ts:41-60`. Read in source, not reproduced.
+- Possible fix: cache the snapshot keyed on a hash of every file the child loaded plus lockfile, config and env inputs
+  ("no route or page file changed" is too narrow: names can come from any imported module); or ask a running
+  `warlock dev`, which already holds the registry.
+- Status: open, unconfirmed (time the child and the writer separately first).
+
+### T-281 [decision] Client-side speed proposals when Warlock serves the frontend
+
+- What: twelve production proposals (P1..P12) and four development ones (C1..C4) in
+  `findings/v6.70-findings-claude.md`, each with what exists today. None measured. Strongest: fetch the page chunk in
+  parallel with page data on navigation (`packages/web/src/client/navigation/navigation-root.tsx:359`, `:392`), a
+  prefetch policy that works on touch devices (`packages/web/src/components/link.ts:243`), and collecting real-user
+  LCP/INP/CLS plus `Server-Timing` so the rest can be judged.
+- Shipped in 5.70.0: P1 (the page chunk starts with the navigation) as T-286, and the part of P2 that needs no new
+  option (prefetch on touch, none under Save-Data) as T-287.
+- Owner decision needed: which of the rest (P3..P12, C1..C4, and P2's app-wide prefetch policy and in-viewport mode),
+  if any, become tasks.
+- Status: open.
 
 ## From the 2026-12-03/06 findings pages (5.66.0)
 

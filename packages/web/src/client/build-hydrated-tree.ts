@@ -217,6 +217,19 @@ function wrap(
   return createElement(Component, { data, shared, children });
 }
 
+/** What a caller that can be overtaken tells {@link buildHydratedTree}. */
+export type BuildHydratedTreeOptions = {
+  /**
+   * Whether the operation asking for this tree is still the newest one.
+   * Checked once the page's modules and translation tables have loaded, and
+   * before anything shared is written: a build that was overtaken in the
+   * meantime installs no translations, publishes no API routes and runs no
+   * `register()` hook, and resolves `null` for its caller to discard. Omitted
+   * (first-load hydration), the build is always current.
+   */
+  readonly isCurrent?: () => boolean;
+};
+
 /**
  * Compose the tree the server rendered inside `#vessel`: ordered layouts wrapping
  * the selected Page or ErrorPage leaf, layouts OUTERMOST FIRST as
@@ -237,6 +250,7 @@ export async function buildHydratedTree(
   pages: readonly ClientPageEntry[],
   payload: HydrationDocumentPayloadSource,
   wrapDocument?: (tree: ReactNode, app: ClientProjectedModule | undefined) => ReactNode,
+  options?: BuildHydratedTreeOptions,
 ): Promise<ReactNode> {
   const entry = findEntryByName(pages, payload.name);
   const composition = await loadClientRouteComposition(entry);
@@ -263,6 +277,13 @@ export async function buildHydratedTree(
   // The shared table is awaited here, before anything renders, so the first
   // client render reads the same keys the server rendered with.
   await loadTranslationAssets(payload);
+
+  // LOADING IS OVER, PUBLISHING IS NEXT. Everything above only fetched; what
+  // follows writes state every page on screen shares (translations, the API
+  // route table, `register()` side effects). A navigation overtaken while its
+  // chunk was in the air must not write any of it over the page that won.
+  if (options?.isCurrent?.() === false) return null;
+
   installPayloadTranslations(payload);
   // The page's own browser route table, before its tree can call `apiHref()`.
   installPayloadApiRoutes(payload);

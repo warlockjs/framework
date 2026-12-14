@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { buildRouteLocaleManifest } from "../build/build-route-locale-manifest";
 import { sharedTranslationAssets, type TranslationSourceEntries } from "../translations/delivery";
 import { CLIENT_ASSET_URL_PREFIX } from "./client-asset-url-prefix";
@@ -147,6 +147,54 @@ describe("development translation delivery", () => {
     fs.utimesSync(page, new Date(), new Date(Date.now() + 5_000));
 
     expect(delivery.usageFor(page).keys).toEqual(["members.title"]);
+  });
+
+  it("re-reads only the changed file for each page after a shared file is saved", () => {
+    const root = tempRoot();
+    const src = path.join(root, "src");
+    const shared = path.join(src, "web/shared.tsx");
+    const pageA = path.join(src, "web/a.page.tsx");
+    const pageB = path.join(src, "web/b.page.tsx");
+    fs.mkdirSync(path.dirname(shared), { recursive: true });
+    fs.writeFileSync(shared, `export const s = trans("orders.title");`, "utf8");
+    fs.writeFileSync(pageA, `import "./shared";\nexport default () => null;`, "utf8");
+    fs.writeFileSync(pageB, `import "./shared";\nexport default () => null;`, "utf8");
+
+    const delivery = developmentTranslationDelivery({
+      sources,
+      appSrcRoot: src,
+      pages: [pageA, pageB].map((page) => ({ pageFile: page, entries: [page], setupFiles: [] })),
+    });
+
+    const reads: string[] = [];
+    const original = fs.readFileSync;
+    vi.spyOn(fs, "readFileSync").mockImplementation(((
+      file: fs.PathOrFileDescriptor,
+      ...rest: unknown[]
+    ) => {
+      reads.push(String(file));
+      return (original as (...args: unknown[]) => unknown)(file, ...rest);
+    }) as typeof fs.readFileSync);
+
+    try {
+      expect(delivery.usageFor(pageA).keys).toEqual(["orders.title"]);
+      reads.length = 0;
+      expect(delivery.usageFor(pageB).keys).toEqual(["orders.title"]);
+      expect(reads).toEqual([pageB]);
+
+      fs.writeFileSync(shared, `export const s = trans("members.title");`, "utf8");
+      fs.utimesSync(shared, new Date(), new Date(Date.now() + 5_000));
+
+      reads.length = 0;
+      expect(delivery.usageFor(pageA).keys).toEqual(["members.title"]);
+      expect(reads).toEqual([shared]);
+
+      reads.length = 0;
+      expect(delivery.usageFor(pageB).keys).toEqual(["members.title"]);
+      expect(reads).toEqual([]);
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it("names the development full table by its content hash, under the table route", () => {

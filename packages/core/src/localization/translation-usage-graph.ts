@@ -35,7 +35,54 @@ export type TranslationGraphInput = {
   readonly readSource: (file: string) => string | undefined;
   /** Resolves a specifier imported by `importer` to a project file, or `undefined` for a package. */
   readonly resolveImport: (specifier: string, importer: string) => string | undefined;
+  /**
+   * Scans one file for the keys it uses and the specifiers it imports. Defaults to
+   * reading through `readSource`; a filesystem caller passes a cached scan.
+   */
+  readonly scanFile?: (file: string) => TranslationFileScan;
+  /** Reads one setup file's declaration. Defaults to reading through `readSource`. */
+  readonly readSetupDeclaration?: (file: string) => TranslationSetupDeclaration;
 };
+
+/** What one file's text yields: its usage and its import specifiers, or why it has none. */
+export type TranslationFileScan =
+  | { readonly type: "ok"; readonly usage: TranslationUsage; readonly imports: readonly string[] }
+  | { readonly type: "unreadable" }
+  | { readonly type: "unparsable"; readonly message: string };
+
+/** What one setup file declares. */
+export type TranslationSetupDeclaration = {
+  readonly usage: TranslationUsage;
+  readonly exhaustive: boolean;
+};
+
+type CachedScan = { readonly stamp: string; readonly scan: TranslationFileScan };
+type CachedDeclaration = {
+  readonly stamp: string;
+  readonly declaration: TranslationSetupDeclaration;
+};
+
+/**
+ * What was derived from each file's text, shared by every page walk in the
+ * process and keyed by absolute path. An entry is used only while the file's
+ * `mtimeMs:size` stamp is unchanged, and is dropped when the file is gone, so
+ * the maps never hold more than the files that were on disk at their last check.
+ * Import resolution is never cached: it depends on other files existing.
+ */
+const scanCache = new Map<string, CachedScan>();
+const declarationCache = new Map<string, CachedDeclaration>();
+
+/** Forget every cached file scan. For specs. */
+export function resetTranslationScanCache(): void {
+  scanCache.clear();
+  declarationCache.clear();
+}
+
+/** The `mtimeMs:size` stamp of a file, or `undefined` when it is not on disk. */
+function statStamp(file: string): string | undefined {
+  const stat = fs.statSync(file, { throwIfNoEntry: false });
+  return stat === undefined ? undefined : `${stat.mtimeMs}:${stat.size}`;
+}
 
 export type TranslationGraphResult = {
   /** The union of every reachable file's usage and the declared keys. */
@@ -62,16 +109,19 @@ export function analyzeTranslationGraph(input: TranslationGraphInput): Translati
   let exhaustive = false;
   const queue = [...input.entries];
 
+  const readDeclaration =
+    input.readSetupDeclaration ?? ((file: string) => readDeclarations(input.readSource, file));
+
   for (const setupFile of input.setupFiles ?? []) {
     files.push(setupFile);
-    const declared = readDeclarations(input, setupFile);
+    const declared = readDeclaration(setupFile);
     usages.push(declared.usage);
     if (declared.exhaustive) exhaustive = true;
   }
 
   for (const setupFile of input.keysOnlySetupFiles ?? []) {
     files.push(setupFile);
-    usages.push(readDeclarations(input, setupFile).usage);
+    usages.push(readDeclaration(setupFile).usage);
   }
 
   for (let file = queue.pop(); file !== undefined; file = queue.pop()) {
@@ -79,28 +129,23 @@ export function analyzeTranslationGraph(input: TranslationGraphInput): Translati
     seen.add(file);
     files.push(file);
 
-    const text = input.readSource(file);
+    const scan = (input.scanFile ?? ((target) => scanText(input.readSource, target)))(file);
 
-    if (text === undefined) {
+    if (scan.type === "unreadable") {
       usages.push(unreadable(file, "the file could not be read"));
       continue;
     }
 
-    try {
-      const scan = scanTranslationSource(file, text);
-      scanned.push(scan.usage);
+    if (scan.type === "unparsable") {
+      usages.push(unreadable(file, `the file could not be parsed (${scan.message})`));
+      continue;
+    }
 
-      for (const specifier of scan.imports) {
-        const resolved = input.resolveImport(specifier, file);
-        if (resolved !== undefined && !seen.has(resolved)) queue.push(resolved);
-      }
-    } catch (error) {
-      usages.push(
-        unreadable(
-          file,
-          `the file could not be parsed (${error instanceof Error ? error.message : String(error)})`,
-        ),
-      );
+    scanned.push(scan.usage);
+
+    for (const specifier of scan.imports) {
+      const resolved = input.resolveImport(specifier, file);
+      if (resolved !== undefined && !seen.has(resolved)) queue.push(resolved);
     }
   }
 
@@ -113,11 +158,78 @@ export function analyzeTranslationGraph(input: TranslationGraphInput): Translati
   return { usage: mergeTranslationUsage([...usages, ...covered]), files };
 }
 
+function scanText(
+  readSource: (file: string) => string | undefined,
+  file: string,
+): TranslationFileScan {
+  const text = readSource(file);
+  if (text === undefined) return { type: "unreadable" };
+
+  try {
+    const scan = scanTranslationSource(file, text);
+    return { type: "ok", usage: scan.usage, imports: scan.imports };
+  } catch (error) {
+    return { type: "unparsable", message: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** `scanText` against the filesystem, reusing the result while the file's stamp is unchanged. */
+function scanFileCached(file: string): TranslationFileScan {
+  const stamp = statStamp(file);
+
+  if (stamp === undefined) {
+    scanCache.delete(file);
+    return { type: "unreadable" };
+  }
+
+  const cached = scanCache.get(file);
+  if (cached !== undefined && cached.stamp === stamp) return cached.scan;
+
+  const text = readSourceFile(file);
+
+  if (text === undefined) {
+    scanCache.delete(file);
+    return { type: "unreadable" };
+  }
+
+  // The stamp was taken before the read: a save in between leaves an older
+  // stamp, so the next check re-reads rather than serving stale text.
+  const scan = scanText(() => text, file);
+  scanCache.set(file, { stamp, scan });
+
+  return scan;
+}
+
+function readDeclarationCached(file: string): TranslationSetupDeclaration {
+  const stamp = statStamp(file);
+
+  if (stamp === undefined) {
+    declarationCache.delete(file);
+    return readDeclarations(readSourceFile, file);
+  }
+
+  const cached = declarationCache.get(file);
+  if (cached !== undefined && cached.stamp === stamp) return cached.declaration;
+
+  const text = readSourceFile(file);
+
+  if (text === undefined) {
+    declarationCache.delete(file);
+    return readDeclarations(() => undefined, file);
+  }
+
+  // A malformed declaration throws, as it does uncached, and is not stored.
+  const declaration = readDeclarations(() => text, file);
+  declarationCache.set(file, { stamp, declaration });
+
+  return declaration;
+}
+
 function readDeclarations(
-  input: TranslationGraphInput,
+  readSource: (file: string) => string | undefined,
   setupFile: string,
-): { readonly usage: TranslationUsage; readonly exhaustive: boolean } {
-  const text = input.readSource(setupFile);
+): TranslationSetupDeclaration {
+  const text = readSource(setupFile);
   if (text === undefined) {
     return { usage: unreadable(setupFile, "the setup file could not be read"), exhaustive: false };
   }
@@ -192,7 +304,8 @@ export function readSourceFile(file: string): string | undefined {
 
 /**
  * Analyze a page's client graph against the filesystem: the convenience the
- * build and the development server both use. `appSrcRoot` is the application's
+ * build and the development server both use. Each file is read and scanned once
+ * per change and shared by every page's walk. `appSrcRoot` is the application's
  * `src` directory, which the `web/` and `app/` specifiers resolve against.
  */
 export function analyzePageTranslationUsage(input: {
@@ -206,6 +319,8 @@ export function analyzePageTranslationUsage(input: {
     setupFiles: input.setupFiles,
     keysOnlySetupFiles: input.keysOnlySetupFiles,
     readSource: readSourceFile,
+    scanFile: scanFileCached,
+    readSetupDeclaration: readDeclarationCached,
     resolveImport: (specifier, importer) =>
       resolveSourceImport(specifier, importer, input.appSrcRoot),
   });

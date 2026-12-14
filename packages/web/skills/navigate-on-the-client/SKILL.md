@@ -71,7 +71,9 @@ export function NavigationLinks() {
 - `params` and `query` apply only to route names.
 - `newTab` supplies `_blank` and `noopener noreferrer` unless you provide your own `target` or `rel`.
 
-`prefetch` fetches in-app page data on hover (after the pointer rests 65 ms; leaving earlier sends nothing) or keyboard focus (at once). A click during an in-flight prefetch reuses that request, and the page chunk loads as soon as the prefetched data arrives. It is ignored for external, email, telephone, new-tab, and explicitly targeted links. Prefetch is best-effort and never delays the interaction.
+`prefetch` fetches in-app page data on hover (after the pointer rests 65 ms; leaving earlier sends nothing), keyboard focus (at once) or a touch (at once, when the finger lands). At most two prefetch requests run at once; further ones queue and are dropped if the pointer leaves first. Nothing is prefetched when the browser reports Save-Data. A click during an in-flight or queued prefetch reuses that request, and the page chunk loads as soon as the prefetched data arrives. `refresh()`, a locale change and a page action (or your own `clearPrefetchCache()`) drop cached and queued prefetches and abort the ones in the air. It is ignored for external, email, telephone, new-tab, and explicitly targeted links. Prefetch is best-effort and never delays the interaction.
+
+Every client navigation also starts loading the likely page's chunk from the browser's route table while its data is on the way; the page the server names still decides what renders.
 
 Modified clicks, middle clicks, downloads, another browsing context, or an earlier `preventDefault()` remain browser-owned.
 

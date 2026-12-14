@@ -5,6 +5,7 @@ import type {
   FocusEvent,
   MouseEvent,
   ReactElement,
+  TouchEvent,
 } from "react";
 import {
   cancelScheduledPrefetch,
@@ -660,6 +661,9 @@ export function Link({
     it drags React state and the page registry into the server bundle; the
     prefetch cache is a `Map` and a `fetch` call, inert until an event fires.
 
+    None of these start under Save-Data; `prefetchPageData` and
+    `schedulePrefetchPageData` check it.
+
     Hover waits for the pointer to rest (`PREFETCH_HOVER_DELAY_MS`) and leaving
     first cancels it, so sweeping across a menu sends nothing. Focus is
     immediate.
@@ -676,6 +680,19 @@ export function Link({
         },
         onFocus: (event: FocusEvent<HTMLAnchorElement>): void => {
           elementProps.onFocus?.(event);
+          void prefetchPageData(url);
+        },
+        /*
+          A touch has no hover, so the finger landing is the only early signal.
+          `touchstart`, not `pointerdown`: it fires only for touch (a mouse has
+          already prefetched on hover) and fires without delay, and React
+          attaches it as a passive listener, so it can never hold up a scroll.
+          Immediate, not after the hover delay: the click follows within a few
+          hundred milliseconds. The request is de-duplicated per URL, so a
+          touch after a hover or focus sends nothing new.
+        */
+        onTouchStart: (event: TouchEvent<HTMLAnchorElement>): void => {
+          elementProps.onTouchStart?.(event);
           void prefetchPageData(url);
         },
       }

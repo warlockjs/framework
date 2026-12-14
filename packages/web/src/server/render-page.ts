@@ -76,7 +76,10 @@ import type { NamedApiRoutesOption } from "../named-api-routes-config";
 import { publishNamedApiRoutes } from "../routing/named-api-routes";
 import { resolveCachedNamedApiRoutes, type ResolveNamedApiRoutesOptions } from "./named-api-routes";
 import type { NamedApiRouteRegistry } from "./dev-client-api-route-names";
-import { hydrationClientUrlForRequest } from "./request-hydration-client-url";
+import {
+  hydrationClientModulePreloadUrlsForRequest,
+  hydrationClientUrlForRequest,
+} from "./request-hydration-client-url";
 import type { PagePayloadBudget } from "./page-manifest";
 import { reportPayloadBudget } from "./payload-budget";
 
@@ -1406,7 +1409,10 @@ async function finishRender(
       request,
     ),
     siteKey: request.site?.key,
-    hydrationClientModulePreloadUrls: streamOptions.hydrationClientModulePreloadUrls,
+    hydrationClientModulePreloadUrls: hydrationClientModulePreloadUrlsForRequest(
+      streamOptions.hydrationClientModulePreloadUrls,
+      request,
+    ),
     localeAlternates: hasExplicitAlternates ? undefined : localeAlternates,
     localeRouting,
     namedApiRoutes: tracedNamedApiRoutes(request, bundle.route.name, () =>

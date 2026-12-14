@@ -2,6 +2,129 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.70.0 (2026-12-14)
+
+Source: the owner's dev-speed page (https://claude.ai/artifact/4dsWKgWNDXgs5akSEUqww7, an app with about 450 routes on
+5.68.0) and both reviews of it (https://claude.ai/artifact/RbQDPkSeoGfLPapYCqhhHJ). Eight implementers wrote the nine
+tasks in parallel without running anything; one review pass then finished T-283's wiring, fixed what it found (see each
+entry), ran every check and released. Shipped in the release commit `release: 5.70.0` (tag `v5.70.0`).
+
+Verification on the final tree: typecheck of core, web and grimoire (green); unit tests of core (5,920 passed,
+11 skipped), web (3,972 passed, 419 files) and grimoire (926 passed); oxfmt clean on every tracked file, oxlint with no errors,
+public-text, release-notes sync, spec-coverage, the workspace script tests, the skill snippet, path-reference and
+coverage gates, and the strictness ratchet for core and web. The first run was RED: seven new specs failed on first
+execution (fixtures projection refuses, an unfiltered read counter, a refusal fixture that projection accepts, a
+mount-time load the assertion did not expect), core went one public export over its skill-coverage allowance, and web
+went 18 diagnostics over its strictness allowance, all in new specs. All were fixed and re-run green. The repro scripts
+in `findings/v6.70-repro/` were re-run on the new code; before and after are in each entry.
+
+### T-275 [bug] Dev page analysis is cached per page, so every page re-parses the shared graph (D1) — DONE
+
+- What shipped: a per-file scan cache shared by every page in both analyses. Named API routes
+  (`packages/web/src/build/client-api-routes.ts`): keyed by role and absolute path (`scan:ui`, `scan:setup`,
+  `scan:module`, `config:<owner>`), reused while the `mtimeMs:size` stamp is unchanged, errors never cached, import
+  resolution never cached; `isFile` no longer throws. Translation usage
+  (`packages/core/src/localization/translation-usage-graph.ts`): the same for scans and setup declarations, through
+  new optional `scanFile` / `readSetupDeclaration` hooks used only by `analyzePageTranslationUsage`.
+- Changed in review: one walk now reads a file once even when it needs two roles of it (a page's config and its
+  scan), so a second page reads 1 file instead of 2; the public types were renamed `TranslationFileScan` and
+  `TranslationSetupDeclaration` (core exports the module whole, and `FileScan` was too generic a root export);
+  `resetTranslationScanCache()` is named in the `use-localization` skill.
+- Measured (`d1.mts`, 1,000 shared files; 5.69.0 then 5.70.0): API routes, page B after page A 1,006 reads / 120.0 ms
+  then 1 / 20.5 ms; page A after one save 1,006 / 172.8 ms then 1 / 17.3 ms; page B after the same save 1,006 /
+  118.4 ms then 0 / 18.0 ms. Translation usage, page B after page A 1,003 / 74.4 ms then 1 / 13.2 ms. Stats per walk
+  rose (API routes 3,003 to 4,009; translation 2,000 to 3,003): one stamp check per file for the cache.
+- Verified: `packages/web/src/build/client-api-routes.spec.ts` ("shared per-file scan cache", 5 tests),
+  `packages/core/src/localization/translation-usage-graph.spec.ts` (5 tests),
+  `packages/web/src/server/translation-delivery.spec.ts` (the re-read-after-save test).
+
+### T-276 [bug] The replacement SSR module runner has HMR on and re-evaluates on every save (D2) — DONE
+
+- What shipped: `installSsrFetchTimeout` creates its `ModuleRunner` with `hmr: false`, and its comment says why
+  (`packages/web/src/server/install-ssr-fetch-timeout.ts`). The other three options Vite's runner sets were compared
+  and left alone on purpose: `createImportMeta` would change what `import.meta` holds in server modules,
+  `sourcemapInterceptor: false` would stop stack mapping the error paths may rely on, and the `directRequest`
+  override only writes `ssrModule`/`ssrError`, which nothing in the packages reads.
+- Measured (`d2.mts`, Vite 8.3.3): after one save the framework's runner evaluated `[shared, a, b]` before any request
+  and `[c]` on an unrelated load; now `[]`, then `[shared, a]` on the next load of `/a.js` (which sees the edit), and
+  `[]` for `/c.js` — the same as Vite's own runner.
+- Verified: `packages/web/src/server/install-ssr-fetch-timeout.spec.ts` (a real Vite server in middleware mode).
+
+### T-277 [bug] Dev stylesheet lookup scans the whole module graph on every miss (D3) — DONE
+
+- What shipped: `findDevModules` makes at most two direct `getModulesByFile` lookups (the path as given, then Vite's
+  key form from `moduleGraphFileKey`: absolute, forward slashes on Windows only) and treats a miss as "not loaded
+  yet"; `fileToModulesMap` is never iterated (`packages/web/src/server/stylesheet-urls.ts`).
+- Measured (`d3.mts`, 450 pages x 3 files against 6,000 graph entries): 8,100,000 entries visited in 2,693 ms, then
+  0 in 17 ms; the added win32 line shows the direct lookup by Vite's key form finds the module.
+- Verified: `packages/web/src/server/stylesheet-urls.spec.ts` ("findDevModules — direct lookups only", a graph whose
+  map throws on every iteration). Not run on Windows: T-288.
+
+### T-282 [bug] A superseded client navigation still publishes its API routes and runs `register()` — DONE
+
+- What shipped: `buildHydratedTree` takes an optional `{ isCurrent }` and, once the composition and translation
+  tables have loaded, publishes nothing and resolves `null` when overtaken
+  (`packages/web/src/client/build-hydrated-tree.ts`). `NavigationRoot`, `refresh()`, `changeLocaleCode()` and both
+  page-action paths pass their ticket and check it before the error event and the full-load fallback.
+- Measured (`b1.mts`, adapted to pass the navigation ticket the way `navigation-root.tsx` does; without it the
+  build cannot know it was overtaken): after B's late chunk, 5.69.0 showed `API table: [b.save] register() calls:
+  [c, b]`, 5.70.0 shows `[c.save]` and `[c]`.
+- Verified: `packages/web/src/client/navigation/navigation-root-superseded-build.spec.ts` (B's chunk resolving and
+  rejecting after C, and a current failure still falling back) and two tests in `build-hydrated-tree.spec.ts`.
+
+### T-283 [bug] Multi-site builds get no hydration entry preloads — DONE
+
+- What shipped: `resolveSiteHydrationClientModulePreloadUrls` reads each site's `hydration-<site>` entry imports at
+  boot (`packages/web/src/server/hydration-client-url.ts`, connected in `web-connector.ts`), and
+  `hydrationClientModulePreloadUrlsForRequest` puts the request's own site list ahead of the route's chunks.
+- Changed in review: the implementer could not edit the two consumers; the review wired them —
+  `packages/web/src/server/render-page.ts` (the document head) and `create-page-route-handler.ts` (Early Hints) —
+  and added the end-to-end specs. A single-site request gets the list it was given, unchanged (same reference).
+- Verified: `render-page-site-preloads.spec.ts` (a two-site manifest rendered through `renderPageRequest`: each site
+  its own entry imports then the route chunks, none of the other site's, no repeats; single-site unchanged),
+  `create-page-route-handler-site-preloads.spec.ts` (the 103 links per site), `request-hydration-client-url.spec.ts`
+  and `hydration-client-url.spec.ts`. Not run against a real two-site build: T-288.
+
+### T-284 [bug] Prefetch: timers survive a cache clear and nothing caps requests in flight — DONE
+
+- What shipped: `clearPrefetchCache` cancels hover timers, drops queued prefetches and aborts started unclaimed ones,
+  giving their slots back at once; `PREFETCH_MAX_IN_FLIGHT = 2` with a first-in-first-out queue; a click joining a
+  queued prefetch starts it at once outside the cap, and a joined one stops counting
+  (`packages/web/src/client/navigation/prefetch.ts`).
+- Changed in review: removing an entry from the queue no longer trusts `indexOf` (a `-1` would have removed the last
+  queued entry); the docs page says what a clear does.
+- Verified: `packages/web/src/client/navigation/prefetch.spec.ts` (timer after clear, cap and FIFO, cancelled queued
+  entry never sent, abort on clear, slots returned, click joining a queued entry, joined entry released).
+
+### T-285 [chore] The two dev SSR gates each project and parse every client-reachable module — DONE
+
+- What shipped: `clientViewOf` memoises the raw-setup validation and the projection plus import scan per boundary
+  state (`WeakMap`), one entry per module id, replaced when the code changes; refusals are never cached, and the state
+  writes still run on every call (`packages/web/src/vite/ssr-client-view.ts`).
+- Changed in review: the "refusal not cached" spec used a fixture the projection accepts; it now uses the same
+  unread-top-level-call fixture as the existing refusal spec.
+- Verified: `packages/web/src/vite/ssr-client-view.memo.spec.ts` (4 tests) and the unchanged
+  `ssr-client-view.spec.ts`. Not timed on a large app.
+
+### T-286 [feature] Start loading the page chunk while the page data is still on its way (T-281's P1) — DONE
+
+- What shipped: `NavigationRoot` matches the target URL against the route table it holds
+  (`createClientRouteMatcher`, compiled once per mount) right after `emitNavigating`, skips cross-origin URLs and the
+  page on screen, and calls the entry's `load()` without awaiting it, swallowing a rejection
+  (`packages/web/src/client/navigation/navigation-root.tsx`). It runs for Back/Forward too: `load()` re-imports and
+  the browser's module map serves one request, the same path the prefetch chunk warmer already used.
+- Verified: `packages/web/src/client/navigation/navigation-root-speculative-load.spec.ts` (load before the response,
+  a different page named, rejection swallowed, unmatched URL and page on screen, cross-origin). Changed in review: one
+  test counted the load that mounting already does.
+
+### T-287 [feature] Prefetch on touch, and none under Save-Data (part of T-281's P2) — DONE
+
+- What shipped: `<Link prefetch>` also prefetches on `touchstart` (immediate; React 19 attaches it passively), and
+  `prefetchPageData` / `schedulePrefetchPageData` send nothing when `navigator.connection.saveData` is true
+  (`packages/web/src/components/link.ts`, `prefetch.ts`). Links without `prefetch` are unchanged.
+- Verified: `packages/web/src/components/link.spec.ts` ("touch and Save-Data") and the Save-Data tests in
+  `prefetch.spec.ts`. Docs: `web/essentials/13-client-navigation.mdx`; skill `navigate-on-the-client`.
+
 ## 5.69.0 (2026-12-11)
 
 ### T-274 [chore] Deploy the 5.69.0 docs site to warlockjs.dev

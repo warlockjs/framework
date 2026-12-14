@@ -2,6 +2,58 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
+## 5.70.0 - 2026-12-14
+
+### Added
+
+- `<Link prefetch>` also prefetches on touch: the request starts when the finger lands, ahead of the
+  tap, so a phone no longer waits for the click. A touch after a hover or focus sends nothing new.
+  When the browser reports Save-Data (`navigator.connection.saveData`), hover, focus and touch send
+  nothing. A link without `prefetch` is unchanged.
+- A client navigation starts loading the likely page's chunk when it starts, matched against the
+  browser's route table, instead of after the page data has arrived. The page the server names still
+  decides what renders; a redirect or a different page costs at most one unused chunk, and a chunk
+  that fails here is reported only by the navigation's own load, as before.
+
+### Changed
+
+- At most two prefetch requests run at once. Further ones queue and start as a slot frees, and are
+  dropped without being sent if the pointer leaves first. A click joins its own prefetch whether it is
+  in the air or still queued, and a joined prefetch is never held back or aborted.
+- `clearPrefetchCache()` (run after `refresh()`, a locale change and a page action) also cancels
+  hover prefetches still waiting out their delay, drops queued ones and aborts prefetch requests in
+  the air, so nothing speculative is sent or written back after a clear.
+- Development: the named-API-route analysis keeps one scan per file, shared by every page, keyed by
+  the file and the role it is scanned in, and reused while the file's modification time and size are
+  unchanged. A second page that shares a root, layout or components reads only its own files, and
+  after a save only the saved file is read and parsed again. On a synthetic graph of 1,000 shared
+  files, the second page's analysis falls from 1,006 file reads (120 ms) to 1 (21 ms), and a page
+  after a save from 1,006 reads to 1. The production build uses the same
+  cache. Route names are unchanged.
+- Development: the SSR module runner is created with HMR off. A save no longer re-evaluates every
+  server module that reaches the saved file before any request asks for it: it only invalidates the
+  file, the next request re-evaluates the changed module and its importers, and unrelated modules keep
+  their evaluation.
+- Development: finding a page's stylesheet modules makes at most two direct lookups in Vite's module
+  graph (the path as given, then Vite's own key form with forward slashes on Windows) instead of
+  scanning the whole graph on every miss, which on Windows was every lookup. A miss means Vite has not
+  loaded the file yet. Stylesheet links are unchanged.
+- Development: the two SSR boundary checks project and parse each client-reachable module once per
+  version of its code instead of once each. Their results are unchanged.
+
+### Fixed
+
+- A client navigation that was overtaken (click B, then C before B's chunk arrived) no longer
+  installs B's translations, replaces the named API route table or runs B's `register()` hooks over
+  page C, and a failing chunk for the overtaken navigation no longer raises a navigation error or
+  sends the browser to B with a full page load. A failure of the current navigation still falls back
+  to a full load. The same applies to `refresh()`, `changeLocaleCode()` and page actions.
+  `buildHydratedTree` takes an optional fourth argument, `{ isCurrent }`, for this.
+- Multi-site production builds send `modulepreload` links, and Early Hints when `web.earlyHints` is
+  on, for each site's own hydration entry imports, and none from another site's entry. Before, the
+  list was empty for every site, so the browser found those chunks only after parsing the entry.
+  Single-site apps are unchanged.
+
 ## 5.69.0 - 2026-12-11
 
 ### Changed

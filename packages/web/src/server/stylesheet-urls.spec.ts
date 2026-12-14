@@ -7,6 +7,8 @@ import {
   devDeclaredStylesheetUrls,
   devHandlerStylesheetUrls,
   devStylesheetUrls,
+  findDevModules,
+  moduleGraphFileKey,
   productionDeclaredStylesheetUrls,
   productionStylesheetUrls,
   VITE_DIRECT_CSS_QUERY,
@@ -257,6 +259,85 @@ describe("devHandlerStylesheetUrls — cold module graph (FOUC regression)", () 
       `/src/web/app.css${VITE_DIRECT_CSS_QUERY}`,
       `/src/app/main/web/home.css${VITE_DIRECT_CSS_QUERY}`,
     ]);
+  });
+});
+
+describe("findDevModules — direct lookups only", () => {
+  /** A graph whose `fileToModulesMap` fails the test the moment anything iterates it. */
+  function makeGraph(entries: Record<string, unknown[]>) {
+    const byFile = new Map(Object.entries(entries));
+    const lookups: string[] = [];
+    const forbidden = () => {
+      throw new Error("fileToModulesMap must never be iterated");
+    };
+
+    const graph = {
+      getModulesByFile: (file: string) => {
+        lookups.push(file);
+        const modules = byFile.get(file);
+        return modules === undefined ? undefined : new Set(modules);
+      },
+      fileToModulesMap: {
+        [Symbol.iterator]: forbidden,
+        entries: forbidden,
+        keys: forbidden,
+        values: forbidden,
+        forEach: forbidden,
+      },
+    } as unknown as Parameters<typeof findDevModules>[0];
+
+    return { graph, lookups };
+  }
+
+  it("finds a Windows backslash path under Vite's forward-slash key", () => {
+    const node = { id: "C:/app/src/web/root.tsx" };
+    const { graph } = makeGraph({ "C:/app/src/web/root.tsx": [node] });
+
+    const found = findDevModules(graph, "C:\\app\\src\\web\\root.tsx", "win32");
+
+    expect(found).toEqual([node]);
+  });
+
+  it("converts backslashes only for the win32 platform", () => {
+    expect(moduleGraphFileKey("C:\\app\\a.tsx", "win32")).toBe("C:/app/a.tsx");
+    expect(moduleGraphFileKey("/app/src/../a.tsx", "linux")).toBe("/app/a.tsx");
+    expect(moduleGraphFileKey("/app/a\\b.tsx", "linux")).toBe("/app/a\\b.tsx");
+  });
+
+  it("tries the path as given first, so a hit today still hits", () => {
+    const node = { id: "x" };
+    const { graph, lookups } = makeGraph({ "/app/src/page.tsx": [node] });
+
+    expect(findDevModules(graph, "/app/src/page.tsx", "linux")).toEqual([node]);
+    expect(lookups).toEqual(["/app/src/page.tsx"]);
+  });
+
+  it("returns no modules for a file Vite has not loaded, without scanning", () => {
+    const { graph, lookups } = makeGraph({ "/app/src/other.tsx": [{ id: "o" }] });
+
+    expect(findDevModules(graph, "/app/src/page.tsx", "linux")).toEqual([]);
+    expect(findDevModules(graph, "C:\\app\\page.tsx", "win32")).toEqual([]);
+    expect(lookups).toEqual(["/app/src/page.tsx", "C:\\app\\page.tsx", "C:/app/page.tsx"]);
+  });
+
+  it("yields no stylesheet for an unloaded file and never iterates the map", () => {
+    const appRoot = makeTree({
+      "src/web/root.tsx": "",
+      "src/app/main/web/home.page.tsx": 'import "./home.css";\n',
+      "src/app/main/web/home.css": "",
+    });
+    const { graph } = makeGraph({});
+
+    const urls = devHandlerStylesheetUrls(
+      appRoot,
+      [
+        path.join(appRoot, "src/web/root.tsx"),
+        path.join(appRoot, "src/app/main/web/home.page.tsx"),
+      ],
+      graph,
+    );
+
+    expect(urls).toEqual([`/src/app/main/web/home.css${VITE_DIRECT_CSS_QUERY}`]);
   });
 });
 

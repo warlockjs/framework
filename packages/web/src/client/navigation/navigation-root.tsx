@@ -24,7 +24,8 @@ import {
 } from "../../routing/url-fragment";
 import { hydrateShared } from "../../shared";
 import { installSession } from "../../session/use-user";
-import type { ClientPageEntry } from "../runtime";
+import type { ClientPageEntry, ClientRouteMatch } from "../runtime";
+import { createClientRouteMatcher } from "../runtime/matcher";
 import { recordCurrentRoute } from "./current-route";
 import { DOCUMENT_SCOPE, releaseDeferredScope } from "../runtime/defer-registry";
 import { resolveErrorPageComponent } from "./resolve-error-page-component";
@@ -56,6 +57,7 @@ import { stashNavigationFailure } from "../navigation-failure-stash";
 import { isSafeRedirectUrl } from "../../routing/safe-redirect-url";
 import { startLivePageData } from "./live-page-data";
 import { hasDirtyForms } from "./dirty-form-store";
+import type { BuildHydratedTreeOptions } from "../build-hydrated-tree";
 
 /**
  * Carry out a scroll decision (`scroll-restoration.ts`) once the target
@@ -112,6 +114,10 @@ export type NavigationRootProps = {
   buildTree: (
     pages: readonly ClientPageEntry[],
     payload: HydrationDocumentPayloadSource,
+    // The slot `buildHydratedTree` uses for its document wrapper; navigation
+    // never wraps the document.
+    wrapDocument?: undefined,
+    options?: BuildHydratedTreeOptions,
   ) => Promise<ReactNode>;
 };
 
@@ -304,6 +310,56 @@ export function NavigationRoot({
     hydrateScrollPositions();
     activeEntryKey.current = ensureEntryKey(window.history);
 
+    /*
+      The route table this document already holds, compiled on first use. A
+      table that cannot be compiled (colliding paths) only disables the
+      speculative load below; the server's answer still decides every page.
+    */
+    let speculativeMatcher: ((pathname: string) => ClientRouteMatch | null) | undefined;
+    let speculativeMatcherFailed = false;
+
+    /*
+      START THE PAGE CHUNK WHILE ITS DATA IS STILL ON THE WAY. The route table
+      names the likely page at click time, so its chunk request leaves now
+      instead of after the data response — one round trip fewer on a first
+      visit. Purely a guess: nothing waits on it and nothing reads its result.
+      The code below still loads whichever page the response names, and that
+      call joins the same dynamic import (an entry's `load` re-imports; the
+      bundler's module cache serves the one request), so a wrong or missing
+      match costs at most one unused chunk. A rejection is swallowed here and
+      the navigation's own load reports it, exactly as before.
+    */
+    const startSpeculativeLoad = (url: string): void => {
+      try {
+        const target = new URL(url, window.location.href);
+
+        if (target.origin !== window.location.origin) return;
+
+        if (speculativeMatcher === undefined) {
+          if (speculativeMatcherFailed) return;
+
+          try {
+            speculativeMatcher = createClientRouteMatcher(pages);
+          } catch {
+            speculativeMatcherFailed = true;
+
+            return;
+          }
+        }
+
+        const match = speculativeMatcher(target.pathname);
+
+        // The page already on screen is already loaded.
+        if (match === null || match.entry.name === currentRef.current.payload.name) return;
+
+        void Promise.resolve()
+          .then(() => match.entry.load())
+          .catch(() => undefined);
+      } catch {
+        // A guess that cannot even be made is no reason to disturb the navigation.
+      }
+    };
+
     /**
      * @param kind `"navigate"` for a navigation the app asked for — a
      * `<Link>` click, `navigateTo` — which always mints a NEW entry key and
@@ -332,6 +388,7 @@ export function NavigationRoot({
         const mode: NavigationMode = replace ? "replace" : "push";
 
         routerEvents.emitNavigating({ url, mode });
+        startSpeculativeLoad(url);
         /*
         A prefetched response is CONSUMED, never merely read — `take` removes it,
         so the same speculative fetch can satisfy exactly one navigation and a
@@ -389,8 +446,12 @@ export function NavigationRoot({
         let tree: ReactNode;
 
         try {
-          tree = await buildTree(pages, result.payload);
+          tree = await buildTree(pages, result.payload, undefined, { isCurrent });
         } catch (error) {
+          // Overtaken while its chunk loaded: the navigation that won reports
+          // its own outcome. No error event and, above all, no full load.
+          if (disposed || !isCurrent()) return;
+
           // The payload was fine but its page chunk would not load or compose —
           // a stale bundle after a deploy is the realistic cause. A full load
           // fetches the current bundle, which is also the fix.
@@ -528,7 +589,8 @@ export function NavigationRoot({
     const runtime = {
       readCurrent: () => currentRef.current,
       writeCurrent: applySwap,
-      buildTree: (payload: HydrationDocumentPayloadSource) => buildTree(pages, payload),
+      buildTree: (payload: HydrationDocumentPayloadSource, isCurrent?: () => boolean) =>
+        buildTree(pages, payload, undefined, { isCurrent }),
       commitUrl: (url: string, mode: "push" | "replace") => {
         // The outgoing entry's scroll is captured before a push leaves it.
         if (mode === "push") captureScrollPosition(activeEntryKey.current);

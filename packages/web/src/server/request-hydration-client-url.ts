@@ -1,6 +1,6 @@
 import type { Request } from "@warlock.js/core";
 import { HYDRATION_SITE_QUERY } from "../vite/hydration-entries";
-import { siteHydrationUrl } from "./hydration-client-url";
+import { siteHydrationPreloads, siteHydrationUrl } from "./hydration-client-url";
 import { consumePageManifest } from "./page-manifest";
 
 /**
@@ -27,4 +27,26 @@ export function hydrationClientUrlForRequest(
 
   const separator = url.includes("?") ? "&" : "?";
   return `${url}${separator}${HYDRATION_SITE_QUERY}=${encodeURIComponent(site)}`;
+}
+
+/**
+ * The `modulepreload` list for this request: in a production multi-site build
+ * the request's own site entry's static imports come first, followed by
+ * `urls` (the route's own chunks), without repeats. Without a connected
+ * per-site list, `urls` is returned untouched, so a single-site document is
+ * unchanged.
+ */
+export function hydrationClientModulePreloadUrlsForRequest(
+  urls: readonly string[] | undefined,
+  request: Request,
+): readonly string[] | undefined {
+  const site = request.site?.key;
+
+  if (site === undefined) return urls;
+
+  const own = siteHydrationPreloads(site);
+
+  if (own === undefined) return urls;
+
+  return [...new Set([...own, ...(urls ?? [])])];
 }
