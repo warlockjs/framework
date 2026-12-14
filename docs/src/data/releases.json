@@ -1,4 +1,26 @@
 {
+  "5.70.0": {
+    "publishedAt": "2026-12-14T17:44:10.936Z",
+    "matrix": "none",
+    "headline": "`warlock dev` stops redoing shared work on every page and every save, an overtaken client navigation no longer writes over the page that won, and prefetch reaches touch screens with a cap and Save-Data support.",
+    "highlights": [
+      "Development: the named-API-route and translation analyses keep one scan per file, shared by every page. On a synthetic graph of 1,000 shared files a second page falls from 1,006 file reads (120 ms) to 1 (21 ms) for API routes and from 1,003 reads (74 ms) to 1 (13 ms) for translations, and a page after one save from 1,006 reads (173 ms) to 1 (17 ms).",
+      "Development: the SSR module runner runs with HMR off, so a save only invalidates the file. Server modules are re-evaluated by the next request that needs them, and unrelated modules keep their evaluation.",
+      "Development: finding a page's stylesheet modules makes at most two direct lookups instead of scanning Vite's whole module graph on every miss, which on Windows was every lookup. A synthetic run of 450 pages against a 6,000-file graph went from 8.1 million entries visited in 2.7 s to none in 17 ms.",
+      "Development: the two SSR boundary checks project and parse each client-reachable module once per version of its code instead of once each.",
+      "A client navigation that was overtaken (click B, then C before B's chunk arrived) no longer installs B's translations, replaces the named API route table or runs B's `register()` hooks over page C, and a failing chunk for it no longer sends the browser to B. The same guard covers `refresh()`, `changeLocaleCode()` and page actions.",
+      "A client navigation starts loading the likely page's chunk when it starts, alongside the page-data request, instead of after the data has arrived.",
+      "`<Link prefetch>` also starts on touch, at most two prefetch requests run at once, `clearPrefetchCache()` cancels waiting timers and aborts requests in the air, and nothing is prefetched under Save-Data.",
+      "Multi-site production builds send `modulepreload` links (and Early Hints with `web.earlyHints`) for each site's own hydration entry imports; before, no site got any."
+    ],
+    "upgradeNotes": [
+      "`buildHydratedTree` takes an optional fourth argument, `{ isCurrent }`, and resolves `null` when `isCurrent()` returns `false` after the page's modules have loaded. A caller that passes no `isCurrent` behaves exactly as before.",
+      "At most two `<Link prefetch>` requests run at once; further ones queue and are dropped if the pointer leaves first. A click still joins its own prefetch, queued or in the air.",
+      "Hover, focus and touch prefetches send nothing when the browser reports `navigator.connection.saveData`.",
+      "Development caches file scans by modification time and size. A test that rewrites a source file in place with the same size and timestamp, and expects the new text to be analysed, calls `resetTranslationScanCache()` from `@warlock.js/core` first."
+    ],
+    "featured": ["@warlock.js/core", "@warlock.js/web"]
+  },
   "5.69.0": {
     "publishedAt": "2026-12-11T14:59:15.687Z",
     "matrix": "none",

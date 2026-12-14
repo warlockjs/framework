@@ -16,6 +16,8 @@ Open work for the framework repository. Finished entries move to `tasks.complete
   are design work and were left out of 5.70.0. Each needs one timed run on the large app first (the step is named in
   the entry), then the owner's go-ahead for the design. T-281: the client-side proposals not taken into 5.70.0
   (P3..P12, C2..C4, and the app-wide half of P2) still wait for a pick.
+- T-289: the npm publish token expires on 2026-12-30. Renew it (or move to npm trusted publishing) before the next
+  release after that date; the entry has the steps.
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
@@ -181,6 +183,25 @@ save; d3 visits 8.1 million graph entries in 2.7 s; b1 leaves page B's API table
   checking each site's `modulepreload` links (and Early Hints with `web.earlyHints`) name its own entry's imports only.
 - Acceptance: both checks recorded here with what was seen; a difference becomes a bug entry.
 - Status: open.
+
+### T-289 [chore] The npm publish token: renew before 2026-12-30, and say why a publish was refused
+
+- Source: the 5.70.0 release, 2026-12-14. Two publish runs (49327978554, 49336208985) passed the gate and failed at
+  "Publish to npm with provenance" with `npm error 404 Not Found - PUT https://registry.npmjs.org/@warlock.js%2faccess`
+  ("could not be found or you do not have permission"). Nothing was published. The third run (49344853869) passed
+  after the owner stored a new `NPM_TOKEN` in the `release` environment. Why the earlier token was refused is not
+  known: it published 5.69.0 on 2026-12-11, and the dispatch token cannot read the secret or its dates.
+- Renewal: the owner says the token expires on 2026-12-30. Before that date, create a new one on npmjs.com (account
+  `hassanzohdy`, read and write on the whole `@warlock.js` scope and `create-warlock`) and store it as `NPM_TOKEN` on
+  the `release` environment, or move the 34 packages to npm trusted publishing so no token is needed
+  (`skills/release-the-warlock-family/SKILL.md`, "Trusted publishing").
+- Tooling: the release costs a full gate (about 18 minutes) before it learns the token is refused, and the error is
+  npm's generic 404. Add a first step to the `publish` job that asks the registry who the token is (`npm whoami`) and
+  fails with one sentence naming `NPM_TOKEN` when the answer is not a user, before anything is packed or signed.
+  Files: `.github/workflows/release.yml`, `tools/release/scripts/release-family.ts`.
+- Acceptance: a release run with a refused token fails in its first minute with a message that names the secret; the
+  token is renewed or replaced by trusted publishing before 2026-12-30.
+- Status: open. The renewal is the owner's step; the tooling step is ours.
 
 ### T-278 [feature] A server file save invalidates every transitive importer, barrels included (D4)
 

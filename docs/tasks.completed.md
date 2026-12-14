@@ -7,7 +7,11 @@ Newest first. Each entry records the release that shipped it and how it was veri
 Source: the owner's dev-speed page (https://claude.ai/artifact/4dsWKgWNDXgs5akSEUqww7, an app with about 450 routes on
 5.68.0) and both reviews of it (https://claude.ai/artifact/RbQDPkSeoGfLPapYCqhhHJ). Eight implementers wrote the nine
 tasks in parallel without running anything; one review pass then finished T-283's wiring, fixed what it found (see each
-entry), ran every check and released. Shipped in the release commit `release: 5.70.0` (tag `v5.70.0`).
+entry), ran every check and released. Shipped in the release commit `131dabba5` (`release: 5.70.0`, tag `v5.70.0`), published to npm on
+2026-12-14T17:44Z by release run 49344853869 (gate-only run 49323557520 before it). All 34 packages read 5.70.0 on the
+registry. Two earlier publish runs the same day (49327978554, 49336208985) passed the gate and failed at the npm step
+with `404 Not Found - PUT` on the first package: npm refused the `NPM_TOKEN` secret of the `release` environment.
+Nothing was published by them; the third run passed after the owner stored a new token (see T-289).
 
 Verification on the final tree: typecheck of core, web and grimoire (green); unit tests of core (5,920 passed,
 11 skipped), web (3,972 passed, 419 files) and grimoire (926 passed); oxfmt clean on every tracked file, oxlint with no errors,
