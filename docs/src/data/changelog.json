@@ -140,6 +140,74 @@
   ],
   "releases": [
     {
+      "version": "5.70.1",
+      "id": "v5-70-1",
+      "date": "December 14, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "A corrective patch for 5.70.0: the early page-chunk load is removed because it ran the guessed page's code and styles before the server answered, and three more bugs found by a browser review of 5.70.0 are fixed.",
+      "highlights": [
+        "Removed: the early page-chunk load added in 5.70.0. A client navigation fetches the page data first and loads only the page the response names, as in 5.69.0. In a production build a click that the server redirected ran the code of a page that was never shown and left its styles on the page that was.",
+        "A navigation overtaken while its page module or shared translation table was loading no longer writes the translation store, so <code>useTrans()</code> and <code>translationDictionaryFor()</code> keep returning the values of the page that won.",
+        "A prefetched response that is still streaming deferred values counts against the two-request prefetch cap until its body is complete. An unclaimed stream is aborted on a clear, an eviction and expiry; a click that takes or joins a prefetched page owns its response.",
+        "Development: the named-API-route and translation scan caches stamp each file with its modification time, change time, size and inode, so a rewrite that keeps the size and restores the modification time, or a file replaced through a rename, is read again."
+      ],
+      "upgradeNotes": [
+        "A first visit to a page waits for its chunk after the page data again, as in 5.69.0. Fetching the chunk early without running it is planned as separate work.",
+        "A prefetched page whose deferred values are still streaming keeps its place under the two-request cap until the stream ends, so a third prefetch can wait longer than in 5.70.0. A click never waits for this."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.70.1-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Fixed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Fixed",
+              "html": "Development: the translation-usage file cache stamps each file with its modification time, change time, size and inode, read as exact integers, instead of modification time and size alone. A rewrite that keeps the size and puts the old modification time back, or a file replaced through a rename, is read again by the next walk instead of serving its old keys. Unchanged files are still not re-read, and a test no longer needs <code>resetTranslationScanCache()</code> for such a rewrite."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/web",
+          "slug": "web",
+          "total": 4,
+          "counts": [
+            {
+              "type": "Fixed",
+              "n": 4
+            }
+          ],
+          "items": [
+            {
+              "type": "Fixed",
+              "html": "<strong>Removed:</strong> the early page-chunk load added in 5.70.0. A client navigation fetches the page data first and loads only the page the response names, as in 5.69.0. Loading a page's chunk imports and runs its code (page, layouts, root and setup modules) and, in a production build, applies its stylesheets, so the guess ran before the server had answered: a click that the server redirected ran the code of a page that was never shown and left its styles on the page that was, and even a correct guess restyled the outgoing page while its data was on the way. Fetching a page's chunk early without running it is planned as separate work."
+            },
+            {
+              "type": "Fixed",
+              "html": "A navigation overtaken while its page module or its shared translation table was loading no longer writes the translation store. The page name, the shared table and the merged page keys stay those of the page that won, so <code>useTrans()</code> and <code>translationDictionaryFor()</code> keep returning that page's values. In 5.70.0 the overtaken page's keys could replace them, even though its API routes and <code>register()</code> hooks were already held back. First-load hydration and the current navigation apply translations as before."
+            },
+            {
+              "type": "Fixed",
+              "html": "A prefetched response that is still streaming deferred values now counts against the two-request prefetch cap until its body is complete, instead of until its first line. An unclaimed stream is aborted when the prefetch cache is cleared, when it is evicted and when it expires, so abandoned prefetches no longer hold the browser's connections to the origin open; its pending deferred values raise no unhandled rejection. A click that takes or joins a prefetched page owns its response: a clear does not stop its deferred values, and it is aborted with the navigation, the same way the navigation's own request is when a newer navigation, refresh or locale change starts."
+            },
+            {
+              "type": "Fixed",
+              "html": "Development: the named-API-route scan cache and the translation analysis of a page's files stamp each file with its modification time, change time, size and inode, read as exact integers. A rewrite that keeps the size and puts the old modification time back, or a file replaced through a rename, is read again instead of serving the old route names or keys. Unchanged files are still not re-read."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.70.0",
       "id": "v5-70-0",
       "date": "December 14, 2026",

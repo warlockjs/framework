@@ -7,8 +7,9 @@ Newest first. Each entry records the release that shipped it and how it was veri
 Source: Codex's review of the 5.70.0 implementation (`findings/v6.70-framework-review-codex.md`, git-ignored, on this
 server), which ran production builds in Chrome 159 and found four bugs, one a regression of 5.70.0. Three implementers
 wrote the fixes in parallel without running anything; one review pass then fixed what it found (see each entry), ran
-every check and prepared the release. Shipped in the release commit `release: 5.70.1`; the publish run is recorded
-after it.
+every check and prepared the release. Shipped in the release commit `c33413e91` (`release: 5.70.1`, tag `v5.70.1`),
+published to npm on 2026-12-14T19:32Z by release run 49369227543 (gate-only run 49364014234 before it). All 34
+packages read 5.70.1 on the registry.
 
 Verification on the final tree: typecheck of core and web (green); unit tests of core (5,922
 passed, 11 skipped, 693 files) and web (3,994 passed, 421 files); oxlint with no errors, oxfmt clean on every tracked

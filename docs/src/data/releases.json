@@ -1,4 +1,20 @@
 {
+  "5.70.1": {
+    "publishedAt": "2026-12-14T19:32:01.858Z",
+    "matrix": "none",
+    "headline": "A corrective patch for 5.70.0: the early page-chunk load is removed because it ran the guessed page's code and styles before the server answered, and three more bugs found by a browser review of 5.70.0 are fixed.",
+    "highlights": [
+      "Removed: the early page-chunk load added in 5.70.0. A client navigation fetches the page data first and loads only the page the response names, as in 5.69.0. In a production build a click that the server redirected ran the code of a page that was never shown and left its styles on the page that was.",
+      "A navigation overtaken while its page module or shared translation table was loading no longer writes the translation store, so `useTrans()` and `translationDictionaryFor()` keep returning the values of the page that won.",
+      "A prefetched response that is still streaming deferred values counts against the two-request prefetch cap until its body is complete. An unclaimed stream is aborted on a clear, an eviction and expiry; a click that takes or joins a prefetched page owns its response.",
+      "Development: the named-API-route and translation scan caches stamp each file with its modification time, change time, size and inode, so a rewrite that keeps the size and restores the modification time, or a file replaced through a rename, is read again."
+    ],
+    "upgradeNotes": [
+      "A first visit to a page waits for its chunk after the page data again, as in 5.69.0. Fetching the chunk early without running it is planned as separate work.",
+      "A prefetched page whose deferred values are still streaming keeps its place under the two-request cap until the stream ends, so a third prefetch can wait longer than in 5.70.0. A click never waits for this."
+    ],
+    "featured": ["@warlock.js/core", "@warlock.js/web"]
+  },
   "5.70.0": {
     "publishedAt": "2026-12-14T17:44:10.936Z",
     "matrix": "none",
