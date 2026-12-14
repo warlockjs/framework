@@ -5,7 +5,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { HydrationDocumentPayloadSource } from "../../hydration-payload";
 import { currentNavigator } from "../../routing/navigator";
-import { routerEvents } from "../../routing/router-events";
 import type { ClientPageEntry, ClientRouteComposition } from "../runtime";
 import { NavigationRoot } from "./navigation-root";
 import { resetPrefetchCache } from "./prefetch";
@@ -13,9 +12,9 @@ import { resetScrollPositions } from "./scroll-positions";
 import { resetManualScrollRestorationInstalled } from "./scroll-restoration";
 
 /**
- * The route table names the likely page when the click happens, so its chunk
- * request starts before the page-data response arrives. The response still
- * decides which page renders.
+ * A navigation fetches the page data first and loads only the page the
+ * response names. No page module is imported on a guess, because importing one
+ * evaluates its code and applies its stylesheets.
  */
 
 (
@@ -35,7 +34,10 @@ function payloadOf(name: string): HydrationDocumentPayloadSource {
 }
 
 /** A `fetch` whose single response (naming `payload`) is released by the test. */
-function stubDeferredFetch(payload: HydrationDocumentPayloadSource): {
+function stubDeferredFetch(
+  payload: HydrationDocumentPayloadSource,
+  finalPath?: string,
+): {
   release: () => void;
   fetchMock: ReturnType<typeof vi.fn>;
 } {
@@ -46,7 +48,9 @@ function stubDeferredFetch(payload: HydrationDocumentPayloadSource): {
   const fetchMock = vi.fn(async (input: string | URL) => {
     await released;
 
-    const url = new URL(String(input), window.location.href);
+    const requested = new URL(String(input), window.location.href);
+    // A followed redirect: the response reports where the request ended up.
+    const url = finalPath === undefined ? requested : new URL(finalPath, requested);
 
     return {
       ok: true,
@@ -118,108 +122,72 @@ async function mount(pages: readonly ClientPageEntry[]): Promise<void> {
 
 const pageText = () => container.querySelector('[data-testid="page"]')?.textContent;
 
-describe("NavigationRoot — the speculative page load", () => {
-  it("calls the matched page's load() before the data response resolves", async () => {
+describe("NavigationRoot — the order of a navigation's loads", () => {
+  it("loads no page between the start of a navigation and its data response", async () => {
     const { release } = stubDeferredFetch(payloadOf("b"));
-    const load = vi.fn(async () => composition);
+    const loadB = vi.fn(async () => composition);
 
-    await mount([entryOf("b", load)]);
+    await mount([
+      entryOf(
+        "a",
+        vi.fn(async () => composition),
+      ),
+      entryOf("b", loadB),
+    ]);
+    // Mounting loads the page on screen once to resolve its error page; only
+    // what the navigation starts counts here.
+    loadB.mockClear();
 
     act(() => {
       currentNavigator()?.("/b");
     });
     await flush();
 
-    expect(load).toHaveBeenCalledOnce();
+    expect(loadB).not.toHaveBeenCalled();
 
     release();
     await flush();
-
-    expect(pageText()).toBe("b");
   });
 
-  it("renders the page the response names when it differs from the guess", async () => {
+  it("loads the page the response names once the response arrives", async () => {
     const { release } = stubDeferredFetch(payloadOf("c"));
     const loadB = vi.fn(async () => composition);
     const loadC = vi.fn(async () => composition);
 
     await mount([entryOf("b", loadB), entryOf("c", loadC)]);
-
-    act(() => {
-      currentNavigator()?.("/b");
-    });
-    await flush();
-    release();
-    await flush();
-
-    expect(loadB).toHaveBeenCalledOnce();
-    expect(pageText()).toBe("c");
-    expect(window.location.pathname).toBe("/b");
-  });
-
-  it("swallows a rejected speculative load: no error event, no unhandled rejection", async () => {
-    const { release } = stubDeferredFetch(payloadOf("b"));
-    const load = vi.fn(() => Promise.reject(new Error("chunk b failed")));
-    const errors: unknown[] = [];
-    const stop = routerEvents.onNavigationError((event) => errors.push(event));
-    const unhandled = vi.fn();
-
-    process.on("unhandledRejection", unhandled);
-    await mount([entryOf("b", load)]);
-
-    act(() => {
-      currentNavigator()?.("/b");
-    });
-    await flush();
-
-    expect(load).toHaveBeenCalledOnce();
-    expect(errors).toEqual([]);
-
-    release();
-    await flush();
-    stop();
-    process.off("unhandledRejection", unhandled);
-
-    expect(unhandled).not.toHaveBeenCalled();
-  });
-
-  it("starts nothing for an unmatched URL or the page already on screen", async () => {
-    // The responses are never released, so page "a" stays on screen throughout.
-    stubDeferredFetch(payloadOf("x"));
-    const loadA = vi.fn(async () => composition);
-    const loadB = vi.fn(async () => composition);
-
-    await mount([entryOf("a", loadA), entryOf("b", loadB)]);
-    // Mounting loads the page on screen once to resolve its error page; only
-    // what the navigations start counts here.
-    loadA.mockClear();
     loadB.mockClear();
+    loadC.mockClear();
 
     act(() => {
-      currentNavigator()?.("/nowhere");
+      currentNavigator()?.("/b");
     });
     await flush();
-
-    act(() => {
-      currentNavigator()?.("/a");
-    });
+    release();
     await flush();
 
-    expect(loadA).not.toHaveBeenCalled();
+    expect(loadC).toHaveBeenCalled();
     expect(loadB).not.toHaveBeenCalled();
+    expect(pageText()).toBe("c");
   });
 
-  it("starts nothing for a URL on another origin", async () => {
-    stubDeferredFetch(payloadOf("b"));
-    const load = vi.fn(async () => composition);
+  it("never loads the first URL's page when the response is a redirect to another page", async () => {
+    const { release } = stubDeferredFetch(payloadOf("destination"), "/destination");
+    const loadOther = vi.fn(async () => composition);
+    const loadDestination = vi.fn(async () => composition);
 
-    await mount([entryOf("b", load)]);
+    await mount([entryOf("other", loadOther), entryOf("destination", loadDestination)]);
+    loadOther.mockClear();
+    loadDestination.mockClear();
 
     act(() => {
-      currentNavigator()?.("http://other.example/b");
+      currentNavigator()?.("/other");
     });
     await flush();
+    release();
+    await flush();
 
-    expect(load).not.toHaveBeenCalled();
+    expect(loadOther).not.toHaveBeenCalled();
+    expect(loadDestination).toHaveBeenCalled();
+    expect(pageText()).toBe("destination");
   });
 });

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > ⚠ **Versioning: `@warlock.js/*` does not follow SemVer strictly — breaking changes may ship in a minor.** This is a deliberate decision, not an oversight: the framework is pre-adoption and the cost of a major per behaviour fix currently outweighs the benefit. **Pin an exact version or a tilde range (`~4.13.0`) if you need to opt into changes rather than receive them.** Every breaking change is marked **BREAKING** in its entry and summarised in an _Upgrading_ section at the top of the release. **This policy will change once the framework has consumers beyond its author.**
 
+## 5.70.1 - 2026-12-14
+
+### Fixed
+
+- Development: the translation-usage file cache stamps each file with its modification time, change
+  time, size and inode, read as exact integers, instead of modification time and size alone. A
+  rewrite that keeps the size and puts the old modification time back, or a file replaced through a
+  rename, is read again by the next walk instead of serving its old keys. Unchanged files are still
+  not re-read, and a test no longer needs `resetTranslationScanCache()` for such a rewrite.
+
 ## 5.70.0 - 2026-12-14
 
 ### Changed

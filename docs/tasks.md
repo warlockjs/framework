@@ -16,6 +16,8 @@ Open work for the framework repository. Finished entries move to `tasks.complete
   are design work and were left out of 5.70.0. Each needs one timed run on the large app first (the step is named in
   the entry), then the owner's go-ahead for the design. T-281: the client-side proposals not taken into 5.70.0
   (P3..P12, C2..C4, and the app-wide half of P2) still wait for a pick.
+- T-294 (from Codex's review of 5.70.0, 2026-12-14): fetching a page's chunk early without running it replaces the
+  early load 5.70.1 removed (T-290). It needs a measurement on representative routes and a design before it is built.
 - T-289: the npm publish token expires on 2026-12-30. Renew it (or move to npm trusted publishing) before the next
   release after that date; the entry has the steps.
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
@@ -26,6 +28,9 @@ Open work for the framework repository. Finished entries move to `tasks.complete
   Windows machine or Windows CI runs.
 
 ## Next release
+
+- 5.70.1 shipped T-290, T-291, T-292 and T-293 (Codex's review of 5.70.0: the early page-chunk load removed,
+  translations of an overtaken page, prefetch streams, scan-cache stamps); see `tasks.completed.md`. T-294 stays open.
 
 - 5.70.0 shipped T-275, T-276, T-277, T-282, T-283, T-284, T-285, T-286 and T-287 (the 2026-12-14 dev-speed page and
   the browser findings of its two reviews); see `tasks.completed.md`. T-278, T-279 and T-280 stay open for a measured
@@ -172,6 +177,31 @@ measurement on a large app; and the rest of T-281. Numbers recorded on 5.69.0 be
 1,006 files for a second page (120 ms) and 1,006 again per page after one save; d2 evaluates `[shared, a, b]` on a
 save; d3 visits 8.1 million graph entries in 2.7 s; b1 leaves page B's API table on page C.
 
+## From Codex's review of the 5.70.0 implementation (2026-12-14)
+
+Source: `findings/v6.70-framework-review-codex.md` (git-ignored, on this server), a review of the diff
+`ee8ddee0e...131dabba5` with production-build fixtures in Chrome 159. Claude read each finding against the 5.70.0
+source the same day and agrees with all four; none of Codex's browser runs was repeated, and Codex left no scripts.
+T-290..T-293 shipped in 5.70.1 and moved to `tasks.completed.md`; T-294 below is what T-290 left for later.
+
+Also from that review, older than 5.70.0 and not fixed: a page resolver of the named-API-route scan stamps only the
+files it found, so creating a file that an import was missing leaves that same resolver stale until the dev server
+re-registers pages (a fresh resolver finds it). Needs the watcher to invalidate; record it as a task when someone
+hits it.
+
+### T-294 [feature] Fetch a page's chunk early without running it
+
+- Source: T-290. Replaces T-286, which shipped in 5.70.0 and is removed in 5.70.1.
+- What: the saving T-286 was after (the chunk request and the data request in parallel) is still wanted, but the
+  browser must only fetch, not evaluate, and must not apply stylesheets. That needs each page's emitted chunk URLs on
+  the client (for example in the route table), then `<link rel="modulepreload">` for them at navigation start.
+  The same change should replace `warmPageChunk`'s `load()` in prefetch.
+- Before building: measure click latency, wasted transfers and the hydration entry's size on representative routes
+  (Codex saw the entry grow from 24,806 to 27,251 gzip bytes in its fixture with T-286).
+- Acceptance: a built-browser fixture with a redirect shows the guessed page's script fetched but not evaluated, and
+  no stylesheet of it applied.
+- Status: open, design.
+
 ### T-288 [chore] Confirm two 5.70.0 fixes on the hosts they were written for
 
 - Source: the 5.70.0 review, 2026-12-14. Both fixes shipped with specs, but neither ran where its bug lives.
@@ -248,7 +278,8 @@ save; d3 visits 8.1 million graph entries in 2.7 s; b1 leaves page B's API table
   parallel with page data on navigation (`packages/web/src/client/navigation/navigation-root.tsx:359`, `:392`), a
   prefetch policy that works on touch devices (`packages/web/src/components/link.ts:243`), and collecting real-user
   LCP/INP/CLS plus `Server-Timing` so the rest can be judged.
-- Shipped in 5.70.0: P1 (the page chunk starts with the navigation) as T-286, and the part of P2 that needs no new
+- Shipped in 5.70.0: P1 (the page chunk starts with the navigation) as T-286 (removed in 5.70.1 as T-290; it
+  continues as T-294), and the part of P2 that needs no new
   option (prefetch on touch, none under Save-Data) as T-287.
 - Owner decision needed: which of the rest (P3..P12, C1..C4, and P2's app-wide prefetch policy and in-viewport mode),
   if any, become tasks.

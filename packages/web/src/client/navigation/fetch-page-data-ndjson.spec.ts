@@ -574,3 +574,65 @@ describe("fetchPageData — NDJSON streaming (Stage 2 slice S3)", () => {
     expect(result).toEqual({ type: "payload", payload, url: "/dashboard" });
   });
 });
+
+describe("fetchPageData — bodyDone", () => {
+  it("settles only once the streaming body has ended, and not before the payload is returned", async () => {
+    const { response, stream } = ndjsonResponse();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => response),
+    );
+
+    stream.push(`${payloadLine(["reviews"])}\n`);
+
+    const result = await fetchPageData("/dashboard");
+
+    expect(result.type).toBe("payload");
+
+    const bodyDone = (result as { bodyDone?: Promise<void> }).bodyDone;
+
+    expect(bodyDone).toBeInstanceOf(Promise);
+
+    // The key never settles before the body ends; that rejection is the page's to handle.
+    const reviews = expect(
+      (result as { payload: { pageData: { reviews: Promise<unknown> } } }).payload.pageData.reviews,
+    ).rejects.toBeInstanceOf(DeferredStreamClosedError);
+    let done = false;
+
+    void bodyDone?.then(() => {
+      done = true;
+    });
+    await flushAsyncWork();
+
+    expect(done).toBe(false);
+
+    stream.close();
+    await flushAsyncWork();
+
+    expect(done).toBe(true);
+    await reviews;
+  });
+
+  it("settles without rejecting when the stream breaks", async () => {
+    const { response, stream } = ndjsonResponse();
+
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => response),
+    );
+
+    stream.push(`${payloadLine(["reviews"])}\n`);
+
+    const result = await fetchPageData("/dashboard");
+    const bodyDone = (result as { bodyDone?: Promise<void> }).bodyDone;
+    const reviews = expect(
+      (result as { payload: { pageData: { reviews: Promise<unknown> } } }).payload.pageData.reviews,
+    ).rejects.toBeInstanceOf(DeferredStreamClosedError);
+
+    stream.error(new Error("aborted"));
+
+    await expect(bodyDone).resolves.toBeUndefined();
+    await reviews;
+  });
+});

@@ -157,4 +157,58 @@ describe("analyzePageTranslationUsage file scan cache", () => {
 
     expect(walk(project, project.pageA).usage.keys).toContain("late.key");
   });
+
+  /*
+    A same-length rewrite whose modification time is set back to the exact value
+    the cache saw. A fixed whole-second time keeps "the exact value" exact on
+    every filesystem, so a stamp of modification time and size alone cannot see
+    the rewrite.
+  */
+  const FIXED_TIME = 1_700_000_000;
+
+  // Proven where the change time is known to move on a metadata write; the
+  // replacement below covers Windows through the file id.
+  it.skipIf(process.platform === "win32")(
+    "re-reads an in-place rewrite of the same size whose modification time was put back",
+    async () => {
+      const project = createProject();
+      const file = project.components[2] as string;
+      fs.utimesSync(file, FIXED_TIME, FIXED_TIME);
+      expect(walk(project, project.pageA).usage.keys).toContain("shared.c2");
+
+      // Lets the change time move even where the kernel's file clock is coarse.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      // Same length: "shared.c2" -> "shared.x2".
+      write(file, `export const c2 = trans("shared.x2");`);
+      fs.utimesSync(file, FIXED_TIME, FIXED_TIME);
+      expect(fs.statSync(file).mtimeMs).toBe(FIXED_TIME * 1000);
+
+      reads.length = 0;
+      const same = walk(project, project.pageA);
+      expect(reads).toEqual([file]);
+      expect(same.usage.keys).toContain("shared.x2");
+      expect(same.usage.keys).not.toContain("shared.c2");
+
+      resetTranslationScanCache();
+      expect(walk(project, project.pageA).usage).toEqual(same.usage);
+    },
+  );
+
+  it("re-reads a file replaced through a rename with the same size and modification time", () => {
+    const project = createProject();
+    const file = project.components[2] as string;
+    fs.utimesSync(file, FIXED_TIME, FIXED_TIME);
+    expect(walk(project, project.pageA).usage.keys).toContain("shared.c2");
+
+    const replacement = `${file}.next`;
+    write(replacement, `export const c2 = trans("shared.x2");`);
+    fs.utimesSync(replacement, FIXED_TIME, FIXED_TIME);
+    fs.renameSync(replacement, file);
+
+    reads.length = 0;
+    const same = walk(project, project.pageA);
+    expect(reads).toEqual([file]);
+    expect(same.usage.keys).toContain("shared.x2");
+    expect(same.usage.keys).not.toContain("shared.c2");
+  });
 });

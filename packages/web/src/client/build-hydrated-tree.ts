@@ -27,7 +27,7 @@ import { statusOf } from "./client-error-status";
 import { ErrorPageRenderGuard } from "./error-page-render-guard";
 import { installPayloadApiRoutes } from "./install-payload-api-routes";
 import { installPayloadTranslations } from "./install-payload-translations";
-import { loadTranslationAssets } from "./translation-store";
+import { applyTranslationAssets, fetchTranslationAssets } from "./translation-store";
 import { reportClientError } from "./report-client-error";
 import { loadClientRouteComposition } from "./runtime";
 import {
@@ -276,14 +276,17 @@ export async function buildHydratedTree(
   // not required to reproduce it and cannot prove its provenance afterward.
   // The shared table is awaited here, before anything renders, so the first
   // client render reads the same keys the server rendered with.
-  await loadTranslationAssets(payload);
+  // Fetching only: the table's network wait writes nothing to the locale.
+  const fetchedTranslations = await fetchTranslationAssets(payload);
 
   // LOADING IS OVER, PUBLISHING IS NEXT. Everything above only fetched; what
-  // follows writes state every page on screen shares (translations, the API
-  // route table, `register()` side effects). A navigation overtaken while its
-  // chunk was in the air must not write any of it over the page that won.
+  // follows writes state every page on screen shares (the locale's page name,
+  // shared table and merged keys, the API route table, `register()` side
+  // effects). A navigation overtaken while its chunk or table was in the air
+  // must not write any of it over the page that won.
   if (options?.isCurrent?.() === false) return null;
 
+  applyTranslationAssets(payload, fetchedTranslations);
   installPayloadTranslations(payload);
   // The page's own browser route table, before its tree can call `apiHref()`.
   installPayloadApiRoutes(payload);

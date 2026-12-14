@@ -13,9 +13,9 @@
  * A global-registry payload always uses the runtime store (see
  * `global-translations.ts`).
  */
-import fs from "node:fs";
 import type { Keywords } from "@mongez/localization";
 import { analyzePageTranslationUsage, type TranslationUsage } from "@warlock.js/core";
+import { fileStamp as stampOfFile } from "../build/file-stamp";
 import {
   assetUrlFor,
   canonicalJson,
@@ -110,7 +110,7 @@ export type DevelopmentPageEntries = {
   readonly keysOnlySetupFiles?: readonly string[];
 };
 
-/** A cached analysis, valid while every file it read keeps its modification time. */
+/** A cached analysis, valid while every file it read keeps its stamp. */
 type CachedUsage = {
   readonly usage: TranslationUsage;
   readonly files: readonly string[];
@@ -118,7 +118,7 @@ type CachedUsage = {
 };
 
 function fileStamp(files: readonly string[]): string {
-  return files.map((file) => fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? -1).join(",");
+  return files.map((file) => stampOfFile(file)).join(",");
 }
 
 /**

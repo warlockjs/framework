@@ -88,6 +88,11 @@ type CacheEntry = {
   result: PrefetchedPageData;
   /** `Date.now()` at which this entry stops being servable. */
   expiresAt: number;
+  /**
+   * The request behind this payload while its body is still streaming and no
+   * navigation has claimed it; evicting or expiring the entry aborts it.
+   */
+  stream?: InFlightPrefetch;
 };
 
 /**
@@ -110,6 +115,10 @@ type InFlightPrefetch = {
   begin: () => void;
   /** Resolves a queued entry to `undefined` without ever sending it. */
   drop: () => void;
+  /** Whether the response body is still being read (the payload is already out). */
+  streaming: boolean;
+  /** Aborts an unclaimed stream once its cache entry expires. */
+  expiryTimer?: ReturnType<typeof setTimeout>;
 };
 
 /**
@@ -123,6 +132,13 @@ const inFlight = new Map<string, InFlightPrefetch>();
 
 /** Prefetches waiting for a free slot under {@link PREFETCH_MAX_IN_FLIGHT}, oldest first. */
 const queue: InFlightPrefetch[] = [];
+
+/**
+ * Unclaimed prefetches past their first line whose body is still streaming.
+ * They keep their slot and stay reachable here, so a clear, an eviction or an
+ * expiry can abort them; a navigation that claims one removes it.
+ */
+const streams = new Set<InFlightPrefetch>();
 
 /** Speculative requests currently holding a slot. */
 let activeCount = 0;
@@ -208,10 +224,89 @@ function drainQueue(): void {
   }
 }
 
-function evictOldest(): void {
-  const oldest = cache.keys().next();
+/**
+ * Abort an unclaimed stream nobody will read: give back its slot now (not when
+ * the aborted body settles) and cancel the request. A claimed stream belongs to
+ * a navigation and is never touched.
+ */
+function discardStream(entry: InFlightPrefetch | undefined): void {
+  if (entry === undefined || entry.claimed || !entry.streaming) return;
 
-  if (oldest.done !== true) cache.delete(oldest.value);
+  streams.delete(entry);
+  clearTimeout(entry.expiryTimer);
+  entry.expiryTimer = undefined;
+
+  if (entry.counted) {
+    entry.counted = false;
+    activeCount -= 1;
+  }
+
+  entry.controller.abort();
+  drainQueue();
+}
+
+/**
+ * A navigation takes ownership of a stream: it no longer counts, and no clear,
+ * eviction or expiry aborts it. The navigation's own `signal` does, so a
+ * claimed stream ends exactly when the navigation's own request would: when a
+ * newer navigation, refresh or locale change takes over, or the runtime
+ * unmounts.
+ */
+function claimStream(entry: InFlightPrefetch | undefined, signal?: AbortSignal): void {
+  if (entry === undefined || entry.claimed) return;
+
+  entry.claimed = true;
+  streams.delete(entry);
+  clearTimeout(entry.expiryTimer);
+  entry.expiryTimer = undefined;
+  followSignal(entry, signal);
+
+  releaseSlot(entry);
+}
+
+/** Abort `entry`'s request when `signal` aborts (at once if it already has). */
+function followSignal(entry: InFlightPrefetch, signal: AbortSignal | undefined): void {
+  if (signal === undefined) return;
+
+  if (signal.aborted) {
+    entry.controller.abort();
+
+    return;
+  }
+
+  signal.addEventListener("abort", () => entry.controller.abort(), { once: true });
+}
+
+function evictOldest(): void {
+  const oldest = cache.entries().next();
+
+  if (oldest.done === true) return;
+
+  const [key, entry] = oldest.value;
+
+  cache.delete(key);
+  discardStream(entry.stream);
+}
+
+/**
+ * The deferred values of a payload nobody may ever render reject when the
+ * stream is aborted. Observing them keeps that from surfacing as an unhandled
+ * rejection; a page that does render them still sees the rejection through its
+ * own handlers.
+ */
+function observeDeferredValues(result: PrefetchedPageData): void {
+  const { payload } = result;
+  const pageData = payload.pageData as Record<string, unknown> | undefined;
+
+  if (typeof pageData !== "object" || pageData === null) return;
+
+  for (const key of payload.deferred ?? []) {
+    const value = pageData[key] as { then?: unknown } | undefined;
+
+    if (typeof value?.then === "function") {
+      (value as PromiseLike<unknown>).then(undefined, () => undefined);
+    }
+  }
 }
 
 /**
@@ -241,6 +336,7 @@ export async function prefetchPageData(url: string): Promise<void> {
     if (cached.expiresAt > Date.now()) return;
 
     cache.delete(url);
+    discardStream(cached.stream);
   }
 
   const startedIn = generation;
@@ -253,6 +349,7 @@ export async function prefetchPageData(url: string): Promise<void> {
     counted: false,
     begin: () => undefined,
     drop: () => undefined,
+    streaming: false,
   };
 
   entry.promise = new Promise<PrefetchedPageData | undefined>((resolve) => {
@@ -286,6 +383,10 @@ async function runPrefetch(
   entry: InFlightPrefetch,
   startedIn: number,
 ): Promise<PrefetchedPageData | undefined> {
+  // Whether the slot stays held past this function: only for a response whose
+  // body is still streaming and that no navigation owns.
+  let holdSlot = false;
+
   try {
     const result = await fetchPageData(url, entry.controller.signal);
 
@@ -299,7 +400,31 @@ async function runPrefetch(
     */
     if (result.type !== "payload") return undefined;
 
-    if (startedIn !== generation) return undefined;
+    // From here on the payload may be abandoned while its deferred values
+    // are still arriving; see `observeDeferredValues`.
+    observeDeferredValues(result);
+
+    if (startedIn !== generation) {
+      // A clear declared this payload stale and it will never be used, so its
+      // stream must not keep reading (a joined entry is not aborted by the
+      // clear itself, only here, once it is known to be discarded).
+      if (result.bodyDone !== undefined) entry.controller.abort();
+
+      return undefined;
+    }
+
+    if (result.bodyDone !== undefined) {
+      entry.streaming = true;
+      holdSlot = !entry.claimed;
+
+      void result.bodyDone.then(() => {
+        entry.streaming = false;
+        streams.delete(entry);
+        clearTimeout(entry.expiryTimer);
+        entry.expiryTimer = undefined;
+        releaseSlot(entry);
+      });
+    }
 
     // Fire and forget: a chunk that fails to load here fails again on the
     // click, which already knows how to degrade.
@@ -310,7 +435,25 @@ async function runPrefetch(
     if (!entry.claimed) {
       if (cache.size >= PREFETCH_CACHE_LIMIT) evictOldest();
 
-      cache.set(url, { result, expiresAt: Date.now() + PREFETCH_TTL_MS });
+      const cacheEntry: CacheEntry = {
+        result,
+        expiresAt: Date.now() + PREFETCH_TTL_MS,
+        stream: holdSlot ? entry : undefined,
+      };
+
+      cache.set(url, cacheEntry);
+
+      if (holdSlot) {
+        streams.add(entry);
+
+        // A cached payload that is never read expires without a read to notice
+        // it, so a stream behind it is aborted by timer.
+        entry.expiryTimer = setTimeout(() => {
+          if (cache.get(url) === cacheEntry) cache.delete(url);
+
+          discardStream(entry);
+        }, PREFETCH_TTL_MS);
+      }
     }
 
     return result;
@@ -330,7 +473,7 @@ async function runPrefetch(
     // request's own slot: after a clear, a newer prefetch may hold the URL.
     if (inFlight.get(url) === entry) inFlight.delete(url);
 
-    releaseSlot(entry);
+    if (!holdSlot) releaseSlot(entry);
   }
 }
 
@@ -385,10 +528,15 @@ export function cancelScheduledPrefetch(url: string): void {
  * navigation would double the window in which it can be wrong, in exchange for
  * a saving the user did not notice the first time.
  *
+ * @param signal the taking navigation's abort signal. A payload whose body is
+ * still streaming belongs to that navigation from now on and is aborted with it.
  * @returns the cached result, or `undefined` — in which case the caller fetches
  * exactly as it did before this module existed.
  */
-export function takePrefetchedPageData(url: string): PrefetchedPageData | undefined {
+export function takePrefetchedPageData(
+  url: string,
+  signal?: AbortSignal,
+): PrefetchedPageData | undefined {
   const entry = cache.get(url);
 
   if (entry === undefined) return undefined;
@@ -398,7 +546,16 @@ export function takePrefetchedPageData(url: string): PrefetchedPageData | undefi
   // Expiry is checked on READ, not on a timer: a timer would keep a
   // long-lived page waking up to clean a cache that is already bounded, and an
   // entry nobody reads costs nothing but the slot it is evicted from anyway.
-  return entry.expiresAt > Date.now() ? entry.result : undefined;
+  if (entry.expiresAt > Date.now()) {
+    // The navigation now owns a body that is still streaming.
+    claimStream(entry.stream, signal);
+
+    return entry.result;
+  }
+
+  discardStream(entry.stream);
+
+  return undefined;
 }
 
 /**
@@ -408,14 +565,19 @@ export function takePrefetchedPageData(url: string): PrefetchedPageData | undefi
  * to `undefined` when it yields nothing usable). `undefined` when there is
  * neither; the caller then fetches. A hover prefetch still waiting out its
  * delay is cancelled, since the click is about to ask for the same page.
+ *
+ * `signal` is the navigation's own abort signal: a request it takes or joins is
+ * aborted with it, exactly as the navigation's own `fetchPageData` call would
+ * be, so a navigation that is overtaken leaves no prefetch stream open behind it.
  */
 export function takeOrJoinPrefetchedPageData(
   url: string,
+  signal?: AbortSignal,
 ): PrefetchedPageData | Promise<PrefetchedPageData | undefined> | undefined {
   // The timer only: a queued prefetch for this URL is joined below, not dropped.
   cancelScheduledTimer(url);
 
-  const taken = takePrefetchedPageData(url);
+  const taken = takePrefetchedPageData(url, signal);
 
   if (taken !== undefined) return taken;
 
@@ -424,6 +586,8 @@ export function takeOrJoinPrefetchedPageData(
   if (pending === undefined || pending.claimed) return undefined;
 
   pending.claimed = true;
+  streams.delete(pending);
+  followSignal(pending, signal);
 
   if (!pending.started) {
     // No longer a guess: leave the queue and send now, whatever the cap says.
@@ -449,9 +613,11 @@ export function resetPrefetchCache(): void {
 /**
  * Drop every prefetched payload, cancel every hover timer still waiting, drop
  * every queued prefetch and abort every speculative request still in the air.
- * A prefetch a navigation has already joined is not aborted: its result is
- * discarded as before (the click fetches for itself), and the click is waiting
- * on that request.
+ * Streams still delivering deferred values count as in the air: an unclaimed
+ * one is aborted. A prefetch a navigation has already joined or taken is not
+ * aborted: a joined request that has not answered yet has its result discarded
+ * as before (the click fetches for itself), and once a navigation holds a
+ * payload its deferred values keep arriving.
  *
  * Called by the runtime after `refresh()`, a locale change and a form/action
  * submission, because each of them makes cached loader data and `shared`
@@ -460,12 +626,14 @@ export function resetPrefetchCache(): void {
  */
 export function clearPrefetchCache(): void {
   generation += 1;
-  cache.clear();
 
   for (const timer of scheduled.values()) clearTimeout(timer);
 
   scheduled.clear();
 
+  // Requests and the queue first: a stream aborted below gives back its slot,
+  // and a slot given back starts the next queued request, which this clear
+  // must drop unsent rather than send and abort.
   for (const entry of inFlight.values()) {
     if (entry.claimed) continue;
 
@@ -486,4 +654,11 @@ export function clearPrefetchCache(): void {
 
   queue.length = 0;
   inFlight.clear();
+
+  for (const cached of cache.values()) discardStream(cached.stream);
+
+  cache.clear();
+
+  // Streams whose payload was never cached (none today) are reached here too.
+  for (const stream of [...streams]) discardStream(stream);
 }

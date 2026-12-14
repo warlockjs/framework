@@ -2,6 +2,85 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.70.1 (2026-12-14)
+
+Source: Codex's review of the 5.70.0 implementation (`findings/v6.70-framework-review-codex.md`, git-ignored, on this
+server), which ran production builds in Chrome 159 and found four bugs, one a regression of 5.70.0. Three implementers
+wrote the fixes in parallel without running anything; one review pass then fixed what it found (see each entry), ran
+every check and prepared the release. Shipped in the release commit `release: 5.70.1`; the publish run is recorded
+after it.
+
+Verification on the final tree: typecheck of core and web (green); unit tests of core (5,922
+passed, 11 skipped, 693 files) and web (3,994 passed, 421 files); oxlint with no errors, oxfmt clean on every tracked
+file, public-text, release-notes sync, spec-coverage, the workspace script tests, the skill snippet, path-reference and
+coverage gates, and the strictness ratchet for core (27/41) and web (169/169). The first run was RED: two `no-unsafe-
+optional-chaining` lint errors and one failing spec in `prefetch-streaming.spec.ts` (a stream left open by one test
+settled after its stubbed `window` was removed), four unhandled rejections (two from that leftover stream, two
+`DeferredStreamClosedError` from the new `bodyDone` specs, which did not handle the key they left pending), and core's release-hygiene spec (a dated 5.70.1 heading before the version bump). All fixed and
+re-run green. Each new spec was also run against 5.70.0's sources (the seven changed source files put back for the
+run): 22 of them fail there, including every spec named below as the proof of its fix. Nothing was run in a browser.
+
+### T-293 [bug] The per-file scan caches keep an old result when a rewrite keeps size and modification time — DONE
+
+- What shipped: one stamp for every file check of the two T-275 caches and the development per-page translation check:
+  modification time, change time, size and inode from `fs.statSync(file, { bigint: true })`
+  (`packages/core/src/localization/translation-usage-graph.ts` `statStamp`, `packages/web/src/build/file-stamp.ts`
+  used by `client-api-routes.ts` and `server/translation-delivery.ts`). An untouched file is still not re-read.
+- Changed in review: the stamps are read as exact integers (`bigint`), so nanosecond times and a 64-bit Windows file
+  id keep every digit; core's `statStamp` is no longer a public export; the specs set a fixed whole-second
+  modification time (restoring a `Date` with millisecond precision moved `mtimeMs` too, so the first draft passed on
+  5.70.0's code as well), wait 50 ms so a coarse kernel clock still moves the change time, and add a replace-through-
+  rename case. The in-place case is skipped on Windows (it depends on NTFS moving the change time); the rename case
+  runs there.
+- Verified: `translation-usage-graph.spec.ts` and `client-api-routes.spec.ts` (same resolver and a fresh one), both
+  of which read the old key or route name on 5.70.0's stamp; the T-275 read-count specs unchanged and green.
+- Not in this fix: a resolver stale after a missing import's file is created (noted in `tasks.md`).
+
+### T-292 [bug] The prefetch cap and the clear stop at the first line of a streamed response — DONE
+
+- What shipped: `fetchPageData`'s NDJSON result carries an optional `bodyDone` (settles, never rejects, when the body
+  ends, fails or is aborted). An unclaimed prefetch keeps its slot until then; a clear, an eviction, an expired read
+  and a TTL timer abort it; abandoned deferred promises are observed so an abort raises no unhandled rejection; a
+  claim (cache take or join) moves the stream to the navigation (`packages/web/src/client/navigation/prefetch.ts`).
+- Changed in review: a claimed stream now follows the claiming navigation's abort signal
+  (`takeOrJoinPrefetchedPageData(url, signal)`, passed by `navigation-root.tsx`), so a navigation that is overtaken
+  leaves no stream behind, exactly as its own `fetchPageData` request would; `clearPrefetchCache()` drops queued and
+  in-flight requests before it aborts streams, because freeing a stream's slot started a queued request that the same
+  clear then aborted (a request sent for nothing).
+- Verified: `prefetch-streaming.spec.ts` over the real NDJSON reader and a real `ReadableStream`: two held-open
+  streams keep both slots and a third queues (on 5.70.0 the third starts at once); a clear aborts both and drops the
+  queued one unsent; eviction, timer expiry and an expired read abort; a stream taken or joined survives a clear and
+  its expiry, delivers its deferred value, and is aborted with the navigation's signal; a navigation's own request is
+  sent while both slots are held; no unhandled rejection. `fetch-page-data-ndjson.spec.ts`: `bodyDone` settles at the
+  end of the body and on a broken stream.
+
+### T-291 [bug] A superseded navigation still writes its translations into the locale store — DONE
+
+- What shipped: `fetchTranslationAssets` (waits for the shared table, writes no locale state) and
+  `applyTranslationAssets` (synchronous: page name, `pruned`, shared table, dictionary reset, merged keys) in
+  `packages/web/src/client/translation-store.ts`; `buildHydratedTree` fetches, checks `isCurrent()` after its last
+  await, then applies. `loadTranslationAssets` keeps its behaviour for callers without a ticket.
+- Changed in review: a test reader `translationStateForTests` replaces the spec's probe through a console warning; the
+  5.70.0 spec `navigation-root-superseded-build.spec.ts` now gives each page a different value for one key and reads
+  the real dictionary (it mocked the installer and used empty dictionaries, so it passed with the bug present).
+- Verified: `build-hydrated-tree-superseded-translations.spec.ts` on the real store with no mocks (B's module late,
+  B's table late, nothing written while a table is in the air, current navigation, first-load hydration,
+  `loadTranslationAssets`), and the strengthened navigation spec through `NavigationRoot` and the real
+  `buildHydratedTree`. On 5.70.0's code they read B's value (or B's page name while the table is in the air).
+
+### T-290 [bug] The speculative page load runs the guessed page's code and applies its CSS (regression in 5.70.0) — DONE
+
+- What shipped: `startSpeculativeLoad`, its matcher state and its two imports are gone from
+  `packages/web/src/client/navigation/navigation-root.tsx`; a navigation fetches the data and loads only the page the
+  response names, as in 5.69.0. T-282's ticket checks are unchanged. The docs page, the `navigate-on-the-client`
+  skill and the llms files no longer describe the early load; the 5.70.0 changelog and summary are left as published.
+- Verified: `navigation-root-load-order.spec.ts` replaces `navigation-root-speculative-load.spec.ts`: no `load()`
+  between the start of a navigation and its response, the named page loaded after it, and a redirect never loading
+  the first URL's page. The first and third fail on 5.70.0, whose navigation called the guessed page's `load()` at
+  once. Not re-run in a browser: the evaluation and stylesheet effects Codex observed.
+- Left for later: `warmPageChunk` in `prefetch.ts` still calls `load()` once prefetched data arrives (older than
+  5.70.0); T-294 covers it.
+
 ## 5.70.0 (2026-12-14)
 
 Source: the owner's dev-speed page (https://claude.ai/artifact/4dsWKgWNDXgs5akSEUqww7, an app with about 450 routes on
@@ -120,6 +199,8 @@ in `findings/v6.70-repro/` were re-run on the new code; before and after are in 
 - Verified: `packages/web/src/client/navigation/navigation-root-speculative-load.spec.ts` (load before the response,
   a different page named, rejection swallowed, unmatched URL and page on screen, cross-origin). Changed in review: one
   test counted the load that mounting already does.
+- Removed in 5.70.1 (T-290): the guessed `load()` evaluates the page and applies its stylesheets before the server
+  answers. The idea continues as T-294.
 
 ### T-287 [feature] Prefetch on touch, and none under Save-Data (part of T-281's P2) — DONE
 

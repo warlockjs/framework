@@ -3894,7 +3894,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - pe, be, C, me, ve, xe, ye, ae
+- `packages/devtools/ui/dashboard/assets/app.js` - be, me, ve, xe, ye, ae, C, ce
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
@@ -4600,7 +4600,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/sitemap/src/xml.ts` - XML_ESCAPES, escapeXml, XHTML_NAMESPACE_ATTR, IMAGE_NAMESPACE_ATTR, renderUrlBlock, buildSitemapXml, buildSitemapXmlFromBlocks
 - `packages/sitemap/vitest.config.ts` - sitemap/vitest.config.ts
 
-## packages/web (499 test files not listed)
+## packages/web (501 test files not listed)
 
 - `packages/web/README.md`
 - `packages/web/scripts/generate-llms.mjs` - web/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
@@ -4681,7 +4681,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/client/runtime/special-page-modules.ts` - loadErrorPageModule, loadForbiddenPageModule, lazyErrorPages, errorPageComponentOf
 - `packages/web/src/client/runtime/types.ts` - ClientProjectedModule, ClientRouteComposition, ClientRouteLoad, ClientPageEntry, ClientRouteParams, ClientRouteMatch, runtime/types.ts
 - `packages/web/src/client/sanitize-client-error.ts` - sanitizeClientError
-- `packages/web/src/client/translation-store.ts` - Table, SharedTable, LocaleState, TableResponseError, tables, locales, mergedPayloads, reported
+- `packages/web/src/client/translation-store.ts` - Table, SharedTable, LocaleState, TableResponseError, FetchedTranslationAssets, tables, locales, mergedPayloads
 - `packages/web/src/client/virtual-pages.contract.ts` - WarlockClientPageRegistryId, WarlockAssertRegistryId, _WarlockVirtualPagesIdCheck, WarlockClientRegistryExportName, WarlockAssertRegistryExportName, _WarlockVirtualPagesExportNameCheck, WarlockClientLocaleRoutingExportName, WarlockAssertLocaleRoutingExportName
 - `packages/web/src/components/browser-only-widget`
 - `packages/web/src/components/client-only.tsx` - ClientOnlyChildren, ClientOnlyProps, ClientOnly

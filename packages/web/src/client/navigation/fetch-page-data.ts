@@ -62,6 +62,14 @@ export type PageDataResult =
        * leave the address bar lying about what is on screen.
        */
       url: string;
+      /**
+       * Present only on a streaming (NDJSON) response: settles, and never
+       * rejects, once its body has been read to the end, or has failed or been
+       * aborted. The payload is usable long before that; a caller that must
+       * account for the open connection (prefetch's request cap and its abort on
+       * clear) waits on this, not on the payload.
+       */
+      bodyDone?: Promise<void>;
     }
   | {
       type: "hard-navigate";
@@ -268,6 +276,11 @@ async function readNdjsonPageData(response: Response, url: string): Promise<Page
     prepareDeferredPageData(payload.pageData, deferredKeys, scope);
   }
 
+  let finishBody!: () => void;
+  const bodyDone = new Promise<void>((resolve) => {
+    finishBody = resolve;
+  });
+
   void (async () => {
     const pending = new Set(deferredKeys);
 
@@ -309,17 +322,21 @@ async function readNdjsonPageData(response: Response, url: string): Promise<Page
       // does the one thing that still matters — this scope's keys must not
       // be left pending forever.
     } finally {
-      if (pending.size > 0) rejectPendingDeferredKeys([...pending], scope);
+      try {
+        if (pending.size > 0) rejectPendingDeferredKeys([...pending], scope);
 
-      // This scope's own settlement traffic is now fully drained — nothing
-      // will ever call `settleDeferredValue`/`rejectPendingDeferredKeys` for
-      // it again, whether this navigation's payload ever gets applied or was
-      // superseded first. See `releaseDeferredScope`'s own doc.
-      releaseDeferredScope(scope);
+        // This scope's own settlement traffic is now fully drained — nothing
+        // will ever call `settleDeferredValue`/`rejectPendingDeferredKeys` for
+        // it again, whether this navigation's payload ever gets applied or was
+        // superseded first. See `releaseDeferredScope`'s own doc.
+        releaseDeferredScope(scope);
+      } finally {
+        finishBody();
+      }
     }
   })();
 
-  return { type: "payload", payload, url: response.url || url };
+  return { type: "payload", payload, url: response.url || url, bodyDone };
 }
 
 /**

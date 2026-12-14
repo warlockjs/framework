@@ -36,6 +36,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { parseSync } from "oxc-parser";
+import { fileStamp } from "./file-stamp";
 import { readModuleConfig } from "./read-module-config";
 import { projectModule, projectSetupRegisterModule } from "../vite/projection";
 import type { AppConventionAlias } from "../vite/app-convention-aliases";
@@ -203,8 +204,8 @@ type ScanCacheEntry = { readonly stamp: string; readonly value: unknown };
  *
  * Keyed by role AND absolute path: one file can be reached as a UI module, a
  * setup file or a plain module, and each role scans a different text. An entry
- * is trusted only while the file's `mtimeMs:size` stamp is unchanged; a changed
- * stamp re-reads and replaces it, and a file gone from disk drops it. So the
+ * is trusted only while the file's stamp (`file-stamp.ts`) is unchanged; a
+ * changed stamp re-reads and replaces it, and a file gone from disk drops it. So the
  * cache never holds more than the files that existed at their last check.
  * Import resolution is never cached: it depends on which files exist now.
  */
@@ -368,11 +369,10 @@ export function resolveClientApiRouteNames(
   return [...new Set(reached)].sort();
 }
 
-/** Size and modification time of one file, the cheapest change signal the disk gives. */
+/** The change stamp of one file (`file-stamp.ts`), the cheapest signal the disk gives. */
 function stampOf(file: string): string {
   try {
-    const stat = fs.statSync(file);
-    return `${stat.mtimeMs}:${stat.size}`;
+    return fileStamp(file);
   } catch {
     return "missing";
   }

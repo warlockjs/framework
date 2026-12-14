@@ -415,4 +415,4 @@ teardown. Module-owned timers/listeners must register their cleanup hooks.
 
 The declaration's type is `TranslationDeclaration`, and `readTranslationDeclaration(file, text)` reads it from a setup file statically.
 
-The analysis behind this (`analyzePageTranslationUsage`) keeps one scan per source file, shared by every page and reused while the file's modification time and size are unchanged, so a second page sharing a layout reads only its own files and a save re-reads only the saved file. A test that rewrites a file in place with the same size and timestamp calls `resetTranslationScanCache()` first.
+The analysis behind this (`analyzePageTranslationUsage`) keeps one scan per source file, shared by every page and reused while the file's stamp (modification time, change time, size and inode) is unchanged, so a second page sharing a layout reads only its own files and a save re-reads only the saved file, even one that keeps its size and modification time. `resetTranslationScanCache()` drops every cached scan.

@@ -65,7 +65,7 @@ type CachedDeclaration = {
 /**
  * What was derived from each file's text, shared by every page walk in the
  * process and keyed by absolute path. An entry is used only while the file's
- * `mtimeMs:size` stamp is unchanged, and is dropped when the file is gone, so
+ * stamp is unchanged, and is dropped when the file is gone, so
  * the maps never hold more than the files that were on disk at their last check.
  * Import resolution is never cached: it depends on other files existing.
  */
@@ -78,10 +78,20 @@ export function resetTranslationScanCache(): void {
   declarationCache.clear();
 }
 
-/** The `mtimeMs:size` stamp of a file, or `undefined` when it is not on disk. */
+/**
+ * The stamp of a file, or `undefined` when it is not on disk: modification
+ * time, change time, size and inode, read as exact integers (`bigint: true`).
+ *
+ * Modification time and size alone miss a rewrite of the same length whose
+ * modification time was put back. Putting it back is itself a metadata change,
+ * so the change time moves; a file replaced through a rename has a new inode. A
+ * `chmod` also changes the stamp, which only costs one re-read.
+ */
 function statStamp(file: string): string | undefined {
-  const stat = fs.statSync(file, { throwIfNoEntry: false });
-  return stat === undefined ? undefined : `${stat.mtimeMs}:${stat.size}`;
+  const stat = fs.statSync(file, { bigint: true, throwIfNoEntry: false });
+  return stat === undefined
+    ? undefined
+    : `${stat.mtimeNs}:${stat.ctimeNs}:${stat.size}:${stat.ino}`;
 }
 
 export type TranslationGraphResult = {

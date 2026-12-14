@@ -162,9 +162,62 @@ function loadTable(assets: HydrationTranslationAssets): Promise<Table | undefine
 }
 
 /**
+ * What {@link fetchTranslationAssets} fetched for one payload, handed to
+ * {@link applyTranslationAssets}. `table` is `undefined` when the load failed
+ * (the failure is already reported); a payload without a shared-table
+ * reference has no fetch result at all.
+ */
+export type FetchedTranslationAssets = {
+  readonly table: Table | undefined;
+};
+
+/**
+ * The network half of loading a payload's translations: wait for the shared
+ * table it names. Writes nothing to any locale (the table cache by URL is not
+ * locale state), so a caller that can be overtaken fetches first, checks it is
+ * still current, and only then calls {@link applyTranslationAssets}.
+ *
+ * Resolves `undefined` for a payload without a shared-table reference.
+ */
+export async function fetchTranslationAssets(
+  payload: HydrationDocumentPayloadSource,
+): Promise<FetchedTranslationAssets | undefined> {
+  const assets = payload.translationAssets;
+
+  if (assets === undefined) return undefined;
+
+  return { table: await loadTable(assets) };
+}
+
+/**
+ * The write half: record the payload's page name, replace the locale's shared
+ * table and merge the payload's own keys. Synchronous, so nothing can run
+ * between the caller's last check and these writes.
+ */
+export function applyTranslationAssets(
+  payload: HydrationDocumentPayloadSource,
+  fetched: FetchedTranslationAssets | undefined,
+): void {
+  const state = stateOf(payload.locale);
+  state.pageName = payload.name;
+
+  const assets = payload.translationAssets;
+
+  if (assets !== undefined && fetched !== undefined) {
+    state.pruned = true;
+    state.shared = fetched.table === undefined ? undefined : describeShared(fetched.table, assets);
+    state.dictionary = undefined;
+  }
+
+  mergePayloadTranslations(payload);
+}
+
+/**
  * Make a payload's translations available to the dictionary, and wait for the
- * shared table it names. Hydration and every client navigation call this before
- * they build the tree, so the render that follows sees the merged dictionary.
+ * shared table it names: {@link fetchTranslationAssets} then
+ * {@link applyTranslationAssets}. For callers that cannot be overtaken, such as
+ * first-load hydration; a navigation that can be overtaken calls the two
+ * halves itself with its ticket check between them.
  *
  * A payload without a shared-table reference (a server that does not prune, or
  * the legacy shape) still merges its dictionary; it just has nothing to load.
@@ -172,19 +225,7 @@ function loadTable(assets: HydrationTranslationAssets): Promise<Table | undefine
 export async function loadTranslationAssets(
   payload: HydrationDocumentPayloadSource,
 ): Promise<void> {
-  const state = stateOf(payload.locale);
-  state.pageName = payload.name;
-
-  const assets = payload.translationAssets;
-
-  if (assets !== undefined) {
-    state.pruned = true;
-    const table = await loadTable(assets);
-    state.shared = table === undefined ? undefined : describeShared(table, assets);
-    state.dictionary = undefined;
-  }
-
-  mergePayloadTranslations(payload);
+  applyTranslationAssets(payload, await fetchTranslationAssets(payload));
 }
 
 /**
@@ -323,6 +364,16 @@ function thaw(value: unknown): unknown {
   for (const [key, child] of Object.entries(value)) copy[key] = thaw(child);
 
   return copy;
+}
+
+/** Test seam: the page name and pruning flag a locale holds, which no public reader exposes. */
+export function translationStateForTests(locale: string): {
+  readonly pageName: string;
+  readonly pruned: boolean;
+} {
+  const state = stateOf(locale);
+
+  return { pageName: state.pageName, pruned: state.pruned };
 }
 
 /** Test seam: drop every cached table, dictionary and report. */

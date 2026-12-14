@@ -2,6 +2,36 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
+## 5.70.1 - 2026-12-14
+
+### Fixed
+
+- **Removed:** the early page-chunk load added in 5.70.0. A client navigation fetches the page data
+  first and loads only the page the response names, as in 5.69.0. Loading a page's chunk imports and
+  runs its code (page, layouts, root and setup modules) and, in a production build, applies its
+  stylesheets, so the guess ran before the server had answered: a click that the server redirected
+  ran the code of a page that was never shown and left its styles on the page that was, and even a
+  correct guess restyled the outgoing page while its data was on the way. Fetching a page's chunk
+  early without running it is planned as separate work.
+- A navigation overtaken while its page module or its shared translation table was loading no longer
+  writes the translation store. The page name, the shared table and the merged page keys stay those
+  of the page that won, so `useTrans()` and `translationDictionaryFor()` keep returning that page's
+  values. In 5.70.0 the overtaken page's keys could replace them, even though its API routes and
+  `register()` hooks were already held back. First-load hydration and the current navigation apply
+  translations as before.
+- A prefetched response that is still streaming deferred values now counts against the two-request
+  prefetch cap until its body is complete, instead of until its first line. An unclaimed stream is
+  aborted when the prefetch cache is cleared, when it is evicted and when it expires, so abandoned
+  prefetches no longer hold the browser's connections to the origin open; its pending deferred
+  values raise no unhandled rejection. A click that takes or joins a prefetched page owns its
+  response: a clear does not stop its deferred values, and it is aborted with the navigation, the
+  same way the navigation's own request is when a newer navigation, refresh or locale change starts.
+- Development: the named-API-route scan cache and the translation analysis of a page's files stamp
+  each file with its modification time, change time, size and inode, read as exact integers. A
+  rewrite that keeps the size and puts the old modification time back, or a file replaced through a
+  rename, is read again instead of serving the old route names or keys. Unchanged files are still
+  not re-read.
+
 ## 5.70.0 - 2026-12-14
 
 ### Added

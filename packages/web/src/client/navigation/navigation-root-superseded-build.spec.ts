@@ -8,6 +8,7 @@ import { currentNavigator } from "../../routing/navigator";
 import { publishNamedApiRoutes, readNamedApiRoutes } from "../../routing/named-api-routes";
 import { routerEvents } from "../../routing/router-events";
 import { buildHydratedTree } from "../build-hydrated-tree";
+import { resetTranslationStoreForTests, translationDictionaryFor } from "../translation-store";
 import type { ClientPageEntry, ClientRouteComposition } from "../runtime";
 import { NavigationRoot } from "./navigation-root";
 import { resetScrollPositions } from "./scroll-positions";
@@ -46,7 +47,9 @@ function payloadOf(name: string): HydrationDocumentPayloadSource {
     shared: {},
     name,
     locale: "en",
-    translations: {},
+    // One key, a different value per page: the real dictionary shows whose
+    // translations were merged last.
+    translations: { ui: { title: `title-${name}` } },
     document: { namedApiRoutes: { [`${name}.save`]: { path: `/api/${name}`, method: "POST" } } },
   } as unknown as HydrationDocumentPayloadSource;
 }
@@ -100,6 +103,7 @@ beforeEach(() => {
   registered = [];
   errors = [];
   installed.names.length = 0;
+  resetTranslationStoreForTests();
   publishNamedApiRoutes({ "a.save": { path: "/api/a", method: "POST" } });
   stopListening = routerEvents.onNavigationError((event) => errors.push(event as { url: string }));
 
@@ -167,6 +171,7 @@ async function mountWithSlowB(): Promise<{
 }
 
 const tableKeys = () => Object.keys(readNamedApiRoutes() ?? {});
+const titleOf = () => (translationDictionaryFor("en") as { ui?: { title?: string } }).ui?.title;
 const pageText = () => container.querySelector('[data-testid="page"]')?.textContent;
 
 describe("NavigationRoot — a navigation overtaken while its page chunk loads", () => {
@@ -175,6 +180,7 @@ describe("NavigationRoot — a navigation overtaken while its page chunk loads",
 
     expect(pageText()).toBe("c");
     expect(tableKeys()).toEqual(["c.save"]);
+    expect(titleOf()).toBe("title-c");
 
     resolveB();
     await flush();
@@ -183,6 +189,7 @@ describe("NavigationRoot — a navigation overtaken while its page chunk loads",
     expect(tableKeys()).toEqual(["c.save"]);
     expect(registered).toEqual(["c"]);
     expect(installed.names).toEqual(["c"]);
+    expect(titleOf()).toBe("title-c");
     expect(errors).toEqual([]);
     expect(window.location.pathname).toBe("/c");
   });
@@ -198,6 +205,7 @@ describe("NavigationRoot — a navigation overtaken while its page chunk loads",
     expect(tableKeys()).toEqual(["c.save"]);
     expect(registered).toEqual(["c"]);
     expect(installed.names).toEqual(["c"]);
+    expect(titleOf()).toBe("title-c");
   });
 
   it("still falls back to a full load when the CURRENT navigation's chunk fails", async () => {

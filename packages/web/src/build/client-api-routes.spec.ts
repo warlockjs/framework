@@ -10,6 +10,7 @@ import {
   resolveApplicationImport,
   resolveClientApiRouteNames,
 } from "./client-api-routes";
+import { fileStamp } from "./file-stamp";
 import { readModuleConfig } from "./read-module-config";
 
 let appRoot: string;
@@ -347,5 +348,72 @@ describe("shared per-file scan cache", () => {
 
     expect(afterDelete).toEqual(["shared.c5"]);
     expect(afterDelete).toEqual(fresh);
+  });
+
+  /*
+    A same-length rewrite whose modification time is set back to the exact value
+    the cache saw. A fixed whole-second time keeps "the exact value" exact on
+    every filesystem, so a stamp of modification time and size alone cannot see
+    the rewrite.
+  */
+  const FIXED_TIME = 1_700_000_000;
+
+  function staleFixture() {
+    const fixture = sharedFixture();
+    const names = ["shared.c4", "shared.c5"];
+    const file = path.join(src, "web/shared/c4.ts");
+    fs.utimesSync(file, FIXED_TIME, FIXED_TIME);
+    const resolve = createClientApiRouteResolver(fixture.sourcesOf(fixture.pageA), () => names);
+    expect(resolve()).toEqual(["shared.c4", "shared.c5"]);
+
+    const old = fs.readFileSync(file, "utf8");
+    const rewritten = old.replace("shared.c4", "shared.d4");
+    expect(rewritten.length).toBe(old.length);
+
+    // The same resolver and a fresh one (sharing the process-wide cache) both see the new text.
+    const expectRewriteSeen = () => {
+      expect(fs.statSync(file).mtimeMs).toBe(FIXED_TIME * 1000);
+      expect(fs.statSync(file).size).toBe(Buffer.byteLength(old));
+      expect(resolve()).toEqual(["shared.c5"]);
+      expect(createClientApiRouteResolver(fixture.sourcesOf(fixture.pageA), () => names)()).toEqual(
+        ["shared.c5"],
+      );
+    };
+
+    return { file, rewritten, expectRewriteSeen };
+  }
+
+  // Proven where the change time is known to move on a metadata write; the
+  // replacement below covers Windows through the file id.
+  it.skipIf(process.platform === "win32")(
+    "re-reads an in-place rewrite of the same size whose modification time was put back",
+    async () => {
+      const { file, rewritten, expectRewriteSeen } = staleFixture();
+
+      // Lets the change time move even where the kernel's file clock is coarse.
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      fs.writeFileSync(file, rewritten);
+      fs.utimesSync(file, FIXED_TIME, FIXED_TIME);
+
+      expectRewriteSeen();
+    },
+  );
+
+  it("re-reads a file replaced through a rename with the same size and modification time", () => {
+    const { file, rewritten, expectRewriteSeen } = staleFixture();
+    const replacement = `${file}.next`;
+
+    fs.writeFileSync(replacement, rewritten);
+    fs.utimesSync(replacement, FIXED_TIME, FIXED_TIME);
+    fs.renameSync(replacement, file);
+
+    expectRewriteSeen();
+  });
+
+  it("stamps a missing file as missing and an untouched file the same twice", () => {
+    const file = write("src/web/x.ts", "export {};\n");
+
+    expect(fileStamp(file)).toBe(fileStamp(file));
+    expect(fileStamp(path.join(src, "web/nope.ts"))).toBe("missing");
   });
 });
