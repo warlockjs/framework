@@ -2,6 +2,11 @@ import { readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { gzipSync } from "node:zlib";
 import type { Manifest, Plugin } from "vite";
+import {
+  combinedStylesheetKey,
+  findManifestKey,
+  isStylesheetFile,
+} from "../server/client-manifest";
 import { setupRegistrationModuleId } from "./page-setup-file";
 import type { PagePayloadEstimate } from "./payload-budget-estimate";
 import { discoverPages } from "./discover-pages";
@@ -93,7 +98,7 @@ export async function measureClientBudgets(options: {
       const chunk = manifest[key];
       if (!chunk) continue;
       if (/\.(?:m?js)$/.test(chunk.file)) js.add(chunk.file);
-      else if (chunk.file.endsWith(".css")) css.add(chunk.file);
+      else if (isStylesheetFile(chunk.file)) css.add(chunk.file);
       for (const file of chunk.css ?? []) css.add(file);
     }
     return { js, css };
@@ -116,6 +121,16 @@ export async function measureClientBudgets(options: {
       keysByModule.set(module.id, keys);
     }
   }
+  const combined = combinedStylesheetKey(manifest);
+  function moduleKeys(id: string): Iterable<string> {
+    const keys = keysByModule.get(id);
+    if (keys !== undefined && keys.size > 0) return keys;
+
+    // Vite can discard the JS placeholder for a CSS-only module after the
+    // budget plugin records it, leaving the source id in the CSS manifest only.
+    const key = findManifestKey(manifest, id);
+    return key !== undefined && isStylesheetFile(manifest[key]?.file) ? [key] : [];
+  }
   const pages = [];
   for (const page of options.pages) {
     const htmlOnly = page.hydrate === false;
@@ -129,21 +144,20 @@ export async function measureClientBudgets(options: {
         `Client budget cannot find a unique ${page.entry} hydration entry for ${page.page}.`,
       );
     const entryFiles = assets(closure(roots)).js;
+    if (combined !== undefined) roots.push(combined);
     const addModule = (id: string) => {
-      const keys = [...(keysByModule.get(id) ?? [])];
+      const keys = [...moduleKeys(id)];
       if (keys.length === 0)
         throw new Error(`Client budget cannot locate module ${id} for ${page.page}.`);
       roots.push(...keys);
     };
     for (const id of page.modules) addModule(id);
-    if (!htmlOnly) {
-      for (const id of page.optionalModules ?? []) roots.push(...(keysByModule.get(id) ?? []));
-    }
+    for (const id of page.optionalModules ?? []) roots.push(...moduleKeys(id));
     const normal = closure(roots);
     const visit = assets(normal);
     if (!htmlOnly) {
       for (const id of page.fallbackModules ?? []) addModule(id);
-      for (const id of page.fallbackSetups ?? []) roots.push(...(keysByModule.get(id) ?? []));
+      for (const id of page.fallbackSetups ?? []) roots.push(...moduleKeys(id));
     }
     const first = closure(roots);
     const deferred = new Set<string>();

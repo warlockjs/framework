@@ -22,6 +22,16 @@ export type ClientManifestEntry = {
 
 export type ClientManifest = Record<string, ClientManifestEntry | undefined>;
 
+export function isStylesheetFile(file: unknown): file is string {
+  return typeof file === "string" && /\.css$/i.test(file);
+}
+
+/** Vite's exact manifest key for the combined stylesheet when CSS splitting is off. */
+export function combinedStylesheetKey(manifest: ClientManifest): string | undefined {
+  const key = "style.css";
+  return isStylesheetFile(manifest[key]?.file) ? key : undefined;
+}
+
 type CachedManifest = {
   readonly version: string;
   readonly manifest: ClientManifest | undefined;

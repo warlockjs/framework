@@ -7,6 +7,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildWarlockHydrationClient } from "../vite";
+import { findManifestKey, type ClientManifest } from "./client-manifest";
+import { earlyHintLinks } from "./early-hints";
 import type { PageRouteHandler, PageRouteHandlerOptions } from "./create-page-route-handler";
 import {
   installPageRoutesFromManifest,
@@ -125,6 +128,77 @@ describe("installPageRoutesFromManifest — route module preloads", () => {
       "/assets/cart-utils.js",
     ]);
     expect(cart?.hydrationClientModulePreloadUrls).not.toContain("/assets/orders.page.js");
+  });
+
+  it("uses Vite's CSS-only root output as a stylesheet and a style hint", async () => {
+    const appRoot = fs.mkdtempSync(path.join(os.tmpdir(), "warlock-css-only-root-"));
+    temporaryDirectories.push(appRoot);
+    const clientDir = path.join(appRoot, "dist", "client");
+    const cart = { ...page("cart", []), sourceFile: "src/web/cart.page.tsx" };
+    const files = {
+      "src/web/root.tsx": 'import "./theme.css";',
+      "src/web/theme.css": "body { color: rebeccapurple; }",
+      [cart.sourceFile]: "export default function Cart() { return null; }",
+    };
+    for (const [source, text] of Object.entries(files)) {
+      const file = path.join(appRoot, source);
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, text, "utf-8");
+    }
+
+    const webRoot = path.resolve(import.meta.dirname, "../..");
+    const { manifestPath } = await buildWarlockHydrationClient({
+      appRoot,
+      webRoot,
+      outDir: clientDir,
+      resolveAliases: [
+        { find: "web", replacement: webRoot },
+        {
+          find: "@warlock.js/web/client/runtime",
+          replacement: path.join(webRoot, "src/client/runtime"),
+        },
+      ],
+    });
+
+    const assets: ClientManifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
+    const stylesheet = assets[findManifestKey(assets, "src/web/root.tsx")!]?.file;
+    const pageScript = assets[findManifestKey(assets, cart.sourceFile)!]?.file;
+    expect(stylesheet).toMatch(/^assets\/root-.+\.css$/);
+    expect(pageScript).toMatch(/^assets\/cart\.page-.+\.js$/);
+
+    const [handler] = install(manifestOf([cart]), { clientDir });
+    expect(handler?.stylesheetUrls).toEqual([`/${stylesheet}`]);
+    expect(handler?.hydrationClientModulePreloadUrls).toContain(`/${pageScript}`);
+    const hints = earlyHintLinks(handler!);
+    expect(hints).toContain(`</${pageScript}>; rel=modulepreload`);
+    expect(hints.filter((hint) => hint.startsWith(`</${stylesheet}>`))).toEqual([
+      `</${stylesheet}>; rel=preload; as=style`,
+    ]);
+  }, 30_000);
+
+  it("keeps CSS files emitted for a setup registration and its static dependencies", () => {
+    const cart = { ...page("cart"), setupSourceFile: "src/app/shop/web/cart.setup.ts" };
+    const clientDir = makeClientDir({
+      ...CLIENT_MANIFEST,
+      "../shop/src/app/shop/web/cart.setup.ts?warlock-setup-register": {
+        file: "assets/cart.setup.css",
+        css: ["assets/setup-layer.css"],
+        imports: ["_registration.css"],
+        dynamicImports: ["_other.css"],
+      },
+      "_registration.css": { file: "assets/registration.css" },
+      "_other.css": { file: "assets/other.css" },
+    });
+
+    const [handler] = install(manifestOf([cart]), { clientDir });
+    expect(handler?.stylesheetUrls).toEqual([
+      "/assets/registration.css",
+      "/assets/setup-layer.css",
+      "/assets/cart.setup.css",
+    ]);
+    expect(handler?.hydrationClientModulePreloadUrls?.every((url) => url.endsWith(".js"))).toBe(
+      true,
+    );
   });
 
   it("adds the matched root, layout and page registrations and their static dependencies", () => {

@@ -51,7 +51,7 @@ export class WebClientManifestMalformedError extends Error {
 export class WebClientManifestEntryMissingError extends Error {
   public constructor(manifestPath: string, entryName: string) {
     super(
-      `Cannot resolve the hydration client URL: the Vite client manifest "${manifestPath}" has no "${entryName}" entry with a "file" string. ` +
+      `Cannot resolve the hydration client URL: the Vite client manifest "${manifestPath}" has no "${entryName}" entry pointing to a JavaScript file. ` +
         "The build and runtime hydration entry names have drifted.",
     );
     this.name = "WebClientManifestEntryMissingError";
@@ -77,6 +77,11 @@ export class WebClientAssetPrefixViolationError extends Error {
   }
 }
 
+/** A manifest record can point directly at an extracted asset such as CSS. */
+function isModuleScriptFile(file: unknown): file is string {
+  return typeof file === "string" && /\.m?js$/i.test(file);
+}
+
 /** Vite manifest keys are source paths. The input name is stored in each entry. */
 function findHydrationEntryKey(manifest: ClientManifest, name: string): string | undefined {
   return Object.keys(manifest).find(
@@ -89,7 +94,7 @@ export function resolveHydrationClientUrl(options: ResolveHydrationClientUrlOpti
   const key = findHydrationEntryKey(manifest, HYDRATION_CLIENT_ENTRY_NAME);
   const file = key === undefined ? undefined : manifest[key]?.file;
 
-  if (typeof file !== "string") {
+  if (!isModuleScriptFile(file)) {
     throw new WebClientManifestEntryMissingError(manifestPath, HYDRATION_CLIENT_ENTRY_NAME);
   }
 
@@ -114,7 +119,7 @@ export function resolveSiteHydrationClientUrls(options: {
       site,
     );
 
-    if (file === undefined) {
+    if (!isModuleScriptFile(file)) {
       throw new WebClientManifestEntryMissingError(manifestPath, hydrationSiteEntryName(site));
     }
 
@@ -216,7 +221,7 @@ function collectModulePreloadUrls(
     visited.add(key);
 
     const node = manifest[key];
-    if (typeof node?.file === "string") {
+    if (isModuleScriptFile(node?.file)) {
       const url = `/${node.file}`;
       if (url !== entryUrl && url.startsWith(`${CLIENT_ASSET_URL_PREFIX}/`)) urls.add(url);
     }

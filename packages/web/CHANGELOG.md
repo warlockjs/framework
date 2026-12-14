@@ -22,6 +22,8 @@ All notable changes to `@warlock.js/web` are documented here.
 
 ### Fixed
 
+- A root that imports only CSS now contributes a stylesheet to the initial document. Module preloads and Early Hints keep CSS separate from JavaScript.
+- Page budgets account for CSS-only modules and the combined stylesheet in single-bundle builds. HTML-only pages also link and measure the applicable styles.
 - Updating an existing browser session handles BigInt and cyclic user data and clears speculative pages when the user projection changes.
 - An HTML-only render waits for pending Suspense boundaries within `web.shellTimeout` and keeps failed 5xx responses out of public caches.
 

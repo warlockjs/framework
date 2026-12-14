@@ -52,9 +52,10 @@ Import global CSS directly from `src/web/root.tsx`:
 import "./app.css";
 ```
 
-A page or matched layout may import its own stylesheet. Warlock creates one
-ordered chain for the response: root, ancestor layouts, then page. Only the
-matched chain contributes render-blocking CSS.
+A page or matched layout may import its own stylesheet. In a split build,
+Warlock links styles for the root, ancestor layouts and page in that order.
+With `chunks: "single"`, each page links the combined stylesheet. The build
+report counts that file once per visit, including on HTML-only pages.
 
 In development, Warlock emits a source stylesheet link ending in `?direct`, so
 Vite serves `text/css` instead of a JavaScript CSS module. The rendered root
@@ -83,9 +84,12 @@ Existing build and CSS Modules configuration continues to work without changes.
   render-blocking asset links. Within each of them, the CSS of a chunk it
   statically imports comes before its own, the order the client build loads
   it in, so cascade layers declared in a shared stylesheet keep their order;
-- adds `<link rel="modulepreload">` for the selected hydration entry and its
-  static dependencies, followed by the root, matched layouts, page and their
-  setup registration chunks. The browser can fetch these files in parallel
+- links CSS-only outputs as stylesheets even when a source file such as
+  `root.tsx` contains only a stylesheet import. These styles apply before
+  hydration and with JavaScript disabled.
+- adds `<link rel="modulepreload">` for JavaScript modules in the selected
+  hydration entry and its static dependencies, followed by the root, matched
+  layouts, page and their setup registration chunks. The browser can fetch these files in parallel
   while it parses the document. `<Scripts />` still starts hydration. Multi-site
   builds use the entry for the current site;
 - stores the client asset directory in the page manifest so `warlock start`

@@ -1,7 +1,13 @@
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { gzipSync } from "node:zlib";
 import { afterEach, describe, expect, it } from "vitest";
+import {
+  clientBudgetModules,
+  writeClientBudgetReport,
+  type measureClientBudgets,
+} from "../build/client-budget-report";
 import { setupRegistrationModuleId } from "../build/page-setup-file";
 import { earlyHintLinks } from "../server/early-hints";
 import {
@@ -9,6 +15,7 @@ import {
   resolveSiteHydrationClientModulePreloadUrls,
   routeModulePreloadUrls,
 } from "../server/hydration-client-url";
+import { productionStylesheetUrls } from "../server/stylesheet-urls";
 import { VENDOR_REACT_CHUNK_NAME, WARLOCK_RUNTIME_CHUNK_NAME } from "./build-client";
 import { buildWarlockHydrationClient } from "./index";
 
@@ -55,7 +62,10 @@ function makeApp(files: Record<string, string>): string {
 
 async function buildApp(
   appRoot: string,
-  options: Pick<Parameters<typeof buildWarlockHydrationClient>[0], "chunks" | "sites"> = {},
+  options: Pick<
+    Parameters<typeof buildWarlockHydrationClient>[0],
+    "chunks" | "sites" | "plugins"
+  > = {},
 ) {
   const outDir = path.join(appRoot, "dist", "client");
   const build = await buildWarlockHydrationClient({
@@ -181,6 +191,75 @@ describe("the production hydration runtime", () => {
       `/${result.asset("hydration").file}`,
     ]);
   }, 30_000);
+
+  it.each(["split", "single"] as const)(
+    "serves and budgets the CSS delivered to hydrated and HTML-only pages (%s)",
+    async (chunks) => {
+      const appRoot = makeApp({
+        "src/web/root.tsx": 'import "./theme.css";',
+        "src/web/theme.css": "body { color: purple; }",
+        "src/web/guide.page.tsx":
+          'import "./guide.css"; export default function Guide() { return "Guide"; }',
+        "src/web/guide.css": ".guide { color: green; }",
+        "src/web/guide.setup.ts": `import styles from "./setup.module.css";
+          export const config = { hydrate: false };
+          export function register() { console.log(styles.setup); }`,
+        "src/web/setup.module.css": ".setup { color: orange; }",
+        "src/web/home.page.tsx": `import "./home.css"; ${PAGE}`,
+        "src/web/home.css": ".home { color: blue; }",
+      });
+      const { outDir, manifest, source } = await buildApp(appRoot, {
+        chunks,
+        plugins: [clientBudgetModules(appRoot)],
+      });
+      const outdir = path.dirname(outDir);
+      await writeClientBudgetReport({ appRoot, outdir });
+      const budget: Awaited<ReturnType<typeof measureClientBudgets>> = JSON.parse(
+        readFileSync(path.join(outdir, "build-budgets.json"), "utf8"),
+      );
+      const guideStylesheets = productionStylesheetUrls(outDir, [
+        "src/web/root.tsx",
+        "src/web/guide.page.tsx",
+        setupRegistrationModuleId("src/web/guide.setup.ts"),
+      ]);
+      const homeStylesheets = productionStylesheetUrls(outDir, [
+        "src/web/root.tsx",
+        "src/web/home.page.tsx",
+      ]);
+      const guide = budget.pages.find((page) => page.page === "/guide")!;
+      const home = budget.pages.find((page) => page.page === "/home")!;
+      const cssFiles = (urls: string[]) => urls.map((url) => url.slice(1)).sort();
+      const content = (urls: string[]) => cssFiles(urls).map(source).join("\n");
+      const gzipBytes = (urls: string[]) =>
+        cssFiles(urls).reduce(
+          (size, url) => size + gzipSync(readFileSync(path.join(outDir, url))).length,
+          0,
+        );
+
+      expect(guide.files).toEqual(cssFiles(guideStylesheets));
+      expect(guide).toMatchObject({
+        js: 0,
+        css: gzipBytes(guideStylesheets),
+        performance: { visit: { js: 0, css: gzipBytes(guideStylesheets) } },
+      });
+      expect(home.files.filter((file) => file.endsWith(".css"))).toEqual(cssFiles(homeStylesheets));
+      expect(home.performance.visit.css).toBe(gzipBytes(homeStylesheets));
+      expect(content(guideStylesheets)).toContain("purple");
+      expect(content(guideStylesheets)).toContain("green");
+      expect(content(guideStylesheets)).toContain("orange");
+      expect(content(homeStylesheets)).toContain(".home{");
+      if (chunks === "single") {
+        expect(guideStylesheets).toEqual([`/${manifest["style.css"]!.file}`]);
+        expect(homeStylesheets).toEqual(guideStylesheets);
+      } else {
+        expect(manifest["style.css"]).toBeUndefined();
+        expect(content(guideStylesheets)).not.toContain(".home{");
+        expect(content(homeStylesheets)).not.toContain("green");
+        expect(content(homeStylesheets)).not.toContain("orange");
+      }
+    },
+    30_000,
+  );
 
   it("shares the runtime across sites and preloads only the selected entry", async () => {
     const app = makeApp({

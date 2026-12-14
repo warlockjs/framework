@@ -29,7 +29,13 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import type { ModuleGraph, ModuleNode } from "vite";
 import { CLIENT_ASSET_URL_PREFIX } from "./client-asset-url-prefix";
-import { findManifestKey, readClientManifest } from "./client-manifest";
+import {
+  combinedStylesheetKey,
+  findManifestKey,
+  isStylesheetFile,
+  readClientManifest,
+  type ClientManifest,
+} from "./client-manifest";
 import { UnknownStylesheetSourceError } from "./unknown-stylesheet-source-error";
 
 /** Stylesheet extensions Vite can serve directly. Mirrors the build's list. */
@@ -263,15 +269,10 @@ function devModuleStylesheetUrls(appRoot: string, module: ModuleNode): string[] 
   return url.startsWith("/") ? [`${url}${VITE_DIRECT_CSS_QUERY}`] : [];
 }
 
-type ManifestEntry = {
-  css?: unknown;
-  imports?: unknown;
-};
-
 /**
  * Every stylesheet reachable from ONE manifest entry: the CSS of every chunk it
  * STATICALLY `imports` (listed first, as Vite orders them), then its own
- * recorded `css`.
+ * recorded `css` and any stylesheet emitted as its main `file`.
  *
  * `imports` only, never `dynamicImports`. Vite's manifest records
  * `dynamicImports` on shared entry points (the hydration entry names every
@@ -290,7 +291,7 @@ type ManifestEntry = {
  * threaded across unrelated chains.
  */
 function manifestStylesheetGraph(
-  manifest: Record<string, ManifestEntry | undefined>,
+  manifest: ClientManifest,
   key: string,
   nodes: Map<string, StylesheetGraphNode>,
 ): StylesheetGraphNode {
@@ -303,11 +304,11 @@ function manifestStylesheetGraph(
 
   if (entry === undefined) return node;
 
-  node.stylesheets = Array.isArray(entry.css)
-    ? entry.css
-        .filter((file): file is string => typeof file === "string" && file !== "")
-        .map((file) => `/${file}`)
+  const files = Array.isArray(entry.css)
+    ? entry.css.filter((file): file is string => typeof file === "string" && file !== "")
     : [];
+  if (isStylesheetFile(entry.file)) files.push(entry.file);
+  node.stylesheets = files.map((file) => `/${file}`);
   node.imports = Array.isArray(entry.imports)
     ? entry.imports
         .filter((id): id is string => typeof id === "string")
@@ -351,7 +352,9 @@ export function productionStylesheetUrls(
   if (manifest === undefined) return [];
 
   const nodes = new Map<string, StylesheetGraphNode>();
-  const roots: StylesheetGraphNode[] = [];
+  const combined = combinedStylesheetKey(manifest);
+  const roots: StylesheetGraphNode[] =
+    combined === undefined ? [] : [manifestStylesheetGraph(manifest, combined, nodes)];
 
   for (const sourceFile of sourceFiles) {
     const key = findManifestKey(manifest, sourceFile);

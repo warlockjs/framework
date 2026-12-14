@@ -111,6 +111,45 @@ describe("client budget manifest traversal", () => {
     expect(dropped.pages[0]?.js).toBe(withRegister.pages[0]?.js);
   });
 
+  it("counts direct CSS at exact and suffixed source keys when their JS placeholders were removed", async () => {
+    const setup = "src/web/guide.setup.ts?warlock-setup-register";
+    const manifest: Manifest = {
+      ...(await fixture()),
+      "root.tsx": { file: "assets/root.css" },
+      [`../app/${setup}`]: { file: "assets/setup.css", imports: ["_setup-dependency.css"] },
+      "_setup-dependency.css": { file: "assets/setup-dependency.css" },
+      "../app/src/web/style.css": { file: "assets/unrelated.css" },
+    };
+    const readAsset = vi.fn(async (file: string) => asset(file));
+    const report = await measureClientBudgets({
+      manifest,
+      chunks: { ...chunks, "assets/removed-root.js": [{ id: "root.tsx", bytes: 0 }] },
+      pages: [
+        {
+          ...pages[0]!,
+          hydrate: false,
+          modules: [...pages[0]!.modules, "root.tsx"],
+          optionalModules: [setup, "empty.setup.ts?warlock-setup-register"],
+        },
+      ],
+      readAsset,
+    });
+    const styles = [
+      "assets/page.css",
+      "assets/root.css",
+      "assets/setup-dependency.css",
+      "assets/setup.css",
+      "assets/shared.css",
+    ];
+    expect(report.pages[0]).toMatchObject({
+      files: styles,
+      css: bytes(styles),
+      js: 0,
+      performance: { visit: { css: bytes(styles), js: 0 }, entryJs: 0 },
+    });
+    expect(readAsset).not.toHaveBeenCalledWith("assets/unrelated.css");
+  });
+
   it("uses only the selected site's hydration entry", async () => {
     const manifest = await fixture();
     manifest["site.ts"] = { name: "hydration-shop", isEntry: true, file: "assets/site.js" };

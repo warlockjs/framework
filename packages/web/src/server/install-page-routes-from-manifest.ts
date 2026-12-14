@@ -632,6 +632,8 @@ export function installPageRoutesFromManifest(
   // for an unmatched URL, and every page reaches it through `renderNotFound`
   // for a loader `notFound()`. A production manifest never changes under a
   // running process, so the getter always returns this one handler.
+  const notFoundModuleIds =
+    notFoundPage === undefined ? [] : [app, notFoundPage].flatMap(clientModuleIds);
   const notFoundPageHandler =
     notFoundPage === undefined
       ? undefined
@@ -647,7 +649,7 @@ export function installPageRoutesFromManifest(
                 ? hydrationClientModulePreloadUrls
                 : routeModulePreloadUrls({
                     clientDir,
-                    sourceFiles: [app, notFoundPage].flatMap(clientModuleIds),
+                    sourceFiles: notFoundModuleIds,
                     entryPreloadUrls: hydrationClientModulePreloadUrls,
                     hydrationClientModuleUrl,
                   }),
@@ -658,9 +660,7 @@ export function installPageRoutesFromManifest(
             // not-found page's own stylesheets, same reasoning as the
             // shared helper's own header comment.
             stylesheetUrls:
-              clientDir === undefined
-                ? []
-                : productionStylesheetUrls(clientDir, [app.sourceFile, notFoundPage.sourceFile]),
+              clientDir === undefined ? [] : productionStylesheetUrls(clientDir, notFoundModuleIds),
             resolveRequestStylesheetUrls,
             clientApiRouteNames: stableRouteNames(notFoundPage.apiRouteNames ?? []),
             payloadBudget,
@@ -744,20 +744,16 @@ export function installPageRoutesFromManifest(
     // ever reaches when it is — `clientDir === undefined` is handled anyway,
     // rather than trusted away, because a caller can still pass this function
     // a manifest that violates its own generator's invariant.
-    const chainSourceFiles = [
-      app.sourceFile,
-      ...page.layouts.map((pageLayout) => pageLayout.sourceFile),
-      page.sourceFile,
-    ];
+    const chainModuleIds = [app, ...page.layouts, page].flatMap(clientModuleIds);
     const stylesheetUrls =
-      clientDir === undefined ? [] : productionStylesheetUrls(clientDir, chainSourceFiles);
+      clientDir === undefined ? [] : productionStylesheetUrls(clientDir, chainModuleIds);
     // Preload the same chain's UI and registration modules beside the hydration entry.
     const routePreloadUrls =
       clientDir === undefined
         ? hydrationClientModulePreloadUrls
         : routeModulePreloadUrls({
             clientDir,
-            sourceFiles: [app, ...page.layouts, page].flatMap(clientModuleIds),
+            sourceFiles: chainModuleIds,
             entryPreloadUrls: hydrationClientModulePreloadUrls,
             hydrationClientModuleUrl,
           });

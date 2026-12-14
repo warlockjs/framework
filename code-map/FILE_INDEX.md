@@ -3897,7 +3897,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - pe, be, me, ve, xe, ye, y, ae
+- `packages/devtools/ui/dashboard/assets/app.js` - pe, v, we, be, me, ve, xe, ye
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
@@ -4792,7 +4792,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/built-client-dir.ts` - CLIENT_FOLDER_MARKERS, resolveBuiltClientDir
 - `packages/web/src/server/client-asset-url-prefix.ts` - CLIENT_ASSET_URL_PREFIX
 - `packages/web/src/server/client-disconnected-error.ts` - ClientDisconnectedError
-- `packages/web/src/server/client-manifest.ts` - ClientManifestEntry, ClientManifest, CachedManifest, manifests, readClientManifest, parseManifest, suffixIndexes, suffixIndexOf
+- `packages/web/src/server/client-manifest.ts` - ClientManifestEntry, ClientManifest, CachedManifest, isStylesheetFile, combinedStylesheetKey, manifests, readClientManifest, parseManifest
 - `packages/web/src/server/collect-pipeable-stream.ts` - CollectablePipeableStream, collectPipeableStream
 - `packages/web/src/server/compose-layout-modules.ts` - composeLayoutModules
 - `packages/web/src/server/compose-page-module.ts` - ModuleNamespace, PageSetupModuleExportError, SETUP_EXPORT_NAMES, composedModules, composePageModule
@@ -4817,7 +4817,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/fold-layout-loaders.ts` - foldLayoutLoaders
 - `packages/web/src/server/framework-default-not-found-stylesheet.ts` - FRAMEWORK_DEFAULT_NOT_FOUND_STYLESHEET, buildFrameworkDefaultNotFoundStylesheetUrl
 - `packages/web/src/server/global-translations.ts` - GlobalTranslationDelivery, GlobalTranslationDeliveryInput, Snapshot, pickGroups, detachedCopy, usageOrEverything, keywordsOfLocale, createLiveGlobalTranslationDelivery
-- `packages/web/src/server/hydration-client-url.ts` - ResolveHydrationClientUrlOptions, WebClientManifestMissingError, WebClientManifestMalformedError, WebClientManifestEntryMissingError, WebClientAssetPrefixViolationError, findHydrationEntryKey, resolveHydrationClientUrl, resolveSiteHydrationClientUrls
+- `packages/web/src/server/hydration-client-url.ts` - ResolveHydrationClientUrlOptions, WebClientManifestMissingError, WebClientManifestMalformedError, WebClientManifestEntryMissingError, WebClientAssetPrefixViolationError, isModuleScriptFile, findHydrationEntryKey, resolveHydrationClientUrl
 - `packages/web/src/server/index.ts` - web/src/server/index.ts
 - `packages/web/src/server/install-page-routes-from-manifest.ts` - SiteSlice, PageRouteHandlerFactory, InstalledManifestPageRoute, InstallPageRoutesFromManifestOptions, LayoutLevel, clientModuleIds, manifestModule, rootLayoutEntries
 - `packages/web/src/server/install-page-routes.ts` - InstalledPageRoute, PageModuleLoadError, LoadLayout, LayoutLevel, InstallPageRoutesOptions, SiteScope, loadComposedModule, FRAMEWORK_DEFAULT_NOT_FOUND_SOURCE_FILE
@@ -4901,7 +4901,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/site-dispatch.ts` - RequestSite, Request, Method, SiteTable, SiteDispatch, SiteDispatchInstall, SiteDispatchOptions, RESOLVED_SITE_SHARED
 - `packages/web/src/server/ssr-fetch-timeout.ts` - SsrModuleFetchTimeoutError, isTimeout, resolveSsrFetchTimeoutMs, withSsrFetchTimeout
 - `packages/web/src/server/streaming-config.ts` - ConfigRegistry, LoaderTimeoutConfigError, ShellTimeoutConfigError, LoaderMode, LoaderModeConfigError, @warlock.js/core, resolveDeferTimeoutMs, resolveLoaderTimeoutMs
-- `packages/web/src/server/stylesheet-urls.ts` - StylesheetGraphNode, ManifestEntry, STYLE_EXTENSIONS, VITE_DIRECT_CSS_QUERY, collectStylesheetGraph, devStylesheetUrls, devHandlerStylesheetUrls, moduleGraphFileKey
+- `packages/web/src/server/stylesheet-urls.ts` - StylesheetGraphNode, STYLE_EXTENSIONS, VITE_DIRECT_CSS_QUERY, collectStylesheetGraph, devStylesheetUrls, devHandlerStylesheetUrls, moduleGraphFileKey, findDevModules
 - `packages/web/src/server/tls-ask.ts` - TlsAskAllow, TlsAskHandlerOptions, TlsAskInput, TlsAskResult, validDomain, plainAddress, isLoopback, isPrivateNetwork
 - `packages/web/src/server/translation-delivery.ts` - DeliveredTranslations, TranslationDelivery, DevelopmentPageEntries, CachedUsage, pinSharedTranslationTables, productionTranslationDelivery, fileStamp, createDevelopmentUsageAnalyzer
 - `packages/web/src/server/translation-dev-pages.ts` - existingSetup, developmentTranslationPages, beginDevelopmentRouteUsage, registerDevelopmentRouteUsage, developmentRouteUsageFor

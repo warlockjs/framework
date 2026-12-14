@@ -202,6 +202,27 @@ describe("resolveHydrationClientModulePreloadUrls", () => {
     ]);
   });
 
+  it("preloads script files from a static manifest graph that also contains assets", () => {
+    const clientDir = makeClientDir(
+      JSON.stringify({
+        "src/entry/index.ts": {
+          name: HYDRATION_CLIENT_ENTRY_NAME,
+          file: "assets/hydration.js",
+          isEntry: true,
+          imports: ["src/web/root.tsx", "_graphic.svg", "_runtime.mjs"],
+        },
+        "src/web/root.tsx": { file: "assets/root.css", isEntry: true },
+        "_graphic.svg": { file: "assets/graphic.svg" },
+        "_runtime.mjs": { file: "assets/runtime.mjs" },
+      }),
+    );
+
+    expect(resolveHydrationClientModulePreloadUrls({ clientDir })).toEqual([
+      "/assets/hydration.js",
+      "/assets/runtime.mjs",
+    ]);
+  });
+
   it("walks static imports transitively, in encounter order, deduped", () => {
     const clientDir = makeClientDir(
       JSON.stringify({
