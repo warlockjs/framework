@@ -2,6 +2,18 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.72.0 (2026-12-15)
+
+Shipped [v5.72.0](https://github.com/warlockjs/framework/tree/v5.72.0) at `c6af8aca0`.
+The [gate](https://github.com/warlockjs/framework/actions/runs/49545134911) and
+[publish workflow](https://github.com/warlockjs/framework/actions/runs/49548384384) passed, including
+the blog checks against tarballs and the public registry. All 34 package versions and the tag were verified.
+
+The [release summary](../releases/5.72.0-summary.md) records the SSR, layout, island and navigation measurements.
+For T-294, server-rendered named prefetch links now use JS-only module hints. In production Chrome a redirected
+link fetched the guessed module once without evaluating it or applying its CSS. Normal click-only navigation
+still waits for the server match. The broader design remains open.
+
 ## 5.71.0 (2026-12-14)
 
 The client performance follow-up covers the hydration part of T-281 (P7), HTML-only pages, caching the browser

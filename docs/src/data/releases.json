@@ -1,4 +1,23 @@
 {
+  "5.72.0": {
+    "publishedAt": "2026-12-15T13:46:18.771Z",
+    "matrix": "none",
+    "headline": "Warlock.js Web can share a render across concurrent requests, prerender public pages and hydrate independent widgets. New SSR profiling tools help you find slow queries and loaders.",
+    "highlights": [
+      "In a local burst of 20 cold requests for the same public page, the server rendered once and served 19 cache hits. Set `staleWhileRevalidate` to allow background refresh for a limited time.",
+      "Choose `config.loaders` per page. Use `defineLayoutData` to group independent public layout reads and optionally cache them by host, site, tenant and locale.",
+      "List public URLs in `web.prerender` to build HTML and seed the page cache for the remaining lifetime. HTML-only pages can opt into critical CSS extraction.",
+      "Keep a document native and hydrate independent controls with `Island`. A below-the-fold counter in a Chrome test reduced initial JavaScript from 86,147 to 1,530 gzip bytes. After scrolling, the total was 63,550 bytes.",
+      "Named prefetch links can fetch JavaScript alongside page data without running the guessed page or applying its CSS. A redirect can leave that transfer unused.",
+      "Combine build estimates with p75 and p95 timings using `warlock performance.analyze --traces`. The [SSR guide](/v/latest/web/guides/ssr-performance/), Web skills and generated project guidance explain how to reduce queries, payloads and browser work."
+    ],
+    "upgradeNotes": [
+      "Upgrade the packages together and deploy matching server and client assets. Existing pages retain their hydration settings. Island registries require split or merged client chunks.",
+      "Eligible public server cache misses can now share work within a process. Use `config.cache.coalesce: false` to opt out. Keep GETs side-effect free and place access checks in middleware before parallelizing loaders.",
+      "Keep `prerender.json` private. Directly hosted HTML bypasses request middleware and tag invalidation. Publish only universally public files and rebuild them when content changes."
+    ],
+    "featured": ["@warlock.js/web", "@warlock.js/core", "create-warlock"]
+  },
   "5.71.0": {
     "publishedAt": "2026-12-14T21:45:19.180Z",
     "matrix": "none",

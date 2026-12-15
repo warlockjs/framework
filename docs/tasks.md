@@ -17,7 +17,7 @@ Open work for the framework repository. Finished entries move to `tasks.complete
   the entry), then the owner's go-ahead for the design. T-281: the client-side proposals not taken into 5.70.0
   (P3..P6, P8..P12, C2..C4, and the app-wide half of P2) still wait for a pick.
 - T-294 (from Codex's review of 5.70.0, 2026-12-14): fetching a page's chunk early without running it replaces the
-  early load 5.70.1 removed (T-290). It needs a measurement on representative routes and a design before it is built.
+  early load 5.70.1 removed (T-290). Named prefetch links shipped in 5.72.0. Ordinary clicks remain open.
 - T-289: the npm publish token expires on 2026-12-30. Renew it (or move to npm trusted publishing) before the next
   release after that date; the entry has the steps.
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
@@ -195,7 +195,8 @@ hits it.
 - What: the saving T-286 was after (the chunk request and the data request in parallel) is still wanted, but the
   browser must only fetch, not evaluate, and must not apply stylesheets. That needs each page's emitted chunk URLs on
   the client (for example in the route table), then `<link rel="modulepreload">` for them at navigation start.
-  The same change should replace `warmPageChunk`'s `load()` in prefetch.
+  In 5.72.0, named production prefetch links with usable hints use JS-only modulepreload.
+  Links without a hint retain the confirmed-data warmer. Ordinary navigation waits for the server match.
 - Before building: measure click latency, wasted transfers and the hydration entry's size on representative routes
   (Codex saw the entry grow from 24,806 to 27,251 gzip bytes in its fixture with T-286).
 - Acceptance: a built-browser fixture with a redirect shows the guessed page's script fetched but not evaluated, and

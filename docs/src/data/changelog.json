@@ -140,6 +140,102 @@
   ],
   "releases": [
     {
+      "version": "5.72.0",
+      "id": "v5-72-0",
+      "date": "December 15, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "Warlock.js Web can share a render across concurrent requests, prerender public pages and hydrate independent widgets. New SSR profiling tools help you find slow queries and loaders.",
+      "highlights": [
+        "In a local burst of 20 cold requests for the same public page, the server rendered once and served 19 cache hits. Set <code>staleWhileRevalidate</code> to allow background refresh for a limited time.",
+        "Choose <code>config.loaders</code> per page. Use <code>defineLayoutData</code> to group independent public layout reads and optionally cache them by host, site, tenant and locale.",
+        "List public URLs in <code>web.prerender</code> to build HTML and seed the page cache for the remaining lifetime. HTML-only pages can opt into critical CSS extraction.",
+        "Keep a document native and hydrate independent controls with <code>Island</code>. A below-the-fold counter in a Chrome test reduced initial JavaScript from 86,147 to 1,530 gzip bytes. After scrolling, the total was 63,550 bytes.",
+        "Named prefetch links can fetch JavaScript alongside page data without running the guessed page or applying its CSS. A redirect can leave that transfer unused.",
+        "Combine build estimates with p75 and p95 timings using <code>warlock performance.analyze --traces</code>. The <a href=\"/v/latest/web/guides/ssr-performance/\">SSR guide</a>, Web skills and generated project guidance explain how to reduce queries, payloads and browser work."
+      ],
+      "upgradeNotes": [
+        "Upgrade the packages together and deploy matching server and client assets. Existing pages retain their hydration settings. Island registries require split or merged client chunks.",
+        "Eligible public server cache misses can now share work within a process. Use <code>config.cache.coalesce: false</code> to opt out. Keep GETs side-effect free and place access checks in middleware before parallelizing loaders.",
+        "Keep <code>prerender.json</code> private. Directly hosted HTML bypasses request middleware and tag invalidation. Publish only universally public files and rebuild them when content changes."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.72.0-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/web",
+          "slug": "web",
+          "total": 5,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 5
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "Page-level <code>config.loaders</code> overrides the app's serial or parallel setting. <code>defineLayoutData</code> groups independent public layout reads and optionally caches them by host, site, tenant and locale."
+            },
+            {
+              "type": "Added",
+              "html": "Eligible simultaneous server cache misses can share a render within a process. Opt into background refresh with <code>staleWhileRevalidate</code> in seconds."
+            },
+            {
+              "type": "Added",
+              "html": "<code>web.prerender</code> builds public HTML files and seeds the tagged server cache for their remaining lifetime. Critical CSS extraction is optional."
+            },
+            {
+              "type": "Added",
+              "html": "<code>Island</code> and <code>hydrateIslands</code> add independent widgets to native documents. Named link prefetch can load page code and data together. Split and merged builds keep the island scheduler separate from React and the navigation runtime."
+            },
+            {
+              "type": "Added",
+              "html": "<code>payload.build</code> and <code>payload.serialize</code> tracing phases, the <code>warlock.hydration</code> browser measurement and the <code>optimize-ssr-performance</code> skill support page profiling and application code review."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 2,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 2
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>warlock performance.analyze --traces</code> combines production build reports with local JSON or JSON Lines samples. It reports per-phase p75 and p95, cache outcomes and recommendations for loaders, queries, serialization and hydration."
+            },
+            {
+              "type": "Added",
+              "html": "Web prerender builds can run the production HTTP connector in an isolated process without binding a port. Client budget reports recognize island entries."
+            }
+          ]
+        },
+        {
+          "name": "create-warlock",
+          "slug": "create-warlock",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Changed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Changed",
+              "html": "Generated Web project instructions and <code>web-code-standards</code> now cover request memoization, query and loader optimization, cache safety, hydration choices and before-and-after checks. API-only projects continue to omit Web guidance."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.71.0",
       "id": "v5-71-0",
       "date": "December 14, 2026",
