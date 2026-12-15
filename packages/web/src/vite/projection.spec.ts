@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { webHomePageStub, webHomeSetupStub } from "@warlock.js/core/src/generations/stubs";
 import type { Plugin } from "vite";
 import { describe, expect, it } from "vitest";
-import { projectModule, projection } from "./projection";
+import { projectModule, projection, projectSetupRegisterModule } from "./projection";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -83,6 +83,21 @@ async function refusalMessage(source: string, baseName: string): Promise<string>
 }
 
 describe("projection — strip server config (real transform hook, real output)", () => {
+  it("keeps a layout data setup callback and its server dependency out of the browser projection", () => {
+    const { code } = projectSetupRegisterModule(
+      `import { defineLayoutData } from "@warlock.js/web";
+       import { readNavigation } from "./navigation.repository";
+       import { registerFormats } from "./formats";
+       export const loader = defineLayoutData({ group: "navigation" }, ({ locale }) => readNavigation(locale));
+       export function register() { registerFormats(); }`,
+      "layout.setup.ts?warlock-setup-register",
+    );
+
+    expect(code).toContain("registerFormats");
+    expect(code).not.toContain("defineLayoutData");
+    expect(code).not.toContain("navigation.repository");
+  });
+
   it("case 1: a shared import between loader and the component survives; config and loader are gone", async () => {
     const code = await transformedCode("case1-shared-import.page.tsx");
 

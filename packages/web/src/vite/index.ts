@@ -3,9 +3,11 @@
  * runtime barrel (`@warlock.js/web`) so importing it never pulls `vite` into
  * a project that doesn't build with Vite.
  */
+import { existsSync } from "node:fs";
 import path from "node:path";
 import { webFontsPlugin } from "./fonts-plugin";
 import type { Plugin } from "vite";
+import { ISLANDS_CLIENT_SOURCE } from "./hydration-entries";
 import {
   buildHydrationClient,
   type BuildHydrationClientOptions,
@@ -237,7 +239,9 @@ export function warlockClientBoundary(options: WarlockClientBoundaryOptions = {}
 export async function buildWarlockHydrationClient(
   options: BuildWarlockHydrationClientOptions,
 ): Promise<BuildHydrationClientResult> {
+  const islands = path.resolve(options.appRoot, options.srcDir ?? "src", ISLANDS_CLIENT_SOURCE);
   return buildHydrationClient({
+    ...(existsSync(islands) ? { islands } : {}),
     webRoot: options.webRoot,
     outDir: options.outDir,
     resolveAliases: options.resolveAliases,

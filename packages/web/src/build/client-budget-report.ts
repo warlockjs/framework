@@ -11,7 +11,11 @@ import { setupRegistrationModuleId } from "./page-setup-file";
 import type { PagePayloadEstimate } from "./payload-budget-estimate";
 import { discoverPages } from "./discover-pages";
 import type { SitesConfig } from "../sites/site-config.types";
-import { hydrationSiteEntryName, HYDRATION_CLIENT_ENTRY_NAME } from "../vite/hydration-entries";
+import {
+  hydrationSiteEntryName,
+  HYDRATION_CLIENT_ENTRY_NAME,
+  ISLANDS_CLIENT_ENTRY_NAME,
+} from "../vite/hydration-entries";
 
 type ChunkModules = Record<string, { id: string; bytes: number }[]>;
 const MODULE_REPORT = ".vite/budget-modules.json";
@@ -49,6 +53,7 @@ export type ClientBudgetPageInput = {
   fallbackModules?: string[];
   fallbackSetups?: string[];
   hydrate?: false;
+  islands?: true;
   estimate?: PagePayloadEstimate;
   loaderLevels?: ("app" | "layout" | "page")[];
   loaderMode?: "serial" | "parallel";
@@ -134,16 +139,23 @@ export async function measureClientBudgets(options: {
   const pages = [];
   for (const page of options.pages) {
     const htmlOnly = page.hydrate === false;
-    const roots = htmlOnly
-      ? []
-      : Object.entries(manifest)
-          .filter(([, chunk]) => chunk.isEntry && chunk.name === page.entry)
-          .map(([key]) => key);
-    if (!htmlOnly && roots.length !== 1)
+    const entryName = page.islands ? ISLANDS_CLIENT_ENTRY_NAME : htmlOnly ? undefined : page.entry;
+    const roots =
+      entryName === undefined
+        ? []
+        : Object.entries(manifest)
+            .filter(([, chunk]) => chunk.isEntry && chunk.name === entryName)
+            .map(([key]) => key);
+    if (entryName !== undefined && roots.length !== 1) {
+      if (page.islands) {
+        throw new Error(`Create src/web/islands.client.ts for the islands page ${page.page}.`);
+      }
       throw new Error(
-        `Client budget cannot find a unique ${page.entry} hydration entry for ${page.page}.`,
+        `Client budget cannot find a unique ${entryName} hydration entry for ${page.page}.`,
       );
-    const entryFiles = assets(closure(roots)).js;
+    }
+    const entryGraph = closure(roots);
+    const entryFiles = assets(entryGraph).js;
     if (combined !== undefined) roots.push(combined);
     const addModule = (id: string) => {
       const keys = [...moduleKeys(id)];
@@ -160,8 +172,12 @@ export async function measureClientBudgets(options: {
       for (const id of page.fallbackSetups ?? []) roots.push(...moduleKeys(id));
     }
     const first = closure(roots);
+    // HTML-only pages use the page graph for stylesheet links. Only the island
+    // entry's graph can fetch JS on those pages, including shared components
+    // whose JS is also reachable through the page's stylesheet graph.
+    const loadedGraph = htmlOnly ? entryGraph : first;
     const deferred = new Set<string>();
-    const pending = htmlOnly ? [] : [...first];
+    const pending = [...loadedGraph];
     const scanned = new Set<string>();
     while (pending.length) {
       const key = pending.pop();
@@ -169,16 +185,15 @@ export async function measureClientBudgets(options: {
       scanned.add(key);
       for (const dependency of manifest[key]?.dynamicImports ?? []) {
         for (const item of closure([dependency])) {
-          if (!first.has(item)) deferred.add(item);
+          if (!loadedGraph.has(item)) deferred.add(item);
           pending.push(item);
         }
       }
     }
     const initial = assets(first);
     if (htmlOnly) {
-      // The client manifest still supplies CSS for an HTML-only document.
-      initial.js.clear();
-      visit.js.clear();
+      initial.js = entryFiles;
+      visit.js = entryFiles;
     }
     const dynamic = assets(deferred);
     for (const file of initial.js) dynamic.js.delete(file);
@@ -205,7 +220,11 @@ export async function measureClientBudgets(options: {
       files: [...initial.js, ...initial.css].sort(),
       modules: ranked(initial.js),
       performance: {
-        hydration: htmlOnly ? ("html-only" as const) : ("client" as const),
+        hydration: page.islands
+          ? ("islands" as const)
+          : htmlOnly
+            ? ("html-only" as const)
+            : ("client" as const),
         htmlOnlyCandidate: page.htmlOnlyCandidate ?? false,
         entryJs: await total(entryFiles),
         visit: { js: await total(visit.js), css: await total(visit.css) },
@@ -266,8 +285,9 @@ export async function writeClientBudgetReport(options: {
         page: page.routePath,
         estimate: estimates.get(relative(page.pageFile)),
         hydrate: page.hydrate,
+        islands: page.islands,
         htmlOnlyCandidate: candidates.has(page.pageFile),
-        loaderMode: options.loaderMode,
+        loaderMode: page.loaders ?? options.loaderMode,
         loaderLevels: levels.get(page.pageFile),
         source: relative(page.pageFile),
         entry:

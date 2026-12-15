@@ -24,10 +24,13 @@ import { finalizeChunkNames } from "./finalize-chunk-names";
 import {
   createHydrationClientEntry,
   createHydrationSiteInputs,
+  ISLANDS_CLIENT_ENTRY_NAME,
   type HydrationClientEntry,
 } from "./hydration-entries";
 
 export interface BuildHydrationClientOptions {
+  /** Absolute path to the optional island registry entry. */
+  islands?: string;
   /** `@warlock.js/web` root containing the packaged or checkout hydration entry. */
   webRoot: string;
   /**
@@ -151,6 +154,7 @@ export function clientCodeSplitting(
     minShareCount: MERGED_CHUNK_MIN_SHARE_COUNT,
   },
   runtimeModuleId?: string,
+  hasIslands = false,
 ): ClientCodeSplitting {
   if (mode === "single") return false;
 
@@ -166,6 +170,9 @@ export function clientCodeSplitting(
       name: WARLOCK_RUNTIME_CHUNK_NAME,
       test: (id: string) => id === runtimeModuleId,
       priority: 9,
+      // Keep dependencies shared with an island entry out of the navigation
+      // chunk, so loading a shared helper does not download the full runtime.
+      ...(hasIslands ? { entriesAware: true } : {}),
     });
   }
 
@@ -254,7 +261,7 @@ function assertBuildOptions(options: BuildHydrationClientOptions): void {
 }
 
 /**
- * Builds the one browser hydration entry. Vite is an optional peer and is
+ * Builds the browser hydration entries. Vite is an optional peer and is
  * imported only after the caller explicitly invokes this build operation.
  */
 export async function buildHydrationClient(
@@ -289,6 +296,9 @@ export async function buildHydrationClient(
     options.sites !== undefined && options.sites.length > 0 ? options.sites : undefined;
   const { mode: chunkMode, merged: mergedChunks } = resolveClientChunks(options.chunks);
 
+  if (chunkMode === "single" && options.islands !== undefined) {
+    throw new Error('Island entries require code splitting. Set chunks to "merged" or "split".');
+  }
   if (chunkMode === "single" && siteNames !== undefined) {
     throw new Error(
       'web build option chunks: "single" cannot be used with several sites: each site has its own ' +
@@ -329,10 +339,14 @@ export async function buildHydrationClient(
       target: "es2022",
       rolldownOptions: {
         external: options.external,
-        input:
-          siteNames === undefined
+        input: {
+          ...(siteNames === undefined
             ? { [entry.name]: entry.sourcePath }
-            : createHydrationSiteInputs(entry, siteNames),
+            : createHydrationSiteInputs(entry, siteNames)),
+          ...(options.islands === undefined
+            ? {}
+            : { [ISLANDS_CLIENT_ENTRY_NAME]: options.islands }),
+        },
         output: {
           assetFileNames: "assets/[name]-[hash][extname]",
           chunkFileNames: "assets/[name]-[hash].js",
@@ -347,7 +361,12 @@ export async function buildHydrationClient(
           // `manualChunks` is deprecated in favour of `codeSplitting` groups
           // (https://vite.dev/guide/migration, "Removed" / "Deprecated").
           codeSplitting: (options.codeSplitting ?? ((defaults) => defaults))(
-            clientCodeSplitting(chunkMode, mergedChunks, runtimeModuleId),
+            clientCodeSplitting(
+              chunkMode,
+              mergedChunks,
+              runtimeModuleId,
+              options.islands !== undefined,
+            ),
           ),
         },
       },

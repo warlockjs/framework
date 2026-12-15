@@ -91,3 +91,23 @@ HTML-only savings assume every framework interaction can be removed. Verify that
 assumption, then rebuild and measure. Relative JS limits use the lightest hydrated
 page or zero for an entirely HTML-only site. Payload figures cover only the route
 table and translations. Trace actual loader time and response size separately.
+
+## Compare a build with runtime measurements
+
+Use `npx warlock performance.analyze --page "/products/:id" --traces timings.jsonl --json`.
+Supply one JSON object, an array or one object per line. Match the build's route
+pattern or page source path exactly. Export a small allowlist from your tracing
+hooks. Omit query text, bindings, concrete URLs, cookies, headers and payloads.
+
+```jsonl
+{"route":"/products/:id","durationMs":95,"phases":[{"name":"loader","durationMs":61,"attrs":{"level":"page"}},{"name":"page.cache","durationMs":1,"attrs":{"status":"miss"}}],"queries":[{"durationMs":52}]}
+{"route":"/products/:id","hydrationMs":74}
+```
+
+The report shows counts and nearest-rank p75 and p95 in milliseconds for each
+observed phase, individual query and browser measurement. Avoid double-counting
+a query as both a phase and a query. Spans can overlap. A row is a sample and
+may contain only browser data. Use the `warlock.hydration` User Timing duration
+for the initial navigation root commit. Measure islands and delayed controls
+separately. Compare like traffic and check actual downloads for island pages
+because a dynamic import registry can include widgets absent from a given page.

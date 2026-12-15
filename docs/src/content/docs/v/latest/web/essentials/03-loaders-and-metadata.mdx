@@ -197,12 +197,10 @@ body, so the browser showed a blank page.
 Loaders run sequentially and are awaited root to leaf:
 
 1. the `root.setup.ts` application loader;
-2. the one rendering layout's loader;
+2. the layout loader chain;
 3. the page loader.
 
-There are at most three loader levels because a page can have only one
-rendering layout. Middleware from non-rendering layouts still composes across
-the full ancestry.
+There are three levels. The layout level can include multiple loaders, with one rendering layout. Middleware composes across the full ancestry.
 
 Each loader level writes to its own buffered response. Surviving buffers commit
 root to leaf, so a discarded level cannot leak partial headers.
@@ -288,8 +286,12 @@ Turn it on only when no loader reads something a loader above it set (for
 example a user the app loader put on the request). A layout that guards a
 section with its loader still redirects a guest, but the page loader has already
 started for that guest; put such a guard in `middleware` instead, which always
-runs before any loader. The layouts of one chain keep running outermost first in
-both modes.
+runs before any loader. Ordinary layouts run outermost first in both modes.
+
+A page's literal `config.loaders` can override `web.loaders` with `"serial"`
+or `"parallel"`. Adjacent public layout loaders declared with
+`defineLayoutData` and the same group can start together independently of
+the page setting. See [grouping and caching layout data](/v/latest/web/guides/ssr-performance/#schedule-independent-loaders).
 
 ## Terminal outcomes
 

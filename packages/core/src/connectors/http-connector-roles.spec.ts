@@ -25,13 +25,16 @@ vi.mock("../http/plugins", () => ({
 
 const listen = vi.fn().mockResolvedValue("http://127.0.0.1:3000");
 const fastifyGet = vi.fn();
+const addHook = vi.fn();
 const fastifyRegister = vi.fn();
 
 vi.mock("../http/server", () => ({
   startHttpServer: vi.fn(() => ({
     get: fastifyGet,
+    addHook,
     register: fastifyRegister,
     listen,
+    ready: vi.fn().mockResolvedValue(undefined),
   })),
   getHttpServer: vi.fn(),
   closeServerWithTimeout: vi.fn(),
@@ -59,6 +62,28 @@ describe("HttpConnector — role-gated start()", () => {
     delete process.env.WARLOCK_ROLES;
     resetRolesCacheForTests();
     vi.restoreAllMocks();
+  });
+
+  it("makes the scanned server available for build-time injection without listening", async () => {
+    process.env.WARLOCK_ROLES = "web";
+    const target: { server?: unknown; https: boolean } = { https: true };
+    const slot = Symbol.for("warlock.web.prerender");
+    const host = globalThis as typeof globalThis & { [slot]?: typeof target };
+    host[slot] = target;
+    try {
+      const { HttpConnector } = await import("./http-connector");
+      const connector = new HttpConnector();
+      await connector.boot();
+      await connector.start();
+      expect(target.server).toBeDefined();
+      const socket = {};
+      expect(addHook).toHaveBeenCalledWith("onRequest", expect.any(Function));
+      await addHook.mock.calls[0]![1]({ raw: { socket } });
+      expect(socket).toMatchObject({ encrypted: true });
+      expect(listen).not.toHaveBeenCalled();
+    } finally {
+      delete host[slot];
+    }
   });
 
   it("does not bind the port when only the worker role is active", async () => {

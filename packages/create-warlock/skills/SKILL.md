@@ -7,6 +7,8 @@ description: 'Scaffold Warlock apps with `npm create warlock@latest` or `npx cre
 
 `create-warlock` builds a fresh Warlock.js project: it copies the `warlock` template, substitutes the project name, wires the chosen database driver into `.env` (or, when you opt out with `--db=none`, removes `src/config/database.ts`), derives `agent-kit` targets into the generated project, then delegates every optional package install to the project's own `warlock add` so dependency versions are never duplicated by the scaffolder.
 
+For a Web project, keep the generated `web-code-standards` skill and its AGENTS entry. They direct page work to the installed Web SSR and client performance skills. Check query counts, transferred bytes and interaction behavior on the first representative page before adjusting the starter budgets.
+
 ## The shape
 
 ```bash

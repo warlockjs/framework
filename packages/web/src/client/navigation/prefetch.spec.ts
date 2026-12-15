@@ -387,6 +387,33 @@ describe("hover intent", () => {
 });
 
 describe("page chunk warming", () => {
+  it("waits for the server when the browser cannot use a named hint", async () => {
+    const { open } = holdRequests();
+    const warm = vi.fn();
+    const disconnect = connectPrefetchChunkWarmer(warm);
+    try {
+      const work = prefetchPageData("/products", ["inventory.list", "/assets/inventory.js"]);
+      expect(warm).not.toHaveBeenCalled();
+      open[0]!.settle();
+      await work;
+      expect(warm).toHaveBeenCalledExactlyOnceWith("products.list");
+    } finally {
+      disconnect();
+    }
+  });
+
+  it("retains prefetched data if the chunk warmer throws", async () => {
+    respondWith();
+    const disconnect = connectPrefetchChunkWarmer(() => {
+      throw new Error("offline");
+    });
+    try {
+      await prefetchPageData("/products");
+      expect(takePrefetchedPageData("/products")?.payload).toEqual(PAYLOAD);
+    } finally {
+      disconnect();
+    }
+  });
   it("asks the connected warmer for the prefetched page's chunk", async () => {
     respondWith();
 

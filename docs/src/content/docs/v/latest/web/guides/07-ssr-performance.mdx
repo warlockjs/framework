@@ -1,0 +1,122 @@
+---
+title: Optimize SSR performance
+slug: v/latest/web/guides/ssr-performance
+description: Measure a real page, remove duplicate work in application code and choose how much to cache, render and hydrate.
+sidebar:
+  order: 7
+---
+
+A product page waiting on three queries needs a different change from a page that arrives quickly and takes a long time to become interactive. Start with one representative route and a production build. Change one thing at a time.
+
+## Establish a baseline
+
+```bash
+npx warlock build
+npx warlock performance.analyze --page "/products/:id"
+npx warlock performance.analyze --page "/products/:id" --traces timings.jsonl --json
+```
+
+The first analysis reads the build report. The second adds [your own timing samples](/v/latest/core/digging-deeper/build-budgets/#runtime-samples). Capture document loads and in-app navigation in separate sample sets. Use the same data, browser, network and concurrency for both builds. Separate cold and warm caches, guest and signed-in traffic, and check error rates.
+
+| Signal               | Where to look                                          | What to compare                                              |
+| -------------------- | ------------------------------------------------------ | ------------------------------------------------------------ |
+| Long wait for HTML   | Devtools request waterfall and browser network panel   | First byte, middleware and loader p75 and p95                |
+| Repeated data access | Query timeline and query plan                          | Queries per request, rows read and connection wait           |
+| Large initial state  | `payload.build`, `payload.serialize` and response body | Phase durations, serialized bytes and compressed transfer    |
+| Slow interaction     | Browser performance recording                          | Downloaded JS, `warlock.hydration` and first usable control  |
+| Traffic spike        | `x-warlock-cache` and server metrics                   | Misses, hits, stale responses, actual renders and throughput |
+
+Phases can overlap. A query inside a loader already contributes to the loader time. The server and browser have independent clocks.
+
+## Reduce work in your application
+
+Suppose the app and page each call `readProduct(id)` and the page then waits for stock before starting a separate review summary. Both call sites can use one request-scoped function. Here the project services accept validated inputs and the two secondary reads only depend on the product ID.
+
+```ts title="Product service"
+import { requestMemo } from "@warlock.js/core";
+
+export function productForRequest(id: string) {
+  return requestMemo("product:" + id, () => readProduct(id));
+}
+```
+
+```ts title="Inside a page loader, after access checks and validation"
+const [product, stock, summary] = await Promise.all([
+  productForRequest(id),
+  readStock(id, signal),
+  readReviewSummary(id, signal),
+]);
+return { product, stock, summary };
+```
+
+The first caller starts the read. Other callers with the same key share the promise for this request. Include every input that varies during a request in the key. If the stock query needs the product or its authorization result, wait for that dependency first. Pass `signal` to cancellable services.
+
+- Replace a query per row with a batch or a relation loaded in bulk. Check the query plan for the actual filters and order. Bound concurrency to what the connection pool and upstream service can handle.
+- Select the displayed fields and paginate at the database. Returning every row and slicing in React still costs database work, memory and serialization. Keep page-only data out of `shared` and exclude secrets from all browser data.
+- Use [deferred data](/v/latest/web/essentials/streaming-and-defer/) for secondary sections such as reviews on a streaming page. Server-cached documents and pages with `hydrate: false` wait for resolved data.
+- Use `cache.remember` for reusable application data with an explicit lifetime and invalidation policy. Consider `cache.swr` only when a stale value is acceptable. Scope the key to every relevant input. Avoid stacking stale data and stale HTML unless the combined delay is acceptable.
+
+## Schedule independent loaders
+
+In a page setup file, `export const config = { loaders: "parallel" } as const` starts the app, layout and page levels together for that route. Set `"serial"` to keep a dependency ordered on a site with parallel defaults. Put guards in middleware first. Lower levels can already be running when another loader redirects. See [loader execution](/v/latest/web/essentials/loaders-and-metadata/#execution-order).
+
+For a public menu shared by several pages, declare a data-only layout loader. Here `readMenu` is a project service, and `menu-v2` identifies this source across the deployment.
+
+```ts title="src/web/layout.setup.ts"
+import { defineLayoutData } from "@warlock.js/web";
+
+export const loader = defineLayoutData(
+  { group: "navigation", cache: { key: "menu-v2", ttl: 300, tags: ["menu"] } },
+  ({ locale, site, tenantKey, host }) => readMenu({ locale, site, tenantKey, host }),
+);
+```
+
+Both options are independent. Omit `cache` to read on every request. Adjacent definitions with the same `group` start together and settle from outermost to innermost. An ordinary layout loader separates groups. The rendering layout receives its own value. Each layout can use its own data in metadata. The callback runs with an isolated request context. Use only its public inputs and return serializable data. Keep redirects, deferred values, viewer state and response changes in ordinary request handling.
+
+The cache uses the page-cache driver and varies by source key, host, locale, site and tenant. Credentialed requests bypass reuse. Install and configure `@warlock.js/cache` for caching. After a successful menu change run `await invalidatePageCache(["menu"])` from `@warlock.js/web/page-cache`. Tag every enclosing cached page with `menu` too. A page cache hit skips the layout entirely. Use separate invalidation for application data caches.
+
+## Reuse a public page
+
+```ts title="src/web/catalog.setup.ts"
+import type { PageConfig } from "@warlock.js/web";
+
+export const config = {
+  route: { path: "/catalog", name: "catalog" },
+  cache: {
+    public: true,
+    serverCache: true,
+    tags: ["catalog", "menu"],
+    maxAge: 15,
+    ttl: 120,
+    staleWhileRevalidate: 30,
+  },
+} satisfies PageConfig;
+```
+
+Only opt in if every guest in a cache variant can see the same response. Here downstream caches can keep a fresh response for 15 seconds. The server keeps it fresh for 120 seconds, then can serve it for up to another 30 while refreshing. See [cache behavior](/v/latest/web/essentials/page-caching/#concurrent-misses-and-background-refresh). Check tag invalidation, updates, variants and signed-in bypass with real requests.
+
+## Render known paths during the build
+
+```ts title="src/config/web.ts"
+export default {
+  prerender: {
+    origin: "https://shop.example.com",
+    paths: ["/catalog"],
+  },
+};
+```
+
+Use a canonical HTTP or HTTPS origin without a trailing slash. List unique, concrete public paths such as `/` and `/articles/first`. Segments accept ASCII letters, digits, underscores and hyphens. Exclude query strings and trailing slashes. The production build starts a separate web process, runs application boot and injects GET requests without listening on a port. Use read-only build data where possible. Ensure boot hooks and loaders can run at build time. The prerender worker has a two-minute timeout.
+
+Each URL must return eligible public server-cached HTML with status 200 and a positive lifetime. Redirects, cookies, nonce-dependent HTML and missing cache eligibility fail the build. With the default output directory the example writes `dist/static/catalog/index.html` and the private server manifest `dist/prerender.json`. Deploy the server and matching assets together.
+
+- **Serve through Web** to keep middleware, host and locale variants, tag invalidation and refresh. Boot seeds missing entries with the remaining lifetime measured from the build. Expired entries render on demand. A persistent shared cache retains the seed marker across workers and restarts. Clearing that store or restarting a memory cache can reintroduce an unexpired snapshot. Use a fresh cache namespace when changing assets.
+- **Serve static files directly** only for universally public content. Deploy the matching client assets and configure headers at the host. Static files bypass Web middleware, request variants, live refresh and cache tag invalidation. Rebuild and purge them after changes. Keep the server manifest outside the public directory.
+
+For `hydrate: false` pages, install `npm install -D beasties` and set `criticalCss: true` inside `prerender` to inline critical styles from the built client assets. The original stylesheets remain available. Check the resulting HTML size, style policy, fonts and first paint on each target page.
+
+## Ship the right amount of JavaScript
+
+Choose [normal or selective hydration, HTML-only pages or isolated widgets](/v/latest/web/essentials/hydration/) based on the interactions in the entire document. Prefer native links for static pages. On hydrated pages use named `Link` prefetch for likely destinations. Compare actual script requests before and after interaction. An island registry can list widgets a visitor never sees.
+
+For new projects the generated `web-code-standards` skill includes these checks. Existing projects can point their page review instructions to Web's `optimize-ssr-performance` and `optimize-client-performance` skills. Record the route, traffic mix, sample count, before and after measurements, and any change to freshness or interaction behavior with each optimization.

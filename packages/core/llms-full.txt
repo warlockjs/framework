@@ -24,6 +24,8 @@ Core is the application runtime: it boots the app, auto-loads each module's spec
 
 When the framework is wrong or missing a capability, follow the `report-framework-issue` topic to prepare a public report and ask the user before filing.
 
+Use `build-budgets.md` to compare production asset sizes and runtime timings with `performance.analyze --traces`.
+
 ## Topics by area
 
 - **Foundations:** warlock-conventions, create-module, make-endpoint, configure-app, build-budgets, use-app-context, resolve-path, build-url, update-packages, lower-stage3-decorators, upgrade-from-5-29
@@ -674,6 +676,26 @@ HTML-only savings assume every framework interaction can be removed. Verify that
 assumption, then rebuild and measure. Relative JS limits use the lightest hydrated
 page or zero for an entirely HTML-only site. Payload figures cover only the route
 table and translations. Trace actual loader time and response size separately.
+
+## Compare a build with runtime measurements
+
+Use `npx warlock performance.analyze --page "/products/:id" --traces timings.jsonl --json`.
+Supply one JSON object, an array or one object per line. Match the build's route
+pattern or page source path exactly. Export a small allowlist from your tracing
+hooks. Omit query text, bindings, concrete URLs, cookies, headers and payloads.
+
+```jsonl
+{"route":"/products/:id","durationMs":95,"phases":[{"name":"loader","durationMs":61,"attrs":{"level":"page"}},{"name":"page.cache","durationMs":1,"attrs":{"status":"miss"}}],"queries":[{"durationMs":52}]}
+{"route":"/products/:id","hydrationMs":74}
+```
+
+The report shows counts and nearest-rank p75 and p95 in milliseconds for each
+observed phase, individual query and browser measurement. Avoid double-counting
+a query as both a phase and a query. Spans can overlap. A row is a sample and
+may contain only browser data. Use the `warlock.hydration` User Timing duration
+for the initial navigation root commit. Measure islands and delayed controls
+separately. Compare like traffic and check actual downloads for island pages
+because a dynamic import registry can include widgets absent from a given page.
 
 
 ## build-restful  `@warlock.js/core/skills/build-restful/SKILL.md`
@@ -4913,16 +4935,18 @@ HTTP request:
 | `response.write` | The overall request span, closed once the response has settled (success or thrown error) — this is also where `onRequestEnd` fires |
 
 `@warlock.js/web` page requests report through this same `onPhase` surface
-instead of adding a separate hook API. They add three phases:
+instead of adding a separate hook API. Page phases include the following.
 
-| Phase             | Fires around                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| `loader`          | Each loader level, once per app/layout/page, with `attrs: { level, layoutPath? }`                   |
-| `render.shell`    | Time from render start until React's shell is ready to stream                                       |
-| `stream.end`      | The whole streamed response, including every `defer()` value settling                               |
-| `page.middleware` | Page middleware chain; `attrs: { count, outcome }`, where outcome is `next`, `response`, or `error` |
-| `page.cache`      | Page-cache lookup; `attrs: { status }`, where status is `hit`, `miss`, or `bypass`                  |
-| `defer.settle`    | A deferred key settling; `attrs: { key, status }`, where status is `fulfilled` or `rejected`        |
+| Phase               | Fires around                                                                                        |
+| ------------------- | --------------------------------------------------------------------------------------------------- |
+| `loader`            | Each loader level, once per app/layout/page, with `attrs: { level, layoutPath? }`                   |
+| `payload.build`     | Build the hydration payload                                                                         |
+| `payload.serialize` | Serialize the payload for transport                                                                 |
+| `render.shell`      | Time from render start until React's shell is ready to stream                                       |
+| `stream.end`        | The whole streamed response, including every `defer()` value settling                               |
+| `page.middleware`   | Page middleware chain; `attrs: { count, outcome }`, where outcome is `next`, `response`, or `error` |
+| `page.cache`        | Page-cache lookup; `attrs: { status }`, where status is `hit`, `miss`, `stale` or `bypass`          |
+| `defer.settle`      | A deferred key settling; `attrs: { key, status }`, where status is `fulfilled` or `rejected`        |
 
 ## Trace id derivation
 

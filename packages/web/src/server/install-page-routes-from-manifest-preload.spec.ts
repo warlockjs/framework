@@ -7,8 +7,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { routeEntryOf } from "../routing/route-table";
 import { buildWarlockHydrationClient } from "../vite";
-import { findManifestKey, type ClientManifest } from "./client-manifest";
+import { findManifestKey, isStylesheetFile, type ClientManifest } from "./client-manifest";
 import { earlyHintLinks } from "./early-hints";
 import type { PageRouteHandler, PageRouteHandlerOptions } from "./create-page-route-handler";
 import {
@@ -128,6 +129,13 @@ describe("installPageRoutesFromManifest — route module preloads", () => {
       "/assets/cart-utils.js",
     ]);
     expect(cart?.hydrationClientModulePreloadUrls).not.toContain("/assets/orders.page.js");
+    expect(routeEntryOf(cart!.name)?.prefetchModuleUrls).toEqual([
+      "/assets/root.js",
+      "/assets/layout.js",
+      "/assets/shared.js",
+      "/assets/cart.page.js",
+      "/assets/cart-utils.js",
+    ]);
   });
 
   it("uses Vite's CSS-only root output as a stylesheet and a style hint", async () => {
@@ -161,7 +169,13 @@ describe("installPageRoutesFromManifest — route module preloads", () => {
     });
 
     const assets: ClientManifest = JSON.parse(fs.readFileSync(manifestPath, "utf-8"));
-    const stylesheet = assets[findManifestKey(assets, "src/web/root.tsx")!]?.file;
+    const rootAsset = assets[findManifestKey(assets, "src/web/root.tsx")!];
+    // Vite can attach CSS to a small JS wrapper or emit it as the root asset.
+    const stylesheet = isStylesheetFile(rootAsset?.file)
+      ? rootAsset.file
+      : Array.isArray(rootAsset?.css)
+        ? rootAsset.css.find(isStylesheetFile)
+        : undefined;
     const pageScript = assets[findManifestKey(assets, cart.sourceFile)!]?.file;
     expect(stylesheet).toMatch(/^assets\/root-.+\.css$/);
     expect(pageScript).toMatch(/^assets\/cart\.page-.+\.js$/);

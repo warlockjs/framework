@@ -6,6 +6,7 @@ import {
   type ComponentType,
   type ReactNode,
 } from "react";
+import { commitHydration } from "../hydration-timing";
 import { DocumentContext } from "../../components/document-context";
 import { DefaultErrorBoundary } from "../default-error-boundary";
 import { LocaleProvider } from "../../localization";
@@ -149,6 +150,7 @@ export function NavigationRoot({
     navigator mid-navigation.
   */
   const currentRef = useRef(current);
+  useLayoutEffect(commitHydration, []);
 
   useLayoutEffect(() => {
     currentRef.current = current;
@@ -776,8 +778,8 @@ export function NavigationRoot({
 
     window.addEventListener("popstate", onPopState);
 
-    // A prefetched page's chunk loads alongside its data, so the click does
-    // not wait for it afterwards. Failures are left to the click's own load.
+    // Prefetch uses this fallback after the server identifies the page when
+    // there was no usable modulepreload hint.
     const disconnectChunkWarmer = connectPrefetchChunkWarmer((name) => {
       const entry = pages.find((candidate) => candidate.name === name);
 

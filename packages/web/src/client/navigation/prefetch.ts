@@ -24,6 +24,7 @@
  */
 import type { PageDataResult } from "./fetch-page-data";
 import { fetchPageData } from "./fetch-page-data";
+import { preloadPrefetchModules, type PrefetchModuleHint } from "./prefetch-module-hints";
 
 /** A prefetch result worth keeping — only ever a successful payload. */
 export type PrefetchedPageData = Extract<PageDataResult, { type: "payload" }>;
@@ -147,10 +148,8 @@ let activeCount = 0;
 const scheduled = new Map<string, ReturnType<typeof setTimeout>>();
 
 /**
- * Warms a page's JavaScript chunk once its prefetched data arrives, so the
- * click does not wait for the chunk after the data. Connected by the
- * navigation runtime, which owns the page registry; absent on the server and
- * before the runtime mounts.
+ * Warms a confirmed page's chunk when its prefetch lacked a modulepreload hint.
+ * The navigation runtime connects it when it mounts.
  */
 let warmPageChunk: ((name: string) => void) | undefined;
 
@@ -321,7 +320,10 @@ function observeDeferredValues(result: PrefetchedPageData): void {
  * re-derive that: it has a URL and no way to tell an in-app path from a
  * cross-origin one it must never touch. `<Link>` gates on `isInApp`.
  */
-export async function prefetchPageData(url: string): Promise<void> {
+export async function prefetchPageData(
+  url: string,
+  moduleHint?: PrefetchModuleHint,
+): Promise<void> {
   if (!isBrowser() || isSaveDataOn()) return;
 
   if (inFlight.has(url)) return;
@@ -355,7 +357,7 @@ export async function prefetchPageData(url: string): Promise<void> {
   entry.promise = new Promise<PrefetchedPageData | undefined>((resolve) => {
     entry.begin = () => {
       entry.started = true;
-      resolve(runPrefetch(url, entry, startedIn));
+      resolve(runPrefetch(url, entry, startedIn, moduleHint));
     };
     entry.drop = () => resolve(undefined);
   });
@@ -382,13 +384,18 @@ async function runPrefetch(
   url: string,
   entry: InFlightPrefetch,
   startedIn: number,
+  moduleHint?: PrefetchModuleHint,
 ): Promise<PrefetchedPageData | undefined> {
   // Whether the slot stays held past this function: only for a response whose
   // body is still streaming and that no navigation owns.
   let holdSlot = false;
 
   try {
-    const result = await fetchPageData(url, entry.controller.signal);
+    const pending = fetchPageData(url, entry.controller.signal);
+    // Admission gates both requests. Modulepreload never evaluates the guessed
+    // module or follows Vite's stylesheet preloads for its dynamic import.
+    const warmed = preloadPrefetchModules(moduleHint);
+    const result = await pending;
 
     /*
       `hard-navigate` is NOT cached. It is the signal that this URL needs a full
@@ -426,9 +433,14 @@ async function runPrefetch(
       });
     }
 
-    // Fire and forget: a chunk that fails to load here fails again on the
-    // click, which already knows how to degrade.
-    warmPageChunk?.(result.payload.name);
+    // Retain the confirmed-data warmer for links without a usable hint.
+    if (!warmed) {
+      try {
+        warmPageChunk?.(result.payload.name);
+      } catch {
+        // Speculative warming cannot discard the payload a click could use.
+      }
+    }
 
     // A navigation that joined this request takes the payload straight from
     // the promise; caching it as well would let a second click spend it again.
@@ -482,14 +494,14 @@ async function runPrefetch(
  * {@link PREFETCH_HOVER_DELAY_MS}; {@link cancelScheduledPrefetch} (pointer
  * left) drops it before any request is made.
  */
-export function schedulePrefetchPageData(url: string): void {
+export function schedulePrefetchPageData(url: string, moduleHint?: PrefetchModuleHint): void {
   if (!isBrowser() || isSaveDataOn() || scheduled.has(url)) return;
 
   scheduled.set(
     url,
     setTimeout(() => {
       scheduled.delete(url);
-      void prefetchPageData(url);
+      void prefetchPageData(url, moduleHint);
     }, PREFETCH_HOVER_DELAY_MS),
   );
 }

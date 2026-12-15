@@ -1,4 +1,5 @@
 import { BaseValidator } from "@warlock.js/seal";
+import { getLayoutDataDefinition } from "../layout-data";
 import { isLivePageOptions, type LivePageOptions } from "../live-page-data";
 import {
   isSpecialPageModule,
@@ -43,6 +44,8 @@ export type NormalizedPageModule = {
   register?: () => unknown;
   route?: PageRoute;
   hydrate?: false;
+  islands?: true;
+  loaders?: "serial" | "parallel";
   cache?: PageCacheOptIn;
   live?: LivePageOptions;
   refresh?: PageRefreshOptions;
@@ -68,6 +71,8 @@ const CACHE_KEYS = new Set([
   "tags",
   "varyBy",
   "ttl",
+  "staleWhileRevalidate",
+  "coalesce",
   "query",
   "varyHeaders",
 ]);
@@ -151,6 +156,23 @@ function validateRoute(value: unknown, sourceFile: string): PageRoute {
 function validateCache(value: unknown, sourceFile: string): PageCacheOptIn {
   if (!plainObject(value)) return fail(sourceFile, "config.cache must be a plain object.");
   assertExactKeys(value, CACHE_KEYS, sourceFile, "config.cache");
+  if (
+    value.coalesce !== undefined &&
+    (value.serverCache !== true || typeof value.coalesce !== "boolean")
+  )
+    fail(sourceFile, "config.cache.coalesce requires serverCache and a boolean value.");
+  if (
+    value.staleWhileRevalidate !== undefined &&
+    (value.serverCache !== true ||
+      typeof value.staleWhileRevalidate !== "number" ||
+      !Number.isSafeInteger(value.staleWhileRevalidate) ||
+      value.staleWhileRevalidate <= 0 ||
+      Number(value.ttl ?? value.maxAge) <= 0)
+  )
+    fail(
+      sourceFile,
+      "config.cache.staleWhileRevalidate requires serverCache, a positive TTL and a positive integer window in seconds.",
+    );
   if (value.public !== true) fail(sourceFile, "config.cache.public must be true.");
   if (!Number.isFinite(value.maxAge) || typeof value.maxAge !== "number" || value.maxAge < 0) {
     fail(sourceFile, "config.cache.maxAge must be a finite non-negative number.");
@@ -561,6 +583,9 @@ function normalizeUncached(
 
   if (raw.loader !== undefined && typeof raw.loader !== "function")
     fail(sourceFile, "loader export must be a function.");
+  if (kind !== "layout" && getLayoutDataDefinition(raw.loader as PipelineLoader | undefined)) {
+    fail(sourceFile, "defineLayoutData is only supported for layout loaders.");
+  }
   if (kind !== "page" && (raw.action !== undefined || raw.actions !== undefined))
     fail(sourceFile, "action and actions exports are only valid in page modules.");
   if (raw.action !== undefined && raw.actions !== undefined)
@@ -623,6 +648,22 @@ function normalizeUncached(
       if (configValue.refresh.unchanged && normalized.live === undefined)
         fail(sourceFile, "config.refresh.unchanged requires config.live.");
       normalized.refresh = configValue.refresh;
+    }
+    if (configValue.islands !== undefined) {
+      if (
+        typeof configValue.islands !== "boolean" ||
+        (configValue.islands && configValue.hydrate !== false)
+      )
+        fail(
+          sourceFile,
+          "config.islands must be boolean and requires hydrate: false when enabled.",
+        );
+      if (configValue.islands) normalized.islands = true;
+    }
+    if (configValue.loaders !== undefined) {
+      if (configValue.loaders !== "parallel" && configValue.loaders !== "serial")
+        fail(sourceFile, 'config.loaders must be "serial" or "parallel".');
+      normalized.loaders = configValue.loaders;
     }
     if (configValue.hydrate !== undefined && typeof configValue.hydrate !== "boolean")
       fail(sourceFile, "config.hydrate must be a boolean.");

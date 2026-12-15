@@ -71,7 +71,7 @@ single skills with `agentKit.omit`.
 - **code-standards** — TypeScript style: `interface` (contracts) vs `type` (data),
   access modifiers on every class member, no `any`, single-responsibility files
   with the documented naming suffixes, JSDoc on the public surface.
-- **web-code-standards** — `src/web/**` feature boundaries, page/setup ownership, components, hooks, CSS, locales, and accessible browser rendering.
+- **web-code-standards** — `src/web/**` feature boundaries, page/setup ownership, components, hooks, CSS, locales, accessible browser rendering and SSR performance checks with `optimize-ssr-performance` and `optimize-client-performance`.
 - **data-and-persistence** — modeling, storing, and migrating data with
   `@warlock.js/cascade` (money as integer minor units, migrations, indexes).
 - **module-boundaries** — how modules under `src/app/**` relate; one domain noun

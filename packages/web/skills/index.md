@@ -8,7 +8,7 @@ Web adds an SSR React page layer to a Warlock app. Pages live under `src/web/**`
 
 ## The 80% path
 
-When creating, changing or reviewing SSR pages, layouts, loaders or navigation, read `optimize-client-performance.md` first unless the developer opts out. Apply the relevant checks while working, including when the request does not mention performance.
+When creating, changing or reviewing SSR pages, layouts, loaders or navigation, read `optimize-ssr-performance.md` and `optimize-client-performance.md` first unless the developer opts out. Apply the relevant checks while working, including when the request does not mention performance.
 
 1. Install the layer with `warlock add web` (`add-web-to-an-app.md`), then edit the document in `src/web/root.tsx` (`write-the-root.md`).
 2. Separate UI and logic with `use-page-setup-files`, then create pages with `config` and a loader (`create-a-page.md`, `load-page-data.md`, which also covers how loader data is typed on the page); wrap them with `use-layouts.md`; set titles, descriptions, Open Graph and per-locale metadata (`set-page-metadata.md`).
@@ -23,7 +23,7 @@ When creating, changing or reviewing SSR pages, layouts, loaders or navigation, 
 
 ## Performance defaults
 
-Use `optimize-client-performance.md` to choose between lazy imports, selective hydration, HTML-only rendering, narrow shared subscriptions and compact refreshes. Preserve required interactions. Check the production build with `warlock performance.analyze` and use `measure-web-vitals.md` for field measurements.
+Use `optimize-ssr-performance.md` for query and payload costs, request memoization, loader independence, public cache reuse and prerendering. Use `optimize-client-performance.md` to choose between lazy imports, selective hydration, HTML-only rendering, narrow shared subscriptions and compact refreshes. Preserve required interactions. Check the production build with `warlock performance.analyze` and use `measure-web-vitals.md` for field measurements.
 
 ## Conventions and pitfalls
 

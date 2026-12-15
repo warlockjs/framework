@@ -66,3 +66,58 @@ export function ArticleFooter() {
 Nested `<Hydrate>` sections hydrate together on the outer section’s schedule. An interaction inside an inner section can start hydration for the entire boundary.
 
 Keep essential controls outside delayed sections when they need to work as soon as the page runtime starts. The boundary delays React work. Static module imports still load normally. To delay a JavaScript download, use a [conditional lazy import](/v/latest/web/essentials/client-only/#rendering-is-not-module-loading).
+
+## Hydrate independent widgets
+
+Use an island when a native document needs one or two isolated controls. Keep the root and layout usable without client state. Set both flags on the page and keep `<Scripts />` in the root. The server renders the widget and includes only the island registry as the document's Web entry.
+
+```ts title="src/web/index.setup.ts"
+import type { PageConfig } from "@warlock.js/web";
+
+export const config = {
+  route: { path: "/", name: "home" },
+  hydrate: false,
+  islands: true,
+} satisfies PageConfig;
+```
+
+```tsx title="src/web/counter.tsx"
+import { useState } from "react";
+
+export default function Counter({ label }: { label: string }) {
+  const [value, setValue] = useState(0);
+  return (
+    <button onClick={() => setValue(value + 1)}>
+      {label} {value}
+    </button>
+  );
+}
+```
+
+```tsx title="src/web/index.page.tsx"
+import { Island } from "@warlock.js/web";
+import Counter from "./counter";
+
+export default function Home() {
+  return (
+    <main>
+      <h1>Welcome</h1>
+      <Island name="counter" component={Counter} props={{ label: "Count" }} when="visible" />
+    </main>
+  );
+}
+```
+
+```ts title="src/web/islands.client.ts"
+import { hydrateIslands } from "@warlock.js/web/client/runtime";
+
+hydrateIslands({ counter: () => import("./counter") });
+```
+
+Use split or merged client chunks. Single-chunk builds cannot emit a separate registry entry. Keep the name identical in both places. Names start with a letter and may include ASCII letters, digits, underscores and hyphens. The module must default-export the same component. Only use serializable public props. The wrapper is a `div` and cannot contain another island. The registry uses dynamic imports so an unused widget can stay off the network.
+
+- `when="load"` is the default. Choose it for essential controls.
+- `when="visible"` starts near the viewport. `when="idle"` uses browser idle time with a one-second timeout. Focus or pointer entry can start either sooner. Missing browser scheduling APIs fall back to immediate loading.
+- Each widget hydrates in a separate React root. Supply explicit stable IDs through props for label relationships. Avoid relying on `useId` matching the server's full tree. Create any necessary providers inside the widget. Use ordinary anchors with resolved URLs. The document's providers and client navigation state are unavailable in that root.
+
+Keep ordinary hydration when widgets need shared application context. Check downloads before and after the first interaction. A build report separates the registry's static imports from possible dynamic imports. Even a `when="load"` widget uses a dynamic import, so the first-visit budget alone can understate actual startup transfer.

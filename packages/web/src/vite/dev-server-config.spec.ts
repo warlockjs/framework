@@ -195,7 +195,7 @@ describe("dev SSR config: the family rule covers packages the old hand list neve
  * otherwise a custom source root's pages silently never reach the browser.
  */
 describe("dev SSR config: the client page registry honours a custom appSrcRoot", () => {
-  it("discovers a page under a non-default appSrcRoot", async () => {
+  it("discovers a page and injects the island entry preamble under a non-default appSrcRoot", async () => {
     const appRoot = fs.mkdtempSync(path.join(os.tmpdir(), "warlock-custom-src-root-"));
     const appSrcRoot = path.join(appRoot, "custom-src");
     const pageFile = path.join(appSrcRoot, "web", "home.page.tsx");
@@ -207,6 +207,10 @@ describe("dev SSR config: the client page registry honours a custom appSrcRoot",
         `export default function Home() { return null; }`,
       ].join("\n"),
       "utf-8",
+    );
+    fs.writeFileSync(
+      path.join(appSrcRoot, "web", "islands.client.ts"),
+      "export const registry = {};\n",
     );
 
     const hmrServer = createNodeServer();
@@ -234,6 +238,11 @@ describe("dev SSR config: the client page registry honours a custom appSrcRoot",
       );
 
       expect(result?.code).toContain(path.basename(pageFile));
+
+      const islands = await vite.environments.client.transformRequest(
+        "/custom-src/web/islands.client.ts",
+      );
+      expect(islands?.code).toContain("virtual:warlock/react-refresh-preamble");
     } finally {
       await vite.close();
       hmrServer.close();

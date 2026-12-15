@@ -208,13 +208,13 @@ describe("discoverPages — the recipe", () => {
     const appRoot = makeAppTree({
       "src/web/root.tsx": APP,
       "src/web/catalog.page.tsx": pageDeclaring(""),
-      "src/web/catalog.setup.ts": 'export const config = { route: "/products" };',
+      "src/web/catalog.setup.ts":
+        'export const config = { route: "/products", loaders: "parallel" };',
     });
 
     const [page] = discoverPages({ appRoot });
 
-    expect(page.type).toBe("page");
-    if (page.type === "page") expect(page.routePath).toBe("/products");
+    expect(page).toMatchObject({ type: "page", routePath: "/products", loaders: "parallel" });
   });
 
   // Real-Estate #15 (warlock-5.22.1-scaffold-bugs.md item 15): a page whose

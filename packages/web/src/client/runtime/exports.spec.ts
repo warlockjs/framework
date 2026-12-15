@@ -6,5 +6,6 @@ describe("client package export", () => {
 
     expect(typeof runtime.validateClientRouteManifest).toBe("function");
     expect(typeof runtime.loadClientRouteComposition).toBe("function");
+    expect(typeof runtime.hydrateIslands).toBe("function");
   });
 });

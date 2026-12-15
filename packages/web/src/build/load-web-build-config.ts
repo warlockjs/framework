@@ -7,6 +7,7 @@ import type { SitesConfig } from "../sites/site-config.types";
 
 /** The build-safe web configuration: site routing facts and font declarations. */
 export type WebBuildConfig = {
+  prerender?: import("../configurations").PrerenderOptions;
   sites?: SitesConfig;
   loaders?: "serial" | "parallel";
   fonts?: readonly import("../fonts/types").WebFont[];
@@ -90,6 +91,7 @@ export async function loadWebBuildConfig(appRoot: string): Promise<WebBuildConfi
 
   return {
     sites: staticSites(webModule.sites),
+    ...(webModule.prerender !== undefined ? { prerender: webModule.prerender } : {}),
     ...(webModule.loaders === "parallel" ? { loaders: "parallel" as const } : {}),
     fonts: webModule.fonts,
     ...(moduleBoundary === "error" || moduleBoundary === "warn" || moduleBoundary === "off"

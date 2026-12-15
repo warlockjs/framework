@@ -9,6 +9,8 @@
  * (`page-cache-store-driver.ts`) under its fixed namespace
  * (`page-cache-namespace.ts`), never the app's request-scoped `globalPrefix`.
  */
+import { prerenderWorker } from "./prerender-store";
+import type { PageCacheRefresh } from "./page-cache-flight";
 import { namespacePageCacheKey, namespacePageCacheTags } from "./page-cache-namespace";
 import { resolvePageCacheStoreDriver } from "./page-cache-store-driver";
 
@@ -16,6 +18,10 @@ import { resolvePageCacheStoreDriver } from "./page-cache-store-driver";
 export type StoredPageCacheEntry = {
   /** The response body — the full HTML document, or the devalue JSON string. */
   body: string;
+  /** Absolute end of freshness for routes allowing stale responses. */
+  freshUntil?: number;
+  /** Identity of the write that published this stale-while-revalidate entry. */
+  refreshId?: string;
   status: number;
   contentType: string;
   /** Whether the page called `defer()`, replayed as `Vary: User-Agent` on a HIT. */
@@ -32,12 +38,64 @@ export type StoredPageCacheEntry = {
   encoded?: { gzip?: string; br?: string };
 };
 
+// In dev, HTTP handlers and the renderer can live in separate module graphs.
+// Share the invalidation barrier the same way as the page cache driver.
+const INVALIDATION_SLOT = Symbol.for("warlock.web.pageCacheInvalidation");
+type Invalidation = {
+  generation: number;
+  active: number;
+  refreshWrites: Set<Promise<void>>;
+};
+const host = globalThis as typeof globalThis & { [INVALIDATION_SLOT]?: Invalidation };
+const invalidation = (host[INVALIDATION_SLOT] ??= {
+  generation: 0,
+  active: 0,
+  refreshWrites: new Set(),
+});
+
+export function pageCacheInvalidationGeneration(): number {
+  return invalidation.generation;
+}
+
+export function matchesPageRefresh(
+  refresh: PageCacheRefresh,
+  entry: StoredPageCacheEntry | null | undefined,
+): boolean {
+  return (
+    invalidation.active === 0 &&
+    refresh.generation === invalidation.generation &&
+    !refresh.signal.aborted &&
+    entry !== undefined &&
+    entry !== null &&
+    entry.freshUntil !== undefined &&
+    entry.freshUntil === refresh.entry.freshUntil &&
+    Date.now() < entry.freshUntil + (refresh.cache.staleWhileRevalidate ?? 0) * 1000 &&
+    entry.refreshId === refresh.entry.refreshId &&
+    (entry.refreshId !== undefined || entry.body === refresh.entry.body)
+  );
+}
+
+export async function withPageCacheInvalidation<T>(invalidate: () => Promise<T>): Promise<T> {
+  invalidation.generation++;
+  invalidation.active++;
+  try {
+    // Let already-started commits finish before removing their tagged entries.
+    // Refreshes still loading, serializing or encoding will fail the barrier.
+    await Promise.allSettled(invalidation.refreshWrites);
+    return await invalidate();
+  } finally {
+    invalidation.generation++;
+    invalidation.active--;
+  }
+}
+
 /**
  * Reads a stored entry. Returns `undefined` on a miss — `@warlock.js/cache`
  * itself answers a miss with `null`, normalised here so callers only ever
  * deal with `undefined`.
  */
 export async function getPageCacheEntry(key: string): Promise<StoredPageCacheEntry | undefined> {
+  if (prerenderWorker()) return undefined;
   const { driver, namespace } = await resolvePageCacheStoreDriver();
   const value = await driver.get<StoredPageCacheEntry>(namespacePageCacheKey(namespace, key));
 
@@ -53,10 +111,25 @@ export async function setPageCacheEntry(
   entry: StoredPageCacheEntry,
   ttl: number,
   tags: string[],
-): Promise<void> {
+  refresh?: PageCacheRefresh,
+): Promise<boolean> {
   const { driver, namespace } = await resolvePageCacheStoreDriver();
+  const storeKey = namespacePageCacheKey(namespace, key);
+  if (
+    refresh !== undefined &&
+    !matchesPageRefresh(refresh, await driver.get<StoredPageCacheEntry>(storeKey))
+  ) {
+    return false;
+  }
 
-  await driver
-    .tags(namespacePageCacheTags(namespace, tags))
-    .set(namespacePageCacheKey(namespace, key), entry, ttl);
+  const write = Promise.resolve().then(async () => {
+    await driver.tags(namespacePageCacheTags(namespace, tags)).set(storeKey, entry, ttl);
+  });
+  if (refresh !== undefined) invalidation.refreshWrites.add(write);
+  try {
+    await write;
+    return true;
+  } finally {
+    if (refresh !== undefined) invalidation.refreshWrites.delete(write);
+  }
 }

@@ -8,6 +8,7 @@ import {
   whenReloadSettled,
 } from "@warlock.js/core";
 import { getSealConfig, v } from "@warlock.js/seal";
+import { getLayoutDataDefinition } from "../layout-data";
 import { discloseErrorDetails } from "./error-disclosure";
 import { enterSharedScope, sealShared, shared } from "../shared";
 import { connectRequestSearch } from "../routing/query-string";
@@ -16,6 +17,7 @@ import { requireRunner } from "./page-context";
 import { createRequestAbortController } from "./request-abort-signal";
 import { ClientDisconnectedError } from "./client-disconnected-error";
 import { beginLayoutLoaderCapture, endLayoutLoaderCapture } from "./layout-loader-capture";
+import { readLayoutData } from "./layout-data";
 import { matchRoute } from "./match-page-route";
 import { resolvePageMetadata } from "./resolve-page-metadata";
 import { resolveValidationData } from "./resolve-validation-data";
@@ -791,10 +793,9 @@ export async function executePageRequest<TResult = PageDataBundle>(
       layoutValues?: unknown[];
     };
 
-    // `web.loaders: "parallel"` starts every level's turn at once; each level
-    // still settles in `LEVEL_ORDER` below, with the same rules. Serial (the
-    // default) starts a level only after every level above it has settled.
-    const parallelLoaders = resolveLoaderMode() === "parallel";
+    // The page can override the global loader mode. Parallel mode starts
+    // every level together and still settles each one in LEVEL_ORDER below.
+    const parallelLoaders = (triple.page.loaders ?? resolveLoaderMode()) === "parallel";
     // Parallel mode: each level's loader gets a signal that aborts with the
     // request's AND when a level above it ends the request first.
     const levelAbortControllers = parallelLoaders
@@ -871,7 +872,11 @@ export async function executePageRequest<TResult = PageDataBundle>(
       if (layoutValues !== undefined) beginLayoutLoaderCapture(loaderContext, layoutValues);
 
       try {
-        value = await Promise.race([loader(loaderContext), loaderTimeoutSignal]);
+        const definition = level === "layout" ? getLayoutDataDefinition(loader) : undefined;
+        const result = definition
+          ? readLayoutData(definition, loaderContext)
+          : loader(loaderContext);
+        value = await Promise.race([result, loaderTimeoutSignal]);
       } catch (thrown) {
         // `requireUser(ctx)` for a guest: the ordinary redirect short-circuit.
         return {

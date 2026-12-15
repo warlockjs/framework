@@ -74,6 +74,8 @@ export type PageConfig<TLoader extends LoaderFunction | undefined = undefined> =
   readonly route?: RouteDeclaration;
   /** Response and server-cache policy; independent of URL identity. */
   readonly cache?: PageCacheOptIn;
+  /** Override web.loaders for this page. Put access checks in middleware. */
+  readonly loaders?: "serial" | "parallel";
   /** Re-run this page's loader pipeline when any dependency tag is invalidated. */
   readonly live?: LivePageOptions;
   /** Opt the page into named data refreshes or unchanged live responses. */
@@ -86,6 +88,8 @@ export type PageConfig<TLoader extends LoaderFunction | undefined = undefined> =
   readonly metadata?: PageMetadata<TLoader>;
   /** `false` serves this page as HTML with native document navigation. Use a boolean literal. */
   readonly hydrate?: boolean;
+  /** Load the independent island registry on a page with hydrate: false. */
+  readonly islands?: boolean;
   /** `false` suppresses declared font preloads for this page and its descendants. */
   readonly fontPreload?: boolean;
   /** Page sitemap policy or dynamic URL supplier. */

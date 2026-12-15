@@ -8,6 +8,7 @@ import {
 } from "../../src/server/index";
 import { connectSharedStore, type SharedStoreResolver } from "../../src/shared";
 import { createCoreHttp, requestContext } from "../../src/server/__fixtures__/core-http";
+import { normalizePageModule } from "../../src/server/normalize-page-module";
 
 /**
  * `web.loaders: "parallel"` starts the app, layout and page loaders together
@@ -58,6 +59,32 @@ function runInline(triple: PageRouteEntry["triple"], url = "/inline") {
 }
 
 describe('executePageRequest — web.loaders: "parallel"', () => {
+  it.each(["serial", "parallel"] as const)("respects the page override %s", async (mode) => {
+    config.set("web", { loaders: mode === "parallel" ? "serial" : "parallel" });
+    const order: string[] = [];
+    const { result } = runInline({
+      app: {
+        loader: async () => {
+          await tick();
+          order.push("app");
+        },
+      },
+      layout: {},
+      page: normalizePageModule(
+        {
+          config: { loaders: mode },
+          default: () => null,
+          loader: () => {
+            order.push("page");
+          },
+        },
+        "page",
+        "inline.page.tsx",
+      ) as PageRouteEntry["triple"]["page"],
+    });
+    await result;
+    expect(order).toEqual(mode === "parallel" ? ["page", "app"] : ["app", "page"]);
+  });
   it("starts every level's loader before any of them settles, and keeps each level's data", async () => {
     const order: string[] = [];
     const loaderFor = (level: string) => async () => {

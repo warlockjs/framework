@@ -6,6 +6,7 @@ import {
 } from "./page-cache-deployment";
 import { reportPageCacheFailure } from "./page-route-handler/store-page-cache-after-render";
 import { namespacePageCacheTags } from "./page-cache-namespace";
+import { withPageCacheInvalidation } from "./page-cache-store";
 import { resolvePageCacheStoreDriver } from "./page-cache-store-driver";
 
 /**
@@ -34,24 +35,28 @@ import { resolvePageCacheStoreDriver } from "./page-cache-store-driver";
  * A job must boot that connector (with the same adapter) to publish pushes.
  */
 export async function invalidatePageCache(tags: string[]): Promise<void> {
-  let store: Awaited<ReturnType<typeof resolvePageCacheStoreDriver>> | undefined;
+  if (tags.length === 0) return;
 
-  try {
-    store = await resolvePageCacheStoreDriver();
-  } catch (error) {
-    if (
-      !(error instanceof PageCacheNamespaceRequiredError) &&
-      !(error instanceof InvalidPageCacheNamespaceError)
-    ) {
-      throw error;
+  await withPageCacheInvalidation(async () => {
+    let store: Awaited<ReturnType<typeof resolvePageCacheStoreDriver>> | undefined;
+
+    try {
+      store = await resolvePageCacheStoreDriver();
+    } catch (error) {
+      if (
+        !(error instanceof PageCacheNamespaceRequiredError) &&
+        !(error instanceof InvalidPageCacheNamespaceError)
+      ) {
+        throw error;
+      }
+
+      reportPageCacheFailure("invalidate", error);
     }
 
-    reportPageCacheFailure("invalidate", error);
-  }
+    if (store !== undefined) {
+      await store.driver.tags(namespacePageCacheTags(store.namespace, tags)).invalidate();
+    }
+  });
 
-  if (store !== undefined) {
-    await store.driver.tags(namespacePageCacheTags(store.namespace, tags)).invalidate();
-  }
-
-  if (tags.length > 0) broadcastSocketEvent(PAGE_INVALIDATED_EVENT, { tags: [...new Set(tags)] });
+  broadcastSocketEvent(PAGE_INVALIDATED_EVENT, { tags: [...new Set(tags)] });
 }

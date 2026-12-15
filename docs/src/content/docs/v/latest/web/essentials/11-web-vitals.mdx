@@ -207,3 +207,7 @@ the swap from fallback to content is a CLS hit.
   `<ClientOnly>` / `useIsClient()` primitive the reporter relies on.
 - [Streaming and defer](/v/latest/web/essentials/streaming-and-defer/) —
   `defer()` and `<Suspense>`, relevant to the CLS guidance above.
+
+## Check initial hydration
+
+On normally hydrated pages, `performance.getEntriesByName("warlock.hydration", "measure")` returns the User Timing entry for startup through the navigation root's first effect. The duration is in milliseconds. It excludes later work such as deferred sections and separate islands. It is a diagnostic measurement, separate from Core Web Vitals. Send only the duration and route pattern to your own measurement system if needed. See [runtime samples](/v/latest/core/digging-deeper/build-budgets/#runtime-samples).

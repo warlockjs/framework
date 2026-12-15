@@ -72,6 +72,8 @@ export type { PageActionConfig };
 
 export type PageTripleModule = {
   hydrate?: false;
+  islands?: true;
+  loaders?: "serial" | "parallel";
   live?: LivePageOptions;
   register?: () => unknown;
   /** Root-owned React tree policy, retained by root module normalization. */

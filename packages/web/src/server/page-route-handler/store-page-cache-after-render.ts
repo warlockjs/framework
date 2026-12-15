@@ -1,6 +1,9 @@
+import { randomUUID } from "node:crypto";
 import { config, type Request, type Response } from "@warlock.js/core";
 
+import { traceSerialization } from "../trace-serialization";
 import { serializeHydrationPayload } from "../build-hydration-payload";
+import { prerenderWorker } from "../prerender-store";
 import { encodeForStore } from "../page-cache-encoding";
 import { DATA_RESPONSE_CONTENT_TYPE } from "../../routing/data-request";
 import { isStoreEligible } from "../page-cache-eligibility";
@@ -11,7 +14,8 @@ import {
   tapPipeableStreamForPageCacheLimit,
   type CappablePipeableStream,
 } from "../page-cache-entry-limit";
-import { setPageCacheEntry } from "../page-cache-store";
+import { setPageCacheEntry, type StoredPageCacheEntry } from "../page-cache-store";
+import type { PageCacheRefresh } from "../page-cache-flight";
 import { admitPageCacheEntry } from "../page-cache-route-cap";
 import type { PageCacheOptIn } from "../../routing/route-identity";
 import type { SharedContext } from "../../index";
@@ -102,20 +106,48 @@ export function isNoncedDocumentCache(variant: PageCacheVariant): boolean {
 }
 
 /** Never rejects: a cache-backend failure must not reach the page's catch block. */
-async function storeSafely(...args: Parameters<typeof setPageCacheEntry>): Promise<void> {
+async function storeSafely(
+  key: string,
+  entry: StoredPageCacheEntry,
+  fresh: number,
+  stale: number,
+  tags: string[],
+  refresh?: PageCacheRefresh,
+): Promise<boolean> {
   try {
-    const [key, entry, ...rest] = args;
+    const ttl = fresh + stale;
+    const worker = prerenderWorker();
+    const encoding = worker === undefined ? await encodeForStore(entry.body) : {};
+    if (stale > 0) {
+      entry.freshUntil = Date.now() + fresh * 1000;
+      entry.refreshId = randomUUID();
+    }
 
-    await setPageCacheEntry(key, { ...entry, ...(await encodeForStore(entry.body)) }, ...rest);
+    if (worker !== undefined) {
+      if (ttl > 0 && entry.contentType === "text/html") {
+        worker.record = {
+          key,
+          entry,
+          tags,
+          expiresAt: Date.now() + ttl * 1000,
+          htmlOnly: key.endsWith("|hydrate=0"),
+        };
+      }
+      return false;
+    }
+
+    return await setPageCacheEntry(key, { ...entry, ...encoding }, ttl, tags, refresh);
   } catch (error) {
     reportPageCacheFailure("store", error);
+    return false;
   }
 }
 
 export type PageCacheStorageAttempt = {
   documentPipeableStreamForSend: CappablePipeableStream | undefined;
-  pendingPageCacheWrite: (() => Promise<void>) | undefined;
+  pendingPageCacheWrite: (() => Promise<boolean>) | undefined;
   precomputedJsonBody: string | undefined;
+  writing?: Promise<boolean>;
 };
 
 /**
@@ -134,6 +166,7 @@ export async function storePageCacheAfterRender(options: {
   crawler: boolean;
   rendered: RenderedPage;
   pageCacheVariant: PageCacheVariant;
+  refresh?: PageCacheRefresh;
 }): Promise<PageCacheStorageAttempt> {
   const {
     request,
@@ -145,6 +178,7 @@ export async function storePageCacheAfterRender(options: {
     crawler,
     rendered,
     pageCacheVariant,
+    refresh,
   } = options;
 
   const empty: PageCacheStorageAttempt = {
@@ -166,7 +200,9 @@ export async function storePageCacheAfterRender(options: {
 
   if (!eligible || isNoncedDocumentCache(pageCacheVariant)) return empty;
 
-  const ttl = cache.ttl ?? cache.maxAge;
+  const fresh = cache.ttl ?? cache.maxAge;
+  const stale = cache.staleWhileRevalidate ?? 0;
+  const ttl = fresh + stale;
 
   // Per-route variant ceiling (`pageCache.maxEntriesPerRoute`): a new query
   // variant past it is served normally but never stored.
@@ -174,6 +210,15 @@ export async function storePageCacheAfterRender(options: {
   const tags = resolveCacheTags(cache.tags, rendered.data, rendered.bundle?.shared);
   const maxEntryBytes = resolvePageCacheMaxEntryBytes();
   const headers = replayableHeaders(rendered.headers);
+  const write = (body: string, contentType: string) =>
+    storeSafely(
+      cacheKey,
+      { body, status: 200, contentType, usesDefer: rendered.usesDefer ?? false, headers },
+      fresh,
+      stale,
+      tags,
+      refresh,
+    );
 
   if (pageCacheVariant === "html") {
     // Store the STREAMED document (already forced to `onAllReady` by
@@ -183,11 +228,7 @@ export async function storePageCacheAfterRender(options: {
     // boundary not yet loaded renders its Suspense fallback. The visitor on
     // this MISS got the streamed bytes, so the stored entry — and every HIT —
     // must be those same bytes.
-    const isMiddlewareBody =
-      rendered.bundle?.shortCircuit?.stage === "middleware" &&
-      !rendered.bundle.shortCircuit.responseSent;
-
-    if (rendered.pipeableStream !== undefined && !isMiddlewareBody) {
+    if (rendered.pipeableStream !== undefined) {
       const tapped = tapPipeableStreamForPageCacheLimit(rendered.pipeableStream, maxEntryBytes);
 
       return {
@@ -198,21 +239,10 @@ export async function storePageCacheAfterRender(options: {
 
           if (limited.tooLarge) {
             reportPageCacheEntryTooLarge(limited.bytes, maxEntryBytes);
-            return;
+            return false;
           }
 
-          await storeSafely(
-            cacheKey,
-            {
-              body: limited.body,
-              status: 200,
-              contentType: "text/html",
-              usesDefer: rendered.usesDefer ?? false,
-              headers,
-            },
-            ttl,
-            tags,
-          );
+          return write(limited.body, "text/html");
         },
       };
     }
@@ -222,18 +252,7 @@ export async function storePageCacheAfterRender(options: {
     if (bytes > maxEntryBytes) {
       reportPageCacheEntryTooLarge(bytes, maxEntryBytes);
     } else {
-      void storeSafely(
-        cacheKey,
-        {
-          body: rendered.html,
-          status: 200,
-          contentType: "text/html",
-          usesDefer: rendered.usesDefer ?? false,
-          headers,
-        },
-        ttl,
-        tags,
-      );
+      empty.writing = write(rendered.html, "text/html");
     }
 
     return empty;
@@ -241,24 +260,16 @@ export async function storePageCacheAfterRender(options: {
 
   if (rendered.bundle === undefined) return empty;
 
-  const precomputedJsonBody = serializeHydrationPayload(rendered.bundle, request.locale);
+  const bundle = rendered.bundle;
+  const precomputedJsonBody = traceSerialization(request, () =>
+    serializeHydrationPayload(bundle, request.locale),
+  );
   const bytes = Buffer.byteLength(precomputedJsonBody, "utf8");
 
   if (bytes > maxEntryBytes) {
     reportPageCacheEntryTooLarge(bytes, maxEntryBytes);
   } else {
-    void storeSafely(
-      cacheKey,
-      {
-        body: precomputedJsonBody,
-        status: 200,
-        contentType: DATA_RESPONSE_CONTENT_TYPE,
-        usesDefer: rendered.usesDefer ?? false,
-        headers,
-      },
-      ttl,
-      tags,
-    );
+    empty.writing = write(precomputedJsonBody, DATA_RESPONSE_CONTENT_TYPE);
   }
 
   // Reused by the caller's data-representation send either way — stored or

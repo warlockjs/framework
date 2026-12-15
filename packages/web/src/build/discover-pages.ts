@@ -150,6 +150,8 @@ export type DiscoveredRoutablePage = {
   guard?: "user";
   /** This route is served as HTML and uses native document navigation. */
   hydrate?: false;
+  islands?: true;
+  loaders?: "serial" | "parallel";
 };
 
 /** The one application error boundary. It deliberately has no route identity. */
@@ -1043,6 +1045,8 @@ export function discoverPageGraph(options: DiscoverPagesOptions): DiscoveredPage
     const {
       route,
       hydrate,
+      islands,
+      loaders,
       actionNames,
       guardsUser: pageGuardsUser,
       declaresLoader,
@@ -1332,6 +1336,8 @@ export function discoverPageGraph(options: DiscoverPagesOptions): DiscoveredPage
       ...(actionNames === undefined || isNotFoundPage ? {} : { actions: actionNames }),
       ...(guardsUser ? { guard: "user" as const } : {}),
       ...(hydrate === false ? { hydrate } : {}),
+      ...(islands ? { islands } : {}),
+      ...(loaders ? { loaders } : {}),
       ...(hasAppFile ? { appFile } : {}),
       ...(appSetupFile === undefined ? {} : { appSetupFile }),
       ...(siteKey === undefined ? {} : { site: siteKey }),

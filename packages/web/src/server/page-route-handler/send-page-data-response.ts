@@ -9,6 +9,7 @@ import {
   PAGE_REFRESH_UNCHANGED,
 } from "../../page-refresh";
 import { DATA_RESPONSE_CONTENT_TYPE } from "../../routing/data-request";
+import { traceSerialization } from "../trace-serialization";
 import { serializeHydrationPayload } from "../build-hydration-payload";
 import { selectPageRefresh } from "../page-refresh-response";
 import type { RenderedPage } from "../render-page";
@@ -126,7 +127,10 @@ export async function sendPageDataResponse(options: {
   // this response's content type.
   response.setContentType(DATA_RESPONSE_CONTENT_TYPE);
   await response.send(
-    precomputedJsonBody ?? serializeHydrationPayload(rendered.bundle, request.locale),
+    precomputedJsonBody ??
+      traceSerialization(request, () =>
+        serializeHydrationPayload(rendered.bundle!, request.locale),
+      ),
     status,
   );
 }

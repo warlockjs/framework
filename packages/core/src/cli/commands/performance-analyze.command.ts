@@ -1,3 +1,5 @@
+import { readFile } from "node:fs/promises";
+import { readPerformanceTraces } from "../../production/performance-traces";
 import { command } from "../../commands/cli-command";
 import type { CommandActionData } from "../../commands/types";
 import {
@@ -16,6 +18,11 @@ export const performanceAnalyzeCommand = command({
     "Inspect page assets, hydration, payload estimates and loader levels from a production build",
   preload: { warlockConfig: true },
   options: [
+    {
+      text: "--traces",
+      description: "Compare runtime samples from a JSON or JSON Lines file",
+      type: "string",
+    },
     { text: "--page", description: "Inspect one route pattern or source path", type: "string" },
     { text: "--failed", description: "Read the last failed build report", type: "boolean" },
     { text: "--json", description: "Print machine-readable results", type: "boolean" },
@@ -38,6 +45,19 @@ export async function performanceAnalyzeAction({ options }: CommandActionData): 
   ) {
     throw new Error("--page requires a route pattern or page source path.");
   }
-  const result = analyzePerformance(report, options.page);
+  if (
+    options.traces !== undefined &&
+    (typeof options.traces !== "string" || !options.traces.trim())
+  )
+    throw new Error("--traces requires a JSON or JSON Lines file.");
+  const traces =
+    options.traces === undefined
+      ? undefined
+      : readPerformanceTraces(await readFile(options.traces, "utf8"));
+  const result = analyzePerformance(report, options.page, traces);
+  if (traces && !result.pages.some((page) => page.runtime))
+    throw new Error(
+      "No trace matches the selected build pages. Use route patterns or source paths.",
+    );
   console.log(options.json ? JSON.stringify(result) : formatPerformanceAnalysis(result));
 }

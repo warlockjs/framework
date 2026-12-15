@@ -49,6 +49,7 @@ import { resolveAuthCookieName } from "./auth-cookie-name";
 import { frameworkDefaultNotFoundDocument } from "./not-found-page";
 import { looksAuthenticated } from "./page-cache-eligibility";
 import { hasCookieRequiringPageCacheBypass } from "./page-cache-cookie-bypass";
+import { currentPageRefresh } from "./page-cache-flight";
 import { type PageCacheVariant } from "./page-cache-key";
 import { pageVaryHeader } from "./page-vary-header";
 import {
@@ -474,6 +475,13 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
 
   const handlePageRequest: PageRouteHandler = async (context, fallback) => {
     const { request, response } = context;
+    const refresh = currentPageRefresh(request);
+    if (refresh !== undefined && (cache?.serverCache !== true || refresh.cache !== cache)) {
+      response.header("Cache-Control", "private, no-store");
+      await response.send(undefined, 204);
+      return;
+    }
+
     const htmlOnly = hydrate === false || fallback?.htmlOnly === true;
     const dataRequested = isDataRequest(request.header(WARLOCK_DATA_REQUEST_HEADER, undefined));
     const wantsData = !htmlOnly && dataRequested;
@@ -612,6 +620,8 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
     let cacheHeaderValue: "hit" | "miss" | "bypass" | undefined;
     let cacheKey: string | undefined;
     let attemptStorageAfterRender = false;
+    let finishCacheRender: ((stored: boolean) => void) | undefined;
+    let writing: Promise<boolean> | undefined;
     // The lookup describes the request BEFORE loaders run. A loader is allowed
     // to select a different locale, so never store a response whose final
     // scoped snapshot or locale differs under this earlier key.
@@ -703,6 +713,9 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
           response,
           cache,
           credentialedRequest,
+          httpServer,
+          crawler,
+          refresh,
           pageCacheVariant,
           htmlOnly,
           translationsRevision: routeTranslations?.revision,
@@ -717,13 +730,14 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
             }),
         });
 
+        if (!outcome.served) finishCacheRender = outcome.finishRender;
         if (tracingEnabled) {
           dispatchPhase(buildTracingContext(request), {
             name: "page.cache",
             durationMs: performance.timeOrigin + performance.now() - cacheStartedAt,
             startedAt: cacheStartedAt,
             attrs: {
-              status: outcome.served ? "hit" : (outcome.cacheHeaderValue ?? "miss"),
+              status: outcome.cacheHeaderValue ?? (outcome.served ? "hit" : "miss"),
               ...(outcome.served || outcome.cacheKey === undefined
                 ? {}
                 : { key: outcome.cacheKey }),
@@ -866,6 +880,9 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
       // identically for the document and the data representation — see
       // `applyCommit`.
       applyCommit(response, rendered, applyBufferedCookie);
+      // Cookie setters can leave values parked until Fastify sends the reply.
+      // Check those before admitting a public cache write or writing raw HTML.
+      if (attemptStorageAfterRender) response.flushPendingCookies?.();
 
       // Marks this request for `set-cookie-cache-floor-hook.ts`'s `onSend`
       // hook, which runs LATER than this seam — after `@fastify/cookie` has
@@ -987,6 +1004,7 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
         attemptStorageAfterRender &&
         cacheKey !== undefined &&
         cache !== undefined &&
+        shortCircuit?.stage !== "middleware" &&
         request.locale === cacheLookupLocale &&
         rendered.bundle?.routeTranslations?.revision === cacheLookupTranslationsRevision
           ? await storePageCacheAfterRender({
@@ -999,9 +1017,11 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
               crawler,
               rendered,
               pageCacheVariant,
+              refresh,
             })
           : undefined;
 
+      writing = cacheStorageAttempt?.writing;
       const { documentPipeableStreamForSend, pendingPageCacheWrite, precomputedJsonBody } =
         cacheStorageAttempt ?? {
           documentPipeableStreamForSend: undefined,
@@ -1059,18 +1079,8 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
       // can be dropped once it crosses `maxEntryBytes`. The cache write
       // itself only happens once this stream has fully drained, so it always
       // knows the copy's final size.
-      if (documentPipeableStreamForSend !== undefined) {
-        response.setContentType("text/html");
-        response.setStatusCode(status);
-
-        await response.streamReact(documentPipeableStreamForSend);
-        // Fire-and-forget: the response is already sent and the write never rejects.
-        void pendingPageCacheWrite?.();
-
-        return;
-      }
-
-      if (rendered.pipeableStream) {
+      const documentStream = documentPipeableStreamForSend ?? rendered.pipeableStream;
+      if (documentStream !== undefined) {
         response.setContentType("text/html");
         response.setStatusCode(status);
 
@@ -1084,7 +1094,9 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
         const tracingEnabled = isTracingEnabled();
         const streamEndStartedAt = tracingEnabled ? performance.now() : 0;
 
-        await response.streamReact(rendered.pipeableStream);
+        await response.streamReact(documentStream);
+        // The response is already sent. The cache flight settles with the write.
+        writing = pendingPageCacheWrite?.();
 
         if (tracingEnabled) {
           dispatchPhase(buildTracingContext(request), {
@@ -1188,6 +1200,14 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
         );
 
         throw thrown;
+      }
+    } finally {
+      // Keep the slot until the asynchronous cache write finishes. The
+      // original response can complete immediately, even on a slow backend.
+      if (writing !== undefined) {
+        void writing.then(finishCacheRender, () => finishCacheRender?.(false));
+      } else {
+        finishCacheRender?.(false);
       }
     }
   };

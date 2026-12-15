@@ -4,6 +4,7 @@ import { stringify } from "devalue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   PREFETCH_HOVER_DELAY_MS,
+  connectPrefetchChunkWarmer,
   resetPrefetchCache,
   takePrefetchedPageData,
 } from "../client/navigation/prefetch";
@@ -110,6 +111,26 @@ describe("Link — the existing route-name surface", () => {
     expect(rendered.props.onFocus).toBeUndefined();
     expect(clickOn(rendered).preventDefault).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("does not prefetch named destinations on another site", () => {
+    publishRouteTable(
+      [
+        {
+          name: "store.cart",
+          path: "/cart",
+          site: "store",
+          prefetchModuleUrls: ["/assets/cart.js"],
+        },
+      ],
+      "link.spec",
+      { store: { hosts: ["store.example"] } },
+    );
+    const rendered = render({ to: "store.cart", prefetch: true });
+
+    expect(rendered.props.href).toBe("https://store.example/cart");
+    expect(rendered.props.onFocus).toBeUndefined();
+    expect(rendered.props["data-warlock-prefetch-modules"]).toBeUndefined();
   });
 
   it("hands a plain left click to the navigator and suppresses the browser", () => {
@@ -712,17 +733,24 @@ describe("Link — prefetch", () => {
     expect(takePrefetchedPageData("/")).toEqual({ type: "payload", payload: PAYLOAD, url: "/" });
   });
 
-  it("populates the cache on focus, for keyboard navigation", async () => {
+  it("prefetches a named page on focus and warms the confirmed chunk when no hint was rendered", async () => {
     respondWithPayload();
+    const warmChunk = vi.fn();
+    const disconnect = connectPrefetchChunkWarmer(warmChunk);
 
-    const { props } = render({ to: "products.details", params: { id: 7 }, prefetch: true });
-    const onFocus = props.onFocus as (event: FocusEvent<HTMLAnchorElement>) => void;
+    try {
+      const { props } = render({ to: "products.details", params: { id: 7 }, prefetch: true });
+      const onFocus = props.onFocus as (event: FocusEvent<HTMLAnchorElement>) => void;
 
-    onFocus({} as FocusEvent<HTMLAnchorElement>);
+      onFocus({} as FocusEvent<HTMLAnchorElement>);
+      expect(warmChunk).not.toHaveBeenCalled();
+      await flush();
 
-    await flush();
-
-    expect(takePrefetchedPageData("/products/7")).toBeDefined();
+      expect(takePrefetchedPageData("/products/7")).toBeDefined();
+      expect(warmChunk).toHaveBeenCalledExactlyOnceWith("main.home");
+    } finally {
+      disconnect();
+    }
   });
 
   it("still runs the caller's own onMouseEnter", async () => {
@@ -754,6 +782,7 @@ describe("Link — prefetch", () => {
     ["a protocol-relative URL", { href: "//cdn.example.com/asset", prefetch: true }],
     ["a newTab link", { to: "main.home", newTab: true, prefetch: true }],
     ["an explicit target", { to: "main.home", target: "_blank", prefetch: true }],
+    ["a download", { to: "main.home", download: "home.html", prefetch: true }],
   ];
 
   it.each(NEVER_PREFETCHED)("never prefetches %s", async (_case, props) => {

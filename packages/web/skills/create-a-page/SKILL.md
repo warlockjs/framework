@@ -679,3 +679,7 @@ Unless the developer asks otherwise, apply the following choices where they pres
 - Give `<Image>` responsive variants, accurate `sizes` and intrinsic dimensions. Set `priority` only for the likely LCP image. Leave below-fold images lazy.
 - For a component that needs one shared value, prefer `useSharedSelector(state => state.currency)` when the app declares that field. Select a stable primitive or branch, keep the selector pure and use the optional equality function for computed results. Keep `useShared()` for the whole snapshot.
 - Check the result with `npx warlock performance.analyze` after a production build, then exercise the actual page.
+
+## Review page cost
+
+Read `optimize-ssr-performance` for loader scheduling, cache isolation and build-time rendering. For a native document that needs independent controls, set `hydrate: false` and `islands: true` together. Import `Island` from `@warlock.js/web`. For a default-exported Counter component, render `<Island name="counter" component={Counter} props={{ label: "Count" }} when="visible" />` where a div is valid. In `src/web/islands.client.ts` import `hydrateIslands` from `@warlock.js/web/client/runtime` and call `hydrateIslands({ counter: () => import("./counter") })`. Use split or merged client chunks, matching names and serializable public props, with explicit stable IDs. Do not nest widgets or rely on outer providers. Keep essential controls eager with `when="load"`. Check idle and visible scheduling with a keyboard and pointer.

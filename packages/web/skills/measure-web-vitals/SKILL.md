@@ -298,3 +298,5 @@ and route tables. Compare a cold visit, a return after an unrelated deploy,
 a client navigation, the first interaction with a delayed feature and an
 unchanged live refresh. Report transfer sizes, loader traces and React commits
 separately from p75 LCP, INP and CLS. Use the same device and network profile.
+
+For the initial full-page hydration, read the duration from `performance.getEntriesByName("warlock.hydration", "measure")`. This User Timing measure ends at the navigation root's first effect. Measure separate islands and delayed work independently. Supply `hydrationMs` with a route pattern to `performance.analyze --traces`. See `optimize-ssr-performance`.

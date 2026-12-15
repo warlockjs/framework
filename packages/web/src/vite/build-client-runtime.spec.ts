@@ -10,6 +10,7 @@ import {
 } from "../build/client-budget-report";
 import { setupRegistrationModuleId } from "../build/page-setup-file";
 import { earlyHintLinks } from "../server/early-hints";
+import { builtIslandEntry } from "../server/document-islands";
 import {
   resolveHydrationClientModulePreloadUrls,
   resolveSiteHydrationClientModulePreloadUrls,
@@ -78,6 +79,7 @@ async function buildApp(
         find: "@warlock.js/web/client/runtime",
         replacement: path.join(WEB_ROOT, "src/client/runtime"),
       },
+      { find: /^@warlock\.js\/web$/, replacement: path.join(WEB_ROOT, "src/index.ts") },
     ],
     ...options,
   });
@@ -118,6 +120,83 @@ function expectReactInVendorOnly(chunks: Awaited<ReturnType<typeof buildApp>>["c
 }
 
 describe("the production hydration runtime", () => {
+  it.each(["split", "merged"] as const)(
+    "defers the island renderer and preserves the hydration cache across page edits (%s)",
+    async (chunks) => {
+      const appRoot = makeApp({
+        ...SINGLE_SITE_FILES,
+        "src/web/islands.client.ts": `import { hydrateIslands } from "@warlock.js/web/client/runtime";
+          hydrateIslands({ counter: () => import("./counter") });`,
+        "src/web/counter.tsx": PAGE,
+        "src/web/guide.page.tsx": `import { Island } from "@warlock.js/web";
+          import Counter from "./counter";
+          import "./guide.css";
+          export const config = { hydrate: false, islands: true };
+          export default function Guide() {
+            return <Island name="counter" component={Counter} props={{}} when="visible" />;
+          }`,
+        "src/web/guide.css": ".guide { color: green; }",
+      });
+      const result = await buildApp(appRoot, { chunks, plugins: [clientBudgetModules(appRoot)] });
+      const { manifest, asset, outDir, source } = result;
+      const islands = asset("warlock-islands");
+      const hydrationRuntime = `${WARLOCK_RUNTIME_CHUNK_NAME}~hydration`;
+      const runtime = asset(hydrationRuntime);
+      const vendor = asset(VENDOR_REACT_CHUNK_NAME);
+      expect(builtIslandEntry(outDir)).toBe(`/${islands.file}`);
+      expectAcyclicStaticImports(manifest);
+      expectReactInVendorOnly(result.chunks);
+
+      function reachableFiles(entry: typeof islands, includeDynamic: boolean): Set<string> {
+        const files = new Set<string>();
+        function visit(chunk: typeof islands) {
+          if (files.has(chunk.file)) return;
+          files.add(chunk.file);
+          for (const key of chunk.imports ?? []) visit(manifest[key]!);
+          if (includeDynamic) for (const key of chunk.dynamicImports ?? []) visit(manifest[key]!);
+        }
+        visit(entry);
+        return files;
+      }
+
+      const initial = reachableFiles(islands, false);
+      const deferred = new Set(
+        [...reachableFiles(islands, true)].filter((file) => !initial.has(file)),
+      );
+      expect(initial.has(vendor.file)).toBe(false);
+      expect(deferred.has(vendor.file)).toBe(true);
+      expect(deferred.has(asset("counter").file)).toBe(true);
+      expect(deferred.has(runtime.file)).toBe(false);
+      expect(initial.has(runtime.file)).toBe(false);
+      expect([...initial, ...deferred]).not.toContain(asset("hydration").file);
+      const gzipBytes = (files: Iterable<string>) =>
+        [...files].reduce((size, file) => size + gzipSync(source(file)).length, 0);
+      const outdir = path.dirname(outDir);
+      await writeClientBudgetReport({ appRoot, outdir });
+      const budget: Awaited<ReturnType<typeof measureClientBudgets>> = JSON.parse(
+        readFileSync(path.join(outdir, "build-budgets.json"), "utf8"),
+      );
+      expect(budget.pages.find((page) => page.page === "/guide")).toMatchObject({
+        js: gzipBytes(initial),
+        dynamic: { js: gzipBytes(deferred) },
+        performance: { hydration: "islands", entryJs: gzipBytes(initial) },
+      });
+
+      const stableRuntimeSource = source(runtime.file);
+      const stableVendorSource = source(vendor.file);
+      writeFileSync(
+        path.join(appRoot, "src/web/catalog/other.page.tsx"),
+        PAGE.replace("Count", "Edit"),
+      );
+      const rebuilt = await buildApp(appRoot, { chunks });
+      expect(rebuilt.asset(hydrationRuntime).file).toBe(runtime.file);
+      expect(rebuilt.source(runtime.file)).toBe(stableRuntimeSource);
+      expect(rebuilt.source(vendor.file)).toBe(stableVendorSource);
+      expect(rebuilt.asset("warlock-islands").file).toBe(islands.file);
+    },
+    30_000,
+  );
+
   it.each([undefined, "merged"] as const)(
     "keeps React and runtime files stable after a page edit (%s)",
     async (chunks) => {

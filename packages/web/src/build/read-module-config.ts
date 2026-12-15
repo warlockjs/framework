@@ -15,6 +15,8 @@ type ValueNode = ObjectProperty["value"];
 export type ModuleConfigRead = {
   route?: { path: string; name?: string };
   hydrate?: false;
+  islands?: true;
+  loaders?: "serial" | "parallel";
   prefix?: string;
   strictMode?: boolean;
   hasMiddleware: boolean;
@@ -275,6 +277,8 @@ function inspectConfig(
   ModuleConfigRead,
   | "route"
   | "hydrate"
+  | "islands"
+  | "loaders"
   | "requiresHydration"
   | "prefix"
   | "strictMode"
@@ -292,6 +296,8 @@ function inspectConfig(
   const seen = new Set<string>();
   let route: ModuleConfigRead["route"];
   let hydrate: false | undefined;
+  let islands: true | undefined;
+  let loaders: ModuleConfigRead["loaders"];
   let prefix: string | undefined;
   let strictMode: boolean | undefined;
   let hasMiddleware = false;
@@ -326,6 +332,17 @@ function inspectConfig(
     if (key === "route") route = readRoute(member.value, sourceFile);
     if (key === "apiRoutes") apiRoutes = readApiRoutes(member.value, sourceFile);
     if (key === "uploads") uploads = readUploads(member.value, sourceFile);
+    if (key === "loaders") {
+      const mode = stringLiteral(member.value);
+      if (mode !== "serial" && mode !== "parallel")
+        fail(sourceFile, 'config.loaders must be a "serial" or "parallel" literal');
+      loaders = mode;
+    }
+    if (key === "islands") {
+      const enabled = booleanLiteral(member.value);
+      if (enabled === undefined) fail(sourceFile, "config.islands must be a boolean literal");
+      if (enabled) islands = true;
+    }
     if (key === "hydrate") {
       const value = booleanLiteral(member.value);
       if (value === undefined) fail(sourceFile, "config.hydrate must be a boolean literal");
@@ -343,6 +360,7 @@ function inspectConfig(
     }
   }
 
+  if (islands && hydrate !== false) fail(sourceFile, "config.islands requires hydrate: false");
   if (hydrate === false) {
     if (isSpecialPageModule(sourceFile))
       fail(sourceFile, "config.hydrate is only supported on ordinary pages");
@@ -353,6 +371,8 @@ function inspectConfig(
   return {
     ...(route === undefined ? {} : { route }),
     ...(hydrate === false ? { hydrate } : {}),
+    ...(islands ? { islands } : {}),
+    ...(loaders ? { loaders } : {}),
     ...(prefix === undefined ? {} : { prefix }),
     ...(strictMode === undefined ? {} : { strictMode }),
     hasMiddleware,
@@ -407,6 +427,8 @@ export function readModuleConfig(
   let apiRoutes: string[] | undefined;
   let uploads: boolean | UploadLimits | undefined;
   let hydrate: false | undefined;
+  let islands: true | undefined;
+  let loaders: ModuleConfigRead["loaders"];
   let hasDefault = false;
   let declaresAction = false;
   let declaresLoader = false;
@@ -482,6 +504,8 @@ export function readModuleConfig(
       const read = inspectConfig(declarator, sourceFile, kind, bindings);
       route = read.route;
       hydrate = read.hydrate;
+      islands = read.islands;
+      loaders = read.loaders;
       requiresHydration = read.requiresHydration === true;
       prefix = read.prefix;
       strictMode = read.strictMode;
@@ -499,6 +523,8 @@ export function readModuleConfig(
   return {
     ...(route === undefined ? {} : { route }),
     ...(hydrate === false ? { hydrate } : {}),
+    ...(islands ? { islands } : {}),
+    ...(loaders ? { loaders } : {}),
     ...(prefix === undefined ? {} : { prefix }),
     ...(strictMode === undefined ? {} : { strictMode }),
     hasMiddleware,
@@ -585,6 +611,8 @@ export function mergeModuleConfigReads(
   return {
     ...(configOwner?.route === undefined ? {} : { route: configOwner.route }),
     ...(configOwner?.requiresHydration ? { requiresHydration: true as const } : {}),
+    ...(configOwner?.loaders ? { loaders: configOwner.loaders } : {}),
+    ...(configOwner?.islands ? { islands: configOwner.islands } : {}),
     ...(configOwner?.hydrate === false ? { hydrate: false as const } : {}),
     ...(configOwner?.prefix === undefined ? {} : { prefix: configOwner.prefix }),
     ...(configOwner?.strictMode === undefined ? {} : { strictMode: configOwner.strictMode }),

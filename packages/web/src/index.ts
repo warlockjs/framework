@@ -60,6 +60,7 @@ export type {
 } from "./named-api-routes-config";
 export type {
   CrawlerDetectionOptions,
+  PrerenderOptions,
   WebStreamingConfigurations,
   WebConfigurations,
 } from "./configurations";
@@ -321,6 +322,8 @@ export { Scripts } from "./components/scripts";
 // this pairs with (`React.lazy` inside `<ClientOnly>`).
 export { ClientOnly } from "./components/client-only";
 export type { ClientOnlyProps, ClientOnlyChildren } from "./components/client-only";
+export { defineLayoutData, type LayoutDataScope, type LayoutDataOptions } from "./layout-data";
+export { Island, type IslandProps } from "./components/island";
 export { Hydrate } from "./components/hydrate";
 export type { HydrateProps } from "./components/hydrate";
 export { useIsClient } from "./components/use-is-client";

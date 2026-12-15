@@ -15,6 +15,7 @@ const { renderPageRequest, resolvePageCacheHitOrMiss } = vi.hoisted(() => ({
 vi.mock("./render-page", () => ({ renderPageRequest }));
 vi.mock("./page-route-handler/serve-page-cache-hit", () => ({ resolvePageCacheHitOrMiss }));
 
+import { traceSerialization } from "./trace-serialization";
 import { createPageRouteHandler } from "./create-page-route-handler";
 import { createDeferredSettlement } from "./defer-settlement";
 import {
@@ -85,6 +86,19 @@ function enableTracing(): void {
 }
 
 describe("page tracing phases", () => {
+  it("measures wire serialization in UTF-8 bytes without exposing data", () => {
+    enableTracing();
+    const serialize = vi.fn(() => "🙂");
+    expect(traceSerialization(request(), serialize)).toBe("🙂");
+    expect(serialize).toHaveBeenCalledOnce();
+    expect(phases).toEqual([
+      expect.objectContaining({
+        name: "payload.serialize",
+        attrs: { bytes: 4 },
+        durationMs: expect.any(Number),
+      }),
+    ]);
+  });
   it("emits middleware and deferred-settlement phases when tracing is enabled", async () => {
     enableTracing();
     const pageRequest = request();

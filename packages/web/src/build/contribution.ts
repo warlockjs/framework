@@ -264,6 +264,7 @@ export function createWebBuildContribution(
 
   let pageCount = 0;
   let estimates: readonly import("./payload-budget-estimate").PagePayloadEstimate[] = [];
+  let prerender: import("../configurations").PrerenderOptions | undefined;
   let loaderMode: "serial" | "parallel" = "serial";
   let pageRoutes: import("./generate-pages-barrel").PageRoutesManifest = {
     version: 1,
@@ -328,6 +329,7 @@ export function createWebBuildContribution(
       const webConfig = await loadWebBuildConfig(context.appRoot);
       sites = options.sites ?? webConfig.sites;
       fonts = webConfig.fonts;
+      prerender = webConfig.prerender;
       loaderMode = webConfig.loaders ?? "serial";
       const localeCodes = webConfig.localeCodes;
       moduleBoundary = options.moduleBoundary ?? webConfig.moduleBoundary;
@@ -539,6 +541,15 @@ export function createWebBuildContribution(
         );
       }
 
+      if (prerender !== undefined) {
+        const { prerenderPages } = await import("./prerender");
+        await prerenderPages(
+          context.appRoot,
+          path.resolve(context.appRoot, context.options.outdir),
+          context.options.outFile,
+          prerender,
+        );
+      }
       const { writePageRoutesManifest } = await import("./page-routes-manifest");
       await writePageRoutesManifest(
         path.resolve(context.appRoot, context.options.outdir),

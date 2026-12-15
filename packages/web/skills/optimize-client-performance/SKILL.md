@@ -20,6 +20,8 @@ Use this checklist for the part of the app you are touching unless the developer
 
 `Hydrate` from `@warlock.js/web` adds a div. Use it where a div is valid. Nested sections follow their outer boundary. Interaction can start hydration early. Client navigations mount new sections immediately. Static imports still download on entry. Use conditional dynamic imports to delay downloads.
 
+For a document with isolated interactive controls, use `hydrate: false, islands: true` and register those components with `hydrateIslands` from `@warlock.js/web/client/runtime`. Each `Island` needs a matching name and a dynamic import with a default export. Use serializable public props, stable explicit IDs and independent state. Check when each script loads.
+
 Choose HTML-only rendering only when the entire document works natively. Keep hydration for pages that rely on client hooks, interactive layouts or live updates. HTML-only pages wait for deferred data on the server. Check first-byte time and the shell timeout.
 
 Keep selectors pure and prefer a primitive or stable branch. The default comparison is `Object.is`. Use a correct equality function for computed objects or `useShared()` for a whole snapshot. Parent renders can still update children.
@@ -27,7 +29,7 @@ Keep selectors pure and prefer a primitive or stable branch. The default compari
 ## Avoid unnecessary requests and loader work
 
 - Start independent, noncritical page data early with `defer()` on hydrated pages. Keep the primary content in the initial response. See `stream-deferred-data`.
-- Trace app, layout and page loaders before trying `web.loaders = "parallel"`. This setting affects the app. Verify independence across affected routes and keep guards in middleware. Nested layout loaders keep their order. See `load-page-data` and `observe-page-requests`.
+- Trace app, layout and page loaders before trying `web.loaders = "parallel"`. This setting affects the app. Verify independence across affected routes and keep guards in middleware. Prefer `config.loaders` for one page. Ordinary layout loaders keep their order. See `optimize-ssr-performance` for grouping data sources. See `load-page-data` and `observe-page-requests`.
 - Use named links, especially for HTML-only targets. Prefetch likely destinations. Declare every dependency in `config.live.tags` so completed prefetches can survive unrelated updates safely. Call `clearPrefetchCache()` after session changes outside Web.
 - Check whether a page action already returned fresh loader data before adding `refresh()`. Keep any revalidation needed after an independent API write. See `navigate-on-the-client`.
 

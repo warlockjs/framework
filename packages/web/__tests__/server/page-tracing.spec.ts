@@ -93,7 +93,7 @@ function trackingHook(): { hook: TracingHooks; phases: RecordedPhase[] } {
 }
 
 describe("page tracing — enabled: loader (per level), render.shell, stream.end", () => {
-  it("emits loader(app), loader(layout), loader(page), render.shell, stream.end in order, all with numeric durations", async () => {
+  it("emits loader(app), loader(layout), loader(page), payload timings, render.shell, stream.end in order, all with numeric durations", async () => {
     const page = {
       loader: async () => ({ greeting: "hi" }),
       default: ({ data }: { data: { greeting: string } }) =>
@@ -130,6 +130,8 @@ describe("page tracing — enabled: loader (per level), render.shell, stream.end
       "loader",
       "loader",
       "named-api-routes",
+      "payload.build",
+      "payload.serialize",
       "render.shell",
       "stream.end",
     ]);

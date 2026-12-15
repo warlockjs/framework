@@ -16,6 +16,8 @@ Core is the application runtime: it boots the app, auto-loads each module's spec
 
 When the framework is wrong or missing a capability, follow the `report-framework-issue` topic to prepare a public report and ask the user before filing.
 
+Use `build-budgets.md` to compare production asset sizes and runtime timings with `performance.analyze --traces`.
+
 ## Topics by area
 
 - **Foundations:** warlock-conventions, create-module, make-endpoint, configure-app, build-budgets, use-app-context, resolve-path, build-url, update-packages, lower-stage3-decorators, upgrade-from-5-29

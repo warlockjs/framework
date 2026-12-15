@@ -12,6 +12,10 @@ import {
   prefetchPageData,
   schedulePrefetchPageData,
 } from "../client/navigation/prefetch";
+import {
+  PREFETCH_MODULES_ATTRIBUTE,
+  prefetchModuleHint,
+} from "../client/navigation/prefetch-module-hints";
 import { readCurrentLocale } from "../routing/current-locale";
 import { hasLeadingLocaleParam } from "../routing/locale-param-route";
 import { withLocalePrefix } from "../routing/locale-prefixed-paths";
@@ -343,6 +347,7 @@ type Destination = {
    * the developer never asked for.
    */
   isInApp: boolean;
+  pageName?: string;
 };
 
 /**
@@ -510,9 +515,11 @@ function resolveDestination(props: LinkDestinationProps, locale?: false | string
     page in the application threw — the map was the limit on what could be
     linked, and nothing said so at the call site.
   */
+  const url = localizedHref(destination as PageRouteName, props.params, props.query);
   return {
-    url: localizedHref(destination as PageRouteName, props.params, props.query),
-    isInApp: !isHtmlOnlyRoute(destination),
+    url,
+    isInApp: addressesThisApp(url) && !isHtmlOnlyRoute(destination),
+    pageName: destination,
   };
 }
 
@@ -584,12 +591,16 @@ export function Link({
   onClick,
   ...elementProps
 }: LinkProps): ReactElement {
-  const { url, isInApp } = resolveDestination(
+  const { url, isInApp, pageName } = resolveDestination(
     { to, href: hrefAlias, email, tel, params, query },
     locale,
   );
 
   const target = elementProps.target ?? (newTab === true ? "_blank" : undefined);
+  const canNavigateHere =
+    isInApp &&
+    !opensAnotherContext(target) &&
+    (elementProps.download === undefined || elementProps.download === false);
 
   // Only a DEFAULT: a caller that wrote its own `rel` (`"me noopener"`,
   // `"external"`) meant it, and overwriting it would delete a value the page
@@ -606,10 +617,7 @@ export function Link({
     // `mailto:`, `tel:` and anything aimed at another browsing context leave
     // this page standing. The runtime is not consulted at all — asking it would
     // spend a page-data fetch on a click that was never going to navigate here.
-    if (!isInApp || opensAnotherContext(target)) return;
-
-    // `download` means "save this resource", never "navigate to it".
-    if (elementProps.download !== undefined && elementProps.download !== false) return;
+    if (!canNavigateHere) return;
 
     if (!isPlainLeftClick(event)) return;
 
@@ -636,7 +644,8 @@ export function Link({
     another browsing context are all clicks that leave this page, and none of
     them has page data to fetch.
   */
-  const prefetchesOnInteraction = prefetch === true && isInApp && !opensAnotherContext(target);
+  const prefetchesOnInteraction = prefetch === true && canNavigateHere;
+  const moduleHint = prefetchesOnInteraction ? prefetchModuleHint(pageName) : undefined;
 
   /*
     Attached ONLY when prefetching — a link without the prop keeps whatever
@@ -664,7 +673,7 @@ export function Link({
     ? {
         onMouseEnter: (event: MouseEvent<HTMLAnchorElement>): void => {
           elementProps.onMouseEnter?.(event);
-          schedulePrefetchPageData(url);
+          schedulePrefetchPageData(url, moduleHint);
         },
         onMouseLeave: (event: MouseEvent<HTMLAnchorElement>): void => {
           elementProps.onMouseLeave?.(event);
@@ -672,7 +681,7 @@ export function Link({
         },
         onFocus: (event: FocusEvent<HTMLAnchorElement>): void => {
           elementProps.onFocus?.(event);
-          void prefetchPageData(url);
+          void prefetchPageData(url, moduleHint);
         },
         /*
           A touch has no hover, so the finger landing is the only early signal.
@@ -685,14 +694,24 @@ export function Link({
         */
         onTouchStart: (event: TouchEvent<HTMLAnchorElement>): void => {
           elementProps.onTouchStart?.(event);
-          void prefetchPageData(url);
+          void prefetchPageData(url, moduleHint);
         },
       }
     : undefined;
 
   return createElement(
     Component,
-    { ...elementProps, ...prefetchHandlers, target, rel, href: url, onClick: handleClick },
+    {
+      ...elementProps,
+      ...prefetchHandlers,
+      ...(moduleHint === undefined
+        ? {}
+        : { [PREFETCH_MODULES_ATTRIBUTE]: JSON.stringify(moduleHint) }),
+      target,
+      rel,
+      href: url,
+      onClick: handleClick,
+    },
     children,
   );
 }

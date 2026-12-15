@@ -2,6 +2,7 @@ import type { Model } from "@warlock.js/cascade";
 import type { Response } from "@warlock.js/core";
 import { expectTypeOf } from "vitest";
 import {
+  defineLayoutData,
   defer,
   type AppProps,
   type LayoutProps,
@@ -73,6 +74,22 @@ const metadata: PageMetadata<typeof richLoader> = ({ data }) => {
   return { title: data.post.title };
 };
 void metadata;
+
+const navigationLoader = defineLayoutData(
+  { group: "navigation", cache: { key: "nav", ttl: 30, tags: ["nav"] } },
+  async (scope) => {
+    expectTypeOf(scope.locale).toEqualTypeOf<string>();
+    expectTypeOf(scope.tenantKey).toEqualTypeOf<string | undefined>();
+    expectTypeOf(scope).not.toHaveProperty("request");
+    return { title: scope.locale, links: ["/"] };
+  },
+);
+
+function NavigationLayout({ data, children }: LayoutProps<typeof navigationLoader>) {
+  expectTypeOf(data).toEqualTypeOf<{ title: string; links: string[] }>();
+  return children;
+}
+void NavigationLayout;
 
 // A class instance without `toJSON` would make devalue throw: `never` for that key.
 const counterLoader = async () => ({ counter, ok: "yes" });

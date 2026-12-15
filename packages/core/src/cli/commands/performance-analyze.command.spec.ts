@@ -38,7 +38,20 @@ it("reads the requested report and emits a single JSON document without building
     await expect(
       performanceAnalyzeAction({ args: [], options: { page: true, failed: true } }),
     ).rejects.toThrow("--page");
-    await performanceAnalyzeAction({ args: [], options: { page: "/", failed: true, json: true } });
+    const traces = join(config.outdir, "samples.jsonl");
+    await expect(
+      performanceAnalyzeAction({ args: [], options: { failed: true, traces: true } }),
+    ).rejects.toThrow("--traces");
+    await writeFile(traces, '{"route":"/unknown","durationMs":20}');
+    await expect(
+      performanceAnalyzeAction({ args: [], options: { failed: true, traces } }),
+    ).rejects.toThrow("No trace matches");
+    await writeFile(traces, JSON.stringify({ route: "/", durationMs: 124, hydrationMs: 10 }));
+    await performanceAnalyzeAction({
+      args: [],
+      options: { page: "/", failed: true, json: true, traces },
+    });
+    expect(log).toHaveBeenCalledWith(expect.stringContaining('"p75Ms":124'));
     expect(log).toHaveBeenCalledOnce();
     expect(JSON.parse(String(log.mock.calls[0]?.[0]))).toMatchObject({
       schemaVersion: 1,

@@ -338,7 +338,10 @@ export async function createWebConnectorViteConfig(
       // to reach the browser at all.
       //
       // BEFORE `options.plugins` so an application can still override.
-      ...(await resolveReactFastRefreshPlugins({ webRoot: options.webRoot })),
+      ...(await resolveReactFastRefreshPlugins({
+        webRoot: options.webRoot,
+        appSrcRoot: options.appSrcRoot,
+      })),
       ...(options.plugins ?? []),
     ],
     server: {

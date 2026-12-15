@@ -170,6 +170,7 @@ export type InstalledManifestPageRoute = {
   /** The layout's manifest `sourceFile`, when the page has one. */
   layoutFile: string | undefined;
   hydrate?: false;
+  prefetchModuleUrls?: readonly string[];
 };
 
 export type InstallPageRoutesFromManifestOptions = {
@@ -573,6 +574,7 @@ export function installPageRoutesFromManifest(
     return urls;
   };
 
+  const entryPreloads = new Set(hydrationClientModulePreloadUrls);
   const app = manifest.app;
   // Resolved at build time by the generated barrel; the default applies to a
   // manifest from a build that predates the budget.
@@ -757,6 +759,10 @@ export function installPageRoutesFromManifest(
             entryPreloadUrls: hydrationClientModulePreloadUrls,
             hydrationClientModuleUrl,
           });
+    const prefetchModuleUrls =
+      pageModule.hydrate === false
+        ? undefined
+        : routePreloadUrls?.filter((url) => !entryPreloads.has(url));
 
     const handlerOptions: PageRouteHandlerOptions = {
       path: effectivePath,
@@ -842,6 +848,7 @@ export function installPageRoutesFromManifest(
       file: page.sourceFile,
       layoutFile: layout?.sourceFile,
       ...(pageModule.hydrate === false ? { hydrate: false as const } : {}),
+      ...(prefetchModuleUrls?.length ? { prefetchModuleUrls } : {}),
     });
   }
 

@@ -2,6 +2,16 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
+## 5.72.0 - 2026-12-15
+
+### Added
+
+- Page-level `config.loaders` overrides the app's serial or parallel setting. `defineLayoutData` groups independent public layout reads and optionally caches them by host, site, tenant and locale.
+- Eligible simultaneous server cache misses can share a render within a process. Opt into background refresh with `staleWhileRevalidate` in seconds.
+- `web.prerender` builds public HTML files and seeds the tagged server cache for their remaining lifetime. Critical CSS extraction is optional.
+- `Island` and `hydrateIslands` add independent widgets to native documents. Named link prefetch can load page code and data together. Split and merged builds keep the island scheduler separate from React and the navigation runtime.
+- `payload.build` and `payload.serialize` tracing phases, the `warlock.hydration` browser measurement and the `optimize-ssr-performance` skill support page profiling and application code review.
+
 ## 5.71.0 - 2026-12-14
 
 ### Added

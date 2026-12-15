@@ -235,3 +235,52 @@ page rows and interpretation notes. Older reports still show budgeted totals.
 Rebuild to populate missing details. HTML-only pages retain stylesheet costs
 and report zero framework JS. Application scripts added outside the framework
 bundle are outside this calculation.
+
+## Runtime samples
+
+Run `npx warlock performance.analyze --page "/products/:id" --traces timings.jsonl` to add observed timings to a build report. Add `--json` for machine-readable results. Supply a JSON object, an array of objects or one object per line. Use a route pattern or page source path that appears in the report.
+
+```jsonl
+{"route":"/products/:id","durationMs":95,"phases":[{"name":"loader","durationMs":61,"attrs":{"level":"page"}},{"name":"page.cache","durationMs":1,"attrs":{"status":"miss"}}],"queries":[{"durationMs":52}]}
+{"route":"/products/:id","hydrationMs":74}
+```
+
+Export only timing fields. For example, a local development process can log phase observations from its registration code. Save the JSON lines for the target route separately from other logs.
+
+```ts
+import { registerTracingHooks } from "@warlock.js/core";
+
+registerTracingHooks({
+  onPhase({ route }, { name, durationMs, attrs }) {
+    if (
+      !route ||
+      ![
+        "page.middleware",
+        "page.cache",
+        "loader",
+        "payload.build",
+        "payload.serialize",
+        "render.shell",
+        "stream.end",
+      ].includes(name)
+    )
+      return;
+    const labels =
+      name === "loader"
+        ? { level: attrs?.level }
+        : name === "page.cache"
+          ? { status: attrs?.status }
+          : undefined;
+    console.log(JSON.stringify({ route, phases: [{ name, durationMs, attrs: labels }] }));
+  },
+  onRequestEnd({ route }, { durationMs }) {
+    if (route) console.log(JSON.stringify({ route, durationMs }));
+  },
+});
+```
+
+Omit concrete URLs, SQL, bindings, headers, cookies and payloads. Supply individual query durations from your query instrumentation and browser `hydrationMs` values separately. The CLI reads a local file. It does not collect samples automatically.
+
+Each row counts as a sample. The report computes nearest-rank p75 and p95 from the observed values of each timing independently. A row with five queries contributes five query observations. Avoid recording the same query twice. A request can contain overlapping loaders. Check sample counts and cache hit, miss, stale and bypass counts before acting on the recommendations.
+
+Island pages report the initial registry and its static imports against the JS budget. Dynamic imports can include every registered widget, even if a given page renders only one. Compare [actual browser work and server timings](/v/latest/web/guides/ssr-performance/).

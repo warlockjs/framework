@@ -15,7 +15,7 @@ import { registerTracingHooks } from "@warlock.js/core";
 registerTracingHooks({
   onPhase(_ctx, phase) {
     if (phase.name === "page.cache") {
-      console.log(phase.attrs?.status); // hit | miss | bypass
+      console.log(phase.attrs?.status); // hit | miss | stale | bypass
     }
   },
 });
@@ -23,16 +23,20 @@ registerTracingHooks({
 
 ## Page-specific phases
 
-| Phase              | Attributes                   | Meaning                                                                                                         |
-| ------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `page.middleware`  | `count`, `outcome` (`next`   | `response`                                                                                                      | `error`)                           | All page middleware settling |
-| `page.cache`       | `status` (`hit`              | `miss`                                                                                                          | `bypass`)                          | Page-cache lookup settling   |
-| `loader`           | `level`, `layoutPath?`       | An app, layout, or page loader                                                                                  |
-| `translations`     | `route`, `locale`, `mode`    | Binding the page's translation snapshot (built once per page source and locale, so warm requests are near zero) |
-| `named-api-routes` | `route`                      | Resolving the document's browser route table (once per site and viewer kind in production)                      |
-| `render.shell`     | —                            | Rendering until React's shell is ready to stream                                                                |
-| `stream.end`       | —                            | Whole streamed response, including deferred values                                                              |
-| `defer.settle`     | `key`, `status` (`fulfilled` | `rejected`)                                                                                                     | One deferred loader value settling |
+| Phase               | Attributes          | Meaning                                  |
+| ------------------- | ------------------- | ---------------------------------------- |
+| `page.middleware`   | count, outcome      | Middleware completion, response or error |
+| `page.cache`        | status              | Hit, miss, stale or bypass               |
+| `loader`            | level, layoutPath   | App, layout or page data                 |
+| `payload.build`     | —                   | Assemble the hydration payload           |
+| `payload.serialize` | —                   | Encode payload data for transport        |
+| `translations`      | route, locale, mode | Bind translations                        |
+| `named-api-routes`  | route               | Resolve the browser route table          |
+| `render.shell`      | —                   | React shell ready to stream              |
+| `stream.end`        | —                   | Complete streamed response               |
+| `defer.settle`      | key, status         | Deferred value fulfilled or rejected     |
+
+Use Core's `build-budgets` skill for the `--traces` file format. Record the route pattern and timings only. See `optimize-ssr-performance` to act on the results.
 
 Every phase has `name`, `durationMs`, and `startedAt` (epoch milliseconds).
 Use `key` only to identify a deferred value; do not put sensitive loader data

@@ -1,3 +1,4 @@
+import { prerenderTarget } from "./prerender";
 import config from "@mongez/config";
 import { getRecordedEnvironmentOverride } from "../utils/recorded-environment-overrides";
 import { assertPortIsAvailable, PortInUseError } from "./port-preflight";
@@ -118,6 +119,7 @@ export async function assertConfiguredHttpPortIsFree(): Promise<void> {
  * would otherwise have booted. `HttpConnector` still runs the real check.
  */
 export async function preflightConfiguredHttpPort(): Promise<void> {
+  if (prerenderTarget()) return;
   try {
     await assertConfiguredHttpPortIsFree();
   } catch (error) {

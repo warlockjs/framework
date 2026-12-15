@@ -48,7 +48,7 @@ export type BudgetPage = {
   modules: { id: string; bytes: number }[];
   /** Successful page visit, excluding modules only used by error responses. */
   performance?: {
-    hydration: "html-only" | "client";
+    hydration: "html-only" | "client" | "islands";
     htmlOnlyCandidate: boolean;
     entryJs: number;
     visit: { js: number; css: number };

@@ -4,6 +4,8 @@ import { toPosix } from "../shared/to-posix";
 
 /** Stable Rollup/Vite entry name shared by development and production wiring. */
 export const HYDRATION_CLIENT_ENTRY_NAME = "hydration";
+export const ISLANDS_CLIENT_ENTRY_NAME = "warlock-islands";
+export const ISLANDS_CLIENT_SOURCE = "web/islands.client.ts";
 
 export type HydrationClientEntry = Readonly<{
   name: typeof HYDRATION_CLIENT_ENTRY_NAME;

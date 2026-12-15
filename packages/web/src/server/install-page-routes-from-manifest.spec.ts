@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { discoverPages, isDiscoveredRoutablePage } from "../build/discover-pages";
+import { defineLayoutData } from "../layout-data";
 import { NestedLayoutsNotSupportedError } from "../routing/layout-policy";
 import {
   href,
@@ -647,6 +648,48 @@ describe("installPageRoutesFromManifest — the layout middleware chain", () => 
 
     expect(isLoaderShortCircuit(result)).toBe(true);
     expect(innerLoader).not.toHaveBeenCalled();
+  });
+
+  it("runs grouped public layout data from a setup module in the manifest", async () => {
+    const calls: string[] = [];
+    const outer = defineLayoutData({ group: "navigation" }, async ({ host }) => {
+      calls.push("outer:start");
+      await Promise.resolve();
+      expect(calls).toContain("inner");
+      return host;
+    });
+    const inner = defineLayoutData({ group: "navigation" }, () => calls.push("inner"));
+    const { run, built } = install(
+      manifestOf([
+        {
+          ...homePage,
+          layouts: [
+            {
+              ...homeLayout,
+              setupModule: { loader: outer },
+              setupSourceFile: "src/app/main/web/layout.setup.ts",
+            },
+            {
+              module: { loader: inner },
+              sourceFile: "src/app/main/web/account/layout.tsx",
+            },
+          ],
+        },
+      ]),
+    );
+
+    run();
+    const composed = (await built[0]?.loadComposedLayout?.()) as {
+      loader(context: unknown): Promise<unknown>;
+    };
+
+    await expect(
+      composed.loader({
+        request: { locale: "en", header: () => "example.org" },
+        route: { path: "/" },
+        signal: new AbortController().signal,
+      }),
+    ).resolves.toBe("example.org");
   });
 
   it("hosts the chain on the NEAREST layout when none of them renders", async () => {

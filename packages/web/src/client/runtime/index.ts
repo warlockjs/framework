@@ -23,3 +23,4 @@ export type {
   ClientRouteMatch,
   ClientRouteParams,
 } from "./types";
+export { hydrateIslands } from "../hydrate-islands";

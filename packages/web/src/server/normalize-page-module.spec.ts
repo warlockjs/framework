@@ -1,5 +1,6 @@
 import { BaseValidator } from "@warlock.js/seal";
 import { describe, expect, it, vi } from "vitest";
+import { defineLayoutData } from "../layout-data";
 import { InvalidPageModuleConfigError, normalizePageModule } from "./normalize-page-module";
 
 const validator = Object.create(BaseValidator.prototype) as BaseValidator;
@@ -13,6 +14,64 @@ function page(config: Record<string, unknown> = {}) {
 }
 
 describe("normalizePageModule", () => {
+  it("only enables independent islands on pages without document hydration", () => {
+    const normalize = (config: Record<string, unknown>) =>
+      normalizePageModule(page(config), "page", "index.page.tsx");
+    expect(normalize({ hydrate: false, islands: true })).toMatchObject({
+      hydrate: false,
+      islands: true,
+    });
+    expect(() => normalize({ islands: true })).toThrow("config.islands");
+    expect(() => normalize({ hydrate: false, islands: "visible" })).toThrow("config.islands");
+  });
+
+  it("requires a server cache and a bounded positive stale window", () => {
+    const normalize = (cache: Record<string, unknown>) =>
+      normalizePageModule(
+        page({ cache: { public: true, maxAge: 30, tags: ["menu"], ...cache } }),
+        "page",
+        "index.page.tsx",
+      );
+    expect(
+      normalize({ serverCache: true, coalesce: false, staleWhileRevalidate: 4 }).cache,
+    ).toMatchObject({ coalesce: false, staleWhileRevalidate: 4 });
+    for (const invalid of [0, -1, 1.5, NaN, "2", Infinity]) {
+      expect(() => normalize({ serverCache: true, staleWhileRevalidate: invalid })).toThrow(
+        "staleWhileRevalidate",
+      );
+    }
+    expect(() => normalize({ staleWhileRevalidate: 10 })).toThrow("staleWhileRevalidate");
+    expect(() => normalize({ serverCache: true, ttl: 0, staleWhileRevalidate: 10 })).toThrow(
+      "staleWhileRevalidate",
+    );
+    expect(() => normalize({ coalesce: true })).toThrow("config.cache.coalesce");
+    expect(() => normalize({ serverCache: true, coalesce: "1" })).toThrow("config.cache.coalesce");
+  });
+  it.each(["serial", "parallel"])("preserves the page's %s loader mode", (loaders) => {
+    expect(normalizePageModule(page({ loaders }), "page", "page.tsx").loaders).toBe(loaders);
+    expect(() => normalizePageModule({ config: { loaders } }, "layout", "layout.tsx")).toThrow(
+      "loaders",
+    );
+  });
+
+  it("rejects unsupported runtime loader modes", () => {
+    expect(() => normalizePageModule(page({ loaders: true }), "page", "page.tsx")).toThrow(
+      'config.loaders must be "serial" or "parallel".',
+    );
+  });
+
+  it("preserves defineLayoutData on layouts and rejects it on pages and roots", () => {
+    const loader = defineLayoutData({}, async () => ({ public: true }));
+
+    expect(normalizePageModule({ loader }, "layout", "layout.tsx").loader).toBe(loader);
+    expect(() => normalizePageModule({ default: Page, loader }, "page", "test.page.tsx")).toThrow(
+      "defineLayoutData is only supported for layout loaders",
+    );
+    expect(() => normalizePageModule({ loader }, "root", "root.tsx")).toThrow(
+      "defineLayoutData is only supported for layout loaders",
+    );
+  });
+
   it("treats an omitted config export as an empty config", () => {
     expect(normalizePageModule({ default: Page }, "page", "src/web/plain.page.tsx")).toEqual({
       default: Page,

@@ -1,4 +1,4 @@
-import { config, type Request, type Response } from "@warlock.js/core";
+import { config, type FastifyInstance, type Request, type Response } from "@warlock.js/core";
 import { LIVE_PAGE_REQUEST_HEADER } from "../../live-page-data";
 
 import type { PageCacheOptIn } from "../../routing/route-identity";
@@ -7,7 +7,18 @@ import {
   hasUnkeyedQueryParams,
   type PageCacheVariant,
 } from "../page-cache-key";
-import { getPageCacheEntry } from "../page-cache-store";
+import {
+  claimPageRender,
+  refreshStalePage,
+  trackPageRefreshRender,
+  type PageCacheRefresh,
+} from "../page-cache-flight";
+import {
+  getPageCacheEntry,
+  matchesPageRefresh,
+  pageCacheInvalidationGeneration,
+} from "../page-cache-store";
+import { prerenderWorker } from "../prerender-store";
 import { markPageResponse } from "../set-cookie-cache-floor-hook";
 import { pageVaryHeader } from "../page-vary-header";
 import {
@@ -70,13 +81,20 @@ export function resolvePageCacheHost(
 }
 
 export type PageCacheLookupOutcome =
-  | { served: true }
+  | { served: true; cacheHeaderValue?: "stale" | "bypass" }
   | {
       served: false;
       cacheHeaderValue: "hit" | "miss" | "bypass" | undefined;
       cacheKey: string | undefined;
       attemptStorageAfterRender: boolean;
+      finishRender?: (stored: boolean) => void;
     };
+
+async function cancelRefresh(response: Response): Promise<PageCacheLookupOutcome> {
+  response.header("Cache-Control", "private, no-store");
+  await response.send(undefined, 204);
+  return { served: true, cacheHeaderValue: "bypass" };
+}
 
 /**
  * Server-side page cache (`route.cache.serverCache`,
@@ -95,14 +113,35 @@ export async function resolvePageCacheHitOrMiss(options: {
   credentialedRequest: boolean;
   pageCacheVariant: PageCacheVariant;
   htmlOnly?: boolean;
+  httpServer?: FastifyInstance;
+  crawler?: boolean;
+  refresh?: PageCacheRefresh;
   translationsRevision?: string;
   /** Runs app, layout and page middleware; called only when a HIT was found. */
   middlewareGate?: () => Promise<"passed" | "sent" | "blocked">;
 }): Promise<PageCacheLookupOutcome> {
-  const { request, response, cache, credentialedRequest, pageCacheVariant } = options;
+  const { request, response, cache, credentialedRequest, pageCacheVariant, refresh } = options;
+  const liveRequest = request.header(LIVE_PAGE_REQUEST_HEADER, undefined) === "1";
+  const noncedDocument = isNoncedDocumentCache(pageCacheVariant);
+  if (
+    refresh !== undefined &&
+    (refresh.cache !== cache ||
+      refresh.signal.aborted ||
+      request.method !== "GET" ||
+      credentialedRequest ||
+      liveRequest ||
+      noncedDocument ||
+      options.crawler ||
+      request.protocol !== refresh.protocol ||
+      request.baseRequest.host !== refresh.host ||
+      request.ip !== refresh.ip ||
+      request.detectIp() !== refresh.clientIp)
+  ) {
+    return cancelRefresh(response);
+  }
 
   // Live requests must run loaders even when polling an otherwise cached page.
-  if (request.header(LIVE_PAGE_REQUEST_HEADER, undefined) === "1") {
+  if (liveRequest) {
     response.header("Cache-Control", "private, no-store");
     return {
       served: false,
@@ -139,7 +178,7 @@ export async function resolvePageCacheHitOrMiss(options: {
 
   // A nonce'd HTML document is never stored or replayed — see
   // `isNoncedDocumentCache`. The JSON variant carries no nonce and still caches.
-  if (isNoncedDocumentCache(pageCacheVariant)) {
+  if (noncedDocument) {
     return {
       served: false,
       cacheHeaderValue: "bypass",
@@ -152,6 +191,7 @@ export async function resolvePageCacheHitOrMiss(options: {
   const cacheHost = resolvePageCacheHost(String(request.header("host", "") ?? ""), site);
 
   if (cacheHost === "bypass") {
+    if (refresh !== undefined) return cancelRefresh(response);
     return {
       served: false,
       cacheHeaderValue: "bypass",
@@ -174,13 +214,60 @@ export async function resolvePageCacheHitOrMiss(options: {
     tenantKey: site?.tenantKey,
   });
 
+  const canWrite =
+    !isHead &&
+    !options.crawler &&
+    !hasUnkeyedQueryParams(request.query as Record<string, unknown>, cache.query);
+  const staleWindow = cache.staleWhileRevalidate ?? 0;
+  const generation = staleWindow > 0 ? pageCacheInvalidationGeneration() : 0;
   let hit: Awaited<ReturnType<typeof getPageCacheEntry>>;
+  let finishRender: ((stored: boolean) => void) | undefined;
+  const readUsableEntry = async () => {
+    const entry = await getPageCacheEntry(cacheKey);
+    if (entry?.freshUntil !== undefined && Date.now() >= entry.freshUntil + staleWindow * 1000) {
+      return undefined;
+    }
+    return entry;
+  };
 
   try {
-    hit = await getPageCacheEntry(cacheKey);
+    if (refresh !== undefined) {
+      // Recheck identity after routing, locale and site resolution. Invalidation
+      // and replacement of the original entry cancel the queued refresh.
+      if (
+        !canWrite ||
+        refresh.key !== cacheKey ||
+        !matchesPageRefresh(refresh, await readUsableEntry())
+      ) {
+        return cancelRefresh(response);
+      }
+      return {
+        served: false,
+        cacheHeaderValue: "miss",
+        cacheKey,
+        attemptStorageAfterRender: true,
+        finishRender: trackPageRefreshRender(refresh),
+      };
+    }
+    hit = await readUsableEntry();
+    if (
+      hit === undefined &&
+      canWrite &&
+      cache.coalesce !== false &&
+      (cache.ttl ?? cache.maxAge) > 0 &&
+      !prerenderWorker()
+    ) {
+      const flight = claimPageRender(cache, cacheKey);
+      if (flight.wait !== undefined) {
+        if (await flight.wait) hit = await readUsableEntry();
+      } else {
+        finishRender = flight.finish;
+      }
+    }
   } catch (error) {
     // Backend down: render uncached, and skip a store that would fail the same way.
     reportPageCacheFailure("lookup", error);
+    if (refresh !== undefined) return cancelRefresh(response);
 
     return { served: false, cacheHeaderValue: "miss", cacheKey, attemptStorageAfterRender: false };
   }
@@ -192,8 +279,8 @@ export async function resolvePageCacheHitOrMiss(options: {
       served: false,
       cacheHeaderValue: "miss",
       cacheKey,
-      attemptStorageAfterRender:
-        !isHead && !hasUnkeyedQueryParams(request.query as Record<string, unknown>, cache.query),
+      attemptStorageAfterRender: canWrite,
+      finishRender,
     };
   }
 
@@ -203,7 +290,7 @@ export async function resolvePageCacheHitOrMiss(options: {
     const gate = await options.middlewareGate();
 
     // The middleware wrote the whole reply itself.
-    if (gate === "sent") return { served: true };
+    if (gate === "sent") return { served: true, cacheHeaderValue: "bypass" };
 
     // It halted without replying: the full pipeline renders that outcome, and
     // nothing rendered for a blocked visitor is ever stored under this key.
@@ -239,8 +326,26 @@ export async function resolvePageCacheHitOrMiss(options: {
   // `applyResponseCacheFloor` would compute for a store-eligible response
   // (`authDerived === false`, no cookie — both already proven true of
   // whatever got stored).
-  response.header("Cache-Control", `public, max-age=${cache.maxAge}`);
-  response.header("x-warlock-cache", "hit");
+  const stale = hit.freshUntil !== undefined && Date.now() >= hit.freshUntil;
+  if (stale && canWrite && options.httpServer !== undefined) {
+    refreshStalePage({
+      server: options.httpServer,
+      request,
+      cache,
+      key: cacheKey,
+      variant: pageCacheVariant,
+      entry: hit,
+      generation,
+    });
+  }
+  response.header(
+    "Cache-Control",
+    stale ? "public, max-age=0, must-revalidate" : `public, max-age=${cache.maxAge}`,
+  );
+  response.header("x-warlock-cache", stale ? "stale" : "hit");
+  const outcome: PageCacheLookupOutcome = stale
+    ? { served: true, cacheHeaderValue: "stale" }
+    : { served: true };
 
   // Headers the MISS committed (robots, preload links, content-language...).
   // Those set explicitly here and per-response framing headers win.
@@ -284,7 +389,7 @@ export async function resolvePageCacheHitOrMiss(options: {
   if (hit.status === 200 && ifNoneMatchSatisfied(request.header("if-none-match"), etag)) {
     await response.send("", 304);
 
-    return { served: true };
+    return outcome;
   }
 
   if (encoding !== undefined && hit.encoded?.[encoding] !== undefined) {
@@ -300,5 +405,5 @@ export async function resolvePageCacheHitOrMiss(options: {
     await response.html(hit.body, hit.status);
   }
 
-  return { served: true };
+  return outcome;
 }

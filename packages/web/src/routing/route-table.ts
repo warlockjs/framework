@@ -50,6 +50,8 @@ export type RouteTableEntry = {
   readonly guard?: "user";
   /** An HTML-only route reached through native document navigation. */
   readonly hydrate?: false;
+  /** Production JS assets available to server-rendered named prefetch links. */
+  readonly prefetchModuleUrls?: readonly string[];
 };
 
 /** Public, browser-safe subset of `web.sites` needed to make a cross-site URL. */

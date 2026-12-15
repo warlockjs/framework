@@ -273,6 +273,8 @@ export function escapePayload(json: string): string {
 export type DocumentContextValue = {
   metadata: MetadataOutput | undefined;
   payload: HydrationDocumentPayloadSource;
+  islandModuleUrl?: string;
+  traceSerialization?: (serialize: () => string) => string;
   /**
    * The nonce/lang/dir SLOTS: fed by the render provider from CORE request
    * fields — request nonce, request locale — never from app-owned `shared`

@@ -532,7 +532,18 @@ describe("App template emission", () => {
     expect(existsSync(path.join(appPath, "e2e/home.e2e.ts"))).toBe(true);
     expect(existsSync(path.join(appPath, "src/web/root.setup.ts"))).toBe(true);
     expect(existsSync(path.join(appPath, "skills/web-code-standards/SKILL.md"))).toBe(true);
-    expect(readFileSync(path.join(appPath, "AGENTS.md"), "utf8")).toContain("web-code-standards");
+    const guidance = readFileSync(path.join(appPath, "AGENTS.md"), "utf8");
+    expect(guidance).toContain("web-code-standards");
+    expect(guidance).toContain("optimize-ssr-performance");
+    const webSkill = readFileSync(path.join(appPath, "skills/web-code-standards/SKILL.md"), "utf8");
+    for (const instruction of [
+      "requestMemo",
+      "defineLayoutData",
+      "performance.analyze",
+      "before and after",
+    ]) {
+      expect(webSkill).toContain(instruction);
+    }
     expect(existsSync(path.join(appPath, "src/web/home/index.page.tsx"))).toBe(true);
     expect(existsSync(path.join(appPath, "src/web/home/index.setup.ts"))).toBe(true);
     expect(existsSync(path.join(appPath, "src/web/404.setup.ts"))).toBe(true);

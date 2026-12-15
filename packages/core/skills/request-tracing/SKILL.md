@@ -121,16 +121,18 @@ HTTP request:
 | `response.write` | The overall request span, closed once the response has settled (success or thrown error) — this is also where `onRequestEnd` fires |
 
 `@warlock.js/web` page requests report through this same `onPhase` surface
-instead of adding a separate hook API. They add three phases:
+instead of adding a separate hook API. Page phases include the following.
 
-| Phase             | Fires around                                                                                        |
-| ----------------- | --------------------------------------------------------------------------------------------------- |
-| `loader`          | Each loader level, once per app/layout/page, with `attrs: { level, layoutPath? }`                   |
-| `render.shell`    | Time from render start until React's shell is ready to stream                                       |
-| `stream.end`      | The whole streamed response, including every `defer()` value settling                               |
-| `page.middleware` | Page middleware chain; `attrs: { count, outcome }`, where outcome is `next`, `response`, or `error` |
-| `page.cache`      | Page-cache lookup; `attrs: { status }`, where status is `hit`, `miss`, or `bypass`                  |
-| `defer.settle`    | A deferred key settling; `attrs: { key, status }`, where status is `fulfilled` or `rejected`        |
+| Phase               | Fires around                                                                                        |
+| ------------------- | --------------------------------------------------------------------------------------------------- |
+| `loader`            | Each loader level, once per app/layout/page, with `attrs: { level, layoutPath? }`                   |
+| `payload.build`     | Build the hydration payload                                                                         |
+| `payload.serialize` | Serialize the payload for transport                                                                 |
+| `render.shell`      | Time from render start until React's shell is ready to stream                                       |
+| `stream.end`        | The whole streamed response, including every `defer()` value settling                               |
+| `page.middleware`   | Page middleware chain; `attrs: { count, outcome }`, where outcome is `next`, `response`, or `error` |
+| `page.cache`        | Page-cache lookup; `attrs: { status }`, where status is `hit`, `miss`, `stale` or `bypass`          |
+| `defer.settle`      | A deferred key settling; `attrs: { key, status }`, where status is `fulfilled` or `rejected`        |
 
 ## Trace id derivation
 

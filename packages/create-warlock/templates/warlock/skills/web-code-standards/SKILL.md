@@ -1,6 +1,6 @@
 ---
 name: web-code-standards
-description: "Warlock web pages and setup files, component and hook ownership, Mongez forms, accessible controls, locale behavior and UI kit choices. Use when building or reviewing src/web features. Use code-standards instead for shared TypeScript rules."
+description: "Warlock web pages and setup files, component and hook ownership, Mongez forms, accessible controls, locale behavior, SSR performance and UI kit choices. Use when building or reviewing src/web features. Use code-standards instead for shared TypeScript rules."
 ---
 
 # Web code standards
@@ -15,6 +15,14 @@ without expanding a requested edit into a wholesale refactor.
 The bar is a page whose data flow and ownership a new teammate can explain
 without tracing a large component, several implicit casts, and unrelated
 network handlers. Good UI polish is not a substitute for that clarity.
+
+## SSR performance while developing
+
+Read Web's `optimize-ssr-performance` and `optimize-client-performance` for page work unless the developer opts out. Apply relevant checks to the feature being changed.
+
+- Trace a real document and a client navigation. Count queries and inspect the slowest loader. Move repeated reads to one service using Core's `requestMemo` with a key that identifies all inputs. Project just the fields the UI renders. Batch related rows, bound the page size and forward cancellation.
+- Start independent reads together after validation. Move access decisions into middleware before opting a page into `config.loaders = "parallel"`. Preserve ordering where one operation depends on another. Keep private data out of shared caches. When caching public data, document the invalidating write and test it.
+- Choose native HTML for content, islands for isolated widgets and normal hydration for shared client state. Test keyboard interaction and links. Verify a production build with `npx warlock performance.analyze` and measure actual downloads and first byte. For optimization work, report comparable before and after results, including sample counts and cache state.
 
 ## Feature directories
 
@@ -130,7 +138,8 @@ export const config = {
 } satisfies RootConfig;
 ```
 
-Every loader is an exported named `async function` with a public typed context;
+For a public data-only layout, `export const loader = defineLayoutData(options, read)` is the exception.
+Use an exported named `async function` with a public typed context for ordinary loaders;
 let TypeScript infer its return. Use
 `PageLoaderContext<typeof config.validation, typeof config.route>` for a page,
 `LayoutLoaderContext` for a layout, and `AppLoaderContext` for the root. Do not

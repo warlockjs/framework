@@ -476,3 +476,7 @@ For forms rendered beneath layouts, compare SSR IDs with values captured by
 hydrated handlers, and inspect repeated instances, label/ARIA references and
 navigation. Checking only the DOM ID can miss a hydration mismatch because React
 may keep the server attribute. Keep hydration errors visible in run evidence.
+
+## Optimize the production path
+
+Use the [SSR performance guide](/v/latest/web/guides/ssr-performance/) to compare query counts, loaders, rendering and browser downloads. For known public URLs, `web.prerender` boots a web process during the build and produces HTML and a private page cache manifest. Provide the required build services and deploy matching assets. For pages using islands, include `src/web/islands.client.ts` in the build.

@@ -96,3 +96,35 @@ describe("performance analysis", () => {
     expect(formatPerformanceAnalysis(result)).toContain("Rebuild");
   });
 });
+
+it("reports measured percentiles by route, including parallel phases without summing them", async () => {
+  const { readPerformanceTraces } = await import("./performance-traces");
+  const traces = readPerformanceTraces(
+    [10, 50, 100, 200]
+      .map((durationMs) =>
+        JSON.stringify({
+          route: product.page,
+          durationMs,
+          phases: [
+            { name: "loader", durationMs, attrs: { level: "page" } },
+            { name: "page.cache", durationMs: 1, attrs: { status: "miss", key: "do-not-print" } },
+          ],
+          queries: [{ sql: "do-not-print", durationMs: 70 }],
+          hydrationMs: 120,
+        }),
+      )
+      .join("\n"),
+  );
+  const result = analyzePerformance(evaluateBuildBudgets([product]), undefined, traces);
+  expect(result.pages[0]?.runtime).toMatchObject({
+    samples: 4,
+    cache: { miss: 4 },
+    timings: { "loader.page": { p75Ms: 100, p95Ms: 200 }, query: { p75Ms: 70 } },
+  });
+  expect(formatPerformanceAnalysis(result)).toContain("loader.page");
+  expect(JSON.stringify(result)).not.toContain("do-not-print");
+  expect(() =>
+    readPerformanceTraces('{"route":"/","phases":[{"name":"unrecognized","durationMs":20}]}'),
+  ).toThrow("recognized timing");
+  expect(() => readPerformanceTraces('[{"route":"/","durationMs":-1}]')).toThrow("non-negative");
+});

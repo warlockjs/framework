@@ -27,6 +27,8 @@ export const MODULE_CONFIG_KEYS = {
     "validation",
     "metadata",
     "hydrate",
+    "islands",
+    "loaders",
     "fontPreload",
     "sitemap",
     "action",

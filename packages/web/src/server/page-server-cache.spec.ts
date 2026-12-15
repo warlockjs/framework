@@ -34,65 +34,70 @@ import type { RouteTranslations } from "./route-translations";
 import { connectPageContext } from "./page-context";
 import type { PageContextRunner } from "./execute-page-request.types";
 
-const { renderPageRequest, fakeCache, fakeCacheStore, fakeCacheTagIndex } = vi.hoisted(() => {
-  const store = new Map<string, unknown>();
-  const tagIndex = new Map<string, Set<string>>();
+const { renderPageRequest, beforeCacheWrite, fakeCache, fakeCacheStore, fakeCacheTagIndex } =
+  vi.hoisted(() => {
+    const store = new Map<string, unknown>();
+    const tagIndex = new Map<string, Set<string>>();
+    const onWrite = vi.fn<() => Promise<void> | undefined>();
 
-  const taggedCacheFor = (tags: string[]) => ({
-    async set(key: string, value: unknown) {
-      store.set(key, value);
-      for (const tag of tags) {
-        if (!tagIndex.has(tag)) tagIndex.set(tag, new Set());
-        tagIndex.get(tag)!.add(key);
-      }
-    },
-    async get(key: string) {
-      return store.has(key) ? store.get(key) : null;
-    },
-    async invalidate() {
-      for (const tag of tags) {
-        for (const key of tagIndex.get(tag) ?? []) store.delete(key);
-        tagIndex.delete(tag);
-      }
-    },
-  });
-
-  return {
-    renderPageRequest: vi.fn(),
-    fakeCacheStore: store,
-    fakeCacheTagIndex: tagIndex,
-    fakeCache: {
-      // A fresh instance per `new` — every one reads and writes the same
-      // `store`/`tagIndex`, and `get` goes through `fakeCache.get` so a
-      // test can still swap it (see the cache-failure test).
-      currentDriver: new (class FakePageCacheDriver {
-        public name: string | undefined = "memory";
-        public options: Record<string, unknown> = {};
-
-        public setOptions(options: Record<string, unknown>) {
-          this.options = options;
-          return this;
+    const taggedCacheFor = (tags: string[]) => ({
+      async set(key: string, value: unknown) {
+        const delay = onWrite();
+        if (delay !== undefined) await delay;
+        store.set(key, value);
+        for (const tag of tags) {
+          if (!tagIndex.has(tag)) tagIndex.set(tag, new Set());
+          tagIndex.get(tag)!.add(key);
         }
-
-        public async connect() {}
-
-        public async disconnect() {}
-
-        public get(key: string) {
-          return fakeCache.get(key);
-        }
-
-        public tags(tags: string[]) {
-          return taggedCacheFor(tags);
-        }
-      })(),
+      },
       async get(key: string) {
         return store.has(key) ? store.get(key) : null;
       },
-      tags: (tags: string[]) => taggedCacheFor(tags),
-    },
-  };
-});
+      async invalidate() {
+        for (const tag of tags) {
+          for (const key of tagIndex.get(tag) ?? []) store.delete(key);
+          tagIndex.delete(tag);
+        }
+      },
+    });
+
+    return {
+      renderPageRequest: vi.fn(),
+      beforeCacheWrite: onWrite,
+      fakeCacheStore: store,
+      fakeCacheTagIndex: tagIndex,
+      fakeCache: {
+        // A fresh instance per `new` — every one reads and writes the same
+        // `store`/`tagIndex`, and `get` goes through `fakeCache.get` so a
+        // test can still swap it (see the cache-failure test).
+        currentDriver: new (class FakePageCacheDriver {
+          public name: string | undefined = "memory";
+          public options: Record<string, unknown> = {};
+
+          public setOptions(options: Record<string, unknown>) {
+            this.options = options;
+            return this;
+          }
+
+          public async connect() {}
+
+          public async disconnect() {}
+
+          public get(key: string) {
+            return fakeCache.get(key);
+          }
+
+          public tags(tags: string[]) {
+            return taggedCacheFor(tags);
+          }
+        })(),
+        async get(key: string) {
+          return store.has(key) ? store.get(key) : null;
+        },
+        tags: (tags: string[]) => taggedCacheFor(tags),
+      },
+    };
+  });
 
 vi.mock("./render-page", () => ({ renderPageRequest }));
 
@@ -122,6 +127,21 @@ import {
   resolvePageCacheMaxEntryBytes,
 } from "./page-cache-entry-limit";
 import * as pageCacheEntryLimit from "./page-cache-entry-limit";
+
+function pause() {
+  let resolve!: () => void;
+  let reject!: (error: Error) => void;
+  const promise = new Promise<void>((complete, fail) => {
+    resolve = complete;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
+}
+
+function expireCachedEntry(secondsAgo = 0): void {
+  const entry = [...fakeCacheStore.values()][0] as { freshUntil: number };
+  entry.freshUntil = Date.now() - secondsAgo * 1000 - 1;
+}
 
 function renderedHtml(
   overrides: {
@@ -194,10 +214,18 @@ const moduleById: Record<string, unknown> = {
     default: (): null => null,
     config: {
       middleware: [
-        ({ response }: { response: { send: (body: unknown, status: number) => unknown } }) => {
+        ({
+          request,
+          response,
+        }: {
+          request: Request;
+          response: { send: (body: unknown, status: number) => unknown };
+        }) => {
           guardCalls();
 
-          if (guardBlocks) return response.send({ error: "blocked" }, 403);
+          if (guardBlocks || request.header("x-cache-guard") === "block") {
+            return response.send({ error: "blocked" }, 403);
+          }
         },
       ],
     },
@@ -235,6 +263,8 @@ let touchAuth: (request: Request) => void = () => {};
 
 describe("server-side page cache (route.cache.serverCache)", () => {
   const server = Fastify();
+  const readSWR = (headers?: Record<string, string>) =>
+    server.inject({ method: "GET", url: "/__scache-swr", headers });
   let previousRunner: PageContextRunner | undefined;
   let previousRateLimit: unknown;
   let translationRevision = "one";
@@ -263,6 +293,30 @@ describe("server-side page cache (route.cache.serverCache)", () => {
       maxAge: 60,
       serverCache: true,
       tags: ["guarded"],
+    });
+
+    registerRoute("/__scache-swr", server, {
+      public: true,
+      serverCache: true,
+      maxAge: 60,
+      ttl: 30,
+      staleWhileRevalidate: 120,
+      tags: ["swr"],
+    });
+    registerRoute("/__scache-swr-vary", server, {
+      public: true,
+      serverCache: true,
+      maxAge: 60,
+      ttl: 30,
+      staleWhileRevalidate: 120,
+      varyBy: (request) => request.header("x-theme", "default"),
+      varyHeaders: ["x-theme"],
+    });
+    registerRoute("/__scache-no-coalesce", server, {
+      public: true,
+      serverCache: true,
+      maxAge: 60,
+      coalesce: false,
     });
 
     registerRoute("/__scache-basic", server, {
@@ -357,6 +411,7 @@ describe("server-side page cache (route.cache.serverCache)", () => {
 
   beforeEach(() => {
     renderPageRequest.mockReset();
+    beforeCacheWrite.mockReset();
     guardBlocks = false;
     guardCalls.mockClear();
     touchAuth = () => {};
@@ -388,6 +443,285 @@ describe("server-side page cache (route.cache.serverCache)", () => {
       connectPageContext(previousRunner);
       setConfig("http.rateLimit", previousRateLimit);
     }
+  });
+
+  it("coalesces a cold burst, rechecking middleware for each reader", async () => {
+    const renderGate = pause();
+    renderPageRequest.mockImplementation(async () => {
+      await renderGate.promise;
+      return renderedHtml();
+    });
+    const url = "/__scache-guarded";
+    const reads = vi.spyOn(fakeCache, "get");
+    const first = server.inject({ method: "GET", url }).then((result) => result);
+    try {
+      await vi.waitFor(() => expect(renderPageRequest).toHaveBeenCalledTimes(1));
+      const followers = Array.from({ length: 19 }, (_, index) =>
+        server.inject({
+          method: "GET",
+          url,
+          headers: index === 0 ? { "x-cache-guard": "block" } : {},
+        }),
+      );
+      const replies = Promise.all([first, ...followers]);
+      try {
+        await vi.waitFor(() => expect(reads).toHaveBeenCalledTimes(20));
+        expect(renderPageRequest).toHaveBeenCalledTimes(1);
+      } finally {
+        renderGate.resolve();
+        await replies;
+      }
+      const [leader, blocked, ...hits] = await replies;
+
+      expect(leader?.headers["x-warlock-cache"]).toBe("miss");
+      expect(blocked?.statusCode).toBe(403);
+      expect(guardCalls).toHaveBeenCalledTimes(19);
+      expect(renderPageRequest).toHaveBeenCalledTimes(1);
+      expect(hits).toHaveLength(18);
+      expect(
+        hits.every(
+          (result) =>
+            result.headers["x-warlock-cache"] === "hit" &&
+            result.statusCode === 200 &&
+            result.body === leader?.body,
+        ),
+      ).toBe(true);
+    } finally {
+      renderGate.resolve();
+      await first;
+      reads.mockRestore();
+    }
+  });
+
+  it("can turn off coalescing for a public route", async () => {
+    const renderGate = pause();
+    renderPageRequest.mockImplementation(async () => {
+      await renderGate.promise;
+      return renderedHtml();
+    });
+    const url = "/__scache-no-coalesce";
+    const read = () => server.inject({ method: "GET", url });
+    const replies = Promise.all([read(), read()]);
+    try {
+      await vi.waitFor(() => expect(renderPageRequest).toHaveBeenCalledTimes(2));
+    } finally {
+      renderGate.resolve();
+      await replies;
+    }
+    expect((await replies).map((reply) => reply.headers["x-warlock-cache"])).toEqual([
+      "miss",
+      "miss",
+    ]);
+  });
+
+  it("does not share uncached bodies, credentials, or query variants", async () => {
+    let count = 0;
+    renderPageRequest.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      return renderedHtml({ html: String(++count), status: 503 });
+    });
+    const results = await Promise.all(
+      ["?p=1", "?p=1", "?p=2", "?p=1"].map((suffix, index) =>
+        server.inject({
+          method: "GET",
+          url: "/__scache-basic" + suffix,
+          headers: index === 3 ? { cookie: "session=private" } : {},
+        }),
+      ),
+    );
+    expect(new Set(results.map((result) => result.body)).size).toBe(4);
+    expect(fakeCacheStore.size).toBe(0);
+  });
+
+  it("serves stale bytes during one background refresh, then uses the replacement", async () => {
+    renderPageRequest.mockResolvedValueOnce(renderedHtml({ html: "old" }));
+    expect((await readSWR()).body).toBe("old");
+    await vi.waitFor(() => expect(fakeCacheStore.size).toBe(1));
+    expireCachedEntry();
+    const renderGate = pause();
+    renderPageRequest.mockImplementation(async () => {
+      await renderGate.promise;
+      return renderedHtml({ html: "new" });
+    });
+    try {
+      const results = await Promise.all([readSWR(), readSWR(), readSWR()]);
+      expect(results.map((r) => r.body)).toEqual(["old", "old", "old"]);
+      expect(results[0]!.headers["x-warlock-cache"]).toBe("stale");
+      expect(results[0]!.headers["cache-control"]).toContain("max-age=0");
+      await vi.waitFor(() => expect(renderPageRequest).toHaveBeenCalledTimes(2));
+    } finally {
+      renderGate.resolve();
+    }
+    await vi.waitFor(async () => expect((await readSWR()).body).toBe("new"));
+    expect(renderPageRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("shares a data miss through its delayed write and keeps the document separate", async () => {
+    const writeGate = pause();
+    beforeCacheWrite.mockImplementationOnce(() => writeGate.promise);
+    renderPageRequest.mockImplementation(async (_url, options) =>
+      options.dataRequest
+        ? renderedJson({ data: { message: "data" } })
+        : renderedHtml({ html: "document" }),
+    );
+    const url = "/__scache-basic";
+    const data = () =>
+      server.inject({
+        method: "GET",
+        url,
+        headers: { [WARLOCK_DATA_REQUEST_HEADER]: WARLOCK_DATA_REQUEST_VALUE },
+      });
+    const first = await data();
+    expect(first.headers["x-warlock-cache"]).toBe("miss");
+    const follower = data().then((result) => result);
+    try {
+      const html = await server.inject({ method: "GET", url });
+      expect(html.headers["x-warlock-cache"]).toBe("miss");
+      expect(html.body).toBe("document");
+      expect(renderPageRequest).toHaveBeenCalledTimes(2);
+    } finally {
+      writeGate.resolve();
+    }
+    const hit = await follower;
+    expect(hit.headers["x-warlock-cache"]).toBe("hit");
+    expect(hit.body).toBe(first.body);
+    expect(renderPageRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("releases data followers when the producer's cache write fails", async () => {
+    const writeGate = pause();
+    beforeCacheWrite.mockImplementationOnce(() => writeGate.promise);
+    const warning = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    try {
+      renderPageRequest.mockResolvedValue(renderedJson());
+      const data = () =>
+        server.inject({
+          method: "GET",
+          url: "/__scache-basic",
+          headers: { [WARLOCK_DATA_REQUEST_HEADER]: WARLOCK_DATA_REQUEST_VALUE },
+        });
+      expect((await data()).headers["x-warlock-cache"]).toBe("miss");
+      const follower = data().then((result) => result);
+      writeGate.reject(new Error("fake cache write failure"));
+      expect((await follower).headers["x-warlock-cache"]).toBe("miss");
+      expect(renderPageRequest).toHaveBeenCalledTimes(2);
+    } finally {
+      warning.mockRestore();
+      resetPageCacheFailureThrottle();
+    }
+  });
+
+  it("does not restore an invalidated entry when the refresh is still rendering", async () => {
+    const renderGate = pause();
+    renderPageRequest
+      .mockResolvedValueOnce(renderedHtml({ html: "old" }))
+      .mockImplementationOnce(async () => {
+        await renderGate.promise;
+        return renderedHtml({ html: "cancelled refresh" });
+      });
+
+    expect((await readSWR()).body).toBe("old");
+    await vi.waitFor(() => expect(fakeCacheStore.size).toBe(1));
+    expireCachedEntry();
+    try {
+      expect((await readSWR()).headers["x-warlock-cache"]).toBe("stale");
+      await vi.waitFor(() => expect(renderPageRequest).toHaveBeenCalledTimes(2));
+      await invalidatePageCache(["swr"]);
+    } finally {
+      renderGate.resolve();
+    }
+    await flushPendingCacheWrite();
+    expect(fakeCacheStore.size).toBe(0);
+    expect((await readSWR()).headers["x-warlock-cache"]).toBe("miss");
+    expect(renderPageRequest).toHaveBeenCalledTimes(3);
+  });
+
+  it("keeps serving stale while writing the refresh and lets invalidation remove the completed write", async () => {
+    renderPageRequest
+      .mockResolvedValueOnce(renderedHtml({ html: "old" }))
+      .mockResolvedValueOnce(renderedHtml({ html: "refresh" }));
+    expect((await readSWR()).body).toBe("old");
+    await vi.waitFor(() => expect(fakeCacheStore.size).toBe(1));
+    expireCachedEntry();
+    beforeCacheWrite.mockClear();
+    const writeGate = pause();
+    beforeCacheWrite.mockImplementationOnce(() => writeGate.promise);
+    let invalidation: Promise<void> | undefined;
+    let invalidated = false;
+    try {
+      expect((await readSWR()).body).toBe("old");
+      await vi.waitFor(() => expect(beforeCacheWrite).toHaveBeenCalledTimes(1));
+      expect((await readSWR()).body).toBe("old");
+      expect(renderPageRequest).toHaveBeenCalledTimes(2);
+      invalidation = invalidatePageCache(["swr"]).then(() => {
+        invalidated = true;
+      });
+      await flushPendingCacheWrite();
+      expect(invalidated).toBe(false);
+    } finally {
+      writeGate.resolve();
+      await invalidation;
+    }
+    expect(fakeCacheStore.size).toBe(0);
+    expect((await readSWR()).headers["x-warlock-cache"]).toBe("miss");
+  });
+
+  it("does not serve or refresh stale bytes past the hard TTL", async () => {
+    renderPageRequest
+      .mockResolvedValueOnce(renderedHtml({ html: "old" }))
+      .mockResolvedValueOnce(renderedHtml({ html: "new" }));
+    expect((await readSWR()).body).toBe("old");
+    await vi.waitFor(() => expect(fakeCacheStore.size).toBe(1));
+    expireCachedEntry(120);
+    const next = await readSWR();
+    expect(next.headers["x-warlock-cache"]).toBe("miss");
+    expect(next.body).toBe("new");
+    expect(renderPageRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not refresh into another custom vary variant", async () => {
+    const url = "/__scache-swr-vary";
+    const read = (theme: string) =>
+      server.inject({ method: "GET", url, headers: { "x-theme": theme } });
+    renderPageRequest.mockImplementation(async (_url, options) =>
+      renderedHtml({ html: options.createHttp().request.header("x-theme", "default") }),
+    );
+    expect((await read("dark")).body).toBe("dark");
+    await vi.waitFor(() => expect(fakeCacheStore.size).toBe(1));
+    expireCachedEntry();
+    expect((await read("default")).body).toBe("default");
+    const stale = await read("dark");
+    expect(stale.headers["x-warlock-cache"]).toBe("stale");
+    expect(stale.body).toBe("dark");
+    await flushPendingCacheWrite();
+    expect(renderPageRequest).toHaveBeenCalledTimes(2);
+    expect((await read("default")).headers["x-warlock-cache"]).toBe("hit");
+  });
+
+  it("refreshes the resolved locale of a data entry without replaying its locale cookie", async () => {
+    let version = 0;
+    const cookieHeaders: unknown[] = [];
+    renderPageRequest.mockImplementation(async (_url, options) => {
+      const { request } = options.createHttp();
+      cookieHeaders.push(request.header("cookie", undefined));
+      return renderedJson({ data: { locale: request.locale, version: ++version } });
+    });
+    const headers = {
+      [WARLOCK_DATA_REQUEST_HEADER]: WARLOCK_DATA_REQUEST_VALUE,
+      cookie: "locale=ar",
+    };
+    const data = () => readSWR(headers);
+    const first = await data();
+    expect(devalueParse(first.body)).toMatchObject({ pageData: { locale: "ar", version: 1 } });
+    await vi.waitFor(() => expect(fakeCacheStore.size).toBe(1));
+    expireCachedEntry();
+    expect((await data()).body).toBe(first.body);
+    await vi.waitFor(async () => {
+      const hit = await data();
+      expect(hit.headers["x-warlock-cache"]).toBe("hit");
+      expect(devalueParse(hit.body)).toMatchObject({ pageData: { locale: "ar", version: 2 } });
+    });
+    expect(cookieHeaders).toEqual(["locale=ar", null]);
   });
 
   // ── Miss then hit ──────────────────────────────────────────────────────

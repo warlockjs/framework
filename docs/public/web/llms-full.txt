@@ -16,7 +16,7 @@ Web adds an SSR React page layer to a Warlock app. Pages live under `src/web/**`
 
 ## The 80% path
 
-When creating, changing or reviewing SSR pages, layouts, loaders or navigation, read `optimize-client-performance.md` first unless the developer opts out. Apply the relevant checks while working, including when the request does not mention performance.
+When creating, changing or reviewing SSR pages, layouts, loaders or navigation, read `optimize-ssr-performance.md` and `optimize-client-performance.md` first unless the developer opts out. Apply the relevant checks while working, including when the request does not mention performance.
 
 1. Install the layer with `warlock add web` (`add-web-to-an-app.md`), then edit the document in `src/web/root.tsx` (`write-the-root.md`).
 2. Separate UI and logic with `use-page-setup-files`, then create pages with `config` and a loader (`create-a-page.md`, `load-page-data.md`, which also covers how loader data is typed on the page); wrap them with `use-layouts.md`; set titles, descriptions, Open Graph and per-locale metadata (`set-page-metadata.md`).
@@ -31,7 +31,7 @@ When creating, changing or reviewing SSR pages, layouts, loaders or navigation, 
 
 ## Performance defaults
 
-Use `optimize-client-performance.md` to choose between lazy imports, selective hydration, HTML-only rendering, narrow shared subscriptions and compact refreshes. Preserve required interactions. Check the production build with `warlock performance.analyze` and use `measure-web-vitals.md` for field measurements.
+Use `optimize-ssr-performance.md` for query and payload costs, request memoization, loader independence, public cache reuse and prerendering. Use `optimize-client-performance.md` to choose between lazy imports, selective hydration, HTML-only rendering, narrow shared subscriptions and compact refreshes. Preserve required interactions. Check the production build with `warlock performance.analyze` and use `measure-web-vitals.md` for field measurements.
 
 ## Conventions and pitfalls
 
@@ -1037,6 +1037,10 @@ Unless the developer asks otherwise, apply the following choices where they pres
 - For a component that needs one shared value, prefer `useSharedSelector(state => state.currency)` when the app declares that field. Select a stable primitive or branch, keep the selector pure and use the optional equality function for computed results. Keep `useShared()` for the whole snapshot.
 - Check the result with `npx warlock performance.analyze` after a production build, then exercise the actual page.
 
+## Review page cost
+
+Read `optimize-ssr-performance` for loader scheduling, cache isolation and build-time rendering. For a native document that needs independent controls, set `hydrate: false` and `islands: true` together. Import `Island` from `@warlock.js/web`. For a default-exported Counter component, render `<Island name="counter" component={Counter} props={{ label: "Count" }} when="visible" />` where a div is valid. In `src/web/islands.client.ts` import `hydrateIslands` from `@warlock.js/web/client/runtime` and call `hydrateIslands({ counter: () => import("./counter") })`. Use split or merged client chunks, matching names and serializable public props, with explicit stable IDs. Do not nest widgets or rely on outer providers. Keep essential controls eager with `when="load"`. Check idle and visible scheduling with a keyboard and pointer.
+
 ## generate-sitemap  `@warlock.js/web/skills/generate-sitemap/SKILL.md`
 
 ---
@@ -1962,7 +1966,7 @@ A client navigation to the same URL still receives that same 400 status, with no
 
 Loaders run **sequentially, root to leaf, each one awaited before the next starts**: `root.setup.ts`'s `AppLoader`, then every matched `LayoutLoader` from outermost to innermost, then the page's `PageLoader`. The runtime has three top-level slots (`app`, `layout`, `page`), but the layout slot composes the full matched layout chain. A page may have only one _rendering_ layout; prefix-, middleware-, and loader-only layouts may still appear at multiple ancestry levels.
 
-`web.loaders: "parallel"` (default `"serial"`) starts the app, layout and page loaders together and settles them in that same order with the same rules below: the first level that throws or short-circuits wins and the levels under it commit nothing, but their loaders already started (their `signal` aborts). Use it only when no loader reads what a higher loader set on the request; keep auth gates in `middleware`, which always runs first. The layouts of one chain stay outermost-first in both modes.
+`web.loaders: "parallel"` (default `"serial"`) starts the app, layout and page loaders together and settles them in that same order with the same rules below: the first level that throws or short-circuits wins and the levels under it commit nothing, but their loaders already started (their `signal` aborts). Use it only when no loader reads what a higher loader set on the request; keep auth gates in `middleware`, which always runs first. Override the default per page with `config.loaders` set to `"serial"` or `"parallel"`. Ordinary layout loaders stay outermost-first. Adjacent public `defineLayoutData` loaders may opt into the same group. See `optimize-ssr-performance`.
 
 **The first core `Response` a loader returns is terminal.** Returning a `Response` object stops the pipeline immediately: no lower loader starts, `metadata` is not resolved, and that response is sent as-is. It is more terminal than a short-circuit — because the response is returned whole, the buffered header/cookie writes made at that same level are discarded along with everything below it. Use `response.redirect()` / `response.notFound()` (which produce a `LoaderShortCircuit`, committing that level's buffer inclusively) when you want your buffered writes to survive; return a raw `Response` only when you mean "this exact response, nothing else."
 
@@ -2868,6 +2872,8 @@ a client navigation, the first interaction with a delayed feature and an
 unchanged live refresh. Report transfer sizes, loader traces and React commits
 separately from p75 LCP, INP and CLS. Use the same device and network profile.
 
+For the initial full-page hydration, read the duration from `performance.getEntriesByName("warlock.hydration", "measure")`. This User Timing measure ends at the navigation root's first effect. Measure separate islands and delayed work independently. Supply `hydrationMs` with a route pattern to `performance.analyze --traces`. See `optimize-ssr-performance`.
+
 ## multi-site  `@warlock.js/web/skills/multi-site/SKILL.md`
 
 ---
@@ -3204,7 +3210,7 @@ export function NavigationLinks() {
 - `params` and `query` apply only to route names.
 - `newTab` supplies `_blank` and `noopener noreferrer` unless you provide your own `target` or `rel`.
 
-`prefetch` fetches in-app page data on hover (after the pointer rests 65 ms; leaving earlier sends nothing), keyboard focus (at once) or a touch (at once, when the finger lands). At most two prefetch requests run at once, and one counts until its whole response is read (deferred values included); further ones queue and are dropped if the pointer leaves first. Nothing is prefetched when the browser reports Save-Data. A click during an in-flight or queued prefetch reuses that request, and the page chunk loads as soon as the prefetched data arrives. `refresh()`, a locale change and a page action (or your own `clearPrefetchCache()`) drop cached and queued prefetches and abort the ones in the air, including responses still streaming deferred values; an evicted or expired one is aborted too. A prefetch a click has taken belongs to that navigation: a clear does not stop its deferred values. It is ignored for external, email, telephone, new-tab, and explicitly targeted links. Prefetch is best-effort and never delays the interaction.
+`prefetch` fetches in-app page data on hover (after the pointer rests 65 ms; leaving earlier sends nothing), keyboard focus (at once) or a touch (at once, when the finger lands). At most two prefetch requests run at once, and one counts until its whole response is read (deferred values included); further ones queue and are dropped if the pointer leaves first. Nothing is prefetched when the browser reports Save-Data. A click during an in-flight or queued prefetch reuses that request, and a production server-rendered named link can use `modulepreload` to fetch code alongside the data without evaluating the guessed page or applying its CSS. Links without a usable hint wait for the server match. Check wasted downloads and redirects. `refresh()`, a locale change and a page action (or your own `clearPrefetchCache()`) drop cached and queued prefetches and abort the ones in the air, including responses still streaming deferred values; an evicted or expired one is aborted too. A prefetch a click has taken belongs to that navigation: a clear does not stop its deferred values. It is ignored for external, email, telephone, new-tab, and explicitly targeted links. Prefetch is best-effort and never delays the interaction.
 
 Modified clicks, middle clicks, downloads, another browsing context, or an earlier `preventDefault()` remain browser-owned.
 
@@ -3718,7 +3724,7 @@ import { registerTracingHooks } from "@warlock.js/core";
 registerTracingHooks({
   onPhase(_ctx, phase) {
     if (phase.name === "page.cache") {
-      console.log(phase.attrs?.status); // hit | miss | bypass
+      console.log(phase.attrs?.status); // hit | miss | stale | bypass
     }
   },
 });
@@ -3726,16 +3732,20 @@ registerTracingHooks({
 
 ## Page-specific phases
 
-| Phase              | Attributes                   | Meaning                                                                                                         |
-| ------------------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| `page.middleware`  | `count`, `outcome` (`next`   | `response`                                                                                                      | `error`)                           | All page middleware settling |
-| `page.cache`       | `status` (`hit`              | `miss`                                                                                                          | `bypass`)                          | Page-cache lookup settling   |
-| `loader`           | `level`, `layoutPath?`       | An app, layout, or page loader                                                                                  |
-| `translations`     | `route`, `locale`, `mode`    | Binding the page's translation snapshot (built once per page source and locale, so warm requests are near zero) |
-| `named-api-routes` | `route`                      | Resolving the document's browser route table (once per site and viewer kind in production)                      |
-| `render.shell`     | —                            | Rendering until React's shell is ready to stream                                                                |
-| `stream.end`       | —                            | Whole streamed response, including deferred values                                                              |
-| `defer.settle`     | `key`, `status` (`fulfilled` | `rejected`)                                                                                                     | One deferred loader value settling |
+| Phase               | Attributes          | Meaning                                  |
+| ------------------- | ------------------- | ---------------------------------------- |
+| `page.middleware`   | count, outcome      | Middleware completion, response or error |
+| `page.cache`        | status              | Hit, miss, stale or bypass               |
+| `loader`            | level, layoutPath   | App, layout or page data                 |
+| `payload.build`     | —                   | Assemble the hydration payload           |
+| `payload.serialize` | —                   | Encode payload data for transport        |
+| `translations`      | route, locale, mode | Bind translations                        |
+| `named-api-routes`  | route               | Resolve the browser route table          |
+| `render.shell`      | —                   | React shell ready to stream              |
+| `stream.end`        | —                   | Complete streamed response               |
+| `defer.settle`      | key, status         | Deferred value fulfilled or rejected     |
+
+Use Core's `build-budgets` skill for the `--traces` file format. Record the route pattern and timings only. See `optimize-ssr-performance` to act on the results.
 
 Every phase has `name`, `durationMs`, and `startedAt` (epoch milliseconds).
 Use `key` only to identify a deferred value; do not put sensitive loader data
@@ -3803,6 +3813,8 @@ Use this checklist for the part of the app you are touching unless the developer
 
 `Hydrate` from `@warlock.js/web` adds a div. Use it where a div is valid. Nested sections follow their outer boundary. Interaction can start hydration early. Client navigations mount new sections immediately. Static imports still download on entry. Use conditional dynamic imports to delay downloads.
 
+For a document with isolated interactive controls, use `hydrate: false, islands: true` and register those components with `hydrateIslands` from `@warlock.js/web/client/runtime`. Each `Island` needs a matching name and a dynamic import with a default export. Use serializable public props, stable explicit IDs and independent state. Check when each script loads.
+
 Choose HTML-only rendering only when the entire document works natively. Keep hydration for pages that rely on client hooks, interactive layouts or live updates. HTML-only pages wait for deferred data on the server. Check first-byte time and the shell timeout.
 
 Keep selectors pure and prefer a primitive or stable branch. The default comparison is `Object.is`. Use a correct equality function for computed objects or `useShared()` for a whole snapshot. Parent renders can still update children.
@@ -3810,7 +3822,7 @@ Keep selectors pure and prefer a primitive or stable branch. The default compari
 ## Avoid unnecessary requests and loader work
 
 - Start independent, noncritical page data early with `defer()` on hydrated pages. Keep the primary content in the initial response. See `stream-deferred-data`.
-- Trace app, layout and page loaders before trying `web.loaders = "parallel"`. This setting affects the app. Verify independence across affected routes and keep guards in middleware. Nested layout loaders keep their order. See `load-page-data` and `observe-page-requests`.
+- Trace app, layout and page loaders before trying `web.loaders = "parallel"`. This setting affects the app. Verify independence across affected routes and keep guards in middleware. Prefer `config.loaders` for one page. Ordinary layout loaders keep their order. See `optimize-ssr-performance` for grouping data sources. See `load-page-data` and `observe-page-requests`.
 - Use named links, especially for HTML-only targets. Prefetch likely destinations. Declare every dependency in `config.live.tags` so completed prefetches can survive unrelated updates safely. Call `clearPrefetchCache()` after session changes outside Web.
 - Check whether a page action already returned fresh loader data before adding `refresh()`. Keep any revalidation needed after an independent API write. See `navigate-on-the-client`.
 
@@ -3835,6 +3847,41 @@ Use `npx warlock performance.analyze --failed` to inspect the last failed report
 Web already splits reusable runtime code in split builds, advertises entry and setup assets, checks literal links directly, overlaps translations with confirmed page imports and trims navigation responses. Rebuild and deploy matching server and client assets. Check that the browser reuses hashed files on a return visit after an unrelated deployment. Avoid duplicating framework preloads or adding a client route matcher.
 
 Compare a cold visit, a return visit, a client navigation, the first interaction and a live refresh as applicable. Keep device, network and data comparable. Report measured changes and regressions, including any cost moved to the first click. For field data, use `measure-web-vitals` to inspect p75 LCP, INP and CLS by device and route.
+
+## optimize-ssr-performance  `@warlock.js/web/skills/optimize-ssr-performance/SKILL.md`
+
+---
+name: optimize-ssr-performance
+description: "Build and review fast Warlock SSR pages. Use for slow first bytes, cache misses, repeated queries, layout data, loader concurrency, prerendering, islands and performance.analyze runtime samples. Pair with optimize-client-performance for browser work."
+---
+
+# Optimize SSR performance
+
+Apply the checks that fit the requested change. Confirm the installed Web and Core versions before using 5.72 features. Preserve the project's guards, response policy, accessibility and cache freshness requirements.
+
+## Find the cost
+
+1. Build with `npx warlock build`. Compare the same route, data, browser, network and concurrency before and after. Separate document requests from client navigation, anonymous from signed-in traffic and cold from warm caches.
+2. Use the Devtools request waterfall or Core tracing hooks. Inspect middleware, query counts, loaders, `payload.build`, `payload.serialize`, shell time and stream completion. Overlapping spans cannot be summed. See `observe-page-requests`.
+3. With sanitized timing samples, run `npx warlock performance.analyze --page "/products/:id" --traces timings.jsonl`. See Core's `build-budgets` for the format. Measure first byte, bytes received, hydration and interaction separately. Report before and after values with sample counts. Label unmeasured estimates.
+
+## Change application code first
+
+- If the root and page ask for the same product, give both the same service function. Inside an ordinary request, return `requestMemo("product:" + id, () => findProduct(id))` from that function. Import `requestMemo` from `@warlock.js/core`. Include every input that can vary within the request.
+- Replace a query inside a row loop with a batched read. Inspect the query plan, select the displayed fields, bound page size and order at the database. Keep models, credentials and large collections out of `shared`. Check the serialized result.
+- Await independent reads together with `Promise.all` after validation. Respect the connection pool and forward the loader's signal. Keep writes and dependencies ordered. Use `defer()` for secondary page data on a streaming hydrated page. HTML-only and server-cached documents wait for their complete result.
+- Put access checks in middleware. A page's `config.loaders` overrides `web.loaders`. Use `"parallel"` only for independent app, layout and page loaders. Keep `"serial"` if one consumes another's request changes. Parallel work can already have started when an earlier loader redirects.
+
+## Reuse work at the narrowest safe scope
+
+- For public layout data, export `const loader = defineLayoutData(options, read)` from the layout setup. The callback receives a `LayoutDataScope` with host, locale, site and tenantKey. Both `LayoutDataOptions` fields are optional. Return serializable data using those inputs alone. No ambient request, response, redirect, deferred value or viewer state. Adjacent definitions with the same `group` start together and settle in layout order. Ordinary loaders preserve order.
+- Optional layout `cache: { key: "menu-v2", ttl: 300, tags: ["menu"] }` needs a unique source key, seconds and tags. Invalidate the affected tags after committed writes with `invalidatePageCache` from `@warlock.js/web/page-cache`. Include an enclosing page cache or shared application cache in the invalidation plan. Use a shared driver for multiple workers.
+- For a genuinely public page, `config.cache` can set `public: true`, `maxAge`, `serverCache: true` and `tags`. Eligible matching cold requests can share a render inside one process. Set `coalesce: false` to disable this. Set `staleWhileRevalidate` in seconds only if the page tolerates stale content. Keep background GETs side-effect free. Verify the `x-warlock-cache` status, locale and tenant isolation, authenticated bypass and invalidation. Never cache personalized HTML as public.
+- For stable public URLs list literal paths and the canonical origin in `web.prerender`. The build executes the production web app. For `criticalCss: true` install `npm install -D beasties` and use `hydrate: false`. Check the `PrerenderOptions` type, use suitable build data and check the emitted HTML, assets and expiry. Publishing static files bypasses request middleware and invalidation. Keep the manifest private.
+
+## Choose browser work
+
+Use full hydration for app-wide interaction. Use `hydrate: false` for native documents. For a few independent widgets, combine it with `islands: true`, an `Island` per widget with `IslandProps` and a dynamic import registry in `src/web/islands.client.ts`. Check the registry and actual requests on a cold visit. Keep essential controls eager. See `optimize-client-performance` for selective hydration, splitting and refresh checks.
 
 ## preserve-feedback-and-motion  `@warlock.js/web/skills/preserve-feedback-and-motion/SKILL.md`
 
@@ -5945,6 +5992,10 @@ A positional `layout.tsx` applies to pages in its directory and descendant direc
 Use `layout.setup.ts` for server configuration, loaders,
 or universal `register()`. The component must not value-import the setup file.
 Development detects setup add/edit/delete changes and rederives affected routes.
+
+## Public data
+
+In a layout setup, import `defineLayoutData` from `@warlock.js/web` and export `const loader = defineLayoutData({ group: "chrome" }, ({ locale }) => readMenu(locale))` for a pure public source. Only adjacent definitions with a matching group run together. Use an ordinary loader for request state. See `optimize-ssr-performance` for caching and invalidation.
 
 ## The shape
 

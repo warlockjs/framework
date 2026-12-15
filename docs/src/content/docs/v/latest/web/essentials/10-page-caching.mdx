@@ -250,10 +250,34 @@ A HIT carries a weak `ETag` computed from the stored body. A request whose `If-N
 
 The cache key uses the host that site selection chose. In a multi-site app, a CDN or shared proxy in front of it must key its own cache on the same host the origin selects from. If the edge keys on the `Host` header but forwards a client-supplied `X-Forwarded-Host` to the origin (and `http.trustProxy` trusts it), one site's page can be stored by the edge under another site's URL. Close it at the edge: overwrite `X-Forwarded-Host` with the matched `Host` (or strip it from client requests), and include the host in the cache key. The origin cannot close this: it cannot see what the edge keyed on.
 
+## Concurrent misses and background refresh
+
+Within a worker, matching eligible cold GETs normally share the first render.
+Each request still has its own middleware and eligibility checks. Waiting
+readers look up the stored entry again. If storage fails or the wait times out,
+they can render independently. Set `config.cache.coalesce` to `false` to opt
+out. This process-local coordination is independent of the cache driver.
+
+Set `config.cache.staleWhileRevalidate` to a positive whole number of seconds
+to allow the server to serve stale data while it refreshes. This requires
+`serverCache: true` and a positive fresh lifetime (`ttl` or `maxAge`).
+The window starts after freshness ends. A stale response tells downstream
+caches to revalidate immediately. The next eligible request can trigger a
+background GET through the same pipeline. Keep GET handlers side-effect free.
+
+Refreshes are bounded per process and do not forward cookies, authorization
+or arbitrary headers. A variant that cannot be reproduced safely, a failed
+refresh or an overloaded worker may keep serving the previous entry until the
+window ends. The next miss then waits for fresh content. Multiple workers can
+refresh concurrently. Choose a shared store, invalidate tags after writes and
+omit the stale window for content that must always be fresh.
+
+See [the public page example and build-time rendering](/v/latest/web/guides/ssr-performance/#reuse-a-public-page).
+
 ## The `x-warlock-cache` header
 
 Every response from a `serverCache` route carries `x-warlock-cache: hit`,
-`miss`, or `bypass`, alongside the usual `Cache-Control`.
+`miss`, `stale` or `bypass`, alongside the usual `Cache-Control`.
 
 ## The `Vary` header
 

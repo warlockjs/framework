@@ -99,6 +99,10 @@ export type PageCacheOptIn = {
    * back to `maxAge` when omitted — see `../server/create-page-route-handler.ts`.
    */
   ttl?: number;
+  /** Share eligible concurrent misses in one process. Defaults to true. */
+  coalesce?: boolean;
+  /** Additional seconds in which a stale entry can serve while a GET refreshes it. */
+  staleWhileRevalidate?: number;
   /**
    * The query parameters that change this page, e.g. `["page", "sort"]`. When
    * set, only these enter the server cache key, so `?page=2&ref=x` and

@@ -38,8 +38,13 @@ export type WebFormsConfigurations = {
   echoValues?: boolean;
 };
 
+/** Canonical origin and public paths to render at build time. */
+export type PrerenderOptions = { origin: string; paths: readonly string[]; criticalCss?: boolean };
+
 /** Application-owned configuration for the Web connector's server features. */
 export type WebConfigurations = {
+  /** Build public HTML snapshots by booting the production web role without a listener. */
+  prerender?: PrerenderOptions;
   /** Self-hosted faces, emitted CSS variables, preloads and metric-matched fallbacks. */
   fonts?: readonly import("./fonts/types").WebFont[];
   streaming?: WebStreamingConfigurations;

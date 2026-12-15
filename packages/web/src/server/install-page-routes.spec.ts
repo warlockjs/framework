@@ -4,6 +4,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { container, type Router } from "@warlock.js/core";
 import * as discoverPagesModule from "../build/discover-pages";
+import { defineLayoutData } from "../layout-data";
 import { isHtmlOnlyRoute } from "../routing/route-table";
 import { TRANSLATION_TABLE_ROUTE_PREFIX } from "../translations/types";
 import { NestedLayoutsNotSupportedError } from "../routing/layout-policy";
@@ -759,6 +760,47 @@ describe("installPageRoutes — the layout middleware chain", () => {
 
     expect(isLoaderShortCircuit(result)).toBe(true);
     expect(innerLoader).not.toHaveBeenCalled();
+  });
+
+  it("runs grouped public layout data from a setup module in development", async () => {
+    const appRoot = makeAppTree({
+      "src/web/layout.tsx": "",
+      "src/web/layout.setup.ts": "",
+      "src/web/account/layout.tsx": "",
+      "src/web/account/settings.page.tsx": "",
+    });
+    const webRoot = path.join(appRoot, "src", "web");
+    const calls: string[] = [];
+    const outer = defineLayoutData({ group: "navigation" }, async ({ host }) => {
+      calls.push("outer:start");
+      await Promise.resolve();
+      expect(calls).toContain("inner");
+      return host;
+    });
+    const inner = defineLayoutData({ group: "navigation" }, () => calls.push("inner"));
+    const captured = captureHandlerOptions();
+    const { run } = install(
+      path.join(appRoot, "src"),
+      fakeVite({
+        [path.join(webRoot, "layout.tsx")]: { default: () => null },
+        [path.join(webRoot, "layout.setup.ts")]: { loader: outer },
+        [path.join(webRoot, "account", "layout.tsx")]: { loader: inner },
+        [path.join(webRoot, "account", "settings.page.tsx")]: { default: () => null },
+      }),
+    );
+
+    await run();
+    const composed = (await captured[0]?.loadComposedLayout?.()) as {
+      loader(context: unknown): Promise<unknown>;
+    };
+
+    await expect(
+      composed.loader({
+        request: { locale: "en", header: () => "example.org" },
+        route: { path: "/account/settings" },
+        signal: new AbortController().signal,
+      }),
+    ).resolves.toBe("example.org");
   });
 
   it("leaves a page under ONE layout exactly as it was — that layout's middleware, that layout's prefix", async () => {

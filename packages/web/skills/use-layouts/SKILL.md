@@ -11,6 +11,10 @@ Use `layout.setup.ts` for server configuration, loaders,
 or universal `register()`. The component must not value-import the setup file.
 Development detects setup add/edit/delete changes and rederives affected routes.
 
+## Public data
+
+In a layout setup, import `defineLayoutData` from `@warlock.js/web` and export `const loader = defineLayoutData({ group: "chrome" }, ({ locale }) => readMenu(locale))` for a pure public source. Only adjacent definitions with a matching group run together. Use an ordinary loader for request state. See `optimize-ssr-performance` for caching and invalidation.
+
 ## The shape
 
 ```ts title="src/web/products/layout.setup.ts"

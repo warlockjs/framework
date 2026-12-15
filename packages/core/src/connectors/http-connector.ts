@@ -1,3 +1,4 @@
+import { prerenderTarget } from "../http/prerender";
 import config from "@mongez/config";
 import { colors } from "@mongez/copper";
 import { log } from "@warlock.js/logger";
@@ -105,6 +106,12 @@ export class HttpConnector extends BaseConnector {
 
     this.http = startHttpServer(httpConfig.serverOptions);
 
+    if (prerenderTarget()?.https) {
+      // Injection has no TLS listener. Match the configured origin before application hooks run.
+      this.http.addHook("onRequest", async (request: { raw: { socket: object } }) => {
+        Object.assign(request.raw.socket, { encrypted: true });
+      });
+    }
     container.set("http.server", this.http);
 
     await registerHttpPlugins(this.http);
@@ -197,6 +204,13 @@ export class HttpConnector extends BaseConnector {
       router.scanDevServer(this.http);
     } else {
       router.scan(this.http);
+    }
+
+    const target = prerenderTarget();
+    if (target) {
+      await this.http.ready();
+      target.server = this.http;
+      return;
     }
 
     // Surface the route table as a readiness signal + a boot log, so an empty

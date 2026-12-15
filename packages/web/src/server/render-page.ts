@@ -1,3 +1,5 @@
+import { traceSerialization } from "./trace-serialization";
+import { islandEntry } from "./document-islands";
 import { documentFonts } from "./document-fonts";
 import { createElement, Fragment, StrictMode, type ComponentType, type ReactNode } from "react";
 import type { PipeableStream, RenderToPipeableStreamOptions } from "react-dom/server";
@@ -1431,6 +1433,7 @@ async function finishRender(
       requestStylesheetSources(request),
       streamOptions.resolveRequestStylesheetUrls,
     ),
+    ...(htmlOnly && triple.page.islands ? { islandModuleUrl: islandEntry() } : {}),
     hydrationClientModuleUrl: htmlOnly
       ? undefined
       : hydrationClientUrlForRequest(streamOptions.hydrationClientModuleUrl, request),
@@ -1460,7 +1463,14 @@ async function finishRender(
 
   const buildDocumentPayload = () =>
     buildHydrationPayload(bundle, documentSlots.locale, sessionExtras(bundle), htmlOnly);
+  const payloadStart = tracingEnabled ? performance.now() : 0;
   const hydrationPayload = buildDocumentPayload();
+  if (tracingEnabled)
+    dispatchPhase(buildTracingContext(request), {
+      name: "payload.build",
+      startedAt: performance.timeOrigin + payloadStart,
+      durationMs: performance.now() - payloadStart,
+    });
   const pageRefresh =
     !htmlOnly &&
     streamOptions.pageRefresh !== undefined &&
@@ -1473,6 +1483,9 @@ async function finishRender(
       : undefined;
 
   let documentValue: DocumentContextValue = {
+    ...(tracingEnabled
+      ? { traceSerialization: (serialize: () => string) => traceSerialization(request, serialize) }
+      : {}),
     metadata: bundle.metadata,
     payload:
       !dataRequest && pageRefresh !== undefined

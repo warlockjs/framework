@@ -6,6 +6,41 @@ const pageFile = "src/pages/example.page.tsx";
 const page = (source: string) => readModuleConfig(pageFile, source, "page");
 const component = "const Page = () => null;";
 
+describe("readModuleConfig — page loader scheduling", () => {
+  it.each(["parallel", "serial"])("reads %s from a page or its setup owner", (mode) => {
+    const configSource = `export const config = { loaders: "${mode}" };`;
+    const primary = page(`${component} export default Page;`);
+    const setup = "src/pages/example.setup.ts";
+
+    expect(page(`${component} ${configSource} export default Page;`).loaders).toBe(mode);
+    expect(
+      mergeModuleConfigReads(
+        pageFile,
+        primary,
+        setup,
+        readModuleConfig(setup, configSource, "page", {
+          allowMissingDefault: true,
+        }),
+      ).loaders,
+    ).toBe(mode);
+  });
+
+  it.each(['"auto"', "undefined", "globalMode"])(
+    "rejects a non-literal or unsupported mode %s",
+    (source) => {
+      expect(() =>
+        page(`${component} export const config = { loaders: ${source} }; export default Page;`),
+      ).toThrow('config.loaders must be a "serial" or "parallel" literal');
+    },
+  );
+
+  it("rejects config.loaders in a layout", () => {
+    expect(() =>
+      readModuleConfig("layout.tsx", 'export const config = { loaders: "parallel" };', "layout"),
+    ).toThrow("not allowed in a layout module");
+  });
+});
+
 describe("readModuleConfig — HTML-only pages", () => {
   it("keeps a false hydration flag from the setup config owner", () => {
     const primary = page(`export default function Report() { return null; }`);

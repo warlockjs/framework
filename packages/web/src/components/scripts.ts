@@ -27,10 +27,17 @@ export type ScriptsProps = {
  */
 export function Scripts(props: ScriptsProps): ReactElement {
   const context = useDocumentContext("Scripts");
-  if (isNonHydrating(context.payload)) return createElement(Fragment, null);
+  if (isNonHydrating(context.payload))
+    return context.islandModuleUrl
+      ? createElement("script", {
+          type: "module",
+          src: context.islandModuleUrl,
+          nonce: props.nonce ?? context.nonce,
+        })
+      : createElement(Fragment, null);
 
   const { payload, nonce, hydrationClientModuleUrl, namedApiRoutes, siteKey } = context;
-  const { payload: _payload, metadata: _metadata, ...document } = context;
+  const { payload: _payload, metadata: _metadata, traceSerialization, ...document } = context;
   // The route table has its own script (below), and the locale-routing table
   // its own `<meta name="warlock-locale-routing">` tag (`<Head/>`), so the
   // copies the payload's `document` slot holds are left out of this one: each
@@ -70,7 +77,11 @@ export function Scripts(props: ScriptsProps): ReactElement {
       // cannot represent.
       type: "application/json",
       ...nonceAttributes,
-      dangerouslySetInnerHTML: { __html: escapePayload(stringify(documentPayload)) },
+      dangerouslySetInnerHTML: {
+        __html: traceSerialization
+          ? traceSerialization(() => escapePayload(stringify(documentPayload)))
+          : escapePayload(stringify(documentPayload)),
+      },
     }),
     namedApiRoutes === undefined
       ? null

@@ -64,7 +64,7 @@ import { resolveWebPackageRoot } from "../build/contribution";
 // Light: no `vite` and no Babel. The Vite dev server, its config and the page
 // registry plugin are imported where development uses them, so a production
 // start never loads Vite or Rollup.
-import { createHydrationClientEntry } from "../vite/hydration-entries";
+import { createHydrationClientEntry, ISLANDS_CLIENT_SOURCE } from "../vite/hydration-entries";
 import { CLIENT_ASSET_URL_PREFIX } from "./client-asset-url-prefix";
 import { devErrorTransportPlugin, sendCapturedDevError } from "./dev-error-transport";
 import {
@@ -88,6 +88,7 @@ import {
   pageRoutesNeedReplacement,
   registeredPageFiles,
 } from "./page-route-reload";
+import { setIslandEntry, builtIslandEntry } from "./document-islands";
 import { consumePageManifest, type PageManifest } from "./page-manifest";
 import { createSiteDispatch, filterActiveSites, type SiteDispatchInstall } from "./site-dispatch";
 import { registerTlsAsk } from "./register-tls-ask";
@@ -465,6 +466,9 @@ export class WebConnector extends BaseConnector {
         );
       }
 
+      setIslandEntry(
+        this.pageManifest.clientDir ? builtIslandEntry(this.resolveClientDir()) : undefined,
+      );
       this.installedPages = await installProductionPageRoutes({
         router,
         manifest: this.pageManifest,
@@ -482,6 +486,11 @@ export class WebConnector extends BaseConnector {
         clientDir: this.pageManifest.clientDir,
         ...siteDispatchOption(),
       });
+
+      if (config.get("web", {}).prerender) {
+        const { installPrerenderedPages } = await import("./prerender-store");
+        await installPrerenderedPages(this.resolveClientDir());
+      }
 
       // SERVE THE CLIENT BUNDLE. Without this the whole production page path
       // completes and still ships a dead page: the SSR HTML carries
@@ -537,6 +546,12 @@ export class WebConnector extends BaseConnector {
     // router and `HttpConnector.start()` scans them like any other route.
     const fastify = this.resolveFastify();
     const paths = await this.resolvePaths();
+    const registry = path.join(paths.appSrcRoot, ISLANDS_CLIENT_SOURCE);
+    setIslandEntry(
+      fs.existsSync(registry)
+        ? "/" + path.relative(paths.appRoot, registry).split(path.sep).join("/")
+        : undefined,
+    );
 
     // Kept for `shouldRestart`, which is asked of this connector on every
     // watcher batch and must answer without re-resolving anything.

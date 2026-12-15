@@ -1,5 +1,6 @@
+import path from "node:path";
 import type { Plugin, PluginOption } from "vite";
-import { createHydrationClientEntry } from "./hydration-entries";
+import { createHydrationClientEntry, ISLANDS_CLIENT_SOURCE } from "./hydration-entries";
 
 /** `@vitejs/plugin-react`'s default export, plus the one static it publishes. */
 type ReactPluginFactory = ((options?: Record<string, unknown>) => PluginOption[]) & {
@@ -30,9 +31,8 @@ const RESOLVED_REACT_REFRESH_PREAMBLE_ID = `\0${REACT_REFRESH_PREAMBLE_ID}`;
  * `window.$RefreshReg$` and THROWS "can't detect preamble" if it is missing.
  * The preamble that defines it normally arrives through Vite's
  * `transformIndexHtml`, and this pipeline has no HTML for Vite to transform:
- * the document is React's SSR output and the only script appended to it is
- * the hydration entry (`./create-page-route-handler.ts:95`). So the preamble
- * is delivered as a virtual module that the hydration entry imports FIRST.
+ * the document is React's SSR output. Deliver the preamble as the first
+ * import of the hydration entry and the island registry entry.
  *
  * "First" is load-bearing, twice over. ESM evaluates a module's imports in
  * source order before the importer's own body, so an import placed at
@@ -58,6 +58,7 @@ const RESOLVED_REACT_REFRESH_PREAMBLE_ID = `\0${REACT_REFRESH_PREAMBLE_ID}`;
  */
 export async function resolveReactFastRefreshPlugins(paths: {
   webRoot: string;
+  appSrcRoot: string;
 }): Promise<PluginOption[]> {
   let viteReact: ReactPluginFactory;
 
@@ -94,14 +95,17 @@ export async function resolveReactFastRefreshPlugins(paths: {
 
   // `base` is never set on the config below, so it is Vite's default `"/"`.
   const preambleSource = preambleCode.replace("__BASE__", "/");
-  const hydrationEntryId = normalizeModuleId(createHydrationClientEntry(paths.webRoot).sourcePath);
+  const entryIds = new Set([
+    normalizeModuleId(createHydrationClientEntry(paths.webRoot).sourcePath),
+    normalizeModuleId(path.resolve(paths.appSrcRoot, ISLANDS_CLIENT_SOURCE)),
+  ]);
 
   const preamblePlugin: Plugin = {
     name: "warlock:react-refresh-preamble",
     // BEFORE `warlock:projection` and the gates would be wrong and BEFORE
     // esbuild's TS transform is required: this prepends one import statement
     // to TypeScript source, so it has to see the file before anything lowers
-    // it. It touches exactly one module, so it cannot reorder anything else.
+    // it. It touches only the browser entry modules.
     enforce: "pre",
     apply: "serve",
     // The preamble is browser state (`window.$RefreshReg$`). The SSR
@@ -120,7 +124,7 @@ export async function resolveReactFastRefreshPlugins(paths: {
       return null;
     },
     transform(code, id) {
-      if (normalizeModuleId(id) !== hydrationEntryId) return null;
+      if (!entryIds.has(normalizeModuleId(id))) return null;
 
       return { code: `import ${JSON.stringify(REACT_REFRESH_PREAMBLE_ID)};\n${code}`, map: null };
     },
