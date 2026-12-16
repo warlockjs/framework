@@ -861,7 +861,7 @@ export const ERROR_CODES = {
     area: "convention",
     category: "code",
     title: "An integration spec never touches the app",
-    fix: "Move it to the unit project: rename it to <name>.unit.spec.ts (outside tests/), so the unit project runs it and it skips the booted framework.",
+    fix: "Use <name>.unit.spec.ts under src/, for example in src/app/<module>/tests/. The generated unit project skips the project-root tests/ folder.",
     skill: "test-service",
   },
   WL9025: {

@@ -158,8 +158,8 @@ generic pass-through for a repository method.
 
 Give every component one responsibility and one reason to change. Define one
 component per file, with a named default export. Extract substantive view
-sections into cohesive components. Put hooks in `hooks/` and pure UI helpers
-in `utils/`, one hook or helper per file, exported by name. A hook owns state,
+sections into cohesive components. Put hooks in `hooks/` and standalone UI helpers
+and constants in `utils/<name>.util.ts`, one named export per file. A hook owns state,
 effects, handlers, navigation, and client mutations; a utility has no React or
 browser lifecycle dependency. A presentational component needs no hook.
 

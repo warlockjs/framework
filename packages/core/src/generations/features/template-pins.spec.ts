@@ -37,6 +37,10 @@ function templatePin(name: string): string | undefined {
 }
 
 describe("feature dependencies against the starter template pins", () => {
+  it("keeps new MongoDB installs on the driver line tested by create-warlock", () => {
+    expect(featuresMap.mongodb.dependencies?.mongodb).toBe("~7.9.1");
+  });
+
   it("adds every peer of a template dependency at the template's exact version", () => {
     const checked: string[] = [];
 

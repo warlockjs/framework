@@ -220,7 +220,7 @@ describe("database drivers", () => {
 
   it("maps a known driver to its single package -> version dependency", () => {
     expect(getDatabaseDependency("postgres")).toEqual({ pg: "^8.11.0" });
-    expect(getDatabaseDependency("mongodb")).toEqual({ mongodb: "^7.0.0" });
+    expect(getDatabaseDependency("mongodb")).toEqual({ mongodb: "~7.9.1" });
   });
 
   it("returns an empty dependency map for an unknown driver", () => {

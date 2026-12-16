@@ -1,4 +1,5 @@
 import { colors } from "@mongez/copper";
+import { updateAppSkills } from "../../updater/app-skills";
 import { updateWarlockPackages } from "../../updater/update-warlock-packages";
 import { command } from "../../commands/cli-command";
 
@@ -11,8 +12,26 @@ export const updateCommand = command({
     const check = Boolean(data.options.check);
     const dryRun = check || Boolean(data.options.dryRun);
 
+    const skillsOnly = Boolean(data.options.skillsOnly);
+    const diff = Boolean(data.options.diff);
+    if (diff && !skillsOnly)
+      throw new Error("Use --diff with --skills-only to preview app skills.");
+    if (skillsOnly) {
+      if (data.options.noSkills || data.options.noInstall) {
+        throw new Error("--skills-only cannot be combined with --no-skills or --no-install.");
+      }
+      const result = updateAppSkills(process.cwd(), { dryRun, diff });
+      if (result.failed) throw new Error("Some app skills could not be checked or synced.");
+      if (!result.updates.length && !result.review.length) {
+        console.log("No app skill changes found.");
+      }
+      if (check && result.updates.length) process.exit(1);
+      return;
+    }
+
     const result = await updateWarlockPackages({
       install: !data.options.noInstall,
+      skills: !data.options.noSkills,
       dryRun,
     });
 
@@ -39,6 +58,22 @@ export const updateCommand = command({
     }
   },
   options: [
+    {
+      text: "--skills-only",
+      description:
+        "Refresh unchanged project skills from the installed core without a package update",
+      type: "boolean",
+    },
+    {
+      text: "--diff",
+      description: "With --skills-only, show local differences without writing files",
+      type: "boolean",
+    },
+    {
+      text: "--no-skills",
+      description: "Skip the project skills refresh",
+      type: "boolean",
+    },
     {
       text: "--no-install",
       description:

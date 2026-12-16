@@ -439,7 +439,7 @@ Default to unit tests — they're faster and easier to reason about. Promote to 
 
 It also installs `vitest`, `@vitest/coverage-v8`, `vite`, and `@mongez/vite` (which is what makes TypeScript imports + the framework's module layout work under vitest). `vitest` and `@vitest/coverage-v8` are pinned to the same exact version: coverage-v8 peers on vitest at one version, so a range would let npm resolve two copies.
 
-Tests live colocated with the module they exercise:
+Each module owns a `tests/` folder for its unit and integration tests.
 
 ```
 src/app/products/
@@ -447,6 +447,7 @@ src/app/products/
   services/
   controllers/
   tests/
+    create-product.service.unit.spec.ts
     create-product.service.test.ts
     products.controller.test.ts
 ```
@@ -569,13 +570,21 @@ await loadTestLocales(); // optional root, defaults to process.cwd()
 Vitest projects. `unit` discovers `src/**/*.unit.{spec,test}.ts` and has no Warlock
 setup or HTTP global setup. `integration` discovers every other `src/**/*.{spec,test}.ts`,
 specs inside `src/**/tests/`, and `tests/**/*.{test,spec}.ts`, and excludes `*.unit.*`
-files. It uses the framework setup, HTTP global setup and a generated `src/test-runner.ts`.
-Name a pure service spec `<name>.unit.spec.ts`, keep it beside its source and mock
-repositories at the boundary. The `.unit` infix is the only switch: a plain `.spec.ts` or
-`.test.ts` boots the app. Existing config files are never overwritten, so an app created
-before 5.38 keeps `*.spec.ts` as unit and `*.test.ts` as integration until you copy the
-new `include` and `exclude` globs into its `vite.config.ts` and rename the unit specs.
-Existing config files are preserved; copy the projects layout into them manually.
+files. It runs `src/test-setup.ts` and uses the generated `src/test-runner.ts`.
+The worker starts its HTTP server on the first request.
+
+Put new module tests in `src/app/<module>/tests/`. For example, a pure service spec
+in `src/app/orders/tests/place-order.service.unit.spec.ts` mocks the repository.
+A plain `.spec.ts` or `.test.ts` boots the app. A project-root `tests/` folder is
+outside the unit project's search path, so neither project runs unit specs there.
+
+Existing specs beside the source still run. Check `vite.config.ts` before moving
+them. The generator preserves existing configs, and apps created before 5.38 may
+still use plain `.spec.ts` for unit tests. Update relative imports, mock paths,
+fixtures and snapshots. Compare `npx vitest list --filesOnly --project unit`
+and `npx vitest list --filesOnly --project integration` before and after the
+move, then run the full suite.
+
 The generated `unit` project lists `plugins: [guardUnitProject()]` (from
 `@warlock.js/core/vite`) and `env: { WARLOCK_TEST_PROJECT: "unit" }`. A unit spec that
 imports a connector, `connectorsManager`, `bootstrap` or a test-server helper, or calls

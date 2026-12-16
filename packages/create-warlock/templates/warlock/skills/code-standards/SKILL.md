@@ -189,11 +189,20 @@ Always bare: `from "./order.service"`, never `from "./order.service.ts"` or `.js
 
 ## 3. File naming
 
+For every new implementation under `src/app/<module>/`, use a kebab-case stem and the suffix for its folder. Follow these rules even if older files in the module use different names.
+
+- **Services** belong in `services/<action>.service.ts`. Export the matching camelCase function ending in `Service`. For example, `services/create-order.service.ts` exports `createOrderService`.
+- **Utilities** belong in `utils/<name>.util.ts`. Move standalone helpers and constants out of services and schemas. For example, `utils/calculate-tax.util.ts` exports `calculateTax` and `utils/max-order-lines.util.ts` exports `MAX_ORDER_LINES`. Keep local variables inside their functions.
+- **Schemas** belong in `schema/<action>.schema.ts`. Export the camelCase schema value and its PascalCase inferred type, both ending in `Schema`. For example, `schema/create-order.schema.ts` exports `createOrderSchema` and `CreateOrderSchema`.
+
+Optional `index.ts` files only re-export symbols. Keep specs in the module's `tests/` folder (§ 10). Preserve framework entry points such as `app/shared/utils/router.ts` that generators import by path.
+
 | Suffix                    | Purpose                                        | Example                                 |
 | ------------------------- | ---------------------------------------------- | --------------------------------------- |
 | `.contract.ts`            | Interface contract                             | `payment.contract.ts`                   |
 | `.type.ts`                | Data types                                     | `order.type.ts`                         |
 | `.service.ts`             | Named service function                         | `list-users.service.ts`                 |
+| `.util.ts`                | Standalone helper or constant                  | `calculate-tax.util.ts`                 |
 | `.controller.ts`          | HTTP handler function                          | `me.controller.ts`                      |
 | `.repository.ts`          | Framework repository subclass and instance     | `users.repository.ts`                   |
 | `.schema.ts`              | Seal schema and inferred type                  | `create-user.schema.ts`                 |
@@ -206,8 +215,8 @@ Always bare: `from "./order.service"`, never `from "./order.service.ts"` or `.js
 | `.setup.ts`               | Page, layout or root policy and server exports | `index.setup.ts`                        |
 | `use-*.ts`                | Named feature hook                             | `use-contact-form.ts`                   |
 | `.resource.ts`            | Output mapper                                  | `user.resource.ts`                      |
-| `.unit.spec.ts`           | Co-located unit test (no app boot)             | `cart.service.unit.spec.ts`             |
-| `.spec.ts` / `.test.ts`   | Co-located integration test (booted app)       | `cart.service.test.ts`                  |
+| `.unit.spec.ts`           | Module unit test (no app boot)                 | `cart.service.unit.spec.ts`             |
+| `.spec.ts` / `.test.ts`   | Integration test (booted app)                  | `cart.service.test.ts`                  |
 
 **One primary export per file.** If a `.contract.ts` also defines closely-related data types used only by that contract, that's fine — but the primary export is the interface.
 
@@ -219,14 +228,14 @@ Always bare: `from "./order.service"`, never `from "./order.service.ts"` or `.js
 
 If the file's description needs an "and", split it. The same goes for classes and functions. A 300-line service that handles orders **and** sends emails **and** writes audit logs is three files.
 
-**File-level SRP.** If a file has more than one top-level helper that isn't a direct implementation detail of the main export, extract helpers into a `utils/` folder — one helper per file. The main file imports from leaf paths.
+**File-level SRP.** Give each standalone helper or constant its own `utils/*.util.ts` file, even when only one service uses it. Import it from the file that defines it.
 
 ```
-❌ cart.service.ts holds cartService + calculateTax + formatLineItem + applyDiscount
-✅ cart.service.ts holds cartService only
-   utils/calculate-tax.ts
-   utils/format-line-item.ts
-   utils/apply-discount.ts
+❌ services/cart.service.ts holds cartService + calculateTax + formatLineItem + applyDiscount
+✅ services/cart.service.ts holds cartService only
+   utils/calculate-tax.util.ts
+   utils/format-line-item.util.ts
+   utils/apply-discount.util.ts
 ```
 
 ### 4.2 Public API is functional, classes are an implementation detail
@@ -243,7 +252,7 @@ If state fits in local variables of a single function, **don't make a class** �
 
 ```typescript
 // ✅ public factory, internal class for per-call phases
-export function placeOrder(config: OrderConfig) {
+export function placeOrderService(config: OrderConfig) {
   return {
     async execute(input: OrderInput) {
       return new PlacementRun(config, input).run();
@@ -266,17 +275,17 @@ class PlacementRun {
 }
 ```
 
-### 4.3 No single-file folders
+### 4.3 Avoid single-file wrapper folders
 
 Never create a folder to hold one file and an `index.ts` that re-exports it. Put the file in the parent.
 
 ```
-❌ src/services/cart/cart.service.ts
-   src/services/cart/index.ts        ← only re-exports
-✅ src/services/cart.service.ts
+❌ src/app/orders/services/cart/cart.service.ts
+   src/app/orders/services/cart/index.ts        ← only re-exports
+✅ src/app/orders/services/cart.service.ts
 ```
 
-A folder earns its keep at **two or more related files**.
+Use standard module folders (`services/`, `utils/`, `schema/`) from the first file. Add a nested folder only for two or more related files.
 
 ### 4.4 Readability beats terseness
 
@@ -339,7 +348,7 @@ const key = response.idempotencyKey ?? order.id;
 
 ### 4.7 Pure helpers live outside classes
 
-If a function doesn't touch the class's state and isn't part of the class's interface, it's not a method. Move it to a sibling utility file. Methods are for behaviour that operates on the instance.
+If a function doesn't touch the class's state and isn't part of the class's interface, it's not a method. Move it to the module’s `utils/<name>.util.ts`. Methods are for behaviour that operates on the instance.
 
 ---
 
@@ -500,7 +509,7 @@ Every input from outside the process — request body, query params, headers, fi
 Use `@warlock.js/seal`. Schemas live in the module's `schema/` folder, exported alongside the inferred type.
 
 ```typescript
-// ✅ schema + inferred type — colocated, single source
+// app/orders/schema/create-order.schema.ts
 import { v, type Infer } from "@warlock.js/seal";
 
 export const createOrderSchema = v.object({
@@ -586,7 +595,8 @@ A secret with no safe default (a payment key, a signing secret) should fail loud
 
 ## 10. Testing
 
-- **Vitest**, co-located: `cart.service.ts` → `cart.service.unit.spec.ts` in the same folder (the `.unit` infix selects the unit project; a plain `.spec.ts` or `.test.ts` runs in integration).
+- **When testing is enabled**, put new specs in `src/app/<module>/tests/`. Preserve the role suffix, as in `tests/cart.service.unit.spec.ts`, `tests/calculate-tax.util.unit.spec.ts` and `tests/create-order.schema.unit.spec.ts`.
+- **Vitest** runs plain `.spec.ts` and `.test.ts` files as integration tests in the generated config. The unit project only searches `src/`. See `testing-strategy` before moving existing specs.
 - **Test the public surface.** If a private method needs testing, the public method that calls it does — test through it. If you can't reach the behaviour from outside, it shouldn't exist.
 - **Arrange / Act / Assert** structure per test. Blank lines between phases. One assertion target per test where practical.
 - **Mock at the boundary.** Use `MockSDK` from `@warlock.js/ai` for AI calls. Mock HTTP at the HTTP client level, not deep inside services.
@@ -631,15 +641,15 @@ Before any change ships:
 - [ ] No `any`
 - [ ] No inline-duplicated unions or literal sets
 - [ ] `interface` for contracts, `type` for data
-- [ ] File suffix matches content
+- [ ] Service and schema filenames match their exports. Standalone helpers and constants live in `utils/*.util.ts`.
 - [ ] Imports use project path aliases, not deep relatives
-- [ ] No module-root barrels, no single-file folders
+- [ ] No module-root barrels or single-file wrapper folders
 - [ ] Blank lines separate consecutive control blocks
 - [ ] No floating promises, no swallowed catches
 - [ ] Errors extend framework error classes
 - [ ] JSDoc on every public export and every multi-method class
 - [ ] No `console.log`, `log.<level>(module, action, message, context)` signature used correctly
-- [ ] Tests co-located, public-surface-driven
+- [ ] When enabled, unit specs live in the module’s `tests/` folder, include `.unit` and exercise the public API
 - [ ] `tsc --noEmit`, `npm run lint:check` and `npm run format:check` pass clean
 - [ ] `npx warlock check` exits 0
 

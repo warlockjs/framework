@@ -55,6 +55,26 @@ describe("WL9024", () => {
     expect(problems(root, "tests/plain.spec.ts", source)).toHaveLength(1);
   });
 
+  it("recommends a module tests folder for a plain spec that can skip app setup", () => {
+    const file = "src/app/orders/tests/create-order.service.spec.ts";
+    const source = `import { it } from "vitest";\nit("creates an order", () => undefined);\n`;
+    const root = project({ [file]: source });
+
+    expect(problems(root, file, source)[0]?.message).toContain("src/app/<module>/tests/");
+  });
+
+  it.each([
+    "src/app/orders/tests/create-order.service.unit.spec.ts",
+    "src/app/orders/tests/create-order.schema.unit.test.ts",
+    "src/app/orders/tests/helpers/order.factory.ts",
+    "tests/fixtures/orders.ts",
+  ])("ignores unit specs and supporting files in tests folders: %s", (file) => {
+    const source = "export const order = {};";
+    const root = project({ [file]: source });
+
+    expect(problems(root, file, source)).toEqual([]);
+  });
+
   it.each([
     'import { createTestHttpServer } from "@warlock.js/core/tests";',
     'import { User } from "app/users/models/user";',

@@ -43,8 +43,9 @@ The rule is: **skill first, source second, web last.**
 
 ## Where skills live
 
-- **Project conventions** — hand-authored skills in this repo's `skills/`
-  directory (architecture, code standards, API design, etc. — listed below).
+- **Project conventions** — read `skills/<name>/SKILL.md` at the project root
+  directly. These files are authoritative even when your agent's allowlist
+  excludes local skill copies.
 - **Package skills** — how to use each installed `@warlock.js/*` / `@mongez/*`
   package. These are synced from `node_modules` into your agent's skills
   directory on every install (Claude Code → `.claude/skills/`, Cursor →
@@ -80,7 +81,7 @@ single skills with `agentKit.omit`.
   schemas, authentication, and secrets handling.
 - **observability-and-resilience** — structured logging, retries, timeouts, and
   avoiding N+1 work.
-- **testing-strategy** — Vitest test pyramid with co-located `*.unit.spec.ts` unit files and `*.test.ts` integration files.
+- **testing-strategy** — Vitest test pyramid with `*.unit.spec.ts` unit tests and `*.test.ts` integration tests in `src/app/<module>/tests/`.
 - **git-workflow** — conventional commits, branching, PRs, and CI gates.
 
 ## Project map (Grimoire, experimental)
@@ -142,8 +143,11 @@ Read what changed before you bump anything:
    version and installs (`--dry-run` previews). When a release has breaking changes,
    `npx warlock upgrade --from <current> --to <version>` also applies the code
    edits they need.
-3. Follow each release's **Upgrade notes**.
-4. Run `npx warlock check` and loop until it exits 0.
+3. Review any customized project skills with `npx warlock update --skills-only --diff`.
+   The updater refreshes recognized originals automatically. Preserve local conventions
+   and check this guide for conflicting instructions.
+4. Follow each release's **Upgrade notes**.
+5. Run `npx warlock check` and loop until it exits 0.
 
 ## Code style
 
@@ -153,6 +157,17 @@ TypeScript — read it before writing or reviewing any `.ts` / `.tsx`. In short:
 on every class member, single-responsibility files with the documented naming
 suffixes, and JSDoc on the public surface. The bar is senior-level clean code, not
 "it compiles."
+
+Under `src/app/<module>/`, use kebab-case filenames and match the export to the file.
+
+- `services/create-order.service.ts` exports `createOrderService`. Every service function ends in `Service`.
+- `utils/calculate-tax.util.ts` exports `calculateTax`. Put standalone helpers and constants in `utils/*.util.ts`, including `utils/max-order-lines.util.ts` for `MAX_ORDER_LINES`.
+- `schema/create-order.schema.ts` exports `createOrderSchema` and its inferred type `CreateOrderSchema`.
+
+When testing is enabled, put new module tests in `src/app/<module>/tests/`.
+For example, test `services/create-order.service.ts` in `tests/create-order.service.unit.spec.ts`
+within the same module. Plain `.spec.ts` and `.test.ts` files boot the app in the
+generated Vitest config. Neither project picks up unit specs in a project-root `tests/` folder.
 
 ## Boundaries
 

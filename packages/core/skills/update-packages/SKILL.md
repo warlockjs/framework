@@ -26,7 +26,7 @@ bug: a newer release may already have fixed it. Read it, then run `warlock updat
 
 ## `warlock update` vs `warlock upgrade`
 
-`warlock update` moves the packages to the latest versions and nothing else.
+`warlock update` updates packages and refreshes unchanged project skills.
 When a release has breaking changes, use
 `warlock upgrade --from <current> --to <version>` (`--dry-run` first), e.g.
 `warlock upgrade --from 5.30 --to 5.31.0`: it moves the packages to that release
@@ -53,22 +53,49 @@ warlock update                  # bump every @warlock.js/* dep to latest, then i
 warlock update --no-install     # rewrite package.json only; install yourself later
 warlock update --dry-run        # show what would change; touch nothing
 warlock update --check          # same, but exit 1 when behind — a CI gate
+warlock update --no-skills      # update packages and leave root skills alone
+warlock update --skills-only    # use installed templates without a registry request
+warlock update --skills-only --diff  # show differences without writing
 ```
 
-| Flag           | Type    | Purpose                                                                             |
-| -------------- | ------- | ----------------------------------------------------------------------------------- |
-| `--no-install` | boolean | Rewrite the versions in `package.json` without running the package manager install. |
-| `--dry-run`    | boolean | Report which packages would be updated without writing package.json or installing.  |
-| `--check`      | boolean | Like `--dry-run`, but **exits 1** when any package is behind.                       |
+| Flag            | Type    | Purpose                                                                             |
+| --------------- | ------- | ----------------------------------------------------------------------------------- |
+| `--no-install`  | boolean | Rewrite the versions in `package.json` without running the package manager install. |
+| `--dry-run`     | boolean | Report which packages would be updated without writing package.json or installing.  |
+| `--check`       | boolean | Like `--dry-run`, but **exits 1** when any package is behind.                       |
+| `--no-skills`   | boolean | Skip the root project skill refresh.                                                |
+| `--skills-only` | boolean | Compare existing project skills with the installed core and update known originals. |
+| `--diff`        | boolean | With `--skills-only`, show a read-only diff including local edits.                  |
 
 `--check` is the CI form — its exit code carries the answer:
 
-| Exit | Meaning                                                        |
-| ---- | -------------------------------------------------------------- |
-| `0`  | Every `@warlock.js/*` package is current.                      |
-| `1`  | At least one is behind (or the registry could not be reached). |
+| Exit | Meaning                                   |
+| ---- | ----------------------------------------- |
+| `0`  | Every `@warlock.js/*` package is current. |
+| `1`  | At least one package is behind.           |
+| `2`  | A registry lookup failed.                 |
 
 Both flags imply a dry run, so neither ever writes to `package.json`.
+
+**Project skills.** After a successful install or when packages are already current,
+`warlock update` checks each existing `skills/<name>/SKILL.md` at the app root.
+It replaces a file only when its SHA-256 matches an earlier Create Warlock
+template for that skill, ignoring CRLF versus LF. It leaves local edits, unknown
+versions, unrelated skills and `AGENTS.md` alone. Deleted and optional skills
+stay absent. Linked paths are skipped with a warning.
+
+`--no-install` skips the refresh. After installing manually or upgrading from a CLI
+that predates this feature, run `warlock update --skills-only` once. Use
+`--skills-only --diff` to inspect local changes privately before merging them.
+`--skills-only --check` is read-only and exits 1 for pending stock updates.
+Custom files alone do not fail this check. Package previews cannot inspect future
+templates until the new core is installed.
+
+When the app declares agent-kit and allows local copies, Warlock runs
+`agent-kit sync --skills-only` after changes. It preserves `agentKit.pick` and
+`agentKit.omit`. A package-only allowlist can exclude local copies. Agents can
+still read the updated files directly from the project root. Check older
+`AGENTS.md` files for local instructions that conflict with an updated skill.
 
 What it does, in order:
 

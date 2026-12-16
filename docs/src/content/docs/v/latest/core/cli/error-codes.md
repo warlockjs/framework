@@ -702,7 +702,9 @@ npx warlock explain WL9023
 
 ### WL9024
 
-An integration spec (any `*.spec.ts` or `*.test.ts` that is not `*.unit.*`, or any file under `tests/`) imports no `@warlock.js` package other than `seal`, no `app/...` module, and no file that does. It runs in the integration project and pays for the booted app without using it. Rename it to `<name>.unit.spec.ts` outside `tests/` so the unit project runs it. Defaults to a warning; configure severity in `.warlock-check.json`, or silence one file with `// warlock-check-ignore WL9024` on its first line.
+An integration spec imports no `@warlock.js` package other than `seal`, no `app/...` module, and no file that does. If the test needs no app setup, put it under `src/` with the `.unit.spec.ts` suffix, for example `src/app/orders/tests/create-order.service.unit.spec.ts`. Generated unit discovery skips the project-root `tests/` folder. Helpers and fixtures without a test suffix do not trigger this warning.
+
+Configure severity in `.warlock-check.json` or silence one file with `// warlock-check-ignore WL9024` on its first line.
 
 ```bash
 npx warlock explain WL9024

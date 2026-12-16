@@ -3,6 +3,9 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+const refresh = vi.hoisted(() => vi.fn());
+vi.mock("./app-skills", () => ({ updateAppSkills: refresh }));
+
 const state = vi.hoisted(() => ({ root: "", npmVersion: "11.7.0", installFails: true }));
 
 vi.mock("../utils", () => ({
@@ -35,6 +38,7 @@ const LOCKFILE = `{"lockfileVersion":3,"packages":{"node_modules/@warlock.js/cor
 
 describe("updateWarlockPackages install failures", () => {
   beforeEach(() => {
+    refresh.mockClear();
     state.root = mkdtempSync(path.join(os.tmpdir(), "warlock-update-"));
     state.npmVersion = "11.7.0";
     state.installFails = true;
@@ -52,6 +56,7 @@ describe("updateWarlockPackages install failures", () => {
     const result = await updateWarlockPackages();
 
     expect(result.outcome).toBe("install-failed");
+    expect(refresh).not.toHaveBeenCalled();
     expect(readFileSync(path.join(state.root, "package.json"), "utf8")).toBe(PACKAGE_JSON);
     expect(readFileSync(path.join(state.root, "package-lock.json"), "utf8")).toBe(LOCKFILE);
   });
@@ -62,8 +67,28 @@ describe("updateWarlockPackages install failures", () => {
     const result = await updateWarlockPackages();
 
     expect(result.outcome).toBe("updated");
+    expect(refresh).toHaveBeenCalledExactlyOnceWith(state.root);
     expect(readFileSync(path.join(state.root, "package.json"), "utf8")).toContain("^9.9.9");
   });
+
+  it.each([{ install: false }, { dryRun: true }, { skills: false }])(
+    "skips project skills for %j when updating package versions",
+    async (options) => {
+      state.installFails = false;
+      await updateWarlockPackages(options);
+      expect(refresh).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([true, false])(
+    "checks installed skills even when versions are current (dryRun=%s)",
+    async (dryRun) => {
+      writeFileSync(path.join(state.root, "package.json"), PACKAGE_JSON.replace("1.0.0", "9.9.9"));
+      const result = await updateWarlockPackages({ dryRun });
+      expect(result.outcome).toBe("up-to-date");
+      expect(refresh).toHaveBeenCalledExactlyOnceWith(state.root, { dryRun });
+    },
+  );
 
   it("refuses an npm that is too old before changing anything", async () => {
     state.npmVersion = "10.9.9";

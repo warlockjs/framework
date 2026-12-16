@@ -238,6 +238,10 @@ without `pnpm-lock.yaml` now produces `npm install`.
 
 Generated apps include nine project skills for API design, TypeScript standards, persistence, Git workflow, module boundaries, resilience, security, testing, and web standards. Each discovery description stays within 450 characters and names a sibling skill for adjacent work. References use skill names and package topic names so agent-kit can resolve the installed project and package skill names.
 
+The `code-standards` skill pairs module filenames with their exports. For example, `services/create-order.service.ts` exports `createOrderService` and `schema/create-order.schema.ts` exports `createOrderSchema` with its inferred type `CreateOrderSchema`. Standalone helpers and constants go in `utils/*.util.ts`, such as `utils/calculate-tax.util.ts` and `utils/max-order-lines.util.ts`. When an app runs [`warlock update`](/v/latest/core/cli/cli-commands/#update), existing project skills that match a known original receive the current instructions. The updater leaves edited skills, `AGENTS.md` and application code alone. Use `warlock update --skills-only --diff` to compare local skills with the installed templates.
+
+When testing is enabled, put new tests in `src/app/<module>/tests/`. For example, `src/app/orders/tests/create-order.service.unit.spec.ts` runs without app setup, while `src/app/orders/tests/create-order.service.test.ts` boots the app. A project-root `tests/` folder is outside the generated unit project's search path.
+
 New domain fields and resource output use camelCase; driver-managed timestamp storage can retain snake_case. The sample User and Post models keep Cascade's numeric primary keys internally and generate a separate `publicId` UUID server-side. Their resources expose that value as `id`; post update routes and user ID filters resolve it through `publicId`. Cascade's `uuid` getter only stringifies a primary key. For legacy stored columns, a resource schema entry such as `totalCents: ["total_cents", "int"]` emits camelCase without renaming the database column.
 
 Both model schemas declare `publicId` with `v.string().uuid().default(() => randomUUID())`,

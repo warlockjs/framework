@@ -26,7 +26,7 @@ A module is named after the noun it owns: `users`, `orders`, `carts`, `payments`
 
 ### 1.3 Cross-cutting concerns live in `shared/`
 
-Auth helpers, logging adapters, enum definitions, router utilities — anything used by more than one domain module — lives in `src/app/shared/`. The existing `src/app/shared/{enums.ts, get-random-color.ts, locales.ts, router.ts, ...}` is the pattern.
+Put stable cross-domain helpers and constants in `src/app/shared/utils/*.util.ts`, for example `src/app/shared/utils/format-price.util.ts`. Keep domain-specific helpers in the owning module.
 
 ### 1.4 Match modules to domain boundaries
 
@@ -68,9 +68,12 @@ src/app/<module>/
   types/                    ← TypeScript types and enums
     index.ts                ← optional sub-folder barrel
     <noun>-status.type.ts
-  utils/                    ← pure helpers used inside the module
+  utils/                    ← standalone helpers and constants
     index.ts                ← optional sub-folder barrel
-    <verb>-<noun>.ts
+    <name>.util.ts
+  tests/                    ← when testing is enabled
+    <action>.service.unit.spec.ts
+    <action>.service.test.ts
   events/                   ← if the module emits events
     <noun>-<verb>.event.ts
   errors/                   ← custom error classes
@@ -78,6 +81,8 @@ src/app/<module>/
   routes.ts                 ← the module's route registrations
   README.md                 ← module purpose, public surface, ownership
 ```
+
+Match each filename to its primary export (see `code-standards` § 3). For example, `services/create-order.service.ts` exports `createOrderService`, `schema/create-order.schema.ts` exports `createOrderSchema` and `CreateOrderSchema`, and `utils/calculate-tax.util.ts` exports `calculateTax`.
 
 ### 2.1 Empty folders are fine to omit
 
@@ -285,7 +290,7 @@ If a util is duplicated across two modules, that's a signal — but the right an
 
 ### 7.2 `shared/` is not a junkyard
 
-Every file in `shared/` has a clear single purpose. If `shared/utils/` grows past ~20 files, split it by concern (`shared/strings/`, `shared/dates/`, etc.) before it becomes the codebase's attic.
+Every file in `shared/` has a clear single purpose. If `shared/utils/` grows past ~20 files, split it by concern (`shared/utils/strings/`, `shared/utils/dates/`, etc.) before it becomes the codebase's attic.
 
 ---
 

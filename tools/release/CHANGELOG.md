@@ -1,5 +1,15 @@
 ﻿# Changelog — release tooling
 
+## 5.73.0 - 2026-12-16
+
+### Added
+
+- The core package ships `app-skills.json` with the Create Warlock project skill templates and their historical hashes.
+
+### Security
+
+- The runner's own lockfile moves `cross-spawn` to 7.1.2 and `proxy-addr` to 2.0.8.
+
 ## 5.56.0 - 2026-11-17
 
 ### Added

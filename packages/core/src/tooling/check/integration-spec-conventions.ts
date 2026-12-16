@@ -4,12 +4,11 @@ import { importSpecifiers } from "../syntax/imports";
 import { createProblem, type ToolingProblem } from "../problem";
 
 /**
- * Integration specs are the ones the generated Vitest layout runs with the
- * booted app: every `*.spec.ts(x)` and `*.test.ts(x)` file except `*.unit.*`,
- * and anything under a `tests/` folder.
+ * A module's tests/ folder also holds factories and fixtures. Only files with
+ * test suffixes can be integration specs, and the unit project owns *.unit.*.
  */
-const INTEGRATION_SPEC =
-  /(?:^|\/)(?!.*\.unit\.(?:spec|test)\.)(?:[^/]*\.(?:spec|test)\.[cm]?[jt]sx?|tests\/.*\.[cm]?[jt]sx?)$/;
+const SPEC_FILE = /\.(?:spec|test)\.[cm]?[jt]sx?$/;
+const UNIT_SPEC = /\.unit\.(?:spec|test)\.[cm]?[jt]sx?$/;
 
 /** `@warlock.js` packages whose imports need no booted app. */
 const PURE_PACKAGES = new Set(["@warlock.js/seal"]);
@@ -99,7 +98,7 @@ export function integrationSpecProblems(
   cwd: string,
   resolve: Resolve,
 ): ToolingProblem[] {
-  if (!INTEGRATION_SPEC.test(relativePath)) return [];
+  if (!SPEC_FILE.test(relativePath) || UNIT_SPEC.test(relativePath)) return [];
 
   if (touchesApp(relativePath, source, cwd, resolve, DEPTH, new Set([relativePath]))) return [];
 
@@ -108,7 +107,7 @@ export function integrationSpecProblems(
       code: "WL9024",
       source: "convention",
       severity: "warning",
-      message: `${relativePath} runs in the integration project but imports nothing that needs the app. Move it to the unit project: rename it to <name>.unit.spec.ts (outside tests/).`,
+      message: `${relativePath} runs in the integration project but imports nothing that needs the app. Use <name>.unit.spec.ts under src/, for example in src/app/<module>/tests/.`,
       file: relativePath,
       line: 1,
       column: 1,

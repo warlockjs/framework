@@ -25,7 +25,7 @@ export const databaseDrivers: DatabaseDriver[] = [
     value: "mongodb",
     label: "MongoDB",
     package: "mongodb",
-    packageVersion: "^7.0.0",
+    packageVersion: "~7.9.1",
     defaultPort: 27017,
   },
   {

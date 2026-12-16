@@ -109,6 +109,9 @@ linkWorkspacePackages: true
 # https://github.com/advisories/GHSA-g7r4-m6w7-qqqr (fixed in 0.28.1)
 overrides:
   esbuild: ^0.28.2
+  # Express under @modelcontextprotocol/sdk still accepts proxy-addr 2.0.7.
+  # https://github.com/advisories/GHSA-jqcg-44mw-7w3h (fixed in 2.0.8)
+  proxy-addr: ^2.0.8
   # Starlight depends on @astrojs/mdx ^8.0.0; keep one copy, at the newest release that
   # is at least two weeks old (the docs pin it directly too).
   "@astrojs/mdx": 8.0.3
@@ -121,3 +124,6 @@ overrides:
   tinybench: 6.2.1
   zod: 4.6.5
   "es-module-lexer@^3": 3.0.3
+  # Pin the tested driver here while 7.10.0 is under two weeks old (2026-12-16).
+  # New apps use ~7.9.1. Cascade keeps its existing optional peer range.
+  mongodb: 7.9.1

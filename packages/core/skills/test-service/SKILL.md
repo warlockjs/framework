@@ -5,17 +5,15 @@ description: 'Pure unit tests against services, repositories, models, and use-ca
 
 # Warlock — test a service
 
-For unit tests, you import the thing under test and call it directly. No HTTP, no fetch, no controllers. Framework testing in Warlock is about getting your **service layer** under test efficiently — and that means your tests need a bootstrapped framework with a DB connection.
+Put service tests in `src/app/<module>/tests/`. Use `*.service.unit.spec.ts` with mocked dependencies for pure logic. Use `*.service.test.ts` for integration with a real database or cache.
 
-`setupTest()` is the one-call bootstrap that provides that environment; `teardownTest()` closes it.
+For integration tests, `setupTest()` bootstraps the environment and `teardownTest()` handles cleanup.
 
 ⚠ **Corrected in 4.14.0 — `setupTest` is CALLED once per TEST FILE, not once per worker.** Every version of this skill through 4.13.0 said "per worker", the generated `src/test-setup.ts` carries a `Per-Worker Test Setup` comment saying the same thing, and **both were wrong.** Vitest runs `setupFiles` before **each test file**, and the setup module's registry is rebuilt every time — measured across all four `pool` × `isolate` combinations.
 
 ⛔ **If your project was generated before 4.14.0, fix BOTH the comment and the call.** The comment is false, **and** the generated `setupTest({ connectors: true })` is now an _explicit_ value that overrides your `src/config/tests.ts`. **Bare `setupTest()` is the correct call.**
 
-**The default lifetime is FILE-SCOPED.** Your setup file bootstraps the framework and its `afterAll(teardownTest)` closes it, once per test file. **One owner, one pairing — correct under every pool, every isolation setting, and watch mode.**
-
-Worker lifetime is available as an opt-in in 5.35.0. See the runtime lifetime section below for its runner, pool and isolation requirements.
+**Setup runs before each integration file.** Apps generated since 5.38 default to one framework boot per worker and reset state between files. Older apps may still boot once per file. See the runtime lifetime section below for the runner, pool and isolation requirements.
 
 ⚠ **Changed in 4.13.0 — the import is a subpath now.** `setupTest` used to be re-exported from the package root; it is not any more, because that put the test helpers into every application's production module graph. `import { setupTest } from "@warlock.js/core"` now fails with _"has no exported member"_ — **add `/tests` to the specifier and nothing else changes.**
 
@@ -42,7 +40,7 @@ describe("registerUserService", () => {
 });
 ```
 
-No `beforeAll(setupTest)` in this file — the project's `src/test-setup.ts` (registered as `setupFiles` in `vite.config.ts`) already ran it **before this file's tests executed**, as it does before every test file.
+No `beforeAll(setupTest)` in this file — the project's `src/test-setup.ts` (registered as `setupFiles` in `vite.config.ts`) already ran it **before this file's tests executed**, as it does before every integration test file.
 
 ## `setupTest({ connectors })` — the bootstrap
 
@@ -134,6 +132,9 @@ afterAll(teardownTest);
 2. **The call is now bare `setupTest()`, not `setupTest({ connectors: true })`.** Under the flipped precedence, passing `true` is an _explicit_ value and would override `tests.connectors` for **every file in the project.** Bare means "whatever this project configured, else the default".
 3. **The comment used to say `Per-Worker Test Setup` / "Runs in EACH Vitest worker thread".** False — see the top of this skill.
 
+This older single-project config only discovers integration tests ending in `.test.ts`.
+For new projects, use the two projects from `warlock add test` described below.
+
 ```ts title="vite.config.ts"
 import { lowerStage3Decorators } from "@warlock.js/core/vite";
 import mongezVite from "@mongez/vite";
@@ -168,7 +169,7 @@ if (process.env.VITEST) {
 }
 ```
 
-Tests live colocated with the module: `src/app/<module>/tests/*.test.ts`. The `include` pattern picks them up.
+Keep tests in the module's `tests/` folder. Check the project's actual discovery patterns when working in an older app.
 
 ## Patterns
 
@@ -269,14 +270,11 @@ Vitest runs the tests within one file sequentially, so an `afterEach` truncate g
 
 ### Skipping connectors for pure logic tests
 
-```ts title="src/app/utils/tests/slugify.test.ts"
-import { beforeAll, describe, expect, it } from "vitest";
-import { setupTest } from "@warlock.js/core/tests";
-import { slugify } from "../utils/slugify";
+In the generated unit project, a pure helper needs no setup.
 
-beforeAll(async () => {
-  await setupTest({ connectors: false }); // starts no connectors at all
-});
+```ts title="src/app/posts/tests/slugify.util.unit.spec.ts"
+import { describe, expect, it } from "vitest";
+import { slugify } from "../utils/slugify.util";
 
 describe("slugify", () => {
   it("lowercases and dashes", () => {
@@ -285,7 +283,9 @@ describe("slugify", () => {
 });
 ```
 
-⛔ **BREAKING in 4.14.0 — the example above now REJECTS if your project has a `src/test-setup.ts`.**
+### Changing connector selection in an integration test
+
+Calling `setupTest({ connectors: false })` after `src/test-setup.ts` has already booted connectors rejects since 4.14.0.
 
 Through 4.13.0 a second `setupTest` call with different options was a **silent no-op** — you asked for no connectors, got all of them, and nothing told you. In 4.14.0 a conflicting call **rejects with an error naming both the active and the requested selection**, because silently ignoring what you asked for is worse than failing.
 
@@ -422,7 +422,7 @@ CommonJS and named exports fail before the behavior under test runs. Assert the
 child process exit status with its captured stderr before checking stdout.
 
 - **Vitest 5's `clearMocks: true` clears calls made at import time.** A module that calls a mocked function when it is imported (a scheduler registering jobs from a `main.ts`, an event bus subscribing) records those calls before the first test, and Vitest clears them before the first test runs, so `expect(mock).toHaveBeenCalled()` fails although the code ran. Import the module inside the test (`await import("./main")`) after the mocks are set up, or set `clearMocks: false` for that project.
-- **Apps created before 5.38 boot per test file; apps generated by 5.38 or newer boot per worker** — every version of this skill through 4.13.0 said otherwise. **You pay one framework bootstrap per test file**, which is what 4.13.0 already cost; the difference is that it is now a chosen lifetime rather than a side effect of a module flag resetting.
+- **Check `src/config/tests.ts` for the configured lifetime.** Worker lifetime reuses a single framework instance across files in a worker. File lifetime boots the framework for each integration file.
 - ⛔ **Never delete the `afterAll(teardownTest)` from your setup file.** Without it nothing closes what `setupTest` opened, and the connectors outlive the file that started them.
 - ⛔ **You can't swap the connector set by calling `setupTest` again — it rejects now.** Through 4.13.0 the second call was silently ignored. Tear down first, or don't call it.
 - **These connections are separate from the HTTP test server's.** A row inserted by a service-level test is on this connection; the HTTP test server has its own. They only see each other if both point at the same physical DB **and** the inserting test has committed.
@@ -430,14 +430,14 @@ child process exit status with its captured stderr before checking stdout.
 - **`NODE_ENV` is set to `"test"`** by `setupTest`. Code that branches on `Application.isProduction` / `Application.isDevelopment` sees `false` for both. If your tests need production-like config (cookies, CORS), set those values in `src/config/*.ts` explicitly under the test branch — don't rely on the env flag.
 - **No HTTP from this layer.** `setupTest({ connectors: true })` never starts the HTTP connector by design. Don't try to `request.app.http` your way to a fetch test — use the `test-http` skill instead.
 - **Don't import `vitest-setup` from `@warlock.js/core/src/...`.** The public surface is `import { setupTest } from "@warlock.js/core/tests"`. Reaching into source paths breaks when the package layout shifts.
-- **Test files need the `.test.ts` suffix.** `include: ["src/app/**/*.test.ts"]` is what vitest scans. A file named `service.tests.ts` (plural) silently doesn't run.
+- **Use a recognized test suffix.** A file named `service.tests.ts` (plural) silently skips both generated projects.
 
 ## See also
 
 - The `test-fakes` topic — every fake and its assertions.
 - The `model-factories` topic — `defineFactory()`.
 - The `test-http` topic — integration tests via the real HTTP server (`startHttpTestServer` + `testGet` / `testPost` / `expectJson`).
-- The `warlock-conventions` topic — where tests live in a module (`tests/*.test.ts`).
+- The `warlock-conventions` topic — where tests live in a module (`src/app/<module>/tests/`).
 - The `write-cli-command` topic — `warlock add test` for the initial scaffold.
 
 ## App modules and `importModule`
@@ -456,13 +456,21 @@ The generated `src/test-setup.ts` already does this. Without it, `setupTest()` u
 Vitest projects. `unit` discovers `src/**/*.unit.{spec,test}.ts` and has no Warlock
 setup or HTTP global setup. `integration` discovers every other `src/**/*.{spec,test}.ts`,
 specs inside `src/**/tests/`, and `tests/**/*.{test,spec}.ts`, and excludes `*.unit.*`
-files. It uses the framework setup, HTTP global setup and a generated `src/test-runner.ts`.
-Name a pure service spec `<name>.unit.spec.ts`, keep it beside its source and mock
-repositories at the boundary. The `.unit` infix is the only switch: a plain `.spec.ts` or
-`.test.ts` boots the app. Existing config files are never overwritten, so an app created
-before 5.38 keeps `*.spec.ts` as unit and `*.test.ts` as integration until you copy the
-new `include` and `exclude` globs into its `vite.config.ts` and rename the unit specs.
-Existing config files are preserved; copy the projects layout into them manually.
+files. It runs `src/test-setup.ts` and uses the generated `src/test-runner.ts`.
+The worker starts its HTTP server on the first request.
+
+Put new module tests in `src/app/<module>/tests/`. For example, a pure service spec
+in `src/app/orders/tests/place-order.service.unit.spec.ts` mocks the repository.
+A plain `.spec.ts` or `.test.ts` boots the app. A project-root `tests/` folder is
+outside the unit project's search path, so neither project runs unit specs there.
+
+Existing specs beside the source still run. Check `vite.config.ts` before moving
+them. The generator preserves existing configs, and apps created before 5.38 may
+still use plain `.spec.ts` for unit tests. Update relative imports, mock paths,
+fixtures and snapshots. Compare `npx vitest list --filesOnly --project unit`
+and `npx vitest list --filesOnly --project integration` before and after the
+move, then run the full suite.
+
 The generated `unit` project lists `plugins: [guardUnitProject()]` (from
 `@warlock.js/core/vite`) and `env: { WARLOCK_TEST_PROJECT: "unit" }`: a unit spec that
 imports a connector, `connectorsManager`, `bootstrap`, a test-server helper, or calls

@@ -1,6 +1,6 @@
 {
   "name": "@warlock.js/auth",
-  "version": "5.72.0",
+  "version": "5.73.0",
   "type": "module",
   "description": "Authentication system for Warlock.js applications",
   "main": "./src/index.ts",
@@ -29,7 +29,7 @@
     "@warlock.js/fs": "workspace:^",
     "@warlock.js/logger": "workspace:^",
     "@warlock.js/seal": "workspace:^",
-    "mongodb": "^7.2.0",
+    "mongodb": "^7.9.1",
     "pg": "^8.21.0",
     "vitest": "5.0.3",
     "jose": "^6.1.0",

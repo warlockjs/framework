@@ -467,6 +467,29 @@ describe("lint toolchain source templates", () => {
   });
 });
 
+describe("generated module naming guidance", () => {
+  it.each(["AGENTS.md", "skills/code-standards/SKILL.md", "skills/module-boundaries/SKILL.md"])(
+    "pairs module paths with their exports in %s",
+    (file) => {
+      const guide = read(file);
+
+      expect(guide).toMatch(/services\/create-order\.service\.ts.*createOrderService/);
+      expect(guide).toMatch(/utils\/calculate-tax\.util\.ts.*calculateTax/);
+      expect(guide).toMatch(
+        /schema\/create-order\.schema\.ts.*createOrderSchema.*CreateOrderSchema/,
+      );
+    },
+  );
+
+  it("places standalone constants and helpers in utility files", () => {
+    const standards = read("skills/code-standards/SKILL.md");
+
+    expect(standards).toMatch(/utils\/max-order-lines\.util\.ts.*MAX_ORDER_LINES/);
+    expect(standards).not.toMatch(/utils\/(?!index\.|router\.)[a-z-]+\.ts\b/);
+    expect(read("skills/web-code-standards/SKILL.md")).toContain("utils/<name>.util.ts");
+  });
+});
+
 describe("framework conventions are verified by warlock check", () => {
   it("installs no Warlock lint plugin", () => {
     const pkg = JSON.parse(read("package.json"));

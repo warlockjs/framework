@@ -124,7 +124,7 @@ packageJson.name = appName.replaceAll("/", "-");
 
 // 3. Add database driver
 if (database === "mongodb") {
-  packageJson.dependencies["mongodb"] = "^7.0.0";
+  packageJson.dependencies["mongodb"] = "~7.9.1";
 } else if (database === "postgres") {
   packageJson.dependencies["pg"] = "^8.11.0";
 }

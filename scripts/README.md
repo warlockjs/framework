@@ -20,6 +20,17 @@ and CI runs that), and the release gate syncs it before checking the working tre
 refuses a version with no `releases/<version>-summary.md`. Tests:
 `node --test scripts/sync-release-notes.test.mjs`.
 
+## App skill snapshots
+
+After changing `packages/create-warlock/templates/warlock/skills/`, run
+`pnpm sync:app-skills` and include `packages/core/app-skills.json` in the same
+change. The snapshot contains the current Markdown and SHA-256 hashes of earlier
+templates per skill. The initial hashes came from Create Warlock release revisions
+from 5.20 through 5.72. Only add known template versions to this history.
+`packages/core/src/updater/app-skills.spec.ts` checks the snapshot against the
+starter. Core ships it outside its own `skills/` to keep project and package
+instructions separate.
+
 ## Oxlint adoption
 
 `pnpm lint:oxlint` runs the exact pinned Oxlint version with the root

@@ -21,7 +21,7 @@
 
 | Option     | Value      | Package          | Default Port | Status                    |
 | ---------- | ---------- | ---------------- | ------------ | ------------------------- |
-| MongoDB    | `mongodb`  | `mongodb@^7.0.0` | 27017        | ✅ Available              |
+| MongoDB    | `mongodb`  | `mongodb@~7.9.1` | 27017        | ✅ Available              |
 | PostgreSQL | `postgres` | `pg@^8.11.0`     | 5432         | ✅ Available              |
 | MySQL      | `mysql`    | `mysql2@^3.5.0`  | 3306         | 🚧 Coming Soon (disabled) |
 

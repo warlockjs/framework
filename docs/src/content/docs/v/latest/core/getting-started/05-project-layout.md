@@ -24,7 +24,8 @@ src/
       schema/                   seal schemas (value + inferred type from one file)
       events/                   listeners (auto-loaded)
       types/                    types specific to this module
-      utils/                    module-private helpers
+      utils/                    standalone helpers and constants
+      tests/                    unit and integration specs for this module
       seeds/                    test data
       routes.ts                 ← auto-loaded
       main.ts                   ← auto-loaded, one-time setup
@@ -51,16 +52,29 @@ package.json
 | `schema/`       | seal schemas — value + inferred `<Name>Schema` type from one file    | `<action>.schema.ts`               | `create-product.schema.ts`        |
 | `events/`       | Listener registrations — **any** `.ts(x)` file inside is auto-loaded | `<topic>.event.ts` (convention)    | `audit.event.ts`                  |
 | `types/`        | Module-internal TypeScript types                                     | `<name>.type.ts`                   | `cart-state.type.ts`              |
-| `utils/`        | Module-private helpers                                               | `<name>.ts`                        | `format-price.ts`                 |
+| `utils/`        | Standalone helpers and constants                                     | `<name>.util.ts`                   | `format-price.util.ts`            |
 | `seeds/`        | Seed data (CLI: `warlock seed`)                                      | `<entity>.seed.ts`                 | `products.seed.ts`                |
 
-A few of these are framework-magic:
+Match each service and schema export to the kebab-case filename. For example,
+`services/create-product.service.ts` exports `createProductService` and
+`schema/create-product.schema.ts` exports `createProductSchema` with its inferred type
+`CreateProductSchema`. A standalone helper such as `formatPrice` belongs in
+`utils/format-price.util.ts`. A constant such as `MAX_ORDER_LINES` belongs in
+`utils/max-order-lines.util.ts`.
+
+Put tests in `src/app/<module>/tests/`. A pure unit test for `createProductService`
+goes in `tests/create-product.service.unit.spec.ts` inside the products module.
+A test that uses the database goes in `tests/create-product.service.test.ts`.
+See [Testing](../testing/testing.md#runtime-lifetime-unit-projects-and-setup-profiling)
+for the generated Vitest projects.
+
+The framework loads these paths automatically.
 
 - **`routes.ts`** — auto-loaded. Don't import it from anywhere. Put `router.get(...)` calls here and the framework picks them up.
 - **`main.ts`** (per-module) — auto-loaded once, at boot, for one-time setup (event listener registration, scheduled jobs, side-effect imports). Don't import it from anywhere either.
 - **`src/app/main.ts`** (project-level) — also auto-loaded. The natural home for global one-time setup that doesn't belong to any one module: `Application.onceBooted(...)` hooks, global side effects. Custom connectors don't go here — they're declared in `warlock.config.ts > connectors` (see [Bootstrap and connectors](../architecture-concepts/bootstrap-and-connectors.md#writing-a-custom-connector)).
 - **`events/`** — auto-loaded. **Any** `.ts(x)` file in this folder runs its top-level side effects on boot. The `*.event.ts` suffix is convention, not a framework requirement.
-- **`utils/locales.ts`** — auto-loaded. Holds `groupedTranslations(...)` so `t("module.key")` resolves at request time.
+- **`utils/locales.json` and `utils/locales/*.json`** — translation dictionaries. Legacy `utils/locales.ts` still loads in v5 and emits a deprecation warning in development.
 
 Everything else is plain TypeScript — imported wherever you need it.
 

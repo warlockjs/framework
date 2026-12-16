@@ -70,7 +70,8 @@ src/app/<module>/
   schema/                   seal schemas (`<action>.schema.ts`) — value + type from one file
   events/                   any `*.ts(x)` file here is auto-loaded
   types/                    `.type.ts` files for module-internal types
-  utils/                    module-private helpers (`utils/locales.json` and `utils/locales/*.json` are auto-loaded)
+  utils/                    standalone helpers and constants (`utils/locales.json` and `utils/locales/*.json` are auto-loaded)
+  tests/                    module unit and integration tests
   seeds/                    seed data for `warlock seed`
   routes.ts                 ← auto-loaded
   main.ts                   ← auto-loaded once, one-time setup
@@ -101,6 +102,7 @@ Some older modules still have a `validation/` folder instead of `schema/` — hi
 | ---------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | `.controller.ts` | HTTP handler                                                                                 | `create-product.controller.ts`           |
 | `.service.ts`    | Stateless business logic                                                                     | `create-product.service.ts`              |
+| `.util.ts`       | Standalone helper or constant in `utils/`                                                    | `calculate-tax.util.ts`                  |
 | `.use-case.ts`   | `useCase()` pipeline                                                                         | `login.use-case.ts`                      |
 | `.model.ts`      | Cascade model class                                                                          | `product.model.ts`                       |
 | `.repository.ts` | `RepositoryManager` subclass                                                                 | `products.repository.ts`                 |
@@ -113,6 +115,8 @@ Some older modules still have a `validation/` folder instead of `schema/` — hi
 | `.seed.ts`       | seed data                                                                                    | `products.seed.ts`                       |
 
 Filenames are kebab-case. Class names are PascalCase. Function names are camelCase. Table/collection names are snake_case (plural).
+
+In `src/app/<module>/`, match the export to the file. For example, `services/create-order.service.ts` exports `createOrderService` and `schema/create-order.schema.ts` exports `createOrderSchema` and `CreateOrderSchema`. Put standalone helpers and constants in `utils/*.util.ts`. Put tests in the module's `tests/` folder, such as `tests/create-order.service.unit.spec.ts` for a unit test or `tests/create-order.service.test.ts` for integration.
 
 ## Path aliases
 

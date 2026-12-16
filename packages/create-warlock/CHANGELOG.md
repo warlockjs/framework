@@ -4,6 +4,18 @@ All notable changes to `create-warlock` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.73.0 - 2026-12-16
+
+### Changed
+
+- The generated agent guide points to the root skills and explains how to review customized skills after a framework update.
+- Generated agent guides now pair `services/*.service.ts` and `schema/*.schema.ts` with matching `Service` and `Schema` exports. Standalone helpers and constants use `utils/*.util.ts`.
+- New module tests go in `src/app/<module>/tests/`. A `*.unit.spec.ts` runs without app setup and a plain `*.test.ts` runs as integration. Existing files and Vitest settings stay in place.
+
+### Security
+
+- New MongoDB projects use `mongodb@~7.9.1`. The scaffolder now requires `cross-spawn@^7.1.2`. Existing projects keep their driver range.
+
 ## 5.72.0 - 2026-12-15
 
 ### Changed

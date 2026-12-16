@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > ⚠ **Versioning: `@warlock.js/*` does not follow SemVer strictly — breaking changes may ship in a minor.** This is a deliberate decision, not an oversight: the framework is pre-adoption and the cost of a major per behaviour fix currently outweighs the benefit. **Pin an exact version or a tilde range (`~4.13.0`) if you need to opt into changes rather than receive them.** Every breaking change is marked **BREAKING** in its entry and summarised in an _Upgrading_ section at the top of the release. **This policy will change once the framework has consumers beyond its author.**
 
+## 5.73.0 - 2026-12-16
+
+### Added
+
+- `warlock update` refreshes unchanged Create Warlock project skills from the installed core. It lists customized files for review and preserves deleted files and agent settings. Use `--no-skills` to opt out or `--skills-only --diff` for an offline preview.
+
+### Changed
+
+- Raises the minimum for `@fastify/cookie` (11.1.5), `@fastify/cors` (11.4.3), `@fastify/rate-limit` (11.3.0), `@mongez/config` (1.2.3), `find-my-way` (9.10.2) and `mime` (4.1.2), and moves the pinned `axe-core` to 4.14.1. The accepted major of each stays the same.
+
+### Fixed
+
+- `warlock check` and `warlock explain WL9024` now recommend unit specs under `src/`, including `src/app/<module>/tests/`. The warning skips helpers and fixtures without a test suffix. The testing and conventions skills use the same module layout.
+
+### Security
+
+- `warlock add mongodb` uses `mongodb@~7.9.1` when adding the driver. Existing driver declarations stay in place.
+
 ## 5.72.0 - 2026-12-15
 
 ### Added

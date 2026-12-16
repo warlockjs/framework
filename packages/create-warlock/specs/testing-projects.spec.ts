@@ -19,6 +19,26 @@ describe("generated testing strategy", () => {
     expect(skill).toContain('npx warlock test --changed --since "$LAST_RELEASE_REF"');
     expect(skill).not.toContain(".integration.spec.ts");
   });
+  it.each(["AGENTS.md", "skills/code-standards/SKILL.md", "skills/testing-strategy/SKILL.md"])(
+    "directs agents to the module tests folder in %s",
+    (file) => {
+      const guide = template(file);
+
+      expect(guide).toContain("src/app/<module>/tests/");
+      expect(guide).toMatch(/tests\/[a-z-]+\.service\.unit\.spec\.ts/);
+      expect(guide).not.toMatch(/co-located unit (?:spec|test)|tests live next to the file/i);
+    },
+  );
+
+  it("distinguishes the project-root tests folder from module tests", () => {
+    const skill = template("skills/testing-strategy/SKILL.md");
+
+    expect(skill).toContain("tests/**/*.unit.spec.ts");
+    expect(skill).toContain("tests/**/*.unit.test.ts");
+    expect(skill).toContain("place-order.schema.unit.spec.ts");
+    expect(skill).toContain("calculate-tax.util.unit.spec.ts");
+  });
+
   it("documents the .unit file convention that picks the unit project", () => {
     const skill = template("skills/testing-strategy/SKILL.md");
     expect(skill).toContain("src/**/*.unit.{spec,test}.ts");

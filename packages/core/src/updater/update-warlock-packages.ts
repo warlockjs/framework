@@ -2,6 +2,7 @@ import { colors } from "@mongez/copper";
 import { fileExistsAsync, getJsonFileAsync, putJsonFileAsync } from "@warlock.js/fs";
 import { execSync } from "node:child_process";
 import { readFile, writeFile } from "node:fs/promises";
+import { updateAppSkills } from "./app-skills";
 import { releaseNotesPointer } from "../release-notes/release-notes";
 import { rootPath } from "../utils";
 import { fetchLatestVersion } from "../utils/npm-registry";
@@ -61,6 +62,8 @@ export type PackageUpdate = {
 export type UpdateWarlockPackagesOptions = {
   /** Run the package manager install after rewriting versions (default true). */
   install?: boolean;
+  /** Refresh unchanged create-warlock project skills after a successful install. */
+  skills?: boolean;
   /**
    * Report what would change without touching package.json or node_modules.
    * Resolves with the `outdated` outcome instead of `updated`.
@@ -163,14 +166,22 @@ export async function updateWarlockPackages(
   }
 
   const updates = resolvePackageUpdates(resolved);
+  const includeSkills =
+    runInstall &&
+    options.skills !== false &&
+    dependencies.some((entry) => entry.name === "@warlock.js/core");
 
   if (updates.length === 0) {
     console.log(`${colors.green("✓")} All @warlock.js packages are already up to date.`);
+    if (includeSkills) updateAppSkills(rootPath("."), { dryRun: options.dryRun });
     return { outcome: "up-to-date", updates: [] };
   }
 
   if (options.dryRun) {
     printUpdates(updates, { pending: true });
+    if (includeSkills && (await fileExistsAsync(rootPath("skills")))) {
+      console.log("App skills will be compared with the newly installed core after the update.");
+    }
     printReleaseNotesPointer(updates);
     return { outcome: "outdated", updates };
   }
@@ -230,6 +241,8 @@ export async function updateWarlockPackages(
     return { outcome: "install-failed", updates, error: error as Error };
   }
 
+  // Only after installation succeeds. The previous core may no longer be on disk.
+  if (includeSkills) updateAppSkills(rootPath("."));
   printReleaseNotesPointer(updates);
 
   return { outcome: "updated", updates };

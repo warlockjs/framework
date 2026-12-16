@@ -222,6 +222,8 @@ export default defineConfig({
             // `scripts/sync-release-notes.mjs` keeps them in step and the release
             // gate runs it before the clean-tree check.
             "releases",
+            // Read after installation by warlock update, outside agent-kit's skills/ scan.
+            "app-skills.json",
             "README.md",
             "LICENSE",
             "CHANGELOG.md",

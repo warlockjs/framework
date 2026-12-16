@@ -1,6 +1,6 @@
 ---
 name: testing-strategy
-description: "Vitest test scope, co-located service and endpoint specs when testing is enabled, isolation, boundary mocks, integration tests and flaky-test policy. Use when planning or reviewing test coverage. Use git-workflow instead for CI and merge gates."
+description: "Vitest test scope, module-level service and endpoint specs when testing is enabled, isolation, boundary mocks, integration tests and flaky-test policy. Use when planning or reviewing test coverage. Use git-workflow instead for CI and merge gates."
 ---
 
 # Testing strategy
@@ -21,11 +21,11 @@ This skill governs projects that have **opted into testing**. Testing is **enabl
 - `package.json` has a `test` (or `test:*`) script, **or**
 - a `vitest.config.*` / `vite.config.*` file exists at the project root.
 
-When the `test` feature is selected at scaffold time, both land automatically (Vitest, `@vitest/coverage-v8`, and separate unit/integration projects with a per-file runtime by default).
+When the `test` feature is selected at scaffold time, both land automatically (Vitest, `@vitest/coverage-v8`, and separate unit/integration projects with one app boot per integration worker by default).
 
 ### 0.1 If testing is enabled, tests are mandatory — not optional
 
-- **Every service** ships a co-located unit spec: `place-order.service.ts` → `place-order.service.unit.spec.ts`. Cover the happy path, every branch, and every error path. Mock the repository — the service's logic is the unit under test.
+- **Every service** ships a unit spec in the same module. Test `services/place-order.service.ts` in `tests/place-order.service.unit.spec.ts`. Cover the happy path, every branch, and every error path. Mock the repository — the service's logic is the unit under test.
 - **Every HTTP controller / request handler** ships a test: a unit test with mocked services for its branch / validation / authorization logic, **or** an integration test through the route when the wiring is the point. A new endpoint without a test is an incomplete endpoint.
 
 Write the spec in the **same change** that adds the service or controller. A reviewer treats a missing spec as a blocking defect, not a follow-up.
@@ -299,24 +299,31 @@ Run against a recorded fixture in CI (fast, deterministic). Run against the real
 
 ### 9.2 Where they live
 
-Co-located with the integration: `src/app/payments/clients/stripe-client.contract.spec.ts` (an integration spec, because it has no `.unit`).
+Put the contract test in `src/app/payments/tests/stripe-client.contract.spec.ts`. Without `.unit`, it runs as integration.
 
 ---
 
 ## 10. File layout
 
+Put new module tests in `src/app/<module>/tests/`. Keep the full source stem, including `.service`, `.util` or `.schema`, so tests for the same action stay distinct.
+
 ```
-src/app/orders/services/
-  place-order.service.ts
-  place-order.service.unit.spec.ts  ← unit test, mocks repository
-  place-order.service.test.ts       ← integration, real DB
+src/app/orders/
+  services/place-order.service.ts
+  schema/place-order.schema.ts
+  utils/calculate-tax.util.ts
+  tests/
+    place-order.service.unit.spec.ts  ← mocked repository
+    place-order.schema.unit.spec.ts   ← pure validation
+    calculate-tax.util.unit.spec.ts    ← pure calculation
+    place-order.service.test.ts       ← real database
 ```
 
-- `.unit.spec.ts` / `.unit.test.ts` — the unit project: no app boot, no setup files
-- every other `.spec.ts` / `.test.ts`, and any file inside `tests/` — integration, with the booted app and real I/O (DB, queue)
-- Full-system journeys are plain `.test.ts` files in the integration project.
+- **Unit** discovers `src/**/*.unit.{spec,test}.ts` without app setup. Use `.unit.spec.ts` for new unit tests.
+- **Integration** boots the app for plain `.spec.ts` and `.test.ts` files under `src/` or the project-root `tests/` folder.
+- **Project root** — neither generated project discovers `tests/**/*.unit.spec.ts` or `tests/**/*.unit.test.ts` at the root. Unit discovery starts at `src/` and integration excludes both unit suffixes.
 
-Tests live next to the file under test, always. Never in a separate `__tests__/` or `test/` folder — colocation makes the link obvious and survives refactors.
+Existing specs beside their source still run. Before moving them, check the project's Vitest configuration. `warlock add test` preserves an existing `vite.config.ts`. Update relative imports, mock paths, fixtures and snapshots. Compare `npx vitest list --filesOnly` for each project before and after the move and run the full suite.
 
 ---
 
@@ -324,7 +331,7 @@ Tests live next to the file under test, always. Never in a separate `__tests__/`
 
 Before merging a change that should include tests (testing enabled — see § 0):
 
-- [ ] Every new/changed **service** has a co-located `.service.unit.spec.ts`
+- [ ] Every new/changed **service** has a `.service.unit.spec.ts` in its module’s `tests/` folder
 - [ ] Every new/changed **HTTP controller / request handler** has a test (unit with mocked services, or integration through the route)
 - [ ] New public function has at least one test
 - [ ] Branches / error paths / edge cases covered
@@ -342,16 +349,15 @@ Before merging a change that should include tests (testing enabled — see § 0)
 ## Runtime cost and release gates
 
 With `--features=test`, create-warlock delegates to `warlock add test` to generate
-`vite.config.ts`: the `unit` project runs `src/**/*.unit.{spec,test}.ts`
-without framework or HTTP setup; `integration` runs every other `*.spec.ts` and
-`*.test.ts` and anything under `tests/` with `src/test-setup.ts`, global HTTP setup and `src/test-runner.ts`.
+the projects in § 10. Only integration uses `src/test-setup.ts` and
+`src/test-runner.ts`. The worker starts its HTTP server on the first request.
 Prefer `npx vitest run --project unit` during the pure service loop.
 
 When a unit needs config values, call
 `setupTest({ mode: "unit", importModule: (file) => import(file) })` from
 `@warlock.js/core/tests` and pair it with `afterAll(teardownTest)`. Config loads
 once per module graph, without hooks, connectors, native loader or fakes.
-Most unit specs need no setup call. The `.unit` infix is the only switch: a plain `.spec.ts` boots the app.
+Most unit specs need no setup call.
 
 Integration setup boots the framework once per Vitest worker (`lifetime: "worker"`
 in `tests`): the generated `src/config/tests.ts` also turns on `resetDatabase` (truncates

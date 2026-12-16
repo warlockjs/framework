@@ -12,6 +12,7 @@
 **/package-lock.json
 **/pnpm-lock.yaml
 packages/*/llms*.txt
+packages/core/app-skills.json
 packages/devtools/ui/dashboard/**
 docs/public/**
 docs/src/data/changelog.json
