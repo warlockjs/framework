@@ -1,4 +1,21 @@
 {
+  "5.73.0": {
+    "publishedAt": "2026-12-16T10:06:52.274Z",
+    "matrix": "none",
+    "headline": "Warlock.js now refreshes unchanged project skills during upgrades and keeps your local edits for review.",
+    "highlights": [
+      "`warlock update` compares each existing `skills/<name>/SKILL.md` with known starter templates. It updates recognized originals, lists edited files and leaves deleted skills and `AGENTS.md` alone.",
+      "New projects group unit and integration tests in `src/app/<module>/tests/`. Use `*.unit.spec.ts` for unit tests and `*.test.ts` for integration tests. Warning WL9024 now skips helpers and fixtures without a test suffix.",
+      "Starter guidance pairs `*.service.ts` files with functions ending in `Service`, and `*.schema.ts` files with schema exports ending in `Schema`. Standalone helpers and constants go in `utils/*.util.ts`.",
+      "Core updates its cookie, CORS, rate limiting, routing, configuration, MIME and accessibility dependencies. New MongoDB projects use `mongodb@~7.9.1`, and create-warlock uses `cross-spawn@^7.1.2`."
+    ],
+    "upgradeNotes": [
+      "Upgrade the Warlock.js packages together. If you upgraded from 5.72.0 or earlier, run `npx warlock update --skills-only --diff` to preview changes, then `npx warlock update --skills-only` to apply them. Use `--no-skills` to skip this step on later upgrades.",
+      "Review any older test placement instructions in your project's `AGENTS.md`. The update leaves existing tests in place. If you move them, keep their suffixes and adjust relative imports.",
+      "Existing MongoDB applications keep their driver dependency. Check the installed version with `npm ls mongodb` and plan a separate migration if moving from driver 5 or 6 to 7."
+    ],
+    "featured": ["@warlock.js/core", "create-warlock"]
+  },
   "5.72.0": {
     "publishedAt": "2026-12-15T13:46:18.771Z",
     "matrix": "none",

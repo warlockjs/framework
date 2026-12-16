@@ -140,6 +140,103 @@
   ],
   "releases": [
     {
+      "version": "5.73.0",
+      "id": "v5-73-0",
+      "date": "December 16, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "Warlock.js now refreshes unchanged project skills during upgrades and keeps your local edits for review.",
+      "highlights": [
+        "<code>warlock update</code> compares each existing <code>skills/&lt;name&gt;/SKILL.md</code> with known starter templates. It updates recognized originals, lists edited files and leaves deleted skills and <code>AGENTS.md</code> alone.",
+        "New projects group unit and integration tests in <code>src/app/&lt;module&gt;/tests/</code>. Use <code>*.unit.spec.ts</code> for unit tests and <code>*.test.ts</code> for integration tests. Warning WL9024 now skips helpers and fixtures without a test suffix.",
+        "Starter guidance pairs <code>*.service.ts</code> files with functions ending in <code>Service</code>, and <code>*.schema.ts</code> files with schema exports ending in <code>Schema</code>. Standalone helpers and constants go in <code>utils/*.util.ts</code>.",
+        "Core updates its cookie, CORS, rate limiting, routing, configuration, MIME and accessibility dependencies. New MongoDB projects use <code>mongodb@~7.9.1</code>, and create-warlock uses <code>cross-spawn@^7.1.2</code>."
+      ],
+      "upgradeNotes": [
+        "Upgrade the Warlock.js packages together. If you upgraded from 5.72.0 or earlier, run <code>npx warlock update --skills-only --diff</code> to preview changes, then <code>npx warlock update --skills-only</code> to apply them. Use <code>--no-skills</code> to skip this step on later upgrades.",
+        "Review any older test placement instructions in your project's <code>AGENTS.md</code>. The update leaves existing tests in place. If you move them, keep their suffixes and adjust relative imports.",
+        "Existing MongoDB applications keep their driver dependency. Check the installed version with <code>npm ls mongodb</code> and plan a separate migration if moving from driver 5 or 6 to 7."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.73.0-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 4,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 1
+            },
+            {
+              "type": "Changed",
+              "n": 1
+            },
+            {
+              "type": "Fixed",
+              "n": 1
+            },
+            {
+              "type": "Security",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>warlock update</code> refreshes unchanged Create Warlock project skills from the installed core. It lists customized files for review and preserves deleted files and agent settings. Use <code>--no-skills</code> to opt out or <code>--skills-only --diff</code> for an offline preview."
+            },
+            {
+              "type": "Changed",
+              "html": "Raises the minimum for <code>@fastify/cookie</code> (11.1.5), <code>@fastify/cors</code> (11.4.3), <code>@fastify/rate-limit</code> (11.3.0), <code>@mongez/config</code> (1.2.3), <code>find-my-way</code> (9.10.2) and <code>mime</code> (4.1.2), and moves the pinned <code>axe-core</code> to 4.14.1. The accepted major of each stays the same."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>warlock check</code> and <code>warlock explain WL9024</code> now recommend unit specs under <code>src/</code>, including <code>src/app/&lt;module&gt;/tests/</code>. The warning skips helpers and fixtures without a test suffix. The testing and conventions skills use the same module layout."
+            },
+            {
+              "type": "Security",
+              "html": "<code>warlock add mongodb</code> uses <code>mongodb@~7.9.1</code> when adding the driver. Existing driver declarations stay in place."
+            }
+          ]
+        },
+        {
+          "name": "create-warlock",
+          "slug": "create-warlock",
+          "total": 4,
+          "counts": [
+            {
+              "type": "Changed",
+              "n": 3
+            },
+            {
+              "type": "Security",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Changed",
+              "html": "The generated agent guide points to the root skills and explains how to review customized skills after a framework update."
+            },
+            {
+              "type": "Changed",
+              "html": "Generated agent guides now pair <code>services/*.service.ts</code> and <code>schema/*.schema.ts</code> with matching <code>Service</code> and <code>Schema</code> exports. Standalone helpers and constants use <code>utils/*.util.ts</code>."
+            },
+            {
+              "type": "Changed",
+              "html": "New module tests go in <code>src/app/&lt;module&gt;/tests/</code>. A <code>*.unit.spec.ts</code> runs without app setup and a plain <code>*.test.ts</code> runs as integration. Existing files and Vitest settings stay in place."
+            },
+            {
+              "type": "Security",
+              "html": "New MongoDB projects use <code>mongodb@~7.9.1</code>. The scaffolder now requires <code>cross-spawn@^7.1.2</code>. Existing projects keep their driver range."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.72.0",
       "id": "v5-72-0",
       "date": "December 15, 2026",

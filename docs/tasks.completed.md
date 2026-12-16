@@ -2,6 +2,18 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.73.0 (2026-12-16)
+
+Shipped [v5.73.0](https://github.com/warlockjs/framework/tree/v5.73.0) at `9b0e276e8`.
+The [gate](https://github.com/warlockjs/framework/actions/runs/49763533379) and
+[publish workflow](https://github.com/warlockjs/framework/actions/runs/49766862297) passed both blog checks.
+All 34 npm tarballs matched their registry checksums, and the tag matched the release commit.
+
+The [release summary](../releases/5.73.0-summary.md) covers project skill updates, module tests,
+file naming and dependency changes. The published CLI refreshed unmodified 5.72.0 templates
+and preserved a customized skill and the app guide. API, Web and Mantine scaffolds type-checked
+against the published packages. The MongoDB integration suites passed 137 checks.
+
 ## 5.72.0 (2026-12-15)
 
 Shipped [v5.72.0](https://github.com/warlockjs/framework/tree/v5.72.0) at `c6af8aca0`.
