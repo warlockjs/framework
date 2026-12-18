@@ -161,6 +161,8 @@ microseconds and the release takes them all. Line numbers are 5.74.0 `esm/*.mjs`
   propagation through async hooks (5-17 us per request). Skip awaits for synchronous steps.
 - Acceptance: the bench's JSON and 404 rows drop; specs for in-flight id reuse after finish, config read once, nonce
   format (24 base64 characters, unique per request).
+- Status: done in 5.75.0 (QA passed 2026-12-18); the bench's before/after table and the release are next. Request
+  settings are kept until config changes (`getConfigVersion()` in `packages/core/src/config/config-getter.ts`).
 
 ### T-324 [feature] Response and global hooks: per-request work in core's response, headers and plugins
 
@@ -172,6 +174,8 @@ microseconds and the release takes them all. Line numbers are 5.74.0 `esm/*.mjs`
   `onResponse` hook runs on every route.
 - Acceptance: the `raw-fastify` row (global hooks only) and every row drop; existing header, compression and 404
   specs stay green.
+- Status: done in 5.75.0 (QA passed 2026-12-18), except `environment()`: caching it changed behaviour for code that
+  writes `process.env.NODE_ENV` directly, so the QA pass kept the live read (about 0.25 us per call).
 
 ### T-325 [feature] Page render: per-render work in web's renderer and document components
 
@@ -184,6 +188,8 @@ microseconds and the release takes them all. Line numbers are 5.74.0 `esm/*.mjs`
   `render-page.ts:400` (19.5 us) are the next largest owners.
 - Acceptance: the `page-uncached`, `html-only` and `data-uncached` rows drop; the rendered HTML is byte-identical
   for the bench pages.
+- Status: done in 5.75.0 for direction, renderer, route-table size, the payload budget's slot filter and `Scripts`
+  (QA passed 2026-12-18). The rest of the payload budget is T-327.
 
 ### T-326 [feature] Page-cache hit: per-hit work in web's page route handler
 
@@ -191,6 +197,29 @@ microseconds and the release takes them all. Line numbers are 5.74.0 `esm/*.mjs`
   `create-page-route-handler.mjs:232` (2.6 us), `parseCacheKey` (1.8 us), `getPageCacheEntry`, `normalizePageModule`
   (1.4 us, per hit), `loadPageCacheDriver` awaited per request, plus their promises (see T-323 on async hooks).
 - Acceptance: the `cache-hit`, `cache-hit-br` and `data-cached` rows drop; page-cache specs stay green.
+- Status: done in 5.75.0 (QA passed 2026-12-18): `MemoryCacheDriver.getSync`, `readPageCacheEntry`, `loadModule.peek`
+  with memoized production layouts, memoized `Accept-Encoding` and `app.url` parses.
+
+### T-327 [chore] Request-path leftovers found in the 5.75.0 work
+
+- Source: the 5.75.0 implementer reports and QA pass, 2026-12-18. Each item costs a few microseconds per request.
+- `packages/web/src/server/install-page-routes-from-manifest.ts` (around line 774) passes `loadComposedLayout` and
+  `loadRegistrationLayouts` as `Promise.resolve(...)` closures although the values are known when the routes are
+  installed; pass the resolved values (or a sync accessor) so `create-page-route-handler.ts` needs no first-request
+  memo for production layouts.
+- `isCrawlerRequest` runs per request on the page path; memoize per `User-Agent` value or skip it when no feature
+  that needs it is on.
+- The payload budget (`packages/web/src/server/payload-budget.ts`, `measureDocumentPayload`) still serializes the
+  translations, session and "other" sections separately only to measure them; measure the text the document
+  already emits.
+- Fastify's `reply.getHeaders()` copies the header object on the stream path (compression, page streaming); read
+  single headers with `getHeader` where possible.
+- `isExcludedFromRequestLog` (`packages/core/src/http/request-log/request-log-exclusions.ts`) is evaluated per request
+  in `router.ts` `handleRoute`; resolve it once per route (the route path is fixed) or memoize per URL path.
+- `resolveClientIp` (`packages/core/src/http/trusted-proxy.ts`) reads the config tree per request; key it on
+  `getConfigVersion()`.
+- Acceptance: the request-cost bench rows touched by each item drop; existing specs stay green.
+- Status: open; candidates for the next speed release.
 
 ## From the 5.74.0 release (2026-12-18)
 
@@ -208,7 +237,18 @@ microseconds and the release takes them all. Line numbers are 5.74.0 `esm/*.mjs`
   in `packages/web/src/server/` (`page-cache-flight.ts`, `report-server-error.ts`); a strict reading of T-313 gives them
   keys.
 - Acceptance: the baseline is empty, or each remaining entry has a task.
-- Status: open. Suggested order: core and web first (they run per request), then the rest by package.
+- 5.75.0 (not yet released, QA passed 2026-12-18): the request-path entries of core and web are done. Core gained
+  keys for the request log caps (`http.logging.requests.limits.*`), `http.rateLimit.errorLogInterval`,
+  `http.idempotency.maxKeyLength`, `uploads.images.{sweepInterval, maxVariantDimension, overlapChecksLimit,
+  orphanTempAge, emptyGenerationGrace}`, `updateMany`'s `batchSize` and resources' `maxSelfDepth`, and marked
+  protocol and format limits `// fixed:` (`AUTH_TAG_BYTES`, `MIN_HMAC_KEY_BYTES`, `BCRYPT_MAX_BYTES`,
+  `SCRYPT_KEY_BYTES`, `SCRYPT_SALT_BYTES`, `IMAGE_SIGNATURE_BYTES`, `TEMPORARY_TOKEN_VERSION`, `DAY_MS`, `ONE_YEAR`).
+  Web gained `web.errors.reportConcurrency` and `pageCache.maxBackgroundRefreshes` (the two count limits named above),
+  `pageCache.failureLogInterval`, the `web.sitemap` limit keys and `web.translations.recentTables`, and marked
+  `MAX_URLS_PER_FILE`, `MAX_TIMER_DELAY_MS`, `MAX_DOMAIN_LENGTH`, `MAX_HOST_LENGTH` and `MIXED_PARAMETER_MAX_LENGTH`
+  fixed. The baseline was refreshed with `--update`.
+- Status: open for the entries that do not run while serving a request (devtools, ai-*, grimoire, cascade, the rest
+  of core and web, and the other packages listed above).
 
 ### T-322 [chore] Small leftovers from the 5.74.0 review
 
@@ -221,7 +261,10 @@ microseconds and the release takes them all. Line numbers are 5.74.0 `esm/*.mjs`
 - A throwing API handler that answers 5xx writes three lines (its error record, "Completed Request … threw" at
   `debug`/`error` and the `error` summary line). Decide whether the summary line should be skipped when an error
   record was already written.
-- Status: open, low priority; take with 5.75.0.
+- Done in 5.75.0 (QA passed 2026-12-18, not yet released): `http.log` is read through `getRequestSettings()`; the
+  scanner counts a `t` destructured from typed props; a throwing request whose 5xx error record is already written
+  writes its "Completed Request … threw" line at `debug`, and `Request.execute` skips its second error line. Move to
+  `tasks.completed.md` with the release.
 
 ## From the 2026-12-17 Crafted Internet findings page (5.73.0)
 
@@ -332,7 +375,10 @@ hits it.
   token is renewed or replaced by trusted publishing before 2026-12-30.
 - Renewed (owner, 2026-12-18): a new token is stored as `NPM_TOKEN` on the `release` environment. Not yet exercised;
   the next publish run is its check.
-- Status: open for the tooling step only (the early `npm whoami` check). Trusted publishing would remove the token.
+- Tooling done in 5.75.0 (QA passed 2026-12-18): the publish job's first step runs `npm whoami` with `NPM_TOKEN`, and
+  `release-family.ts publish` repeats it (`assertNpmTokenIsUser`) when `NPM_TOKEN` is set.
+- Status: open until the next publish run exercises the renewed token and the new check. Trusted publishing would
+  remove the token.
 
 ### T-278 [feature] A server file save invalidates every transitive importer, barrels included (D4)
 

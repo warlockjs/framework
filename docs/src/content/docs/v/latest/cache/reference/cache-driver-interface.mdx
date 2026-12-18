@@ -87,6 +87,18 @@ const page = await cache.get("page.home", { clone: false });
 | ------- | --------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `clone` | `boolean` | `true`  | `false` returns the stored value itself on the drivers that keep values in memory (`memory`, `memoryExtended`, `lru`), saving one deep clone per read. A change to it would reach every later reader. `file`, `redis` and `pg` deserialize on every read and ignore it. |
 
+### Synchronous reads on the memory driver (5.75.0)
+
+Code that holds a `MemoryCacheDriver` instance (or `memoryExtended`, `lru`) can read without a promise:
+
+```ts
+const page = driver.getSync("page.home", { clone: false });
+
+const value = page === undefined ? await driver.get("page.home", { clone: false }) : page;
+```
+
+`getSync()` applies the same expiry, LRU order and sliding TTL as `get()` and answers `null` on a miss. It returns `undefined` when the read needs `get()`: a `hit` or `miss` listener is registered, the value is an object read without `clone: false`, or a subclass changes how reads are answered. Await `get()` then.
+
 ## has(key)
 
 Check if a key exists in cache without retrieving its value. Returns `true` if key exists and is not expired, `false` otherwise. It uses the driver's `exists()`, so no value is read or parsed, and it emits `hit` or `miss` with the key only (the event carries no `value`, unlike `get()`).

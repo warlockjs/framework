@@ -34,7 +34,11 @@ export default {
 ```
 
 Resolved once and cached for the process. Disabled means one boolean check per
-request, nothing else.
+request, nothing else. The resolved caps come from `getRequestLogLimits()` (type
+`RequestLogLimits`); their defaults are exported as `DEFAULT_REQUEST_LOG_MAX_SCOPES`,
+`DEFAULT_REQUEST_LOG_MAX_LOGS`, `DEFAULT_REQUEST_LOG_MAX_PHASES`,
+`DEFAULT_REQUEST_LOG_MAX_CONTEXT_BYTES`, `DEFAULT_REQUEST_LOG_MAX_MESSAGE_LENGTH`,
+`DEFAULT_REQUEST_LOG_MAX_DEPTH` and `DEFAULT_REQUEST_LOG_N_PLUS_ONE_THRESHOLD`.
 
 ## What a record has
 

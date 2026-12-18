@@ -121,15 +121,15 @@ The headline pair plus their variants:
 
 ### Write
 
-| Method                        | Returns  | Notes                                                            |
-| ----------------------------- | -------- | ---------------------------------------------------------------- |
-| `create(data)`                | `T`      | Insert. Fires the model's `creating` / `created` events.         |
-| `update(id, data)`            | `T`      | Update by id. Fires `updating` / `updated`. Accepts model or id. |
-| `delete(id)`                  | `void`   | Delete by id. Fires `deleting` / `deleted`.                      |
+| Method                                     | Returns  | Notes                                                                                                                                                                |
+| ------------------------------------------ | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `create(data)`                             | `T`      | Insert. Fires the model's `creating` / `created` events.                                                                                                             |
+| `update(id, data)`                         | `T`      | Update by id. Fires `updating` / `updated`. Accepts model or id.                                                                                                     |
+| `delete(id)`                               | `void`   | Delete by id. Fires `deleting` / `deleted`.                                                                                                                          |
 | `updateMany(filter, data, { batchSize }?)` | `number` | Bulk update. Returns affected count. Records are loaded and written in batches (`batchSize`, default `500`, a positive integer; anything else throws a `TypeError`). |
-| `deleteMany(filter)`          | `number` | Bulk delete. Returns deleted count.                              |
-| `findOrCreate(where, data)`   | `T`      | Find or insert if missing.                                       |
-| `updateOrCreate(where, data)` | `T`      | True upsert.                                                     |
+| `deleteMany(filter)`                       | `number` | Bulk delete. Returns deleted count.                                                                                                                                  |
+| `findOrCreate(where, data)`                | `T`      | Find or insert if missing.                                                                                                                                           |
+| `updateOrCreate(where, data)`              | `T`      | True upsert.                                                                                                                                                         |
 
 ### Bulk read
 

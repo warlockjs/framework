@@ -745,7 +745,7 @@ changes the page evicts them. A model `saved`/`updated` listener can call
 or `.delete()` runs one query against the driver and fires no model events, so
 no listener runs. Call `invalidatePageCache` explicitly after a bulk write, with
 the tags of every page that shows those rows. A concurrent cold burst on one key
-shares one render; `pageCache.renderWaitTimeout` in `src/config/pageCache.ts` (milliseconds, default 30000) is how long the other requests wait for it before rendering on their own.
+shares one render; `pageCache.renderWaitTimeout` in `src/config/pageCache.ts` (milliseconds, default 30000) is how long the other requests wait for it before rendering on their own. `pageCache.maxBackgroundRefreshes` (default 16, read once per process) caps how many stale-page refreshes run at once; `pageCache.failureLogInterval` (milliseconds, default 60000) is the shortest gap between two logged cache-backend failures.
 
 **`@warlock.js/cache` is an optional peer.** It is only loaded (via a lazy
 `await import(...)`) the first time some route with `serverCache: true`
@@ -1222,6 +1222,7 @@ Concurrent servers can duplicate generation work; publication order remains
 defined by their claims. Claims are retained so numbers cannot be reused.
 Other instances refresh manifest metadata at most every `manifestPollMs`
 (default 30,000). A manual caller awaits its own server's post-request pass.
+The `web.sitemap` limits `supplierConcurrency` (4), `notGeneratedRetryAfter` (30 s), `unknownGenerationRelistMs` (1000), `retentionCount` (2), `retentionGraceMs` (3,600,000) and `maxFenceClaimAttempts` (32) are positive integers read once per process; a bad value throws a `TypeError` naming the key.
 
 ## Locales, shards and HTTP caching
 
@@ -1997,7 +1998,7 @@ Loaders run **sequentially, root to leaf, each one awaited before the next start
 
 A loader that **throws** is also terminal: it stops lower loaders, discards its own level's buffer, and commits only the levels above it. A thrown `@warlock.js/core` `HttpError` (`ResourceNotFoundError`, `ForbiddenError`, `BadRequestError`, `ConflictError`, …) keeps its own status: a 404 renders your `404.page.tsx` exactly like `response.notFound()`, a 401 or 403 renders your `forbidden.page.tsx` (falling back to `error.page.tsx`, then the framework default), and any other 4xx renders `error.page.tsx` with that status and its own message, without reaching `web.errors.report()`; a plain throw (or a resolved 5xx) still renders `error.page.tsx` with the generic 500.
 
-**Server error hook.** `web.errors.report` in `src/config/web.ts` receives every reported server failure, but a config file loads before the app boots (and in every test worker), so it must not import `src/app` code, even lazily; `warlock doctor` warns (`config-app-imports`) when it does. Register the hook at runtime instead, from a module's `main.ts`: `onPageError((error, info) => { ... })`, imported from `@warlock.js/web/connector`. It gets the same `(error, context)`, runs through the same fire-and-forget queue, adds to `web.errors.report`, and returns a function that unregisters it. At most `web.errors.maxQueuedReports` reports (default 100, read once per process) wait in that queue behind the calls in flight; when it is full the oldest waiting report is dropped and a line is written to stderr, so a slow sink never holds memory without bound.
+**Server error hook.** `web.errors.report` in `src/config/web.ts` receives every reported server failure, but a config file loads before the app boots (and in every test worker), so it must not import `src/app` code, even lazily; `warlock doctor` warns (`config-app-imports`) when it does. Register the hook at runtime instead, from a module's `main.ts`: `onPageError((error, info) => { ... })`, imported from `@warlock.js/web/connector`. It gets the same `(error, context)`, runs through the same fire-and-forget queue, adds to `web.errors.report`, and returns a function that unregisters it. At most `web.errors.maxQueuedReports` reports (default 100, read once per process) wait in that queue behind the calls in flight (`web.errors.reportConcurrency` run at once, default 10, read once per process); when it is full the oldest waiting report is dropped and a line is written to stderr, so a slow sink never holds memory without bound.
 
 **Core-level refusals.** A request core refuses before routing (a dot-segment path such as `/public/../x` is a 403, a malformed URL a 400) renders `forbidden.page.tsx` (401/403) or `error.page.tsx`, then the framework default, with the refused status, when the request is a `GET` or `HEAD` that names `text/html` in `Accept`. Other requests keep core's JSON.
 
@@ -2388,7 +2389,7 @@ cluster never names a table another process lacks. A key a page registers later
 travels inline in that page's payload when the page uses it.
 
 A browser asks for the hashed table first. On a 404 it fetches the unhashed
-`/__warlock/translations/<locale>.json`, and only then retries the hashed one.
+`/__warlock/translations/<locale>.json`, and only then retries the hashed one. The server keeps the newest `web.translations.recentTables` tables per locale (default 8, read once per process).
 
 Use `useTrans()` under any local name. Do not pass the translator as a prop or
 store it: a translator passed on as a value is treated as computed, so the page

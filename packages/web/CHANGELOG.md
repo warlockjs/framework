@@ -2,6 +2,22 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
+## 5.75.0
+
+### Added
+
+- `web.errors.reportConcurrency` (default 10): how many `web.errors.report()` calls run at once.
+- `pageCache.maxBackgroundRefreshes` (default 16): how many stale pages may refresh in the background at once in one process. `pageCache.failureLogInterval` (milliseconds, default 60000): the shortest gap between two logged cache backend failures.
+- `web.sitemap` limit keys: `supplierConcurrency` (4), `notGeneratedRetryAfter` (seconds, 30), `unknownGenerationRelistMs` (1000), `retentionCount` (2), `retentionGraceMs` (3600000) and `maxFenceClaimAttempts` (32).
+- `web.translations.recentTables` (default 8): how many translation tables each locale keeps servable.
+- An invalid value for any of these keys throws a `TypeError` naming the key and the value received.
+
+### Changed
+
+- A server-cached page answers a hit with far less work per request: an in-memory cache entry is read without extra async hops, production page modules and layouts load without awaiting, and `Accept-Encoding` parsing is memoized. Responses are unchanged.
+- Page rendering does less work per request: a locale's text direction, the streaming renderer and the route table's size are computed once and reused, and the payload budget and `Scripts` build fewer objects. Rendered HTML is unchanged.
+- The early-hints link list is built only when `web.earlyHints` is on.
+
 ## 5.74.0 - 2026-12-18
 
 ### Upgrading

@@ -147,7 +147,7 @@ schema: {
 }
 ```
 
-The framework tracks visited identities and caps recursion at depth 10 (`maxSelfDepth: n` in `defineResource`, or `static maxSelfDepth` on a subclass; positive integer, else a `TypeError`) so cyclic data (`A.parent → B`, `B.parent → A`) doesn't infinite-loop.
+The framework tracks visited identities and caps recursion at depth 10 (`maxSelfDepth: n` in `defineResource`, or `static maxSelfDepth` on a subclass; positive integer, else a `TypeError`) so cyclic data (`A.parent → B`, `B.parent → A`) doesn't infinite-loop. The default is `DEFAULT_MAX_SELF_DEPTH`; `resolveMaxSelfDepth(ResourceClass)` reads and validates a class's limit.
 
 ## Localized fields
 

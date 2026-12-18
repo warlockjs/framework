@@ -6,6 +6,33 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > ⚠ **Versioning: `@warlock.js/*` does not follow SemVer strictly — breaking changes may ship in a minor.** This is a deliberate decision, not an oversight: the framework is pre-adoption and the cost of a major per behaviour fix currently outweighs the benefit. **Pin an exact version or a tilde range (`~4.13.0`) if you need to opt into changes rather than receive them.** Every breaking change is marked **BREAKING** in its entry and summarised in an _Upgrading_ section at the top of the release. **This policy will change once the framework has consumers beyond its author.**
 
+## 5.75.0
+
+### Upgrading
+
+- A request that throws after its 5xx error record was written now writes its `Completed Request … threw` line at `debug` instead of `error`. The error record and the request's 5xx summary line still report the failure at `error`. Update log alerts that matched the `threw` line.
+
+### Added
+
+- The request log's per-request caps are config keys under `http.logging.requests.limits`: `maxScopes` (default 5000), `maxLogs` (200), `maxPhases` (100), `maxContextBytes` (2048), `maxMessageLength` (2000), `maxDepth` (8) and `nPlusOneThreshold` (5).
+- `http.rateLimit.errorLogInterval` (milliseconds, default 60000, `0` logs every failure): how often a failing shared rate-limit store is logged.
+- `http.idempotency.maxKeyLength`, and the `maxKeyLength` option of the idempotency middleware (default 255): the longest accepted `Idempotency-Key`.
+- `uploads.images` keys: `sweepInterval` (seconds, default 60), `maxVariantDimension` (pixels, default 8192), `overlapChecksLimit` (default 64), `orphanTempAge` (seconds, default 3600) and `emptyGenerationGrace` (seconds, default 300).
+- `updateMany(filter, data, { batchSize })`: how many records one batch loads and writes (default 500).
+- `maxSelfDepth` on a resource (`static maxSelfDepth` or `defineResource({ maxSelfDepth })`, default 10): how deep a resource may render itself.
+- `getConfigVersion()`, a number that changes whenever config may have changed, so a value derived from config can be kept until then; `invalidateConfigReads()` marks a change made by writing into `config.list()`.
+- An invalid value for any of the keys above throws a `TypeError` naming the key and the value received.
+
+### Changed
+
+- Faster request handling: the settings every request reads (`http.log`, `http.logPhases`, the locale list, the input limits, `http.cookies.json`, `http.middleware`, the request-id header) are read from config once and re-read only when config changes. Request ids are released when the response closes, CSP nonces come from a pooled random buffer, and a route with no middleware or validation no longer creates a promise per step.
+- Faster responses: security headers, the client-IP lookup, `Response.send` event dispatch, the JSON error formatter and the compression hook do less work per request. Responses are unchanged.
+- `ImageVariantsConfigError` now extends `TypeError`.
+
+### Fixed
+
+- The translation scanner counts `t("key")` calls where `t` is destructured from typed props, for example `({ t }: { t: Translate })` or `({ t }: Props)` when `Props` is declared in the same file.
+
 ## 5.74.0 - 2026-12-18
 
 ### Upgrading

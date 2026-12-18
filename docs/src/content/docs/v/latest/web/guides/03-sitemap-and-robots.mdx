@@ -56,14 +56,14 @@ newer manifest at most every `manifestPollMs` milliseconds (default
 These `sitemap` limits are positive integers, validated once and read once per
 process; a bad value fails with a `TypeError` naming the full key:
 
-| Key | Default | Meaning |
-| --- | --- | --- |
-| `supplierConcurrency` | `4` | Page sitemap suppliers that run at the same time while a sitemap is built |
-| `notGeneratedRetryAfter` | `30` | Seconds in `Retry-After` on the 503 served before the first generation completes |
-| `unknownGenerationRelistMs` | `1000` | Milliseconds between storage listings an unknown generation id may trigger |
-| `retentionCount` | `2` | Newest generations kept in storage whatever their age |
-| `retentionGraceMs` | `3600000` | Milliseconds an older generation stays before cleanup may delete it (`0` allowed) |
-| `maxFenceClaimAttempts` | `32` | Tries to claim a shared generation fence before giving up |
+| Key                         | Default   | Meaning                                                                           |
+| --------------------------- | --------- | --------------------------------------------------------------------------------- |
+| `supplierConcurrency`       | `4`       | Page sitemap suppliers that run at the same time while a sitemap is built         |
+| `notGeneratedRetryAfter`    | `30`      | Seconds in `Retry-After` on the 503 served before the first generation completes  |
+| `unknownGenerationRelistMs` | `1000`    | Milliseconds between storage listings an unknown generation id may trigger        |
+| `retentionCount`            | `2`       | Newest generations kept in storage whatever their age                             |
+| `retentionGraceMs`          | `3600000` | Milliseconds an older generation stays before cleanup may delete it (`0` allowed) |
+| `maxFenceClaimAttempts`     | `32`      | Tries to claim a shared generation fence before giving up                         |
 
 `regenerateEvery` accepts a positive millisecond value or duration such as
 `"30s"`, `"6h"`, or `"1d"`. It is a safety refresh; `changefreq` is crawler

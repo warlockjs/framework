@@ -4,6 +4,16 @@ All notable changes to `@warlock.js/cache` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.75.0
+
+### Added
+
+- `MemoryCacheDriver.getSync(key, options)` reads an entry without a promise when it can (the same expiry, LRU and sliding-TTL handling as `get()`), and returns `undefined` when the read needs `get()`: a `hit`/`miss` listener, an object that must be cloned (pass `{ clone: false }`), or a subclass that changes how reads are answered. The web page cache uses it on hits.
+
+### Changed
+
+- Parsing a cache key without `{ } " [ ] : ,` skips the clean-up passes.
+
 ## 5.74.0 - 2026-12-18
 
 ### Added
