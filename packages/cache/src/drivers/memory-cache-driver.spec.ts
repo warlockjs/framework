@@ -528,3 +528,69 @@ describe("MemoryCacheDriver — extend", () => {
     await expect(driver.get("k")).resolves.toBeNull();
   });
 });
+
+describe("MemoryCacheDriver clone count", () => {
+  let driver: MemoryCacheDriver;
+
+  beforeEach(() => {
+    driver = new MemoryCacheDriver();
+    driver.setOptions({});
+    driver.setLoggingState(false);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await driver.disconnect();
+  });
+
+  it("clones an object entry exactly once per get", async () => {
+    await driver.set("page", { html: "<p>hi</p>", headers: { a: "b" } });
+
+    const spy = vi.spyOn(globalThis, "structuredClone");
+
+    await driver.get("page");
+    expect(spy).toHaveBeenCalledTimes(1);
+
+    await driver.get("page");
+    expect(spy).toHaveBeenCalledTimes(2);
+  });
+
+  it("clones an object entry exactly once per pull", async () => {
+    await driver.set("page", { html: "<p>hi</p>" });
+
+    const spy = vi.spyOn(globalThis, "structuredClone");
+
+    await driver.pull("page");
+
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("clones an object entry exactly once per set", async () => {
+    const spy = vi.spyOn(globalThis, "structuredClone");
+
+    await driver.set("page", { html: "<p>hi</p>" });
+
+    expect(spy).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not clone a primitive or a miss", async () => {
+    await driver.set("name", "John");
+
+    const spy = vi.spyOn(globalThis, "structuredClone");
+
+    await driver.get("name");
+    await driver.get("missing");
+
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it("keeps the stored entry isolated from a mutated read, with the single clone", async () => {
+    await driver.set("page", { body: { parts: ["a"] } });
+
+    const first = await driver.get("page");
+    first.body.parts.push("mutated");
+    first.extra = true;
+
+    await expect(driver.get("page")).resolves.toEqual({ body: { parts: ["a"] } });
+  });
+});

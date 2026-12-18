@@ -12,27 +12,10 @@ import type {
 } from "../types";
 import { cosineSimilarity, parseTtl } from "../utils";
 import { BaseCacheDriver } from "./base-cache-driver";
+import { cloneValue } from "./clone-value";
 import { MemoryStructuresBackend } from "../structures/memory-structures-backend";
 import type { CacheStructuresBackend, StructuresCapable } from "../structures/types";
 import { InMemoryTagIndex } from "./in-memory-tag-index";
-
-/**
- * Clone non-primitive values so cached state can't be mutated through
- * references held by callers. Primitives are immutable and returned as-is.
- */
-function cloneValue<T>(value: T): T {
-  if (value === null || value === undefined) {
-    return value;
-  }
-
-  const type = typeof value;
-
-  if (type === "string" || type === "number" || type === "boolean") {
-    return value;
-  }
-
-  return structuredClone(value);
-}
 
 /**
  * Entries a memory driver keeps when `maxSize` is not configured. Past it the
@@ -492,6 +475,8 @@ export class MemoryCacheDriver
     this.onRead(parsedKey, entry);
     this.touch(parsedKey, entry);
 
+    // The one clone of a read: `parseCachedData` hands out a private copy, so a
+    // caller mutating the result never changes the stored entry.
     const result = await this.parseCachedData(parsedKey, entry);
 
     // Emit hit event
