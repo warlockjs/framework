@@ -267,7 +267,7 @@ if (process.env.VITEST) {
 
 ## HTTP request helpers
 
-Everything is built on native `fetch` — no extra dependency, no special wire format.
+Everything is built on native `fetch` (`node:http` only when a request sets `host`, see below) — no extra dependency, no special wire format.
 
 ### URL resolution
 
@@ -300,6 +300,18 @@ await testDelete("/products/42");
 ```
 
 All accept a relative path (leading `/` optional) and a standard `RequestInit`. The body, if passed, is JSON-stringified automatically; the `Content-Type: application/json` header is set unless you override.
+
+### Multi-site apps — the `host` option
+
+Every helper takes `host` next to the usual `RequestInit` fields: the `Host` header the server sees. Use it for an app that routes by host (one site per domain), where `fetch` alone would reach the default site because it always sends the URL's own host:
+
+```ts
+await testGet("/", { host: "admin.localhost" });
+await testPost("/login", { email, password }, { host: "admin.localhost" });
+await testGet("/", { headers: { host: "shop.localhost" } }); // same effect; `host` wins when both are set
+```
+
+A request that names a host is sent through `node:http` and returns the same standard `Response` (status, headers with every `set-cookie`, decoded body; `redirect: "manual" | "error"` and `signal` work, a redirect keeps the host). Requests without a host keep using `fetch`. `actingAs(user)` clients and `createTestHttpServer()` clients accept it too.
 
 `testRequest(path, options)` is the underlying primitive — use it when you need a method the helpers don't cover (e.g., `OPTIONS`).
 

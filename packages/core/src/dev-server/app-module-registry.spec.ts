@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { MessagePort } from "node:worker_threads";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -99,5 +102,36 @@ describe("FilesOrchestrator app-module publication", () => {
     expect(flushed).toBe(true);
     expect(published).toHaveBeenCalledOnce();
     expect(getDevelopmentAppModuleRegistry().get(file)?.generation).toBe(1);
+  });
+});
+
+describe("FilesOrchestrator without the loader hook (the Vitest test runtime)", () => {
+  const originalCwd = process.cwd();
+  let root: string | undefined;
+
+  afterEach(() => {
+    process.chdir(originalCwd);
+    if (root) fs.rmSync(root, { recursive: true, force: true });
+    root = undefined;
+  });
+
+  it("does not publish the carrier on construction", () => {
+    container.delete("development.appModules");
+
+    new FilesOrchestrator();
+
+    expect(container.tryGet("development.appModules")).toBeUndefined();
+  });
+
+  it("leaves the carrier unset when init skips the loader, so Vite evaluates app modules", async () => {
+    root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "warlock-skip-loader-")));
+    fs.writeFileSync(path.join(root, "package.json"), `{ "name": "fixture", "type": "module" }`);
+    fs.writeFileSync(path.join(root, "tsconfig.json"), `{ "compilerOptions": {} }`);
+    process.chdir(root);
+    container.delete("development.appModules");
+
+    await new FilesOrchestrator().init({ skipLoader: true });
+
+    expect(container.tryGet("development.appModules")).toBeUndefined();
   });
 });

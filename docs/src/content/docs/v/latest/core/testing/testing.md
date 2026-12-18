@@ -392,6 +392,8 @@ It returns `url`, `port`, the Fastify `server`, the request helpers (`request`, 
 
 Pass `importModule` whenever the test needs the app's modules to run. Without it nothing is imported in the test worker, so `Model.events().listeners` stays empty: model event listeners the app registers (in `events/` files or `main.ts`) never fire, and the routes and `main.ts` code are not loaded.
 
+A page's `loader` and `.setup.ts` imports run through the same module graph under tests. With `importModule` set, the test runtime installs no native TypeScript loader hook, and the web connector's Vite server evaluates `src/app/**` modules itself, exactly as the test files are. Extensionless imports (`../utils/a`), `enum`, path aliases and other TypeScript-only syntax in an app service therefore load the way they do in a unit spec. (Before 5.74.0 the first `testGet()` could fail while the web connector booted because those modules were imported natively, without a resolver.)
+
 The modules are found from the project at the current working directory (`src/app/*/routes.ts`, `main.ts`, events, locales), so run the tests from the project root. That works for a project inside a dot-directory such as a git worktree under `.claude/worktrees/`. If the project has route or `main.ts` files on disk and the load finds none, `createTestHttpServer()` throws an error naming the project root and the file counts, instead of serving an empty application. A worker that moves to another project root loads that project's modules again.
 
 Only `src/app/main.ts` and `src/app/<module>/main.ts` are loaded: a `main.ts` one level deeper (`src/app/<module>/<feature>/main.ts`) is not, in tests or in `warlock dev`. `routes.ts` is likewise read one level down, from `src/app/<module>/routes.ts`.

@@ -448,6 +448,47 @@ export { als };`,
     ).toBeNull();
   });
 
+  it("without core's carrier (the Vitest runtime) Vite evaluates app modules: extensionless imports and enums load", async () => {
+    // The shape of the 5.73 failure: a page setup's loader imports an app service
+    // that imports `../utils/a` without an extension and declares a TS `enum`.
+    // Under the test runtime core installs no loader hook and no carrier, so the
+    // plugin must leave these modules to Vite instead of importing them natively.
+    const utilsFile = appFile("demo", "utils", "a.ts");
+    const serviceFile = appFile("demo", "services", "b.service.ts");
+    const setupFile = path.join(root, "src", "web", "demo.setup.ts");
+    fs.mkdirSync(path.dirname(utilsFile), { recursive: true });
+    fs.mkdirSync(path.dirname(serviceFile), { recursive: true });
+    fs.writeFileSync(utilsFile, `export const a = "a";`, "utf8");
+    fs.writeFileSync(
+      serviceFile,
+      [
+        `import { a } from "../utils/a";`,
+        `export enum Mode { Fast = "fast", Slow = "slow" }`,
+        `export const b = { value: a + Mode.Fast };`,
+      ].join("\n"),
+      "utf8",
+    );
+    fs.writeFileSync(
+      setupFile,
+      `export { b } from "app/demo/services/b.service";\nexport { Mode } from "app/demo/services/b.service";`,
+      "utf8",
+    );
+
+    const vite = await createViteServer([coreAppModules({ appSrcRoot: path.join(root, "src") })]);
+
+    try {
+      const loaded = (await vite.ssrLoadModule(setupFile)) as {
+        b: { value: string };
+        Mode: { Fast: string };
+      };
+
+      expect(loaded.b.value).toBe("afast");
+      expect(loaded.Mode.Fast).toBe("fast");
+    } finally {
+      await vite.close();
+    }
+  }, 60_000);
+
   it("recognises source that only Vite can evaluate", () => {
     expect(requiresViteToEvaluate(`const a = import.meta.env.MODE;`)).toBe(true);
     expect(requiresViteToEvaluate(`const a = import.meta.glob("./*.ts");`)).toBe(true);

@@ -93,10 +93,6 @@ export class FilesOrchestrator {
   public isInitialized = false;
 
   public constructor() {
-    // Web creates its Vite bridge after this orchestrator exists; create the
-    // carrier now so it can subscribe before the first bump happens.
-    getDevelopmentAppModuleRegistry();
-
     this.fileOperations = new FileOperations(
       this.files,
       this.dependencyGraph,
@@ -207,6 +203,15 @@ export class FilesOrchestrator {
 
     this.loaderPort = await registerLoader(transpileInit);
     this.loaderAcks = trackLoaderPortAcks(this.loaderPort);
+
+    // The carrier exists only where core's loader hook is installed: it tells
+    // the web connector's Vite bridge which native `file://` URLs it may import,
+    // and a native import resolves extensionless specifiers and strips TypeScript
+    // only through that hook. Without the hook (`skipLoader`, the Vitest test
+    // runtime that imports app modules through its own graph) the bridge stays
+    // inert and Vite evaluates app modules itself. Web creates its bridge after
+    // `init()`, so it can still subscribe before the first bump happens.
+    getDevelopmentAppModuleRegistry();
   }
 
   /**

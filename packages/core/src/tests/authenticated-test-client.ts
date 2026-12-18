@@ -1,5 +1,6 @@
 import {
   type TestRequestClient,
+  type TestRequestInit,
   createTestRequestClient,
   type testDelete,
   type testGet,
@@ -51,7 +52,7 @@ export async function actingAs(
     throw new Error("actingAs() requires a non-empty access token.");
   }
 
-  const authorized = (options: RequestInit = {}): RequestInit => {
+  const authorized = (options: TestRequestInit = {}): TestRequestInit => {
     const headers = new Headers(options.headers);
     headers.set("authorization", `Bearer ${token}`);
     return { ...options, headers };

@@ -265,7 +265,7 @@ describe("Test Infrastructure", () => {
 });
 ```
 
-`testGet(path)` returns a standard `fetch` `Response`, so `await response.text()` is the rendered HTML. `testPost`, `testPut`, `testPatch`, `testDelete`, `testRequest` and `getTestServerUrl` come from the same module. A page action POST needs a same-origin `Origin` (or `Referer`) header or it answers 403, so pass `headers: { origin: getTestServerUrl() }`. These specs need the `warlock add test` harness above (the connectors, and the database if the page reads it) and must match its `include` (`src/app/**/*.{test,spec}.ts`), so keep them few and let the unit-level specs carry the branches.
+`testGet(path)` returns a standard `fetch` `Response`, so `await response.text()` is the rendered HTML. `testPost`, `testPut`, `testPatch`, `testDelete`, `testRequest` and `getTestServerUrl` come from the same module. A page action POST needs a same-origin `Origin` (or `Referer`) header or it answers 403, so pass `headers: { origin: getTestServerUrl() }`. A multi-site app is reached with `testGet("/", { host: "admin.localhost" })`: `host` sets the `Host` header the site router sees (plain `fetch` cannot). These specs need the `warlock add test` harness above (the connectors, and the database if the page reads it) and must match its `include` (`src/app/**/*.{test,spec}.ts`), so keep them few and let the unit-level specs carry the branches.
 
 ## Gotchas
 

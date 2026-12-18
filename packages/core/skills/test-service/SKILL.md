@@ -450,6 +450,8 @@ setupTest({ importModule: (file) => import(file) });
 
 The generated `src/test-setup.ts` already does this. Without it, `setupTest()` under Vitest warns once.
 
+With `importModule` set, the runtime also installs no native TypeScript loader hook, so the web connector's Vite server evaluates `src/app/**` modules for page loaders and setups in the same graph (extensionless imports, `enum` and aliases work in integration tests). Without `importModule`, core's loader hook is installed as in development.
+
 ## Runtime lifetime, unit projects and setup profiling
 
 `warlock add test` (also used by `create-warlock --features=test`) generates two

@@ -248,6 +248,18 @@ const response = await testPost("/products", { name: "Pen", price: 5 }, { header
 
 The `Date.now()` in the email is a cheap way to keep tests parallel-safe — different files get different emails, so the unique constraint on `email` doesn't bite.
 
+## Reaching a host-routed site
+
+An app with several sites (one per domain) routes by the request's `Host` header. `fetch` always sends the URL's own host, so a plain `testGet("/")` reaches the default site. Pass `host` to any request helper to address another one:
+
+```ts
+const response = await testGet("/", { host: "admin.localhost" });
+
+expect(response.status).toBe(200);
+```
+
+`headers: { host: "admin.localhost" }` works the same, and `host` wins when both are given. `testPost`, `testPut`, `testPatch`, `testDelete`, `testRequest`, `actingAs()` clients and the client of `createTestHttpServer()` all accept it. A request that names a host is sent through `node:http`; the result is the same standard `Response` (status, headers with every `set-cookie`, decoded body), `redirect: "manual"` and `signal` are honoured, and a redirect keeps the host. Requests without a host are unchanged.
+
 ## Step 7 — Clean up between tests
 
 Vitest doesn't wrap test files in transactions, so data persists across tests within the run. For most cases an `afterEach` truncate is enough:

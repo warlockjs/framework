@@ -4,6 +4,10 @@
  * Utilities for testing Warlock.js applications.
  */
 
+import http from "node:http";
+import https from "node:https";
+import { Readable } from "node:stream";
+import zlib from "node:zlib";
 import { config } from "../config";
 import { getHttpReadyReport } from "../http/ready-report";
 import { TEST_SERVER_PORT_ENV_KEY } from "./test-server-port-channel";
@@ -38,10 +42,23 @@ export function getTestServerUrl(): string {
 }
 
 /**
+ * Options of every request helper: the standard `fetch` options plus `host`.
+ *
+ * `host` is the `Host` header the server sees, for apps that route by host (one
+ * site per domain). `fetch` always sends the URL's own host and drops a `Host`
+ * header, so a request that sets `host` (or `headers.host`) is sent through
+ * `node:http` instead; it returns the same `Response`.
+ */
+export type TestRequestInit = RequestInit & {
+  /** The `Host` header to send, for example `"admin.localhost"`. Wins over `headers.host`. */
+  host?: string;
+};
+
+/**
  * Simple HTTP request helper for test server
  * Uses native fetch - lightweight, no extra dependencies
  */
-export async function testRequest(path: string, options: RequestInit = {}): Promise<Response> {
+export async function testRequest(path: string, options: TestRequestInit = {}): Promise<Response> {
   return sendRequest(await resolveTestServerUrl(), path, options, false);
 }
 
@@ -56,7 +73,7 @@ export async function testRequest(path: string, options: RequestInit = {}): Prom
 async function sendRequest(
   baseUrl: string | Promise<string>,
   path: string,
-  options: RequestInit,
+  options: TestRequestInit,
   serializedJson: boolean,
 ): Promise<Response> {
   const base = await baseUrl;
@@ -72,7 +89,126 @@ async function sendRequest(
     headers.set("content-type", "application/json");
   }
 
-  return fetch(url, { ...options, headers });
+  const { host: hostOption, ...init } = options;
+  const host = hostOption ?? headers.get("host") ?? undefined;
+
+  if (host === undefined) return fetch(url, { ...init, headers });
+
+  headers.delete("host");
+
+  return sendWithHost(url, host, init, headers);
+}
+
+// fixed: the same cap `fetch` applies to a redirect chain
+const MAX_REDIRECTS = 20;
+
+/**
+ * Send a request whose `Host` header differs from the URL's host.
+ *
+ * Built on `node:http` because `fetch` cannot send one. The request is first
+ * normalised through `Request` (so a string, `FormData`, `URLSearchParams`,
+ * `Blob` or byte body gets the same content type it would get with `fetch`),
+ * then written to the socket; the reply is turned back into a `Response`, with
+ * compressed bodies decoded and `redirect` honoured like `fetch` does.
+ */
+async function sendWithHost(
+  url: string,
+  host: string,
+  init: RequestInit,
+  headers: Headers,
+  redirects = 0,
+): Promise<Response> {
+  const request = new Request(url, { ...init, headers });
+  const hasBody = request.body !== null && request.method !== "GET" && request.method !== "HEAD";
+  const body = hasBody ? Buffer.from(await request.arrayBuffer()) : undefined;
+
+  const outgoing: Record<string, string> = {};
+  request.headers.forEach((value, name) => {
+    outgoing[name] = value;
+  });
+  outgoing.host = host;
+  if (!outgoing["accept-encoding"]) outgoing["accept-encoding"] = "gzip, deflate, br";
+  if (body) outgoing["content-length"] = String(body.length);
+
+  const target = new URL(url);
+  const transport = target.protocol === "https:" ? https : http;
+
+  const incoming = await new Promise<http.IncomingMessage>((resolve, reject) => {
+    const outgoingRequest = transport.request(
+      target,
+      { method: request.method, headers: outgoing, signal: init.signal ?? undefined },
+      resolve,
+    );
+
+    outgoingRequest.on("error", reject);
+    outgoingRequest.end(body);
+  });
+
+  const status = incoming.statusCode ?? 200;
+  const location = incoming.headers.location;
+
+  if (location && [301, 302, 303, 307, 308].includes(status) && init.redirect !== "manual") {
+    incoming.resume();
+
+    if (init.redirect === "error") {
+      throw new TypeError(`Redirect to ${location} was refused (redirect: "error")`);
+    }
+
+    if (redirects >= MAX_REDIRECTS) throw new TypeError("Too many redirects");
+
+    const next = new URL(location, url);
+    const toGet =
+      status === 303 || ((status === 301 || status === 302) && request.method === "POST");
+    const nextHeaders = new Headers(headers);
+
+    if (toGet) {
+      nextHeaders.delete("content-type");
+      nextHeaders.delete("content-length");
+    }
+
+    return sendWithHost(
+      next.href,
+      // A redirect to another origin is addressed by that origin's own host.
+      next.host === target.host ? host : next.host,
+      toGet ? { ...init, method: "GET", body: undefined } : init,
+      nextHeaders,
+      redirects + 1,
+    );
+  }
+
+  const encoding = String(incoming.headers["content-encoding"] ?? "").toLowerCase();
+  const decoder =
+    request.method === "HEAD"
+      ? undefined
+      : encoding === "gzip" || encoding === "x-gzip"
+        ? zlib.createGunzip()
+        : encoding === "deflate"
+          ? zlib.createInflate()
+          : encoding === "br"
+            ? zlib.createBrotliDecompress()
+            : undefined;
+
+  // Raw header pairs, so several `set-cookie` lines stay several lines.
+  const responseHeaders = new Headers();
+  for (let index = 0; index < incoming.rawHeaders.length; index += 2) {
+    const name = incoming.rawHeaders[index] as string;
+    if (decoder && ["content-encoding", "content-length"].includes(name.toLowerCase())) continue;
+    responseHeaders.append(name, incoming.rawHeaders[index + 1] as string);
+  }
+
+  const emptyBody = request.method === "HEAD" || [101, 204, 205, 304].includes(status);
+  const stream = decoder ? incoming.pipe(decoder) : incoming;
+  const response = new Response(
+    emptyBody ? null : (Readable.toWeb(stream) as unknown as ReadableStream),
+    { status, statusText: incoming.statusMessage ?? "", headers: responseHeaders },
+  );
+
+  if (emptyBody) incoming.resume();
+
+  Object.defineProperty(response, "url", { value: url });
+  Object.defineProperty(response, "redirected", { value: redirects > 0 });
+
+  return response;
 }
 
 /**
@@ -89,12 +225,12 @@ function jsonBody(body: unknown): string | undefined {
 
 /** The request helpers, bound to one server. */
 export type TestRequestClient = {
-  request(path: string, options?: RequestInit): Promise<Response>;
-  get(path: string, options?: RequestInit): Promise<Response>;
-  post(path: string, body?: unknown, options?: RequestInit): Promise<Response>;
-  put(path: string, body?: unknown, options?: RequestInit): Promise<Response>;
-  patch(path: string, body?: unknown, options?: RequestInit): Promise<Response>;
-  delete(path: string, options?: RequestInit): Promise<Response>;
+  request(path: string, options?: TestRequestInit): Promise<Response>;
+  get(path: string, options?: TestRequestInit): Promise<Response>;
+  post(path: string, body?: unknown, options?: TestRequestInit): Promise<Response>;
+  put(path: string, body?: unknown, options?: TestRequestInit): Promise<Response>;
+  patch(path: string, body?: unknown, options?: TestRequestInit): Promise<Response>;
+  delete(path: string, options?: TestRequestInit): Promise<Response>;
 };
 
 /**
@@ -110,7 +246,7 @@ export function createTestRequestClient(
   baseUrl: string | (() => string | Promise<string>),
 ): TestRequestClient {
   const base = () => (typeof baseUrl === "function" ? baseUrl() : baseUrl);
-  const send = (method: string, path: string, body: unknown, options: RequestInit = {}) =>
+  const send = (method: string, path: string, body: unknown, options: TestRequestInit = {}) =>
     sendRequest(base(), path, { ...options, method, body: jsonBody(body) }, body !== undefined);
 
   return {
@@ -129,7 +265,7 @@ const sharedServer = createTestRequestClient(() => resolveTestServerUrl());
 /**
  * GET request helper
  */
-export async function testGet(path: string, options: RequestInit = {}): Promise<Response> {
+export async function testGet(path: string, options: TestRequestInit = {}): Promise<Response> {
   return sharedServer.get(path, options);
 }
 
@@ -139,7 +275,7 @@ export async function testGet(path: string, options: RequestInit = {}): Promise<
 export async function testPost(
   path: string,
   body?: unknown,
-  options: RequestInit = {},
+  options: TestRequestInit = {},
 ): Promise<Response> {
   return sharedServer.post(path, body, options);
 }
@@ -150,7 +286,7 @@ export async function testPost(
 export async function testPut(
   path: string,
   body?: unknown,
-  options: RequestInit = {},
+  options: TestRequestInit = {},
 ): Promise<Response> {
   return sharedServer.put(path, body, options);
 }
@@ -158,7 +294,7 @@ export async function testPut(
 /**
  * DELETE request helper
  */
-export async function testDelete(path: string, options: RequestInit = {}): Promise<Response> {
+export async function testDelete(path: string, options: TestRequestInit = {}): Promise<Response> {
   return sharedServer.delete(path, options);
 }
 
@@ -168,7 +304,7 @@ export async function testDelete(path: string, options: RequestInit = {}): Promi
 export async function testPatch(
   path: string,
   body?: unknown,
-  options: RequestInit = {},
+  options: TestRequestInit = {},
 ): Promise<Response> {
   return sharedServer.patch(path, body, options);
 }
