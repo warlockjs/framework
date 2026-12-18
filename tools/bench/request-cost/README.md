@@ -121,6 +121,20 @@ JSON route about 190-200 us (bare 35), cache hit about 280-300 us (bare 35), pub
 POST 270 us and 432 us when validation fails, uncached page about 580 us, store page identity / gzip / br 2.8 / 3.6 /
 7.8 ms.
 
+Release tables at the scaffold's default `--log info` (2026-12-18, same machine, 5.73.0 from npm against the 5.74.0
+code built with `--local`; CPU microseconds per request, lower round of two):
+
+| Request                              |    5.73.0 |    5.74.0 |      Change |
+| ------------------------------------ | --------: | --------: | ----------: |
+| `public/` file (58 KB)               |       298 |       202 |        -32% |
+| JSON route                           |       281 |       184 |        -35% |
+| 404                                  |       277 |       163 |        -41% |
+| POST + validation / failing (422)    | 382 / 446 | 272 / 265 | -29% / -41% |
+| page-cache hit / with `br`           | 362 / 344 | 240 / 241 | -34% / -30% |
+| page data request, cached / uncached | 343 / 390 | 229 / 330 | -33% / -15% |
+| hydrated uncached page               |       662 |       613 |         -7% |
+| 74 KB store page, `br`               |     7,891 |     3,898 |        -51% |
+
 ## Files
 
 | File              | Role                                                                                    |

@@ -179,6 +179,37 @@ the T-310 bench (`findings/v5.73-repro/t310-bench/`).
 - Acceptance: all pages in the sitemap answer 200; `pnpm --filter docs check:live-pages` exits 0 after a deploy.
 - Status: 33 of 40 pages fixed and live. The last 7 wait on the two extra rule ids.
 
+## From the 5.74.0 release (2026-12-18)
+
+### T-321 [chore] The runtime-constants backlog: 407 fixed values without a config key
+
+- Source: T-313's check (`pnpm check:runtime-constants`, added in 5.74.0), run on 2026-12-18 after the 5.74.0 work.
+- What: `scripts/runtime-constants-baseline.json` lists 407 module-level numeric constants that are neither `DEFAULT_*`
+  behind a config key nor marked `// fixed: <reason>`. Before the 5.74.0 conversions it was 420: devtools 96, core 86,
+  ai-workspace 48, web 35, grimoire 32, ai 29, cascade 17, ai-tools 12, cache 9, create-warlock 9, auth 8, ai-cli 8,
+  sitemap 8, fs 6, ai-anthropic 5, logger 5, seal 2, one each in access, ai-bedrock, ai-google, ai-panoptic, queue.
+- Fix: per package, either a `DEFAULT_*` constant behind a documented key (T-313 rule in `AGENTS.md`) or a
+  `// fixed: <reason>` for protocol limits and invariants (for example `OPENAPI_PROTOCOL_VERSION`, `AUTH_TAG_BYTES`,
+  `FLAG_USER_VERIFIED`), then `--update` so the baseline shrinks. Also review two count limits that the 5.74.0 QA pass
+  marked fixed rather than configurable: `MAX_REFRESHES` (16 background page refreshes) and `REPORT_CONCURRENCY` (10)
+  in `packages/web/src/server/` (`page-cache-flight.ts`, `report-server-error.ts`); a strict reading of T-313 gives them
+  keys.
+- Acceptance: the baseline is empty, or each remaining entry has a task.
+- Status: open. Suggested order: core and web first (they run per request), then the rest by package.
+
+### T-322 [chore] Small leftovers from the 5.74.0 review
+
+- Source: the 5.74.0 QA pass, 2026-12-18.
+- `http.log` is still read with `config.key` on every request by the request summary and lifecycle code
+  (`packages/core/src/http/request-phase-log.ts`, `packages/core/src/router/log-request-lifecycle.ts`); read it once per
+  process like the other request settings. Fits the 5.75.0 request-path work.
+- A `t` destructured from typed props (`({ t }: { t: Translate })`) is not counted as a translator by the scanner
+  (`packages/core/src/localization/translation-usage.ts`); no template or docs page uses that pattern.
+- A throwing API handler that answers 5xx writes three lines (its error record, "Completed Request … threw" at
+  `debug`/`error` and the `error` summary line). Decide whether the summary line should be skipped when an error
+  record was already written.
+- Status: open, low priority; take with 5.75.0.
+
 ## From the 2026-12-18 Zawagel hard-coded values page (5.73.0)
 
 Source: https://claude.ai/artifact/JtHogRTW4A2Y9LuHP3Bm7H ("Warlock.js Hard-Coded Values"), written by the Zawagel
@@ -420,13 +451,13 @@ T-308 were closed by the owner on 2026-12-18.
   group from `/proc`; scripts, bench routes and raw logs in `findings/v5.73-repro/t310-bench/`). Server CPU per request
   in microseconds, lower of the two rounds (rounds agree within about 10%):
 
-  | Request | Bare Fastify | Warlock, scaffold default (`info`) | Warlock at `warn` | `warn` + 4 features off |
-  |---|---|---|---|---|
-  | 58 KB `public/` file | 147 | 315 | 229 | not run |
-  | JSON API route (~1 KB) | 35 | 281 | 184-203 | 135 |
-  | `serverCache` page hit | 39 | 363 | 270-297 | 205 |
-  | same hit, `br` | 35 | 392 | 254-262 | 212 |
-  | uncached page render | 322 (`renderToString`, smaller page) | 688 | 569 | not run |
+  | Request                | Bare Fastify                         | Warlock, scaffold default (`info`) | Warlock at `warn` | `warn` + 4 features off |
+  | ---------------------- | ------------------------------------ | ---------------------------------- | ----------------- | ----------------------- |
+  | 58 KB `public/` file   | 147                                  | 315                                | 229               | not run                 |
+  | JSON API route (~1 KB) | 35                                   | 281                                | 184-203           | 135                     |
+  | `serverCache` page hit | 39                                   | 363                                | 270-297           | 205                     |
+  | same hit, `br`         | 35                                   | 392                                | 254-262           | 212                     |
+  | uncached page render   | 322 (`renderToString`, smaller page) | 688                                | 569               | not run                 |
 
 - Findings: Fastify itself is about 2.4 us of any of these. The default `info` logging costs 66-130 us per request
   (T-301). Rate limiting, the compression hook, security headers and the `http.log` summary line each cost about
