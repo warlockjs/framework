@@ -86,7 +86,7 @@ export type WebConfigurations = {
   sitemap?: WebSitemapConfig;
   robots?: RobotsConfig;
   localeRouting?: { strategy?: LocaleRoutingStrategy };
-  /** Server error reporting: the `report()` hook and `maxQueuedReports` (default 100). */
+  /** Server error reporting: the `report()` hook and `maxQueuedReports` (default 100) and `reportConcurrency` (default 10). */
   errors?: WebErrorReportingConfigurations;
   /**
    * Cache lifetime of the files served from `public/` in production: `maxAge` in seconds

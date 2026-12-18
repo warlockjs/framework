@@ -44,6 +44,7 @@ function reportFailure(error: unknown): void {
 }
 
 /** How often an unknown generation id may trigger a fresh storage listing. */
+// fixed: rate limit on storage listings for ids that do not exist, so probing cannot hammer storage
 const UNKNOWN_GENERATION_RELIST_MS = 1_000;
 
 export function createServingState(

@@ -65,6 +65,7 @@ type SupplierStep = {
 };
 
 /** Suppliers run at most this many at a time; their URLs are still added in page order. */
+// fixed: bounds concurrent user sitemap suppliers during a build; background work, not on the request path
 const SUPPLIER_CONCURRENCY = 4;
 
 const warnedTenantSuppliers = new WeakSet<SitemapPageSupplier>();

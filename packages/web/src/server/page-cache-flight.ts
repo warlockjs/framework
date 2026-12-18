@@ -4,13 +4,14 @@ import type { FastifyInstance, Request } from "@warlock.js/core";
 import { WARLOCK_DATA_REQUEST_HEADER, WARLOCK_DATA_REQUEST_VALUE } from "../routing/data-request";
 import type { PageCacheOptIn } from "../routing/route-identity";
 import type { PageCacheVariant } from "./page-cache-key";
-import { readPageCacheRenderWaitTimeout } from "./page-cache-config";
+import {
+  readPageCacheMaxBackgroundRefreshes,
+  readPageCacheRenderWaitTimeout,
+} from "./page-cache-config";
 import { pageCacheInvalidationGeneration, type StoredPageCacheEntry } from "./page-cache-store";
 
 // fixed: bounds the memory of the in-flight map; a cap this size is never reached by honest traffic
 const MAX_FLIGHTS = 1_000;
-// fixed: background refreshes re-run whole page renders, so their count is bounded by design
-const MAX_REFRESHES = 16;
 
 type FinishRender = (stored: boolean) => void;
 type RenderFlight =
@@ -93,7 +94,12 @@ export function refreshStalePage(options: {
 }): void {
   const { server, request, cache, key, variant, entry, generation } = options;
   const activeKeys = refreshing.get(server) ?? new Set<string>();
-  if (activeKeys.has(key) || refreshCount >= MAX_REFRESHES || refreshContext.getStore()) return;
+  if (
+    activeKeys.has(key) ||
+    refreshCount >= readPageCacheMaxBackgroundRefreshes() ||
+    refreshContext.getStore()
+  )
+    return;
   if (generation !== pageCacheInvalidationGeneration()) return;
 
   const url = request.baseRequest.raw.url;

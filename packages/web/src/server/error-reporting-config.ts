@@ -72,12 +72,32 @@ export type ServerErrorContext = {
 export type WebErrorReportingConfigurations = {
   report?: (error: unknown, context: ServerErrorContext) => void | Promise<void>;
   /**
-   * Most reports that may wait for a free reporter slot (ten reports run at once).
+   * Most reports that may wait for a free reporter slot (`reportConcurrency` run at once).
    * When the queue is full the oldest waiting report is dropped and logged.
    * Defaults to 100. A positive integer; read once per process.
    */
   maxQueuedReports?: number;
+  /**
+   * Most `report()` calls running at once (default 10). A positive integer; read once per process.
+   */
+  reportConcurrency?: number;
 };
+
+/** Reporter calls that may run at once. */
+export const DEFAULT_REPORT_CONCURRENCY = 10;
+
+/**
+ * Validate `web.errors.reportConcurrency` and fall back to {@link DEFAULT_REPORT_CONCURRENCY}.
+ *
+ * @throws TypeError naming the key and the value received.
+ */
+export function resolveReportConcurrency(value: unknown): number {
+  return resolveConfigInteger("web.errors.reportConcurrency", value, {
+    min: 1,
+    unit: "reports",
+    fallback: DEFAULT_REPORT_CONCURRENCY,
+  });
+}
 
 /** Reports that may wait in the `web.errors.report` queue before the oldest is dropped. */
 export const DEFAULT_MAX_QUEUED_REPORTS = 100;

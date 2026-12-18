@@ -31,6 +31,7 @@ export type MixedSegmentParse =
   | { readonly type: "invalid"; readonly reason: string };
 
 /** The longest value one mixed-segment param captures, the same cap a whole-segment param has. */
+// fixed: the same capture cap a whole-segment parameter has; it keeps route matching linear
 const MIXED_PARAMETER_MAX_LENGTH = 100;
 
 const PARAMETER_NAME_CHARACTER = /[A-Za-z0-9_]/;

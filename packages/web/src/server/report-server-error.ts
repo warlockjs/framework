@@ -19,7 +19,7 @@
  * log line (with its phase), later observers of the same object write nothing.
  *
  * QUEUE: `./bounded-task-queue.ts`'s `BoundedTaskQueue` bounds this on TWO
- * axes, not one — at most {@link REPORT_CONCURRENCY} calls to the app hook
+ * axes, not one — at most `web.errors.reportConcurrency` (default 10) calls to the app hook
  * are ever ACTUALLY IN FLIGHT at once, and at most `web.errors.maxQueuedReports` (default 100)
  * more NOT-YET-STARTED reports may wait their turn behind those. A report
  * that would overflow the queue drops the OLDEST QUEUED (never-started, never
@@ -45,13 +45,13 @@
 import { config, log } from "@warlock.js/core";
 import type { PageErrorDetails } from "../components/document-context";
 import { BoundedTaskQueue } from "./bounded-task-queue";
-import { resolveMaxQueuedReports, type ServerErrorContext } from "./error-reporting-config";
+import {
+  resolveMaxQueuedReports,
+  resolveReportConcurrency,
+  type ServerErrorContext,
+} from "./error-reporting-config";
 import { currentPageErrorScope } from "./page-error-scope";
 import { registeredPageErrorHooks } from "./page-error-hooks";
-
-// fixed: the reporter concurrency is a protection for the app's own sink, not a tuning knob
-/** Concurrency limit — at most this many app-hook calls are ever ACTIVE at once. */
-const REPORT_CONCURRENCY = 10;
 
 /** Stamped onto an already-reported error object — see the file header's DEDUPE note. */
 const REPORTED_TO_APP_HOOK = Symbol.for("warlock.web.errorReportedToAppHook");
@@ -60,10 +60,14 @@ let droppedReportCount = 0;
 
 function createReportQueue(): BoundedTaskQueue {
   // Bound on NOT-yet-started reports: `web.errors.maxQueuedReports`, default 100.
-  const maxQueued = resolveMaxQueuedReports(config.get("web", {}).errors?.maxQueuedReports);
+  const errors = config.get("web", {}).errors;
+  const maxQueued = resolveMaxQueuedReports(errors?.maxQueuedReports);
+  // Concurrency limit: at most this many app-hook calls are ever ACTIVE at once
+  // (`web.errors.reportConcurrency`, default 10).
+  const concurrency = resolveReportConcurrency(errors?.reportConcurrency);
 
   return new BoundedTaskQueue({
-    concurrency: REPORT_CONCURRENCY,
+    concurrency,
     maxQueued,
     onDrop: () => {
       droppedReportCount += 1;

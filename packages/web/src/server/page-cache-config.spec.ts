@@ -2,7 +2,10 @@ import config from "@mongez/config";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_PAGE_CACHE_RENDER_WAIT_TIMEOUT_MS,
+  DEFAULT_PAGE_CACHE_MAX_BACKGROUND_REFRESHES,
+  readPageCacheMaxBackgroundRefreshes,
   readPageCacheRenderWaitTimeout,
+  resolvePageCacheMaxBackgroundRefreshes,
   resetPageCacheConfigForTests,
   resolvePageCacheRenderWaitTimeout,
 } from "./page-cache-config";
@@ -40,5 +43,32 @@ describe("pageCache.renderWaitTimeout", () => {
 
     config.set("pageCache", { renderWaitTimeout: 2000 });
     expect(readPageCacheRenderWaitTimeout()).toBe(1000);
+  });
+});
+
+describe("pageCache.maxBackgroundRefreshes", () => {
+  it("defaults to 16", () => {
+    expect(DEFAULT_PAGE_CACHE_MAX_BACKGROUND_REFRESHES).toBe(16);
+    expect(resolvePageCacheMaxBackgroundRefreshes(undefined)).toBe(16);
+    expect(readPageCacheMaxBackgroundRefreshes()).toBe(16);
+  });
+
+  it("takes an override", () => {
+    expect(resolvePageCacheMaxBackgroundRefreshes(4)).toBe(4);
+  });
+
+  it.each([0, -1, 1.5, "16"])("throws a TypeError naming the key for %j", (value) => {
+    expect(() => resolvePageCacheMaxBackgroundRefreshes(value)).toThrow(TypeError);
+    expect(() => resolvePageCacheMaxBackgroundRefreshes(value)).toThrow(
+      /pageCache\.maxBackgroundRefreshes/,
+    );
+  });
+
+  it("reads the config key once per process", () => {
+    config.set("pageCache", { maxBackgroundRefreshes: 3 });
+    expect(readPageCacheMaxBackgroundRefreshes()).toBe(3);
+
+    config.set("pageCache", { maxBackgroundRefreshes: 9 });
+    expect(readPageCacheMaxBackgroundRefreshes()).toBe(3);
   });
 });

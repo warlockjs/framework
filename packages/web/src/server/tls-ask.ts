@@ -26,6 +26,7 @@ type TlsAskResult = { status: 200 | 400 | 403 | 404 };
 const HOSTNAME = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
 
 /** Longest valid DNS name. */
+// fixed: the DNS name length limit (RFC 1035)
 const MAX_DOMAIN_LENGTH = 253;
 
 function validDomain(domain: string | undefined): domain is string {

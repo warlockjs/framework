@@ -67,6 +67,7 @@ function replayableHeaders(
   return Object.keys(kept).length > 0 ? kept : undefined;
 }
 
+// fixed: log rate limit that keeps a failing cache from flooding stderr, not a behaviour setting
 const CACHE_FAILURE_LOG_INTERVAL_MS = 60_000;
 let lastCacheFailureLoggedAt = 0;
 

@@ -45,6 +45,7 @@ type CacheEntry = { value: HostResolution | null; expiresAt: number };
 export const DEFAULT_RESOLVE_CACHE_MAX_ENTRIES = 10_000;
 
 /** Longest valid DNS name; a longer `Host` can never be a tenant, so it never reaches the resolver. */
+// fixed: the DNS name length limit (RFC 1035)
 const MAX_HOST_LENGTH = 253;
 
 /** True when `basePath` prefixes `path` on a segment boundary; an empty basePath matches all. */

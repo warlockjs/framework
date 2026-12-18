@@ -184,8 +184,8 @@ export type BuiltSiteSitemap = {
 /** How long a built per-site sitemap is reused when `web.sitemap.regenerateEvery` is unset: 5 minutes. */
 export const DEFAULT_SITE_SITEMAP_TTL_MS = 300_000;
 
-/** Most sites/tenants, and most origins, remembered at once. */
-const SITE_SITEMAP_CACHE_MAX_ENTRIES = 500;
+/** Most sites/tenants, and most origins, remembered at once; the fallback of the `maxEntries` option of {@link createSiteSitemapCache}. */
+const DEFAULT_SITE_SITEMAP_CACHE_MAX_ENTRIES = 500;
 
 type Expiring<T> = { expiresAt: number; value: Promise<T> };
 
@@ -216,7 +216,7 @@ export function createSiteSitemapCache(
   options: { ttlMs?: number; maxEntries?: number; now?: () => number } = {},
 ) {
   const now = options.now ?? Date.now;
-  const maxEntries = options.maxEntries ?? SITE_SITEMAP_CACHE_MAX_ENTRIES;
+  const maxEntries = options.maxEntries ?? DEFAULT_SITE_SITEMAP_CACHE_MAX_ENTRIES;
   const collectedBySite = new Map<string, Expiring<CollectedSitemapEntries>>();
   const builtByOrigin = new Map<
     string,

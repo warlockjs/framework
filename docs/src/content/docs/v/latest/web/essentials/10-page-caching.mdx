@@ -124,6 +124,20 @@ export default {
 };
 ```
 
+**Background refreshes of stale pages are capped at `pageCache.maxBackgroundRefreshes`**
+(default `16`). A stale entry is served at once and refreshed in the background by
+re-running the whole page render; at most this many such refreshes run at once in one
+process, and a stale hit that arrives while the limit is reached is served without
+starting another. Lower it to protect a small server, raise it on a large one. A value
+that isn't a positive integer fails with a `TypeError` naming
+`pageCache.maxBackgroundRefreshes`, and the value is read once per process:
+
+```ts title="src/config/pageCache.ts"
+export default {
+  maxBackgroundRefreshes: 8,
+};
+```
+
 **One entry is capped at `pageCache.maxEntryBytes`** (default `1_048_576`,
 1 MiB). A cache miss copies the document for storage up to that size. A page
 larger than the cap is still sent to the visitor in full, but it isn't cached,

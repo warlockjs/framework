@@ -26,6 +26,7 @@ import type { SitemapModelLike } from "./sitemap-page-export";
 import type { SitemapPageSource } from "./sitemap-page-source";
 
 /** The sitemaps.org ceiling `@warlock.js/sitemap` enforces; mirrored here only to decide WHICH class to build into, never to re-validate it. */
+// fixed: the sitemaps.org limit of 50,000 URLs per file
 const MAX_URLS_PER_FILE = 50_000;
 
 function reportImageLimit(event: { readonly route?: string; readonly dropped: number }): void {

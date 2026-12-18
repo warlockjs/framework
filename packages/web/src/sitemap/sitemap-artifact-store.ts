@@ -12,8 +12,11 @@ import {
 } from "@warlock.js/sitemap";
 
 const DEFAULT_DIRECTORY = "sitemap";
+// fixed: storage layout invariant: the live generation plus the previous one for in-flight readers
 const RETENTION_COUNT = 2;
+// fixed: storage layout invariant: how long a superseded generation stays readable for in-flight readers
 const RETENTION_GRACE_MS = 60 * 60 * 1000;
+// fixed: internal retry bound for claiming a fence file; hitting it means a bug, not load
 const MAX_FENCE_CLAIM_ATTEMPTS = 32;
 const FENCE_CLAIM_FILE = /^(\d{16})\.json$/;
 const SAFE_DIRECTORY_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;

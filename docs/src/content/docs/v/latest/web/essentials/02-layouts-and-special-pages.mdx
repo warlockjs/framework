@@ -413,7 +413,8 @@ never retried for that failure — it cannot recurse into itself and it cannot
 take the server down. On a graceful shutdown, any `report` calls still in
 flight get a brief, bounded window to finish before the process exits.
 
-`report` calls run at most ten at a time. Reports waiting for a free slot are held
+`report` calls run at most `web.errors.reportConcurrency` at a time (a positive integer, default
+`10`; a bad value fails with a `TypeError` naming that key). Reports waiting for a free slot are held
 in a queue of `web.errors.maxQueuedReports` entries (a positive integer, default
 `100`); when it is full the oldest waiting report is dropped and one line is logged.
 Raise it when a burst of failures should not lose reports, lower it to bound the
@@ -425,6 +426,7 @@ export default {
   errors: {
     report,
     maxQueuedReports: 500,
+    reportConcurrency: 4,
   },
 };
 ```

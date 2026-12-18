@@ -13,7 +13,16 @@
  * };
  * ```
  *
- * Validated, and read once per process, the first time it is used.
+ * `pageCache.maxBackgroundRefreshes` sits beside it: how many stale-page refreshes may run at
+ * once in one process (default 16, a positive integer). Both are validated, and read once per
+ * process, the first time they are used.
+ *
+ * ```ts
+ * export default {
+ *   // Background refreshes of stale pages that may run at once. Default 16.
+ *   maxBackgroundRefreshes: 16,
+ * };
+ * ```
  */
 import { config } from "@warlock.js/core";
 import { resolveConfigInteger } from "./config-number";
@@ -35,7 +44,25 @@ export function resolvePageCacheRenderWaitTimeout(value: unknown): number {
   });
 }
 
+/** Background page refreshes that may run at once in one process. */
+export const DEFAULT_PAGE_CACHE_MAX_BACKGROUND_REFRESHES = 16;
+
+/**
+ * Validate a `pageCache.maxBackgroundRefreshes` value (a positive integer) and fall back to
+ * {@link DEFAULT_PAGE_CACHE_MAX_BACKGROUND_REFRESHES}.
+ *
+ * @throws TypeError naming the key and the value received.
+ */
+export function resolvePageCacheMaxBackgroundRefreshes(value: unknown): number {
+  return resolveConfigInteger("pageCache.maxBackgroundRefreshes", value, {
+    min: 1,
+    unit: "refreshes",
+    fallback: DEFAULT_PAGE_CACHE_MAX_BACKGROUND_REFRESHES,
+  });
+}
+
 let cached: number | undefined;
+let cachedMaxBackgroundRefreshes: number | undefined;
 
 /** Read `pageCache.renderWaitTimeout` once per process; later calls return the first result. */
 export function readPageCacheRenderWaitTimeout(): number {
@@ -44,7 +71,17 @@ export function readPageCacheRenderWaitTimeout(): number {
   return cached;
 }
 
+/** Read `pageCache.maxBackgroundRefreshes` once per process; later calls return the first result. */
+export function readPageCacheMaxBackgroundRefreshes(): number {
+  cachedMaxBackgroundRefreshes ??= resolvePageCacheMaxBackgroundRefreshes(
+    config.get("pageCache.maxBackgroundRefreshes"),
+  );
+
+  return cachedMaxBackgroundRefreshes;
+}
+
 /** Test-only: forget the cached value so the next read parses the config again. */
 export function resetPageCacheConfigForTests(): void {
   cached = undefined;
+  cachedMaxBackgroundRefreshes = undefined;
 }

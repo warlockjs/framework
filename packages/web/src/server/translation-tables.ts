@@ -15,6 +15,7 @@ import { contentHash } from "../translations/delivery";
 import { TRANSLATION_TABLE_ROUTE_PREFIX } from "../translations/types";
 
 /** Tables per locale that stay servable, newest last. */
+// fixed: the retention window must cover the table versions a client can still hold; specs and the client protocol rely on it
 export const RECENT_TRANSLATION_TABLES = 8;
 
 /** One stored table: its serialized body, and whether it came from development. */

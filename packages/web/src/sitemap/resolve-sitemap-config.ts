@@ -57,6 +57,7 @@ export type ResolvedSitemapConfig = {
 const DEFAULT_STORAGE_DIRECTORY = "sitemap";
 const DEFAULT_MANIFEST_POLL_MS = 30_000;
 const DEFAULT_CACHE_CONTROL = "public, max-age=300";
+// fixed: the largest delay setTimeout accepts (2^31 - 1 ms)
 const MAX_TIMER_DELAY_MS = 2_147_483_647;
 
 function resolveDuration(
