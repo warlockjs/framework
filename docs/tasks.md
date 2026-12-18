@@ -169,6 +169,32 @@ hit 100-120 us) was not fully reached.
 - Status: backlog (owner, 2026-12-19: "keep it in our backlog for now but I guess it's an important feature to have").
   Not scheduled. Next step when picked up: the three decisions, then a design page in a fresh session.
 
+### T-338 [feature] Transactional use cases: one database transaction around the handler
+
+- Source: the owner, 2026-12-19, in the 5.76.0 session: "if something went wrong in the handler, it rolls back
+  everything since the use case handler mostly could call multiple services each its own db calls".
+- Today: Cascade already has `transaction(fn)` (`packages/cascade/src/utils/connect-to-database.ts:486`, the
+  default data source) with an async context, so every query in services called inside it joins the transaction
+  automatically; nested `transaction()` joins flat (PostgreSQL `{ savepoint: true }` optional); `afterCommit()`
+  (`packages/cascade/src/transactions/after-commit.ts`) defers work to after the outermost COMMIT. Core depends on
+  Cascade directly. A handler can wrap itself today; the feature is the declarative option and the ordering.
+- Proposal: `transactional: true | { dataSource?, isolation?, timeout? }` on `useCase()` (and the `use-cases`
+  config default). Order: retry(transaction(handler)): each retry attempt is its own transaction, and serialization
+  failures or deadlocks are retryable. `after` middleware, onCompleted and broadcast run after COMMIT; a failed COMMIT
+  is the use case's error. Guards, validation and `before` stay outside.
+- What it cannot roll back (docs must say so): mails, outside API calls (payments), cache writes, files, queue
+  dispatches, broadcasts made inside the handler. `@warlock.js/queue` dispatch and notifications are not
+  transaction-aware today, so a job dispatched inside the transaction can run before COMMIT and miss the row, or run
+  after a rollback. Follow-ups: dispatch and mail deferred to COMMIT when a transaction is active.
+- Side effects to design for: a long transaction holding a pool connection and row locks while the handler waits on
+  an outside call (needs `timeout`, and docs: do outside calls before or after); one transaction per data source, no
+  atomic commit across PostgreSQL and MongoDB; MongoDB needs a replica set (fail at boot, not per request); a caught
+  error inside a PostgreSQL transaction aborts it unless a savepoint is used (nested use cases); `Promise.all` inside
+  the handler runs queries one at a time on the transaction connection; model events fire before COMMIT.
+- Relation to T-337: durable steps record results that a rollback would undo; the two need one design (a step is its
+  own transaction, and outside effects get a compensation `undo`).
+- Status: backlog with T-337 (owner, 2026-12-19). Not scheduled.
+
 ## From the 5.75.0 profile (2026-12-18)
 
 Source for T-323..T-326 (shipped in 5.75.0, see `tasks.completed.md`) and T-327: one capped `--cpu-prof` run of a fresh `create-warlock@5.74.0` bench app at `--log warn`
