@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > ⚠ **Versioning: `@warlock.js/*` does not follow SemVer strictly — breaking changes may ship in a minor.** This is a deliberate decision, not an oversight: the framework is pre-adoption and the cost of a major per behaviour fix currently outweighs the benefit. **Pin an exact version or a tilde range (`~4.13.0`) if you need to opt into changes rather than receive them.** Every breaking change is marked **BREAKING** in its entry and summarised in an _Upgrading_ section at the top of the release. **This policy will change once the framework has consumers beyond its author.**
 
+## 5.74.0 - Unreleased
+
+### Upgrading
+
+- Request logging changed (see **BREAKING** below). A request now writes one summary line when it completes (`GET /orders 200 12ms [id]`): `info` for most statuses, `debug` for 404 and 422, `error` for 5xx. The `Starting Request` / `Completed Request` lines are `debug` and appear only while `http.log` is on, files served by `router.file()` (including `public/`) write no line unless they fail with a 5xx, and failed validation no longer writes a `warn` and an `error` line. Update log alerts or scrapers that matched the old lines.
+- Request ids are now 32 lowercase hex characters (they were 32 mixed-case letters and digits). Code that checks the format of `request.id` or the `X-Request-Id` header must accept the new one. `http.requestId` is read once per process: restart the server after changing it.
+
+### Added
+
+- `http.compression.brotli` takes `{ quality, window }` besides `true` / `false`: the brotli quality (0-11, default 4) and window (`lgwin`, 10-24, default 18) of responses compressed on the fly. An invalid value fails the boot with a `TypeError` naming the key.
+- The test request helpers (`testGet`, `testPost`, `testPut`, `testPatch`, `testDelete`, `testRequest`, `createTestRequestClient` and `actingAs`) take a `host` option, or honour a `headers.host`, so an integration test can reach a host-routed site. They still return a standard `Response`.
+
+### Changed
+
+- **BREAKING (log output)** One summary line per request at a level that follows the status: `info`, `debug` for 404 and 422, `error` for 5xx (a 5xx wrote no summary line before). The per-request `Starting Request` / `Completed Request` lines moved to `debug` and are written only while `http.log` is on; a handler that throws still writes its `Completed Request … threw` line at `error`.
+- **BREAKING (log output)** Files served by `router.file()` and its relatives, including every `public/` file, write no request log line unless they answer 5xx.
+- Failed validation no longer writes `warn` "Schema Validation failed" and `error` "Validation failed"; both are `debug` progress lines. The request's 422 summary line records the failure.
+- Request ids come from Node's pooled random source (`crypto.randomUUID()` without dashes, 32 lowercase hex characters), which is far cheaper than drawing fresh random bytes per request. `http.requestId` is read once per process.
+- `router.file()` and `router.files()` accept the `{ cacheTime, immutable, … }` options of `response.sendFile()` as well as a number of seconds.
+
+### Fixed
+
+- Brotli responses compressed on the fly no longer allocate Node's default 4 MB window each: the window defaults to 256 KB and shrinks further when the body size is known. A 74 KB streamed page went from 7.8 to 3.8 ms of CPU, with the same output size.
+- A route that answers through `response.success()` (or any other send) no longer makes Fastify build and log an "already sent" error on every request.
+- Reading a missing cookie, or a plain-string cookie, no longer throws and catches a `SyntaxError`; only JSON-looking values are parsed.
+- A `t(...)` call counts as a translation lookup only where `t` is bound to a translator (from `useTrans()`, an import of `t` or `trans`, a copy of `trans`, or a parameter typed `Translate`, `Translator`, `TFunction`, `TranslateFunction` or `typeof trans`). A local helper or callback parameter named `t` no longer marks the page as using dynamic keys, and files under `node_modules` and minified files are skipped, so such pages stop shipping every translation group.
+- `Serialized` / `PageProps` keep a loader row with string `name` and `message` fields (for example a contact message) as a plain object instead of typing it `never`; only real `Error` instances are treated as opaque.
+- The boot warning about v4 positional route handlers no longer lists every web page route.
+- The first `testGet()` in a Vitest integration test no longer fails when a page setup imports an app service that uses extensionless imports or a TypeScript `enum`: under the test runtime, Vite evaluates app modules.
+- `warlock migrate --sql` describes its output as SQL files in migration order (it never sorted them by phase).
+
 ## 5.73.0 - 2026-12-16
 
 ### Added

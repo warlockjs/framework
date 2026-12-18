@@ -4,6 +4,12 @@ All notable changes to `@warlock.js/cascade` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.74.0 - Unreleased
+
+### Fixed
+
+- Docs, the `write-migration` skill and the CLI help described a global phase sort of pending migration SQL that the runner no longer does. Migrations run in file order; a foreign key needs its referenced table created by an earlier migration.
+
 ## 5.65.0 - 2026-11-26
 
 ### Changed

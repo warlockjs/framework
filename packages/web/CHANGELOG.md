@@ -2,6 +2,35 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
+## 5.74.0 - Unreleased
+
+### Upgrading
+
+- The generated `web.fonts` `@font-face` stylesheet is written into the document as a nonced `<style>` when it is at most 4096 bytes, instead of a linked file. Set `web.fontStylesheet.inlineMaxBytes: 0` to keep the linked file. Apps with `http.csp` on keep the linked file unless their `style-src` allows `'unsafe-inline'`.
+- Logging changed in core (one summary line per request, no lines for `public/` files below 5xx); see the core changelog.
+- Sitemaps no longer fail on a root-relative image URL, and drop an unusable image with a warning instead of answering 500; see the sitemap changelog.
+
+### Added
+
+- `web.publicFiles`: the `Cache-Control` of files served from `public/` in production. `maxAge` in seconds (default 300, the previous fixed value) and `cache` rules by glob (`{ match: "fonts/**", maxAge: 31536000, immutable: true }`), first match wins.
+- `web.assets.hashedMaxAge` (seconds, default one year) for the content-hashed bundle under `/assets/`, and `web.assets.precompressMinBytes` (default 1024), the smallest file `warlock build` writes `.br` / `.gz` siblings for.
+- `pageCache.renderWaitTimeout` in `src/config/pageCache.ts` (milliseconds, default 30000): how long requests wait for a shared page-cache render, and how long a background refresh may run.
+- `web.errors.maxQueuedReports` (default 100): how many error reports may wait for the `web.errors.report()` / `onPageError()` hooks before the oldest is dropped.
+- `web.prefetch` (`cacheLimit` 10, `ttl` 30000 ms, `hoverDelay` 65 ms, `maxInFlight` 2) and `web.localePreference.maxAge` (seconds, default one year). The server validates them on the first render and sends only non-default values to the browser, in a small JSON script beside the page payload.
+- `web.fontStylesheet.inlineMaxBytes` (default 4096; `0` never inlines): small `@font-face` sets are inlined as a nonced `<style>`, saving one render-blocking request.
+- `stretch` on `web.fonts` faces (`"125%"` or a range such as `"75% 125%"`): writes `font-stretch` and measures the metric-matched fallback at that width for variable fonts with a `wdth` axis.
+- `web.scripts.preloadPriority` and `<Head preloadPriority>` (`"auto"`, `"high"`, `"low"`) set `fetchpriority` on the hydration `modulepreload` links. Unset, the output is unchanged.
+
+### Changed
+
+- Every new key above is validated once per process (at boot or on first use) and an invalid value throws a `TypeError` naming the key and the value received.
+- A page-cache hit reads the stored entry without copying it (one `structuredClone` of the whole document fewer per hit, about 10 us).
+- Skills refreshed: load-testing and production checklists, page-cache verification and invalidation, payload and image sizes, font preloads and the new config keys.
+
+### Fixed
+
+- In the test runtime the development module bridge stays off, so app modules are evaluated by Vite (pairs with the core fix for the first `testGet()`).
+
 ## 5.72.0 - 2026-12-15
 
 ### Added

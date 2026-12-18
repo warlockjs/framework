@@ -4,6 +4,16 @@ All notable changes to `@warlock.js/cache` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.74.0 - Unreleased
+
+### Added
+
+- `get(key, { clone: false })` returns the stored value itself on the in-memory drivers (`memory`, `memoryExtended`, `lru`) instead of a deep clone, for read-only callers on hot paths. The default is unchanged: every read returns a private copy. `file`, `redis` and `pg` ignore the option. `CacheGetOptions` is exported.
+
+### Changed
+
+- The memory driver clones an object value once per read, set and pull (specs lock the count).
+
 ## 5.54.0 - 2026-11-16
 
 ### Added

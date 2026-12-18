@@ -4,6 +4,20 @@ All notable changes to `@warlock.js/sitemap` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.74.0 - Unreleased
+
+### Added
+
+- `onImageDropped` option on `Sitemap` and `SitemapIndex`, called with a `SitemapImageDropped` (`route`, `path`, `loc`, `reason`) for each image left out.
+
+### Changed
+
+- **BREAKING (only for code relying on the throw)** An image whose `loc` cannot be written as an absolute HTTP(S) URL is dropped and the page is still listed. Without `onImageDropped`, a warning is written once per route. Before, `add()` threw and a web app's `/sitemap.xml` answered 500.
+
+### Fixed
+
+- A root-relative image `loc` (`/assets/work/a.webp`) is resolved against the sitemap's `baseUrl`, keeping its path prefix, instead of failing the document.
+
 ## 5.53.0 - 2026-11-11
 
 ### Upgrading
