@@ -16,6 +16,20 @@ import { dispatchRefusal } from "./refusal-dispatch";
 type FileRoute = { url: string; file?: string; rootPath?: string };
 type ReplyDecorator = (this: FastifyReply, ...args: unknown[]) => FastifyReply;
 
+function isThenable(value: unknown): value is PromiseLike<unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    typeof (value as { then?: unknown }).then === "function"
+  );
+}
+
+/** Send a failure to the route's error handler, unless the reply already went out. */
+function failReply(reply: FastifyReply, error: unknown): void {
+  if (!reply.sent) reply.send(error);
+  else reply.log?.error({ err: error }, "Static file handler failed after the reply was sent");
+}
+
 function optionError(field: string, message: string, valueError = false): Error {
   return Object.assign(
     valueError
@@ -183,6 +197,34 @@ async function prepareStatic(
   const decorators = new Map<string, ReplyDecorator>();
   let initialized: Promise<void> | undefined;
 
+  // Set once the upstream handlers are captured: later requests skip the promise.
+  let ready = false;
+
+  /** Send the file through the captured upstream handler (or the not-found path). */
+  function serve(request: FastifyRequest, reply: FastifyReply, route: FileRoute): void {
+    try {
+      const handler = handlers.get(`${request.method} ${route.url}`);
+      let pending: unknown;
+
+      if (handler) {
+        // Upstream answers through `reply`; its returned promise is only watched
+        // for a failure, never handed back to Fastify.
+        pending = handler.call(server, request, reply);
+      } else if (route.file && decorators.get("sendFile")) {
+        // A wildcard:false file may disappear between boot and the first request.
+        decorators.get("sendFile")!.call(reply, route.file, route.rootPath);
+      } else {
+        reply.callNotFound();
+      }
+
+      if (isThenable(pending)) {
+        pending.then(undefined, (error: unknown) => failReply(reply, error));
+      }
+    } catch (error) {
+      failReply(reply, error);
+    }
+  }
+
   function initialize(): Promise<void> {
     return (initialized ??= (async () => {
       const facade = Object.create(server) as FastifyInstance;
@@ -210,6 +252,7 @@ async function prepareStatic(
       });
       const { default: staticPlugin } = await import("@fastify/static");
       await staticPlugin(facade, { ...options, decorateReply: true, suppressWarning: true });
+      ready = true;
     })());
   }
 
@@ -259,21 +302,21 @@ async function prepareStatic(
         }
         return server.errorHandler(error, request, reply);
       },
-      async handler(request: FastifyRequest, reply: FastifyReply) {
-        await initialize();
-        const handler = handlers.get(`${request.method} ${route.url}`);
-        if (handler) {
-          await handler.call(server, request, reply);
-          // Some upstream handlers start an async send without returning its
-          // promise. Returning the real reply keeps Fastify from auto-sending.
-          return reply;
+      // Not an `async` function, and it never returns the reply: Fastify
+      // treats a returned `Reply` as a thenable and calls `reply.then()`,
+      // which adds `close` listeners to the response (and each awaited value
+      // that is the reply adds more). Answering through `reply.send` alone
+      // keeps those off the response.
+      handler(request: FastifyRequest, reply: FastifyReply) {
+        if (ready) {
+          serve(request, reply, route);
+          return;
         }
-        // A wildcard:false file may disappear between boot and the first request.
-        if (route.file) {
-          const sendFile = decorators.get("sendFile");
-          if (sendFile) return sendFile.call(reply, route.file, route.rootPath);
-        }
-        return reply.callNotFound();
+
+        initialize().then(
+          () => serve(request, reply, route),
+          (error: unknown) => reply.send(error),
+        );
       },
     });
   }

@@ -18,6 +18,7 @@ import { dispatchRefusal } from "./refusal-dispatch";
 import { registerResponseCompression } from "./compression";
 import { registerErrorResponseFormatter } from "./error-response";
 import { registerReloadGate } from "./reload-gate";
+import { onResponseClose } from "./response-close";
 import { registerServerErrorHandler } from "./server-error-handler";
 import { applySecurityHeadersToRaw, registerSecurityHeaders } from "./security-headers";
 import type { HttpServerOptions } from "./types";
@@ -260,7 +261,7 @@ export function trackConnectionsForDrain(rawServer: DrainServer): void {
 
     if (state.draining) retireAfterResponse(response);
 
-    response.once("close", () => {
+    onResponseClose(response, () => {
       state.inFlight.delete(response);
 
       // The socket becomes idle once Node finishes handling this response,

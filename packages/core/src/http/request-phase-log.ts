@@ -3,6 +3,7 @@ import { log } from "@warlock.js/logger";
 import type { Request } from "./request";
 import { isExcludedFromRequestLog } from "./request-log/request-log-exclusions";
 import { getRequestSettings } from "./request-settings";
+import { onResponseClose } from "./response-close";
 
 /**
  * Level for a per-phase request log line (start, middleware, validation,
@@ -53,7 +54,8 @@ export function armRequestSummary(request: Request): void {
 
     if (!raw || typeof raw.once !== "function") return;
 
-    raw.once("close", () => {
+    // The response's shared `close` listener, not one of its own.
+    onResponseClose(raw, () => {
       try {
         const status = reply.statusCode;
         const level = summaryLevel(status);

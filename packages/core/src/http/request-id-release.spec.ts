@@ -2,9 +2,12 @@
  * A request id is tracked only while its response is open: closing the
  * response releases it, and the tracking map does not keep finished requests.
  */
+import config from "@mongez/config";
 import { EventEmitter } from "node:events";
 import { describe, expect, it } from "vitest";
 import { Request } from "./request";
+import { armRequestSummary } from "./request-phase-log";
+import { resetRequestSettingsForTests } from "./request-settings";
 import { Response } from "./response";
 
 function incoming(requestId: string) {
@@ -65,5 +68,24 @@ describe("request id release on response close", () => {
     first.raw.emit("close");
 
     expect(incoming("release-id-3").request.id).not.toBe("release-id-3");
+  });
+
+  it("adds no close listener of its own: the id release shares the response's one listener", () => {
+    const { raw } = incoming("release-shared-listener");
+
+    expect(raw.listenerCount("close")).toBe(1);
+
+    // the request summary (and the drain tracker) join the same listener
+    config.set("http", { log: true });
+    resetRequestSettingsForTests();
+
+    try {
+      armRequestSummary({ response: { baseResponse: { raw } } } as never);
+
+      expect(raw.listenerCount("close")).toBe(1);
+    } finally {
+      config.set("http", undefined);
+      resetRequestSettingsForTests();
+    }
   });
 });

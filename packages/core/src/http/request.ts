@@ -17,6 +17,7 @@ import { LOCALE_COOKIE_NAME, LOCALE_PREFERENCE_COOKIE_NAME } from "../config/loc
 import type { Middleware, Route } from "../router";
 import { resolveRouteValidation } from "../router/resolve-route-validation";
 import { armRequestSummary, phaseLogLevel } from "./request-phase-log";
+import { onResponseClose } from "./response-close";
 import { validateAll } from "../validation/validateAll";
 import { HttpErrorCodes } from "./error-codes";
 import { CookieJarUnavailableError } from "./errors";
@@ -552,10 +553,9 @@ export class Request<RequestValidation = any> {
 
     ids.set(id, this);
 
-    const raw = this.response?.baseResponse?.raw;
-
     // Only the entry this request wrote: a later request may own the id by now.
-    raw?.once?.("close", () => {
+    // Shares the response's one `close` listener (see `onResponseClose`).
+    onResponseClose(this.response?.baseResponse?.raw, () => {
       if (ids.get(id) === this) ids.delete(id);
     });
   }
