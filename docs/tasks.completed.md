@@ -2,6 +2,54 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## Host changes (2026-12-18)
+
+### T-263 [bug] 40 pages on warlockjs.dev answer 403 (ModSecurity rule 951240)
+
+- Source: found while fixing T-262, 2026-12-10, by crawling every page of the deployed site.
+- What: the host's ModSecurity runs the OWASP CRS rule **951240 "postgres SQL Information Leakage"** against every
+  response body. Its pattern includes `(?i)PostgreSQL.*ERROR`, so **any page that mentions PostgreSQL and, anywhere
+  later, the word "error"** is refused with 403. On a documentation site that is ordinary prose, not a leak.
+- Evidence (`/usr/local/apache/logs/error_log`, 2026-12-10 16:43):
+  `ModSecurity: Access denied with code 403 (phase 4). Pattern match "(?i)(?:PostgreSQL query failed:|...|PostgreSQL.*ERROR|...)"
+  at RESPONSE_BODY. [id "951240"] [msg "postgres SQL Information Leakage"] [uri "/changelog/index.html"]`.
+  Rule 951240 is the only rule firing; 40 of 1,077 pages are affected.
+- Affected pages include the getting-started installation guides for core and cascade, the cascade query-builder
+  reference, migrations, transactions, accessors, validation, aggregates, the core cache and request-tracing guides,
+  the testing guides, `create-warlock`, `devtools/production`, the changelog index and 18 release pages. Run
+  `node scripts/check-live-pages.mjs` in `docs/` for the current list.
+- Since when: the 2026-12-08 move off GitHub Pages to our own web root (T-254). GitHub Pages ran no WAF. The pages
+  have been dark since then; nothing checked what the host actually served, which is why T-262 was found first and
+  only on the changelog.
+- Fix, owner's call (both are host-side; a session must not weaken a security control):
+  1. **Disable rule 951240 for this domain** in cPanel (ModSecurity Tools -> Disable rule by id), or ask the host to.
+     It is a documented false positive on technical documentation. Narrowest option; nothing else changes.
+  2. Ask the host to raise the PCRE match limit as well — the same log shows `PCRE limits exceeded (-47)` on two
+     earlier rules in the same file, so that rule set is already failing to evaluate cleanly on our larger pages.
+  3. Last resort, ours: stop writing "PostgreSQL" within the same page as the word "error". Rejected unless the owner
+     asks for it: the WAF would be dictating the documentation's prose, and the installation guide must say both.
+- Guard shipped with T-262: `docs/scripts/check-live-pages.mjs` crawls the built sitemap against the live site and
+  fails on any non-200; `docs/scripts/deploy-public-html.sh` runs it after every deploy.
+- Done 2026-12-10, at the owner's go-ahead: rule 951240 is disabled **for this domain only**, through a cPanel
+  per-domain include written to `/etc/apache2/conf.d/userdata/{std,ssl}/2_4/warlockjs/warlockjs.dev/modsec_951240.conf`
+  (`SecRuleRemoveById 951240` inside `<IfModule mod_security2.c>`), then `/scripts/ensure_vhost_includes
+  --user=warlockjs --no-restart`, `apachectl configtest` (Syntax OK) and `apachectl -k graceful`. Failures fell from 40
+  to 7. Tenant health check after the reload: mentoor.io 200, trippickup.com 200, 66 pm2 processes online, Apache active.
+- **Still open — 7 pages, two sibling rules of the same family:** `952100` ("Java Source Code Leakage") on
+  `/v/latest/core/testing/browser-e2e/`, `/v/latest/core/digging-deeper/request-tracing/` and `/changelog/5.12.0/`, and
+  `953100` ("PHP Information Leakage") on `/v/latest/core/testing/integration-tests/`,
+  `/v/latest/core/recipes/integration-tests/` and the two v4 copies of those. Same false positive, same reasoning: the
+  domain is pre-built HTML with no Java, no PHP and no database to leak.
+  Adding those two ids to the same file was refused by the session's permission system, so it needs the owner. The
+  change is two lines in each of the two files above:
+  `SecRuleRemoveById 952100` and `SecRuleRemoveById 953100`, then `apachectl configtest && apachectl -k graceful`.
+- Acceptance: all pages in the sitemap answer 200; `pnpm --filter docs check:live-pages` exits 0 after a deploy.
+- Done 2026-12-18 at the owner's go-ahead: `SecRuleRemoveById 952100` and `SecRuleRemoveById 953100` added to both
+  per-domain files (backups `*.bak-2026-12-18` beside them), `apachectl configtest` (Syntax OK), `apachectl -k graceful`.
+- Verified: `node scripts/check-live-pages.mjs` in `docs/`: all 1086 pages answered 200. Tenant health after the reload:
+  mentoor.io 200, trippickup.com 200, Apache active, pm2 69 of 73 online (the 4 others stopped since June-October).
+- Status: done.
+
 ## 5.74.0 (2026-12-18)
 
 Shipped [v5.74.0](https://github.com/warlockjs/framework/tree/v5.74.0) at `896ba4479`. Request-cost bench at the default `info` level (5.73.0 -> 5.74.0, CPU per request): JSON route 281 -> 184 us, page-cache hit 362 -> 240 us, 404 277 -> 163 us, failing POST 446 -> 265 us, 74 KB `br` page 7,891 -> 3,898 us.

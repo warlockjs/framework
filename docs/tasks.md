@@ -7,10 +7,6 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - Go-to-market (2026-11-27, `marketing/strategy/GTM-6-MONTH.md` sec 14): name of the starter repo (T-240); about $44/month
   for Postiz Cloud + Hashnode Pro from 2027-01-04; the Show HN slot (Mon 2027-01-25 02:05 Cairo or Tue 01-26 16:00);
   the owner's top 10 Facebook groups and a native Arabic reviewer by 2026-12-10.
-- T-263: rule 951240 is now disabled for warlockjs.dev and 33 of the 40 dark pages are back. Seven still answer 403
-  from two sibling rules, 952100 and 953100, on the testing, request-tracing and integration-test guides. Adding those
-  two ids to the same per-domain file was refused by the session's permission system, so the owner runs it or grants
-  the permission; the entry has the exact two lines.
 - T-278, T-279, T-280 (2026-12-14 dev-speed page, https://claude.ai/artifact/RbQDPkSeoGfLPapYCqhhHJ): the three
   largest numbers in the report (server save 1.2-1.7 s, dev start 22-25 s of 36 s, `generate.typings` 68 s of 72 s)
   are design work and were left out of 5.70.0. Each needs one timed run on the large app first (the step is named in
@@ -21,8 +17,6 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - T-309, the client-rendered (SPA) mode: three design decisions (per layout/page or app-wide; loaders or API routes
   plus a client store; the shell shipped inside Tauri or served), then a design page in a fresh session.
 - Closed by the owner on 2026-12-18: T-306, T-307, T-308 (see `tasks.completed.md`).
-- T-289: the npm publish token expires on 2026-12-30. Renew it (or move to npm trusted publishing) before the next
-  release after that date; the entry has the steps.
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
@@ -136,48 +130,6 @@ the T-310 bench (`findings/v5.73-repro/t310-bench/`).
   is still unknown. Next step: when a run reproduces it, capture the final document (a JSON response or
   `about:blank` is the suspected trigger) and decide between re-navigating after the switch and documenting that a
   spec must navigate itself. Do not claim it fixes their eleven failures.
-
-### T-263 [bug] 40 pages on warlockjs.dev answer 403 (ModSecurity rule 951240)
-
-- Source: found while fixing T-262, 2026-12-10, by crawling every page of the deployed site.
-- What: the host's ModSecurity runs the OWASP CRS rule **951240 "postgres SQL Information Leakage"** against every
-  response body. Its pattern includes `(?i)PostgreSQL.*ERROR`, so **any page that mentions PostgreSQL and, anywhere
-  later, the word "error"** is refused with 403. On a documentation site that is ordinary prose, not a leak.
-- Evidence (`/usr/local/apache/logs/error_log`, 2026-12-10 16:43):
-  `ModSecurity: Access denied with code 403 (phase 4). Pattern match "(?i)(?:PostgreSQL query failed:|...|PostgreSQL.*ERROR|...)"
-  at RESPONSE_BODY. [id "951240"] [msg "postgres SQL Information Leakage"] [uri "/changelog/index.html"]`.
-  Rule 951240 is the only rule firing; 40 of 1,077 pages are affected.
-- Affected pages include the getting-started installation guides for core and cascade, the cascade query-builder
-  reference, migrations, transactions, accessors, validation, aggregates, the core cache and request-tracing guides,
-  the testing guides, `create-warlock`, `devtools/production`, the changelog index and 18 release pages. Run
-  `node scripts/check-live-pages.mjs` in `docs/` for the current list.
-- Since when: the 2026-12-08 move off GitHub Pages to our own web root (T-254). GitHub Pages ran no WAF. The pages
-  have been dark since then; nothing checked what the host actually served, which is why T-262 was found first and
-  only on the changelog.
-- Fix, owner's call (both are host-side; a session must not weaken a security control):
-  1. **Disable rule 951240 for this domain** in cPanel (ModSecurity Tools -> Disable rule by id), or ask the host to.
-     It is a documented false positive on technical documentation. Narrowest option; nothing else changes.
-  2. Ask the host to raise the PCRE match limit as well — the same log shows `PCRE limits exceeded (-47)` on two
-     earlier rules in the same file, so that rule set is already failing to evaluate cleanly on our larger pages.
-  3. Last resort, ours: stop writing "PostgreSQL" within the same page as the word "error". Rejected unless the owner
-     asks for it: the WAF would be dictating the documentation's prose, and the installation guide must say both.
-- Guard shipped with T-262: `docs/scripts/check-live-pages.mjs` crawls the built sitemap against the live site and
-  fails on any non-200; `docs/scripts/deploy-public-html.sh` runs it after every deploy.
-- Done 2026-12-10, at the owner's go-ahead: rule 951240 is disabled **for this domain only**, through a cPanel
-  per-domain include written to `/etc/apache2/conf.d/userdata/{std,ssl}/2_4/warlockjs/warlockjs.dev/modsec_951240.conf`
-  (`SecRuleRemoveById 951240` inside `<IfModule mod_security2.c>`), then `/scripts/ensure_vhost_includes
-  --user=warlockjs --no-restart`, `apachectl configtest` (Syntax OK) and `apachectl -k graceful`. Failures fell from 40
-  to 7. Tenant health check after the reload: mentoor.io 200, trippickup.com 200, 66 pm2 processes online, Apache active.
-- **Still open — 7 pages, two sibling rules of the same family:** `952100` ("Java Source Code Leakage") on
-  `/v/latest/core/testing/browser-e2e/`, `/v/latest/core/digging-deeper/request-tracing/` and `/changelog/5.12.0/`, and
-  `953100` ("PHP Information Leakage") on `/v/latest/core/testing/integration-tests/`,
-  `/v/latest/core/recipes/integration-tests/` and the two v4 copies of those. Same false positive, same reasoning: the
-  domain is pre-built HTML with no Java, no PHP and no database to leak.
-  Adding those two ids to the same file was refused by the session's permission system, so it needs the owner. The
-  change is two lines in each of the two files above:
-  `SecRuleRemoveById 952100` and `SecRuleRemoveById 953100`, then `apachectl configtest && apachectl -k graceful`.
-- Acceptance: all pages in the sitemap answer 200; `pnpm --filter docs check:live-pages` exits 0 after a deploy.
-- Status: 33 of 40 pages fixed and live. The last 7 wait on the two extra rule ids.
 
 ## From the 5.74.0 release (2026-12-18)
 
@@ -317,7 +269,9 @@ hits it.
   Files: `.github/workflows/release.yml`, `tools/release/scripts/release-family.ts`.
 - Acceptance: a release run with a refused token fails in its first minute with a message that names the secret; the
   token is renewed or replaced by trusted publishing before 2026-12-30.
-- Status: open. The renewal is the owner's step; the tooling step is ours.
+- Renewed (owner, 2026-12-18): a new token is stored as `NPM_TOKEN` on the `release` environment. Not yet exercised;
+  the next publish run is its check.
+- Status: open for the tooling step only (the early `npm whoami` check). Trusted publishing would remove the token.
 
 ### T-278 [feature] A server file save invalidates every transitive importer, barrels included (D4)
 
