@@ -88,6 +88,11 @@ required reviewer, by owner choice: a green gate authorises the publish.
      version without a known advisory. Waive a reviewed advisory in
      `tools/release/scripts/advisory-allowances.jsonc` with the reason.
 
+  **Token preflight.** The publish job's first step runs `npm whoami` with `NPM_TOKEN` and
+  fails in the first minute, naming the `NPM_TOKEN` secret on the `release` environment, when the
+  registry refuses the token; `release-family.ts publish` repeats the check when `NPM_TOKEN` is set
+  (`assertNpmTokenIsUser`). A bare npm `404 ... PUT` at publish time is the same cause.
+
   **Trusted publishing (owner's npm-side step, not required yet).** Today the
   publish job authenticates with `NPM_TOKEN` and signs provenance through the
   job's OIDC token. To drop the token, the owner adds a trusted publisher on

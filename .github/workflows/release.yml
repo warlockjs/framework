@@ -260,6 +260,25 @@ jobs:
       CI: "1"
       NO_COLOR: "1"
     steps:
+      # First, before anything is packed, signed or published: a refused token
+      # otherwise shows up only as npm's generic 404 on the first PUT.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: The npm token is a user
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          npmrc="$RUNNER_TEMP/whoami.npmrc"
+          printf '//registry.npmjs.org/:_authToken=%s\nalways-auth=true\n' "$NPM_TOKEN" > "$npmrc"
+          if ! user=$(npm whoami --registry https://registry.npmjs.org/ --userconfig "$npmrc" 2>/dev/null) || [ -z "$user" ]; then
+            rm -f "$npmrc"
+            echo "::error::the npm publish token was refused by the registry (expired, revoked or missing): renew it on npmjs.com and store it as the NPM_TOKEN secret on the release environment"; exit 1
+          fi
+          rm -f "$npmrc"
+          echo "npm token belongs to $user"
+
       - name: Validate version
         run: |
           if ! [[ "$WARLOCK_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -277,10 +296,6 @@ jobs:
 
       - name: Create the logs directory
         run: mkdir -p "$LOGS"
-
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: "24"
 
       - name: Git identity
         run: |

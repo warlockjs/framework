@@ -8,6 +8,7 @@ import type { PublishHandoff } from "../local-registry-gate.ts";
 import {
   NPM_ORIGIN,
   assertMatrixScopeIsStated,
+  assertNpmTokenIsUser,
   assertSinglePhysicalCore,
   checkPackageTreeIsClean,
   confirmSubjectsAtOrigin,
@@ -3326,5 +3327,47 @@ describe("devtools dashboard gate wiring", () => {
     );
     assert.equal(control.handoffs.length, 0);
     assert.ok(!control.commands.some((request) => request.args.includes("build")));
+  });
+});
+
+describe("assertNpmTokenIsUser", () => {
+  const runtime = (run: (request: CommandRequest) => Promise<{ stdout: string; stderr: string }>) => ({
+    resolveNpmCli: () => "npm-cli.js",
+    runCommand: run,
+  });
+  const request = { cwd: ".", env: {}, configArgs: ["--cache", "c"] };
+
+  it("returns the user name the registry answers with", async () => {
+    const seen: string[][] = [];
+    const user = await assertNpmTokenIsUser(
+      runtime(async (command) => {
+        seen.push([...command.args]);
+        return { stdout: "hassanzohdy\n", stderr: "" };
+      }),
+      request,
+    );
+    assert.equal(user, "hassanzohdy");
+    assert.deepEqual(seen[0], ["npm-cli.js", "whoami", "--registry", NPM_ORIGIN, "--cache", "c"]);
+  });
+
+  it("names the NPM_TOKEN secret when the registry refuses the token", async () => {
+    await assert.rejects(
+      assertNpmTokenIsUser(
+        runtime(async () => {
+          throw new Error("npm error code E401");
+        }),
+        request,
+      ),
+      /NPM_TOKEN secret on the `release` environment/,
+    );
+  });
+
+  it("refuses an empty or non-user answer", async () => {
+    for (const stdout of ["", "\n", "npm error not a user"]) {
+      await assert.rejects(
+        assertNpmTokenIsUser(runtime(async () => ({ stdout, stderr: "" })), request),
+        /NPM_TOKEN/,
+      );
+    }
   });
 });

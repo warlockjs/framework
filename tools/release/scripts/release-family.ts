@@ -1966,6 +1966,41 @@ function resolveNpmAuthToken(): string | undefined {
   return match ? match[1] : undefined;
 }
 
+/**
+ * Ask the registry who the publish token is, before anything is published.
+ * A refused, expired or missing token otherwise surfaces only as npm's generic
+ * `404 Not Found - PUT` after the whole gate has run (the 5.70.0 release lost
+ * two runs to it). `whoami` answers with a user name, or fails.
+ */
+export async function assertNpmTokenIsUser(
+  runtime: Pick<Runtime, "resolveNpmCli" | "runCommand">,
+  request: Pick<CommandRequest, "cwd" | "env"> & { configArgs: readonly string[] },
+): Promise<string> {
+  const refused = new Error(
+    "The npm publish token was refused by the registry (expired, revoked or missing): " +
+      "renew it on npmjs.com and store it as the NPM_TOKEN secret on the `release` environment.",
+  );
+  const result = await runtime
+    .runCommand({
+      command: process.execPath,
+      args: [
+        runtime.resolveNpmCli(),
+        "whoami",
+        "--registry",
+        NPM_ORIGIN,
+        ...request.configArgs,
+      ],
+      cwd: request.cwd,
+      env: request.env,
+    })
+    .catch(() => {
+      throw refused;
+    });
+  const user = result.stdout.trim();
+  if (!user || /\s/.test(user)) throw refused;
+  return user;
+}
+
 async function publishHandoff(
   handoff: ReleaseHandoff,
   runtime: Runtime,
@@ -2002,6 +2037,17 @@ async function publishHandoff(
       env,
     });
     assertEffectiveOrigin(effective.stdout, env, cache, userconfig, globalconfig);
+
+    // CI passes the token as NPM_TOKEN; a local run may use ~/.npmrc, which is
+    // not asked here.
+    if (process.env.NPM_TOKEN) {
+      const user = await assertNpmTokenIsUser(runtime, {
+        cwd: root,
+        env,
+        configArgs: ["--cache", cache, "--userconfig", userconfig, "--globalconfig", globalconfig],
+      });
+      runtime.report(`[release-family] npm token belongs to ${user}`);
+    }
 
     const total = handoff.artifacts.length;
     for (const [index, artifact] of handoff.artifacts.entries()) {
