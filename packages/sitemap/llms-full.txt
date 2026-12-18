@@ -83,7 +83,7 @@ never `/posts/:id`. A pattern is not a URL.
 | `changefreq` | One of the seven protocol values; anything else throws.                       |
 | `priority`   | `0.0`–`1.0`; anything else throws.                                            |
 | `alternates` | `{ hreflang, path }[]` — language versions of this page.                      |
-| `images`     | `{ loc }[]` — absolute HTTP(S) image URLs, including verified external CDNs.  |
+| `images`     | `{ loc }[]` — absolute HTTP(S) or root-relative image URLs (see Images).      |
 
 Invalid entries throw `InvalidSitemapEntryError` from `add()`. Paths are
 normalised to carry a leading slash, so `a` and `/a` are ONE entry, and are
@@ -155,7 +155,11 @@ sitemap.add({
 });
 ```
 
-Each image `loc` must be an absolute HTTP(S) URL. The builder emits Google's
+Each image `loc` is an absolute HTTP(S) URL or a root-relative path
+(`/assets/widget.jpg`), resolved against `baseUrl`. Any other value drops that
+image, not the entry: `onImageDropped({ route, path, loc, reason })` receives it,
+and without that option the builder issues one `console.warn` per route. The
+entry's own `path` is still validated and throws. The builder emits Google's
 `<image:image><image:loc>…</image:loc></image:image>` extension and declares
 `xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"` only in
 documents that need it. An external CDN URL is valid when that host is verified

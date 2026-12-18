@@ -725,6 +725,28 @@ stale entry until `ttl`/`maxAge` expires. Enabling `serverCache` with an
 in-process driver in a clustered process logs a one-time startup warning;
 cross-process pub/sub invalidation is out of scope for this release.
 
+**Check a cached page before shipping it.** Request it as a guest, twice, and
+read the headers of the second answer:
+
+```bash
+curl -s -D - -o /dev/null -H "Accept-Encoding: gzip, br" https://example.com/products
+```
+
+The second answer must carry `x-warlock-cache: hit` and no `Set-Cookie`. A
+`miss` on every request means the page is not stored: look for a cookie written
+by middleware or a loader (a session, a CSRF or visitor cookie on a guest
+request), a non-200 status, or a request parameter outside `query`. A
+`bypass` means the request carried credentials. Fix the cause in the page, not
+by hiding the header.
+
+**Invalidate on every write path.** The tags only help when each write that
+changes the page evicts them. A model `saved`/`updated` listener can call
+`invalidatePageCache(["products"])`, but a bulk `Model.query().where(...).update(...)`
+or `.delete()` runs one query against the driver and fires no model events, so
+no listener runs. Call `invalidatePageCache` explicitly after a bulk write, with
+the tags of every page that shows those rows. A concurrent cold burst on one key
+shares one render; `pageCache.renderWaitTimeout` in `src/config/pageCache.ts` (milliseconds, default 30000) is how long the other requests wait for it before rendering on their own.
+
 **`@warlock.js/cache` is an optional peer.** It is only loaded (via a lazy
 `await import(...)`) the first time some route with `serverCache: true`
 actually needs the store — an application that never opts in is never
@@ -1128,7 +1150,10 @@ browser graph. Keep models in server modules and do not read them from the page
 component or client `register` function.
 
 Images use the image sitemap extension, with at most 1,000 images per URL;
-excess images are dropped with a warning per route. Price, stock and product
+excess images are dropped with a warning per route. An image `loc` is an
+absolute HTTP(S) URL or a root-relative path (`/assets/a.webp`), resolved against
+the site origin; any other value drops that image, with a warning per route, and
+the page is still listed. Price, stock and product
 description belong in page structured data or a product feed, not sitemap XML.
 
 ## Refreshing after changes
@@ -1972,7 +1997,7 @@ Loaders run **sequentially, root to leaf, each one awaited before the next start
 
 A loader that **throws** is also terminal: it stops lower loaders, discards its own level's buffer, and commits only the levels above it. A thrown `@warlock.js/core` `HttpError` (`ResourceNotFoundError`, `ForbiddenError`, `BadRequestError`, `ConflictError`, …) keeps its own status: a 404 renders your `404.page.tsx` exactly like `response.notFound()`, a 401 or 403 renders your `forbidden.page.tsx` (falling back to `error.page.tsx`, then the framework default), and any other 4xx renders `error.page.tsx` with that status and its own message, without reaching `web.errors.report()`; a plain throw (or a resolved 5xx) still renders `error.page.tsx` with the generic 500.
 
-**Server error hook.** `web.errors.report` in `src/config/web.ts` receives every reported server failure, but a config file loads before the app boots (and in every test worker), so it must not import `src/app` code, even lazily; `warlock doctor` warns (`config-app-imports`) when it does. Register the hook at runtime instead, from a module's `main.ts`: `onPageError((error, info) => { ... })`, imported from `@warlock.js/web/connector`. It gets the same `(error, context)`, runs through the same fire-and-forget queue, adds to `web.errors.report`, and returns a function that unregisters it.
+**Server error hook.** `web.errors.report` in `src/config/web.ts` receives every reported server failure, but a config file loads before the app boots (and in every test worker), so it must not import `src/app` code, even lazily; `warlock doctor` warns (`config-app-imports`) when it does. Register the hook at runtime instead, from a module's `main.ts`: `onPageError((error, info) => { ... })`, imported from `@warlock.js/web/connector`. It gets the same `(error, context)`, runs through the same fire-and-forget queue, adds to `web.errors.report`, and returns a function that unregisters it. At most `web.errors.maxQueuedReports` reports (default 100, read once per process) wait in that queue behind the calls in flight; when it is full the oldest waiting report is dropped and a line is written to stderr, so a slow sink never holds memory without bound.
 
 **Core-level refusals.** A request core refuses before routing (a dot-segment path such as `/public/../x` is a 403, a malformed URL a 400) renders `forbidden.page.tsx` (401/403) or `error.page.tsx`, then the framework default, with the refused status, when the request is a `GET` or `HEAD` that names `text/html` in `Accept`. Other requests keep core's JSON.
 
@@ -2177,6 +2202,7 @@ Keep `route` as a literal object inside `config`; `warlock generate.typings` ref
 ## Gotchas
 
 - **Let the loader's return type be inferred.** Use `satisfies PageLoader<...>` on an arrow function or a typed named function; never `: PageLoader`, which erases the return type that `PageProps` needs.
+- **Return only what is rendered.** Unused fields still travel in `#__WARLOCK_DATA__` on every document and every `x-warlock-data` answer; check the payload budget log after widening a loader.
 - **Return client-safe data.** Components render again in the browser; models and server handles do not survive the wire. `Date`/`Map`/`Set`/`BigInt` DO survive now (devalue is the wire format — see [What survives the wire](#what-survives-the-wire)); a class instance, function, or symbol still does not, and fails the build loudly instead of silently.
 - **Write `shared` in middleware only.** Loaders run after the seal.
 - **Required shared keys need unconditional writers.** The type is a promise for every request.
@@ -2211,8 +2237,19 @@ export async function getProduct() {
 
 See the `optimize-client-performance` topic for the full checklist and verification steps.
 
-Unless the developer requests a different approach, return only the fields displayed.
-Page, filter and sort at the data source. Window large lists when profiling shows
+Return only what the components render. Everything a loader returns is
+serialized into the document's `#__WARLOCK_DATA__` script and downloaded with
+the HTML, whether or not a component reads it. Select the displayed columns,
+shape rows to the fields the markup uses (a `resource` or a small mapper, not the
+whole record), and drop derived or duplicated copies of the same list. Keep a
+budget for the inline payload: `build.budgets.payload` in `warlock.config.ts`
+(`page` default `"64kb"`, `pages` globs per route, `mode` `"warn"` or `"error"`)
+logs the route, each section's size and the largest keys of an over-budget
+document. Read that log after adding a field to a loader, and treat a growing
+`page` section as a bug in the loader, not a limit to raise. See
+`observe-page-requests`.
+
+Unless the developer requests a different approach, page, filter and sort at the data source. Window large lists when profiling shows
 the DOM is expensive, preserving focus, keyboard navigation and meaningful row counts.
 Use `defer()` for independent, noncritical page data in hydrated views. Consider
 `web.loaders = "parallel"` only after checking independence across every affected
@@ -2315,6 +2352,22 @@ export const config = {
   translations: { keys: ["client.*", "errors.title"], exhaustive: true },
 };
 ```
+
+A site or page that has no translations at all (a single-language marketing site,
+a landing page with its copy in the markup) declares an empty exhaustive list, so
+the page is not treated as dynamic: an app-wide fallback (a translator passed on
+as a value, a computed lookup the analysis cannot resolve) no longer makes it ship
+every shared group, and the build log stops listing its lookups:
+
+```ts title="src/web/landing/index.setup.ts"
+export const config = {
+  translations: { keys: [], exhaustive: true },
+};
+```
+
+Put it in the root or layout setup file to cover every page under it. Declare it
+only where no page under it calls `useTrans()` or `trans()`: a key it does not
+list and the code does not show would be rendered as the key itself.
 
 Matching is by name: the result of `useTrans()` under any local name, and the
 names `t`, `trans`, `transX` and `transFrom` (key in the second argument). A name
@@ -2791,8 +2844,7 @@ bandwidth with the real LCP candidate) for every other one. Every image is
 blanket `loading="eager"` override. The descriptor shape, `sizes`, the default loader and CDN loaders are in the `render-images` topic.
 
 **Fonts.** Preload the page's above-the-fold webfont with a `<link
-rel="preload" as="font">` in `root.tsx`'s `<head>` (beside `<Head />`, which
-does not manage this), and set `font-display: swap` (or `optional`, if a
+rel="preload" as="font">` in `root.tsx`'s `<head>` (beside `<Head />`) when the font is not declared in `web.fonts`; a declared face gets its preload from `preload: true` (the `use-web-fonts` topic). Set `font-display: swap` (or `optional`, if a
 layout jump on late font-swap matters more than showing text immediately) in
 the `@font-face` rule. Both aim at LCP text and CLS from font-swap reflow,
 not at INP.
@@ -2826,6 +2878,34 @@ listener that inserts the script tag), or defer it to a page's own
 `<ClientOnly>` widget so it never ships in the initial hydration bundle at
 all.
 
+## Compare builds and sites with load tests
+
+A load test is a lab measurement of the server, not field data. Run it so the
+numbers mean something:
+
+- **Never load-test production.** Start a separate instance of the build on its
+  own port (`npx warlock start`) with the production config and the same data
+  size, and point the test at it.
+- **Send a browser's `Accept-Encoding`** (`gzip, deflate, br`) on every request.
+  A tool that sends none measures uncompressed responses, which no browser
+  receives, and hides the compression cost that streamed pages pay.
+- **Raise the rate limit or turn it off on the load-test instance.** The global
+  limiter (`http.rateLimit`, `max` 60 per minute by default per client address)
+  answers 429 once a single test client exceeds it, and a run of 429 responses
+  looks fast. Set a high `max` or `enabled: false` there, never on production.
+  Spreading the test across `X-Forwarded-For` addresses only changes the limiter
+  key when `http.trustProxy` trusts the address the test connects from (for
+  example `trustProxy: ["127.0.0.1"]` for a client on the same host). Otherwise
+  the header is ignored and every request counts against one address.
+- **Check the answers, not only the speed.** Count non-200 statuses and compare
+  response bytes per run; a faster run that returns smaller or error bodies is
+  not faster.
+- **Alternate sites or builds each round** (A, B, A, B, ...) instead of running
+  all of A and then all of B, so machine noise and warm-up hit both equally. Run
+  at least three rounds and report the **median** with the spread, never the best
+  run. Discard the first warm-up round, and keep the same concurrency, data and
+  cache state (cold or warm) on both sides.
+
 ## Gotchas
 
 - **Warlock ships no reporter and no collection endpoint.** `web-vitals`,
@@ -2842,6 +2922,9 @@ all.
   device class before comparing to the 2.5s / 200ms / 0.1 thresholds.
 - **Lab tools cannot measure INP.** Treat a lab TBT number as a proxy signal
   before deploy, and the field p75 as the number that actually matters.
+- **One load-test run is not a verdict either.** Alternate the sides, use the
+  median of three or more rounds, and keep rate limiting from turning errors into
+  "fast" results.
 
 ## See also
 
@@ -3211,6 +3294,8 @@ export function NavigationLinks() {
 - `newTab` supplies `_blank` and `noopener noreferrer` unless you provide your own `target` or `rel`.
 
 `prefetch` fetches in-app page data on hover (after the pointer rests 65 ms; leaving earlier sends nothing), keyboard focus (at once) or a touch (at once, when the finger lands). At most two prefetch requests run at once, and one counts until its whole response is read (deferred values included); further ones queue and are dropped if the pointer leaves first. Nothing is prefetched when the browser reports Save-Data. A click during an in-flight or queued prefetch reuses that request, and a production server-rendered named link can use `modulepreload` to fetch code alongside the data without evaluating the guessed page or applying its CSS. Links without a usable hint wait for the server match. Check wasted downloads and redirects. `refresh()`, a locale change and a page action (or your own `clearPrefetchCache()`) drop cached and queued prefetches and abort the ones in the air, including responses still streaming deferred values; an evicted or expired one is aborted too. A prefetch a click has taken belongs to that navigation: a clear does not stop its deferred values. It is ignored for external, email, telephone, new-tab, and explicitly targeted links. Prefetch is best-effort and never delays the interaction.
+
+Prefetch is tunable under `web.prefetch` in `src/config/web.ts`: `cacheLimit` (pages held, default 10), `ttl` (ms, default 30000, a staleness bound), `hoverDelay` (ms, default 65) and `maxInFlight` (open speculative requests, default 2). The server validates them on the first render (a `TypeError` naming `web.prefetch.<field>`) and sends only non-default values to the browser; the browser falls back to the defaults. The locale preference cookie written by `changeLocaleCode()` lasts one year; `web.localePreference.maxAge` (seconds, default 31536000) changes that.
 
 Modified clicks, middle clicks, downloads, another browsing context, or an earlier `preventDefault()` remain browser-owned.
 
@@ -3846,6 +3931,8 @@ Use `npx warlock performance.analyze --failed` to inspect the last failed report
 
 Web already splits reusable runtime code in split builds, advertises entry and setup assets, checks literal links directly, overlaps translations with confirmed page imports and trims navigation responses. Rebuild and deploy matching server and client assets. Check that the browser reuses hashed files on a return visit after an unrelated deployment. Avoid duplicating framework preloads or adding a client route matcher.
 
+To change the priority of the hydration `modulepreload` links `<Head />` renders, set `web.scripts.preloadPriority` (`"auto"`, `"high"` or `"low"`, read once per process) in `src/config/web.ts`, or pass `<Head preloadPriority="low" />` for one document; the prop wins. Unset, no `fetchpriority` attribute is written, exactly as before. `"low"` lets the LCP image and fonts go first but delays interactivity, so measure both. `103 Early Hints` (`web.earlyHints`) are not affected.
+
 Compare a cold visit, a return visit, a client navigation, the first interaction and a live refresh as applicable. Keep device, network and data comparable. Report measured changes and regressions, including any cost moved to the first click. For field data, use `measure-web-vitals` to inspect p75 LCP, INP and CLS by device and route.
 
 ## optimize-ssr-performance  `@warlock.js/web/skills/optimize-ssr-performance/SKILL.md`
@@ -3878,6 +3965,27 @@ Apply the checks that fit the requested change. Confirm the installed Web and Co
 - Optional layout `cache: { key: "menu-v2", ttl: 300, tags: ["menu"] }` needs a unique source key, seconds and tags. Invalidate the affected tags after committed writes with `invalidatePageCache` from `@warlock.js/web/page-cache`. Include an enclosing page cache or shared application cache in the invalidation plan. Use a shared driver for multiple workers.
 - For a genuinely public page, `config.cache` can set `public: true`, `maxAge`, `serverCache: true` and `tags`. Eligible matching cold requests can share a render inside one process. Set `coalesce: false` to disable this. Set `staleWhileRevalidate` in seconds only if the page tolerates stale content. Keep background GETs side-effect free. Verify the `x-warlock-cache` status, locale and tenant isolation, authenticated bypass and invalidation. Never cache personalized HTML as public.
 - For stable public URLs list literal paths and the canonical origin in `web.prerender`. The build executes the production web app. For `criticalCss: true` install `npm install -D beasties` and use `hydrate: false`. Check the `PrerenderOptions` type, use suitable build data and check the emitted HTML, assets and expiry. Publishing static files bypasses request middleware and invalidation. Keep the manifest private.
+
+## Tune the production process
+
+- **Log level.** From 5.74.0 the `info` level writes one summary line per request and nothing for static files, so `info` is fine in production; `warn` still saves a little. Keep per-phase lines out (`http.logPhases` defaults to `"debug"`). Set the production console channel's `minLevel` (`new ConsoleLog({ minLevel: "info" })` in `log.production.channels`); `warlock doctor` reports a production console channel that prints `debug`.
+- **Heap.** Start the production process with `node --max-old-space-size=<MB>` at 2 to 4 times the heap the live process uses after a day of traffic (read `process.memoryUsage().heapUsed` from the running server, not from a quiet start). A cap close to the live heap makes the garbage collector run constantly; a cap far above it lets a leak grow for a long time before the process restarts.
+- **Compression.** Keep `http.compression` on for pages. Streamed and buffered responses are compressed on the fly; `http.compression.brotli` takes `true`, `false`, or `{ quality, window }` (5.74.0; `quality` 0 to 11, default 4; `window` 10 to 24, default 18). 5.74.0 uses a smaller brotli window on those on-the-fly responses, about half the CPU of 5.73 on streamed pages. Lower `quality` before turning brotli off. Always compare with a browser `Accept-Encoding` (see `measure-web-vitals`).
+- **Versioned files.** Build assets and hashed fonts carry `Cache-Control: public, max-age=31536000, immutable`; `web.assets.hashedMaxAge` (seconds, default 31536000) sets it, and `web.assets.precompressMinBytes` (default 1024) is the smallest asset compressed at build time. For files copied from `public/`, `web.publicFiles.maxAge` (seconds, default 300) is the default lifetime, and `web.publicFiles.cache` lists rules by glob relative to `public/`, first match wins. Give files whose URL changes with their content a long lifetime and keep the default short for the rest:
+
+```ts title="src/config/web.ts"
+import type { WebConfigurations } from "@warlock.js/web";
+
+export default {
+  publicFiles: {
+    maxAge: 300,
+    cache: [{ match: "static/v*/**", maxAge: 31536000, immutable: true }],
+  },
+  assets: { hashedMaxAge: 31536000, precompressMinBytes: 1024 },
+} satisfies WebConfigurations;
+```
+
+Check the response header of one hashed asset and one `public/` file after changing a rule. Never mark a URL `immutable` that keeps its name when its content changes.
 
 ## Choose browser work
 
@@ -4612,8 +4720,9 @@ A loader receives `{ src, variant, width, format? }` and returns a string. It mu
 ## Gotchas
 
 - **`alt` is required.** Use `alt=""` for decoration, never omit it.
-- **`priority` is for one image per page.** It competes for bandwidth with the real LCP candidate if you set it on several. Everything else stays lazy. See the `measure-web-vitals` topic.
-- **Own `sizes`.** The `"100vw"` default is right only for a full-width image.
+- **`priority` is for one image per page: the main image.** Set it on the single image that is the page's LCP candidate (the hero, the product photo), not on a list of cards or on images below the fold. It competes for bandwidth with the real LCP candidate if you set it on several. Everything else stays lazy. See the `measure-web-vitals` topic.
+- **Own `sizes`, exact.** The `"100vw"` default is right only for a full-width image. Write the width the image really takes at each breakpoint (`"(min-width: 1024px) 320px, 50vw"` for a card that is 320 px wide on desktop and half the screen on a phone). A `sizes` wider than the layout makes the browser download a larger variant than it shows. Declare variant widths that bracket those sizes (about 1x and 2x of each rendered width) and no others.
+- **Pre-generate the variants.** An unrequested variant renders on its first request and is cached on disk, so the first visitor, or a crawler or load test hitting a new URL, pays the resize inside a page request. Call `generateImageVariants` right after saving the upload (and in a script for existing files) so every `?variant=` URL in a page is already cached.
 - **Variant names must exist in `uploads.images.variants`** when you use the default loader and local uploads, or the variant URL answers 400.
 - **gif and svg sources are not resized** (core answers 415 for a variant of one). Use a plain `<img>` pointing at the file in `public/` or its upload URL.
 - **The `width`/`height` attributes are the original's.** Style the image with CSS (`max-width: 100%; height: auto`); do not rely on the attributes to size it.
@@ -5931,7 +6040,7 @@ describe("Test Infrastructure", () => {
 });
 ```
 
-`testGet(path)` returns a standard `fetch` `Response`, so `await response.text()` is the rendered HTML. `testPost`, `testPut`, `testPatch`, `testDelete`, `testRequest` and `getTestServerUrl` come from the same module. A page action POST needs a same-origin `Origin` (or `Referer`) header or it answers 403, so pass `headers: { origin: getTestServerUrl() }`. These specs need the `warlock add test` harness above (the connectors, and the database if the page reads it) and must match its `include` (`src/app/**/*.{test,spec}.ts`), so keep them few and let the unit-level specs carry the branches.
+`testGet(path)` returns a standard `fetch` `Response`, so `await response.text()` is the rendered HTML. `testPost`, `testPut`, `testPatch`, `testDelete`, `testRequest` and `getTestServerUrl` come from the same module. A page action POST needs a same-origin `Origin` (or `Referer`) header or it answers 403, so pass `headers: { origin: getTestServerUrl() }`. A multi-site app is reached with `testGet("/", { host: "admin.localhost" })`: `host` sets the `Host` header the site router sees (plain `fetch` cannot). These specs need the `warlock add test` harness above (the connectors, and the database if the page reads it) and must match its `include` (`src/app/**/*.{test,spec}.ts`), so keep them few and let the unit-level specs carry the branches.
 
 ## Gotchas
 
@@ -6518,15 +6627,38 @@ export default function AboutPage() {
 
 ## Options and verification
 
+- Preload every face the first screen paints (`preload: true`, plus
+  `aboveFold: true` so development flags a missing fallback), usually the body
+  and heading weights only. A preload for a face the page does not use at load
+  wastes bandwidth that the LCP image needs, and a face that is not preloaded
+  starts downloading only once the browser finds text that uses it. Check the initial HTML
+  for one preload per critical URL.
 - Paths are relative to the app root (`src/fonts/…` or `public/…`), not URLs.
 - Families require unique `family` and `variable`. Each file supports `weight`
   (400 by default, or a range such as `"100 900"`), `style`, `unicodeRange`,
   `preload`, `aboveFold`, and optional equivalent TTF/OTF `metricsPath`.
+- A face of a width-axis font declares `stretch` (5.74.0): a single value such
+  as `"125%"` or a range such as `"75% 125%"`. The fallback's size adjustments
+  are measured at that width, so a condensed or expanded face is matched against
+  the fallback at its own width instead of the normal one. For a range, the
+  metrics are measured at 100% clamped into the range. Measuring a width needs
+  the font's `HVAR` table; a variable font with a `wdth` axis but no `HVAR`
+  fails with an error naming the file, so give that face a `metricsPath` to a
+  static instance at the declared width.
+- `web.fontStylesheet.inlineMaxBytes` (5.74.0, bytes, default `4096`; `0` never
+  inlines) inlines a small generated `@font-face` set in a `<style>` in the head,
+  carrying the page's nonce, and saves one stylesheet request. A larger set stays a hashed, immutable stylesheet.
+  The inline `<style>` sits in the head before the app's own stylesheets, so app
+  CSS still overrides it. Set `0` to keep the linked file. With `http.csp` on,
+  the file stays linked unless `style-src` (or `style-src-elem`) allows
+  `'unsafe-inline'` without a nonce or hash, since the policy would block the
+  inline `<style>`.
 - `display` defaults to `swap`. `fallback` accepts Arial, Helvetica, Times New
   Roman, Segoe UI, Roboto, Liberation Sans, or an array. An Arial fallback also lists local("Liberation Sans") so the same adjusted face applies on Linux. Use names from this recorded set; any other value (for example one read from JSON) fails before any font is processed with an error that names the family, the value and the supported list.
 - Use the CSS variable; naming only the real family bypasses the adjusted stack.
-- Inspect initial HTML: one cross-origin font preload per critical URL and a
-  stylesheet link appear inside the head in development and production.
+- Inspect initial HTML: one cross-origin font preload per critical URL and
+  either the inline `<style data-wl="font-css">` or a stylesheet link appear
+  inside the head in development and production.
 - Inspect a production font response: hashed `/assets/font-…` URL,
   `Cache-Control: public, max-age=31536000, immutable`. Unhashed public URLs
   retain their usual policy. No automatic conversion: supply WOFF2 yourself.
@@ -6534,7 +6666,8 @@ export default function AboutPage() {
 - Metrics use Capsize's weighted Latin sample and recorded system-font data
   (MIT attribution in `src/fonts`). Width matching is approximate; test the
   actual hero at its breakpoints with an empty browser cache. Variable fonts
-  use default-instance metrics; non-Latin sampling is not implemented.
+  use default-instance metrics, except at the width a face declares with
+  `stretch`; non-Latin sampling is not implemented.
 
 ## write-the-root  `@warlock.js/web/skills/write-the-root/SKILL.md`
 

@@ -1961,7 +1961,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/cache/src/drivers/in-memory-tag-index.ts` - InMemoryTagIndex
 - `packages/cache/src/drivers/index.ts` - cache/src/drivers/index.ts
 - `packages/cache/src/drivers/lru-memory-cache-driver.ts` - CacheNode, LRUMemoryCacheDriver
-- `packages/cache/src/drivers/memory-cache-driver.ts` - MemoryCacheDriver, cloneValue
+- `packages/cache/src/drivers/memory-cache-driver.ts` - MemoryCacheDriver
 - `packages/cache/src/drivers/memory-extended-cache-driver.ts` - MemoryExtendedCacheDriver
 - `packages/cache/src/drivers/mock-cache-driver.ts` - MockCacheDriver
 - `packages/cache/src/drivers/null-cache-driver.ts` - NullCacheDriver
@@ -2235,7 +2235,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/context/src/shared-storage.ts` - ContextFrame, ContextStorage, ContextSlot, sharedStorage, NO_SCOPE, currentContextScope, runWithSlots, withSlots
 - `packages/context/vitest.config.ts` - context/vitest.config.ts
 
-## packages/core (700 test files not listed)
+## packages/core (707 test files not listed)
 
 - `packages/core/README.md`
 - `packages/core/TODO.md`
@@ -2705,7 +2705,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/http/bounded-stream-queue.ts` - StreamQueueOptions, validateStreamQueueOptions, createBoundedStreamQueue, settle, cleanup, close, flush
 - `packages/core/src/http/build-cors-options.ts` - defaultCorsOptions, buildCorsOptions
 - `packages/core/src/http/build-rate-limit-options.ts` - HttpRateLimitConfig, clientKeyGenerator, subnetOf, passthroughKeys, buildRateLimitOptions
-- `packages/core/src/http/compression.ts` - CompressionEncoding, ResolvedCompression, HeaderTarget, DEFAULT_COMPRESSION_THRESHOLD, brotliCompress, gzip, COMPRESSION_SETTINGS, resolveCompressionConfig
+- `packages/core/src/http/compression.ts` - CompressionEncoding, ResolvedCompression, BrotliParams, HeaderTarget, DEFAULT_COMPRESSION_THRESHOLD, DEFAULT_BROTLI_QUALITY, DEFAULT_BROTLI_WINDOW, streamBrotliParams
 - `packages/core/src/http/conditional-request.ts` - EntityTag, ConditionalRequestInput, ConditionalRequestOutcome, parseEntityTag, parseEntityTagList, weakEntityTagMatch, strongEntityTagMatch, matchesIfNoneMatch
 - `packages/core/src/http/config.ts` - http/config.ts, defaultHttpConfigurations, httpConfig
 - `packages/core/src/http/context/request-context.ts` - RequestContextStore, RequestContext, requestContext, useRequestStore, useRequest, useCurrentUser
@@ -2769,9 +2769,9 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/http/request-log/resolve-request-log-config.ts` - DEFAULT_REQUEST_LOG_SLOW_MS, DEFAULT_REQUEST_LOG_MAX_BODY_BYTES, DEFAULT_REQUEST_LOG_MAX_DAYS, DEFAULT_REQUEST_LOG_MAX_SIZE_MB, resolveRequestLogConfig, getRequestLogConfig, isRequestLogEnabled, resetRequestLogConfigForTests
 - `packages/core/src/http/request-log/should-keep-request-log.ts` - RequestLogOutcome, isRequestLogErrorOutcome, shouldKeepRequestLog
 - `packages/core/src/http/request-log/track-request-log.ts` - reportedFailures, reportFailureOnce, getDefaultRequestLogChannel, resolveChannels, writeRequestLogRecord, isExcludedRequest, trackRequestLog, finishRequestLog
-- `packages/core/src/http/request-phase-log.ts` - phaseLogLevel, armRequestSummary
+- `packages/core/src/http/request-phase-log.ts` - phaseLogLevel, summaryLevel, armRequestSummary
 - `packages/core/src/http/request-refusal.ts` - RequestRefusal, createRequestRefusal
-- `packages/core/src/http/request.ts` - StandardHeaders, HeaderKeys, RequestCookieOptions, RequestTranslator, Request, resolvedMiddlewares, warnRequestOnDeprecated, markRawInput
+- `packages/core/src/http/request.ts` - StandardHeaders, HeaderKeys, RequestCookieOptions, RequestTranslator, ResolvedRequestIdConfig, Request, resolvedMiddlewares, warnRequestOnDeprecated
 - `packages/core/src/http/resolve-bind-port.ts` - resolveBindPort, isCanonicalPortValue
 - `packages/core/src/http/response.ts` - CookieValue, CookieOptions, ResponseStatus, SendFileOptions, SendBufferOptions, PendingValue, Response, OK
 - `packages/core/src/http/safe-redirect.ts` - SafeRedirectOptions, isSafeRedirect, safeRedirect, parsesToSameOrigin, normalizeOrigins
@@ -2836,7 +2836,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/localization/parse-locale-dictionary.ts` - LocaleDictionaryEntries, ParsedLocaleDictionary, JsonValue, JsonObject, LocaleDictionaryError, StrictJsonParser, FORBIDDEN_SEGMENTS, fail
 - `packages/core/src/localization/register-locale-dictionary.ts` - Owner, owners, keysBySource, claim, registerGroupedTranslationKeys, unregisterLocaleDictionary, registerLocaleDictionary
 - `packages/core/src/localization/translation-usage-graph.ts` - TranslationGraphInput, TranslationFileScan, TranslationSetupDeclaration, CachedScan, CachedDeclaration, TranslationGraphResult, SOURCE_EXTENSIONS, scanCache
-- `packages/core/src/localization/translation-usage.ts` - TranslationUsage, TranslationDynamicSite, TranslationSourceScan, TranslationDeclaration, KeyCandidate, KeyResolution, TranslatorNames, TranslationDeclarationSource
+- `packages/core/src/localization/translation-usage.ts` - TranslationUsage, TranslationDynamicSite, TranslationSourceScan, TranslationDeclaration, KeyCandidate, KeyResolution, TranslatorNames, Binding
 - `packages/core/src/localization/translations-revision.ts` - getTranslationsRevision, bumpTranslationsRevision
 - `packages/core/src/logger/README.md`
 - `packages/core/src/logger/fatal-visibility.ts` - ensureFatalIsVisible
@@ -2960,7 +2960,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/router/dev-body-limit.ts` - PayloadHook, DEV_BODY_LIMIT_CEILING, resolveRouteBodyLimit, limitPayload, runPayloadHooks, createDevBodyLimitHook, UNSUPPORTED_DEV_SERVER_OPTIONS, describeUnsupportedServerOptions
 - `packages/core/src/router/dev-dispatch.ts` - RateLimitHandler, RateLimitFactory, DEV_DISPATCH_METHODS, buildNotFoundBody, createDevRateLimiter
 - `packages/core/src/router/index.ts` - router/index.ts
-- `packages/core/src/router/log-request-lifecycle.ts` - RequestLogEntry, RequestLogPorts, RequestLogDescriptor, Level, levelForStatus, logRequestLifecycle
+- `packages/core/src/router/log-request-lifecycle.ts` - RequestLogEntry, RequestLogPorts, RequestLogDescriptor, Level, logRequestLifecycle
 - `packages/core/src/router/named-api-routes-with-responses.ts` - ResourceSourceFile, NamedApiRoutesWithResponsesOptions, isResourceFile, importResourceNamespaces, collectResourceExportMap, collectNamedApiRoutesWithResponses
 - `packages/core/src/router/normalize-request-path.ts` - normalizeRequestPath
 - `packages/core/src/router/normalize-route-path.ts` - normalizeRoutePath
@@ -3041,7 +3041,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/tests/snapshot-response.ts` - ResponseSnapshot, SnapshotResponseOptions, REDACTED, redactPath, snapshotResponse
 - `packages/core/src/tests/start-http-development-server.ts` - StartHttpTestServerOptions, startTestServerPhase, applyTestServerPort, publishEphemeralPort, startHttpTestServer, reportServerBootProfile, unwindPartialStartup, warnAboutConnectorsLeftActive
 - `packages/core/src/tests/test-connectors-selection.ts` - TestConnectorsSelection, RequestedTestConnectors, readRequestedConnectors, readConfiguredConnectors, resolveEffectiveConnectors, normalizeConnectorNames, isSameConnectorsSelection, describeConnectorsSelection
-- `packages/core/src/tests/test-helpers.ts` - TestRequestClient, tests/test-helpers.ts, getTestServerUrl, testRequest, sendRequest, jsonBody, createTestRequestClient, sharedServer
+- `packages/core/src/tests/test-helpers.ts` - TestRequestInit, TestRequestClient, tests/test-helpers.ts, getTestServerUrl, testRequest, sendRequest, sendWithHost, jsonBody
 - `packages/core/src/tests/test-http-server.ts` - CreateTestHttpServerOptions, TestHttpServer, boundPort, createTestHttpServer
 - `packages/core/src/tests/test-lifecycle-state.ts` - TestLifecycleState, TestSetupAttempt, TestLifecycleRegistry, TestLifecycleHost, TEST_LIFECYCLE_REGISTRY_KEY, getTestLifecycleRegistry
 - `packages/core/src/tests/test-locales.ts` - loadTestLocales
@@ -3141,6 +3141,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/tooling/typecheck/run-typecheck.ts` - TypecheckOptions, TypecheckResult, DEFAULT_TYPECHECK_BUILD_INFO, toPosix, isProjectFile, diagnosticToProblem, directImporters, runTypecheck
 - `packages/core/src/tooling/typecheck/stale-typings.ts` - StaleTypings, SKIPPED_DIRECTORIES, newestModification, detectStaleTypings
 - `packages/core/src/tooling/typescript/compiler.ts` - CompilerDiagnostic, SourceUpdate, CompilerSession, require, manifestPath, manifest, compilerBin, parseCompilerOutput
+- `packages/core/src/updater/app-skills.ts` - Skill, Options, LocalSkill, AppSkillReport, installedPackage, readCatalog, readSkill, replaceSkill
 - `packages/core/src/updater/package-manager.ts` - PackageManager, PackageManagerDetection, FoundLockfile, updater/package-manager.ts, LOCKFILES, INSTALL_MARKERS, detectPackageManagerDetails, detectPackageManager
 - `packages/core/src/updater/prune-npm-lockfile.ts` - LockEntry, NpmLockfile, MIN_NPM_VERSION, packageNameOfKey, pruneLegacyDependencies, pruneFamilyLockEntries, parseNpmVersion, oldNpmMessage
 - `packages/core/src/updater/update-warlock-packages.ts` - DependencySection, DependencyMap, PackageJson, WarlockDependency, ResolvedDependency, PackageUpdate, UpdateWarlockPackagesOptions, UpdateOutcome
@@ -3455,7 +3456,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/create-warlock/templates/warlock/skills/module-boundaries/SKILL.md` - module-boundaries - Domain module ownership, dependency direction, app sub-folder exports, cross-module servi…
 - `packages/create-warlock/templates/warlock/skills/observability-and-resilience/SKILL.md` - observability-and-resilience - Request correlation, structured logs, timeouts, retries, idempotency, health checks, metr…
 - `packages/create-warlock/templates/warlock/skills/security-baseline/SKILL.md` - security-baseline - Input schemas, authentication, authorization, secrets, safe queries, rate limits, passwor…
-- `packages/create-warlock/templates/warlock/skills/testing-strategy/SKILL.md` - testing-strategy - Vitest test scope, co-located service and endpoint specs when testing is enabled, isolati…
+- `packages/create-warlock/templates/warlock/skills/testing-strategy/SKILL.md` - testing-strategy - Vitest test scope, module-level service and endpoint specs when testing is enabled, isola…
 - `packages/create-warlock/templates/warlock/skills/web-code-standards/SKILL.md` - web-code-standards - Warlock web pages and setup files, component and hook ownership, Mongez forms, accessible…
 - `packages/create-warlock/templates/warlock/src/app/auth/controllers/forgot-password.controller.ts` - forgotPasswordController
 - `packages/create-warlock/templates/warlock/src/app/auth/controllers/login.controller.ts` - warlock/src/app/auth/controllers/login.controller.ts, loginController
@@ -3864,7 +3865,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - be, C, me, ve, xe, ye, pe, y
+- `packages/devtools/ui/dashboard/assets/app.js` - pe, be, me, ve, xe, ye, ae, C
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
@@ -4556,7 +4557,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/sitemap/src/generation-manifest.ts` - SitemapGenerationKind, SitemapGenerationFile, SitemapGenerationManifest, SitemapManifestKey, InvalidSitemapGenerationManifestError, GENERATION_MANIFEST_VERSION, MANIFEST_FENCE_WIDTH, fail
 - `packages/sitemap/src/index.ts` - sitemap/src/index.ts
 - `packages/sitemap/src/lastmod.ts` - formatLastmod
-- `packages/sitemap/src/normalize-entry.ts` - CHANGE_FREQS, assertChangeFreq, assertPriority, encodeCharacter, encodeUrlCharacters, normalizePath, normalizeEntry
+- `packages/sitemap/src/normalize-entry.ts` - NormalizeEntryContext, CHANGE_FREQS, assertChangeFreq, assertPriority, encodeCharacter, encodeUrlCharacters, normalizePath, resolveImageLoc
 - `packages/sitemap/src/route-counter.ts` - RouteCounter
 - `packages/sitemap/src/shard-name.ts` - canonicalizeSourceKey, shardFileName
 - `packages/sitemap/src/sitemap-index-options.ts` - ResolvedSitemapIndexOptions, PROTOCOL_MAX_URLS_PER_FILE, PROTOCOL_MAX_BYTES_PER_FILE, normalizeSitemapIndexOptions, normalizeShardPathPrefix
@@ -4565,12 +4566,12 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/sitemap/src/sitemap-index.ts` - SitemapIndex
 - `packages/sitemap/src/sitemap-shard-writer.ts` - ShardGroup, ShardWriterContext, ShardFile, gzip, envelopeBytes, NAMESPACE_BYTES, IMAGE_NAMESPACE_BYTES, writeShardFile
 - `packages/sitemap/src/sitemap.ts` - Sitemap
-- `packages/sitemap/src/types.ts` - ChangeFreq, SitemapAlternate, SitemapImage, SitemapImageLimitExceeded, SitemapEntry, ResolvedSitemapEntry, SitemapOptions, RouteSummary
+- `packages/sitemap/src/types.ts` - ChangeFreq, SitemapAlternate, SitemapImage, SitemapImageDropped, SitemapImageLimitExceeded, SitemapEntry, ResolvedSitemapEntry, SitemapOptions
 - `packages/sitemap/src/url.ts` - src/url.ts, joinOrigin, normalizeBaseUrl, isAbsoluteUrl, resolveAgainstBase
 - `packages/sitemap/src/xml.ts` - XML_ESCAPES, escapeXml, XHTML_NAMESPACE_ATTR, IMAGE_NAMESPACE_ATTR, renderUrlBlock, buildSitemapXml, buildSitemapXmlFromBlocks
 - `packages/sitemap/vitest.config.ts` - sitemap/vitest.config.ts
 
-## packages/web (512 test files not listed)
+## packages/web (525 test files not listed)
 
 - `packages/web/README.md`
 - `packages/web/scripts/generate-llms.mjs` - web/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
@@ -4629,8 +4630,9 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/client/navigation/live-page-data.ts` - LivePageSocket, navigation/live-page-data.ts, configurationListeners, configureLivePageData, isDocumentHidden, startLivePageData
 - `packages/web/src/client/navigation/navigation-pending-store.ts` - Listener, listeners, notify, subscribeNavigationPending, readNavigationPending, readNavigationPendingOnServer, beginNavigationPending, waitForNavigationIdle
 - `packages/web/src/client/navigation/navigation-root.tsx` - NavigationRootProps, Current, applyScrollDecision, NavigationRoot, startNavigation, untilAborted
+- `packages/web/src/client/navigation/prefetch-config.ts` - WebPrefetchConfig, ResolvedPrefetchConfig, DEFAULT_PREFETCH_CACHE_LIMIT, DEFAULT_PREFETCH_TTL_MS, DEFAULT_PREFETCH_HOVER_DELAY_MS, DEFAULT_PREFETCH_MAX_IN_FLIGHT, DEFAULT_PREFETCH_CONFIG, FIELDS
 - `packages/web/src/client/navigation/prefetch-module-hints.ts` - PrefetchModuleHint, PREFETCH_MODULES_ATTRIBUTE, documentHints, warmedUrls, isClientModuleUrl, readDocumentPrefetchModuleHints, prefetchModuleHint, preloadPrefetchModules
-- `packages/web/src/client/navigation/prefetch.ts` - PrefetchedPageData, CacheEntry, InFlightPrefetch, PREFETCH_CACHE_LIMIT, PREFETCH_TTL_MS, PREFETCH_HOVER_DELAY_MS, PREFETCH_MAX_IN_FLIGHT, cache
+- `packages/web/src/client/navigation/prefetch.ts` - PrefetchedPageData, CacheEntry, InFlightPrefetch, cache, inFlight, queue, streams, scheduled
 - `packages/web/src/client/navigation/refresh.ts` - RefreshablePage, RefreshRuntime, RefreshOptions, Refresher, REFRESH_MODE, createRefresher, connectRefresher, refresh
 - `packages/web/src/client/navigation/resolve-error-page-component.ts` - resolveErrorPageComponent
 - `packages/web/src/client/navigation/scroll-position-lru.ts` - LruCap, DEFAULT_LRU_CAPACITY, createLruCap, touch
@@ -4649,6 +4651,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/client/read-document-slots.ts` - DocumentElementSlots, marked, readDocumentSlots
 - `packages/web/src/client/render-island.ts` - renderIsland
 - `packages/web/src/client/report-client-error.ts` - ClientErrorKind, ClientErrorEvent, ClientErrorReporter, isThenable, REPORTED_TO_APP_CALLBACK, markRootCauseLogged, onClientError, resetClientErrorReporterForTests
+- `packages/web/src/client/runtime-config.ts` - ClientRuntimeConfig, CLIENT_CONFIG_SCRIPT_ID, buildClientRuntimeConfig, applyClientRuntimeConfig, readClientConfigScript, readDocumentClientConfig
 - `packages/web/src/client/runtime/defer-registry.ts` - DeferredSettlement, DeferredRegistryEntry, DeferredRegistryMap, WarlockDeferredWindow, DOCUMENT_SCOPE, scopedKey, belongsToScope, DEFER_BOOTSTRAP_SOURCE
 - `packages/web/src/client/runtime/deferred-stream-closed-error.ts` - DeferredStreamClosedError
 - `packages/web/src/client/runtime/deferred-value-error.ts` - DeferredValueError
@@ -4669,10 +4672,11 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/components/document-slot-marker.ts` - DOCUMENT_SLOT_ATTRIBUTE, DOCUMENT_SLOT, INLINE_PAYLOAD_OMITTED_DOCUMENT_SLOTS
 - `packages/web/src/components/field-error.tsx` - FieldErrorProps, fieldErrorId, FieldError
 - `packages/web/src/components/form.tsx` - FormProps, Submitter, targetUrl, canEnhance, formActionAttribute, Form, handleSubmit, submitNatively
-- `packages/web/src/components/head.ts` - renderDescriptor, Head
+- `packages/web/src/components/head.ts` - HeadProps, renderDescriptor, Head
 - `packages/web/src/components/hydrate.tsx` - HydrateProps, HydrationBoundaryContext, subscribe, getHydrationSnapshot, getClientSnapshot, interactionEvents, createHydrationGate, WaitForHydration
 - `packages/web/src/components/island.tsx` - IslandProps, insideIsland, Island
 - `packages/web/src/components/link.ts` - AnchorProps, LinkDestinationProps, TypedRouteDestination, LiteralRouteDestination, LegacyRouteDestination, LinkDestination, LinkProps, DistributiveOmit
+- `packages/web/src/components/scripts-config.ts` - ModulePreloadPriority, WebScriptsConfig, PRIORITIES, assertModulePreloadPriority, resolveScriptsPreloadPriority
 - `packages/web/src/components/scripts.ts` - ScriptsProps, Scripts
 - `packages/web/src/components/translation-preload.ts` - translationPreloadLinks
 - `packages/web/src/components/use-action-data.ts` - Awaitable, ActionData, useActionData
@@ -4689,10 +4693,12 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/fonts/fixtures/README.md`
 - `packages/web/src/fonts/fixtures/published-metrics.ts`
 - `packages/web/src/fonts/latin-weightings.ts` - latinWeightings
-- `packages/web/src/fonts/prepare-fonts.ts` - FontDiagnostic, PreparedFonts, FontCache, FONT_MANIFEST, DEV_FONT_CSS, quote, assetName, fontPath
-- `packages/web/src/fonts/read-metrics.ts` - FontMetrics, ReadFontMetrics, knownTags, slice, tablesFrom, glyphFor, readFontMetrics
+- `packages/web/src/fonts/prepare-fonts.ts` - FontDiagnostic, PreparedFonts, FontCache, FONT_MANIFEST, DEV_FONT_CSS, quote, parseStretch, assetName
+- `packages/web/src/fonts/read-metrics.ts` - FontMetrics, ReadFontMetrics, ReadFontMetricsOptions, knownTags, slice, tablesFrom, glyphFor, readFontMetrics
+- `packages/web/src/fonts/stylesheet-config.ts` - InlineStyleCspConfig, DEFAULT_FONT_STYLESHEET_INLINE_MAX_BYTES, resolveFontStylesheetInlineMaxBytes, inlineFontStylesheet, cspAllowsInlineStyle
 - `packages/web/src/fonts/system-metrics.ts`
-- `packages/web/src/fonts/types.ts` - SystemFont, WebFontFace, WebFont, FontPreload, FontDocument, fonts/types.ts
+- `packages/web/src/fonts/types.ts` - SystemFont, WebFontFace, WebFont, FontPreload, FontDocument, WebFontStylesheetConfig, fonts/types.ts
+- `packages/web/src/fonts/variation-metrics.ts` - WidthAxis, WidthVariation, fixed, f2dot14, within, readWidthAxis, normalizeWidth, piecewise
 - `packages/web/src/form/index.ts` - form/index.ts
 - `packages/web/src/form/types.ts` - LegacyNamedSubmitTarget, TypedNamedSubmitTarget, PathSubmitTarget, SubmitFormTarget, SubmitFormBehavior, UseSubmitFormOptions, NamedRouteSubmitTarget, UseNamedSubmitFormOptions
 - `packages/web/src/form/use-submit-action.ts` - UseSubmitActionOptions, UseSubmitActionResult, useSubmitAction
@@ -4711,6 +4717,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/loaders.ts` - DeclaredRouteName, IsGuardedName, GuardedLocalsUser, GuardedPageSession, PageLoaderContext, UnguardedPageLoaderContext, PageLoader, LayoutLoaderContext
 - `packages/web/src/loaders/defer.ts` - DeferredResult, DeferredInNonPageLoaderError, NestedDeferredValueError, SplitDeferredPageData, DEFERRED_BRAND, defer, isDeferred, isThenable
 - `packages/web/src/loaders/settled-thenable.ts` - SettledThenable, createSettledThenable
+- `packages/web/src/locale-preference-config.ts` - WebLocalePreferenceConfig, ResolvedLocalePreferenceConfig, DEFAULT_LOCALE_PREFERENCE_MAX_AGE_SECONDS, DEFAULT_LOCALE_PREFERENCE_CONFIG, resolveLocalePreferenceConfig, getLocalePreferenceConfig, applyLocalePreferenceConfig
 - `packages/web/src/locale-preference.ts` - LOCALE_PREFERENCE_COOKIE_NAME, PROVISIONAL_LOCALE_REQUEST_HEADER
 - `packages/web/src/localization.tsx` - LocaleProviderProps, InlineTranslation, TranslationConverter, TranslateFor, Translate, LocaleValue, LocaleContext, LocaleProvider
 - `packages/web/src/metadata.ts` - MetadataImage, MetadataOutput, MetadataTitleInput, MetadataInput, DeepReadonlyMetadataValue, ResolvedMetadata, MetadataChild, MetadataContext
@@ -4760,6 +4767,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/__fixtures__/core-http.ts` - ReplyShim, createReplyShim, createFastifyRequestShim, createCoreHttp
 - `packages/web/src/server/action-origin-guard.ts` - guardActionOrigin
 - `packages/web/src/server/action-state.ts` - ActionState, SealActionError, ToActionStateOptions, ActionStateSource, DEFAULT_REDACT_VALUES, normalizeInputName, matchesPattern, echoValues
+- `packages/web/src/server/assets-config.ts` - WebAssetsConfig, ResolvedAssetsConfig, DEFAULT_HASHED_ASSET_MAX_AGE_SECONDS, DEFAULT_PRECOMPRESS_MIN_BYTES, resolveAssetsConfig, readAssetsConfig, resetAssetsConfigForTests
 - `packages/web/src/server/auth-cookie-name.ts` - resolveAuthCookieName
 - `packages/web/src/server/bounded-task-queue.ts` - BoundedTaskQueueOptions, BoundedTaskQueue
 - `packages/web/src/server/build-hydration-payload.ts` - BuildHydrationPayloadExtras, GlobalDelivery, SerializedPayloadSections, AssembledPayload, serializableData, assertSessionUserSerializable, wirePageData, globalDeliveries
@@ -4767,9 +4775,11 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/client-asset-url-prefix.ts` - CLIENT_ASSET_URL_PREFIX
 - `packages/web/src/server/client-disconnected-error.ts` - ClientDisconnectedError
 - `packages/web/src/server/client-manifest.ts` - ClientManifestEntry, ClientManifest, CachedManifest, isStylesheetFile, combinedStylesheetKey, manifests, readClientManifest, parseManifest
+- `packages/web/src/server/client-runtime-config.ts` - resolveClientRuntimeConfig, resetClientRuntimeConfig
 - `packages/web/src/server/collect-pipeable-stream.ts` - CollectablePipeableStream, collectPipeableStream
 - `packages/web/src/server/compose-layout-modules.ts` - composeLayoutModules
 - `packages/web/src/server/compose-page-module.ts` - ModuleNamespace, PageSetupModuleExportError, SETUP_EXPORT_NAMES, composedModules, composePageModule
+- `packages/web/src/server/config-number.ts` - describeConfigValue, resolveConfigInteger, assertConfigObject
 - `packages/web/src/server/core-refusal-page.ts` - RefusalPageRenderer, RefusalPageRendererOptions, pinPathLocale, REFUSAL_MESSAGES, createRefusalPageRenderer
 - `packages/web/src/server/create-page-module-loader.ts` - PageModuleNotInManifestError, createPageModuleLoader
 - `packages/web/src/server/create-page-route-handler.ts` - RequestLocals, MissingHttpServerForPageRouteError, PageModuleLoader, PageRouteHandlerOptions, PageRouteHandler, @warlock.js/core, defaultApplyBufferedCookie, answerActionOutcome
@@ -4781,12 +4791,13 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/dev-only`
 - `packages/web/src/server/dev-route-locale-artifact.ts` - SerializedGraphPage, DevRouteLocaleArtifact, PrepareDevRouteLocaleArtifactOptions, PreparedDevRouteLocaleArtifact, comparePaths, relativeIdentity, resolveIdentity, prepareDevRouteLocaleArtifact
 - `packages/web/src/server/document-fonts.ts` - documents, documentFonts
+- `packages/web/src/server/document-head-config.ts` - DocumentHeadConfig, readDocumentHeadConfig, resetDocumentHeadConfigForTests
 - `packages/web/src/server/document-islands.ts` - slot, registry, setIslandEntry, islandEntry, builtIslandEntry
 - `packages/web/src/server/document-stylesheet-urls.ts` - RequestStylesheetUrlResolver, documentStylesheetUrls
 - `packages/web/src/server/early-hints.ts` - EarlyHintsResponse, isSafeLinkTarget, isCrossOrigin, earlyHintLinks, sendEarlyHints
 - `packages/web/src/server/error-disclosure.ts` - discloseErrorDetails
 - `packages/web/src/server/error-page.ts` - SafeValidationIssue, ErrorPageModule, ErrorPageModuleLoader, sanitizeValidationIssues, composeErrorPageLoader, GENERIC_PRODUCTION_ERROR_MESSAGE, serializePageError, resolveErrorPageMetadata
-- `packages/web/src/server/error-reporting-config.ts` - ServerErrorKind, ServerErrorContext, WebErrorReportingConfigurations, pathnameFromRequest
+- `packages/web/src/server/error-reporting-config.ts` - ServerErrorKind, ServerErrorContext, WebErrorReportingConfigurations, DEFAULT_MAX_QUEUED_REPORTS, resolveMaxQueuedReports, pathnameFromRequest
 - `packages/web/src/server/execute-page-request.ts` - Bundle, PageValidationOutcome, MiddlewareChainOptions, MiddlewareHalt, ActionStageOutcome, ActionStageOptions, PageMiddlewareGateOutcome, mergeResolvedSiteShared
 - `packages/web/src/server/execute-page-request.types.ts` - PipelineStore, PageContextRunner, PageLevelName, PipelineMiddleware, PipelineLoaderContext, PipelineLoader, PageActionHandler, PageTripleModule
 - `packages/web/src/server/fold-layout-loaders.ts` - foldLayoutLoaders
@@ -4818,6 +4829,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/not-found-handler-options.ts` - NotFoundPageHandlerInput, notFoundPageHandlerOptions
 - `packages/web/src/server/not-found-page.ts` - DuplicateNotFoundPageError, NotFoundPageDeclaresRouteError, RegisteredRouteShape, UnmatchedRequestKind, NotFoundRouteHandlerOptions, NOT_FOUND_PAGE_FILENAME, NOT_FOUND_ROUTE_PATH, NOT_FOUND_ROUTE_NAME
 - `packages/web/src/server/page-cache-boot-check.ts` - PageCacheBootState, PageCacheBootHost, PAGE_CACHE_BOOT_SLOT, bootState, notePageCacheRoute, isInProcessDriverClass, findPageCacheNamespaceProblem, reportPageCacheNamespaceAtBoot
+- `packages/web/src/server/page-cache-config.ts` - DEFAULT_PAGE_CACHE_RENDER_WAIT_TIMEOUT_MS, resolvePageCacheRenderWaitTimeout, readPageCacheRenderWaitTimeout, resetPageCacheConfigForTests
 - `packages/web/src/server/page-cache-cookie-bypass.ts` - LOCALE_COOKIE_NAME, parseCookieHeaderStrict, hasCookieRequiringPageCacheBypass
 - `packages/web/src/server/page-cache-deployment.ts` - InvalidPageCacheNamespaceError, PageCacheNamespaceRequiredError, resolvePageCacheDeployment
 - `packages/web/src/server/page-cache-driver.ts` - PageCacheDependencyMissingError, PageCacheDriverModuleState, PageCacheDriverModuleHost, IN_PROCESS_DRIVER_NAMES, isInProcessCacheDriver, PAGE_CACHE_DRIVER_MODULE_SLOT, driverModuleState, loadPageCacheDriver
@@ -4854,6 +4866,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/payload-budget.ts` - PayloadSection, PayloadMeasurement, KnownPayloadSectionText, PayloadBudgetConfig, DEFAULT_PAYLOAD_BUDGET_BYTES, PAYLOAD_SECTIONS, serializedBytes, sectionBytes
 - `packages/web/src/server/prerender-store.ts` - PrerenderRecord, slot, prerenderWorker, installPrerenderedPages, seedPages
 - `packages/web/src/server/production-bundle.ts` - ProductionBundleGlobal
+- `packages/web/src/server/public-files-config.ts` - PublicFileCacheRule, WebPublicFilesConfig, ResolvedPublicFileCacheRule, ResolvedPublicFilesConfig, PublicFileCachePolicy, DEFAULT_PUBLIC_FILE_CACHE_MAX_AGE_SECONDS, compilePublicFileGlob, resolveRule
 - `packages/web/src/server/public-page-error.ts` - PublicPageError
 - `packages/web/src/server/register-production-public-files.ts` - InvalidProductionPublicFileError, MissingProductionPublicFileError, assertRelativePublicFile, warnIfPublicBuildIsStale, registerProductionPublicFiles
 - `packages/web/src/server/register-tls-ask.ts` - registerTlsAsk
@@ -4975,15 +4988,17 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/vite.config.ts` - web/vite.config.ts, entryFiles, peerPackages, isExternalDependency
 - `packages/web/vitest.config.ts` - web/vitest.config.ts, workspaceSource, exactAlias, alias
 
-## scripts (7 test files not listed)
+## scripts (8 test files not listed)
 
 - `scripts/README.md`
 - `scripts/check-public-text.mjs` - root, config, requiredRoots, optionalRoots, trackedFiles, walkedFiles, walk, findPublicTextIssues
+- `scripts/check-runtime-constants.mjs` - defaultRoot, SKIPPED_DIRECTORIES, stripComments, isNumericExpression, hasFixedReason, findConstantsInSource, sourceFiles, findRuntimeConstants
 - `scripts/check-spec-coverage.mjs` - workspaceRoot, VITEST_DEFAULT_INCLUDE, VITEST_DEFAULT_EXCLUDE, extractGlobArrays, stripBalancedBlocks, extractBlocks, findLeafTestBlocks, findConfigFiles
 - `scripts/code-map-index.mjs` - isTest, line, clip, graph, files, groupOf, groups, testCounts
 - `scripts/code-map.sh` - code-map.sh script, GRAPHIFY_OUT, PYTHONHASHSEED, run
 - `scripts/regenerate-llms.mjs` - regenerateLlms
 - `scripts/spec-coverage-exemptions.mjs` - isScaffoldTemplateFile, isFixtureAppFile, isExemptSpecFile
+- `scripts/sync-app-skills.mjs` - packages, source, destination, previous, entries
 - `scripts/sync-release-notes.mjs` - repoRoot, summaries, compareReleaseNotes, syncReleaseNotes, assertReleaseNotesInSync
 
 ## scripts/ci
@@ -5009,6 +5024,24 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 ## skills/zero-edit-generator-matrix
 
 - `skills/zero-edit-generator-matrix/SKILL.md` - zero-edit-generator-matrix - The 30-row release gate that scaffolds real apps from staged tarballs and runs them end t…
+
+## tools/bench
+
+- `tools/bench/request-cost/README.md`
+- `tools/bench/request-cost/app-files/app/bench/routes.ts` - bench/routes.ts, body, benchJson
+- `tools/bench/request-cost/app-files/web/bench/cached.page.tsx` - rows, BenchPage
+- `tools/bench/request-cost/app-files/web/bench/cached.setup.ts` - config
+- `tools/bench/request-cost/app-files/web/bench/htmlonly.page.tsx` - rows, BenchPage
+- `tools/bench/request-cost/app-files/web/bench/htmlonly.setup.ts` - config
+- `tools/bench/request-cost/app-files/web/bench/plain.page.tsx` - rows, BenchPage
+- `tools/bench/request-cost/app-files/web/bench/plain.setup.ts` - config
+- `tools/bench/request-cost/app-files/web/bench/store.page.tsx` - products, StorePage
+- `tools/bench/request-cost/app-files/web/bench/store.setup.ts` - config
+- `tools/bench/request-cost/bare-server.mjs` - core, appRequire, fastify, React, { renderToString }, body, html, htmlBr
+- `tools/bench/request-cost/compare.mjs` - options, read, before, after, rowsOf, beforeRows, afterRows, change
+- `tools/bench/request-cost/lib.mjs` - benchRoot, defaultWorkDir, findPnpmWorkspace, appName, parseArguments, integerOption, send, load
+- `tools/bench/request-cost/run.mjs` - options, workDir, appDir, rounds, warmMs, measureMs, connections, storeConnections
+- `tools/bench/request-cost/setup-app.mjs` - options, repoRoot, workDir, appDir, fail, run, localBuilds, buildsDir
 
 ## tools/release (29 test files not listed)
 
