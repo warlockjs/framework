@@ -2,6 +2,355 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.74.0 (2026-12-18)
+
+Shipped [v5.74.0](https://github.com/warlockjs/framework/tree/v5.74.0) at `896ba4479`. Request-cost bench at the default `info` level (5.73.0 -> 5.74.0, CPU per request): JSON route 281 -> 184 us, page-cache hit 362 -> 240 us, 404 277 -> 163 us, failing POST 446 -> 265 us, 74 KB `br` page 7,891 -> 3,898 us.
+
+### T-295 [bug] Integration tests load app modules natively, without a TS resolver (B1)
+
+- What: the first `testGet()` in a Vitest integration test fails while the web connector boots when a page setup
+  imports an app service: extensionless imports are not resolved, and app files run under Node's strip-only type
+  stripping (an `enum` fails). The app saw 12 of 28 test files fail at boot.
+- Evidence: `packages/web/src/vite/core-app-modules.ts:57,109` (`nativeImportOfNode`, used whenever the development
+  app-module registry exists); `packages/core/src/dev-server/files-orchestrator.ts` creates that registry in its
+  constructor; core's TS loader hook (`packages/core/src/dev-server/loader/register-loader.ts`) is installed only by
+  the dev server.
+- Repro (from the page, not run here; needs an app): `src/app/demo/utils/a.ts` exports `a`; `services/b.service.ts`
+  imports `../utils/a`; `src/web/index.setup.ts` imports the service in its loader; a test calls `testGet("/health")`.
+  Observed: `Cannot find module '…/src/app/demo/utils/a'`.
+- Fix: leave the registry unset under tests so Vite evaluates app modules, or install core's loader hook in the
+  Vitest worker before the web connector boots. Regression test: a fixture app with that import chain.
+- Shipped in 5.74.0. App-module registry is created in `FilesOrchestrator.init()` after the loader hook, so under Vitest Vite evaluates app modules. Specs: `core-app-modules.spec.ts` (real Vite fixture with an extensionless import and an `enum`), `app-module-registry.spec.ts`. Not re-run on a full app fixture boot.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-296 [bug] Any identifier named `t` is read as a translator (P3)
+
+- What: the translation scanner treats every `t(...)` call as a translation lookup. A non-literal argument becomes a
+  dynamic key (`WL9104`) and every page rendering the module ships all translation groups (about 12 KB per page on
+  the reporting site, which has no translations; a minified globe script had a local `t`).
+- Evidence: `packages/core/src/localization/translation-usage.ts:53-58` (`TRANSLATOR_KEY_ARGUMENT` lists `t` with no
+  binding check); warning at `packages/core/src/tooling/check/translation-conventions.ts:31`.
+- Repro (run 2026-12-17): `findings/v5.73-repro/p3-translator-t.ts`. A local `const t = (x) => x * x; t(progress)`
+  gives `dynamicSites: [{ line: 3, text: "progress" }]`; a callback parameter `items.map((t) => t(1))` is flagged too.
+- Fix: count `t` only when bound from `useTrans()`, a translator import or a translator-typed parameter; skip
+  third-party and minified sources. Workaround for apps: `translations: { keys: [], exhaustive: true }`.
+- Shipped in 5.74.0. `t` counts only where bound to a translator (`useTrans()`, imports, `const t = trans`, typed params); `node_modules` and minified files skipped. Specs in `translation-usage.spec.ts`, `translation-conventions.spec.ts`. Destructured typed props remain a gap (T-322).
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-297 [bug] Loader rows with string `name` and `message` become `never` in page data (U3)
+
+- What: `PageProps<typeof loader>` types a row such as a contact `{ id, name, message, deletedAt }` as `never`
+  (`Property 'deletedAt' does not exist on type 'never'`).
+- Evidence: `packages/core/src/http/serialized.ts:52` puts `Error` in `OpaqueBuiltin`; `:210` tests
+  `T extends OpaqueBuiltin` structurally, so any object with string `name` and `message` takes the opaque branch:
+  `never` on devalue, `{}` on json.
+- Repro (run 2026-12-17): `findings/v5.73-repro/u3-error-shaped-row.ts`, a one-file copy of that conditional; tsc
+  resolves the row to the opaque branch. Still to run: the same check through the real `PageProps`.
+- Fix: treat a type as an error only when it has no keys beyond `name`, `message`, `stack` and `cause` (or require
+  `stack` to be present). Add a type test with that row next to the existing `Serialized` type tests.
+- Shipped in 5.74.0. `Error` left `OpaqueBuiltin`; an error is a type with `stack`. Type tests in `serialized.types.spec.ts` (json and devalue).
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-298 [bug] Test request helpers cannot reach a host-routed site (B4)
+
+- What: in a multi-site app, `testGet(path, { headers: { host: "admin.localhost" } })` reaches the default site
+  (404): the helpers use `fetch`, which always sends the URL's host and drops a `Host` header.
+- Evidence: `packages/core/src/tests/test-helpers.ts:56` onward (`sendRequest`).
+- Repro (run 2026-12-17, Node 22.23.4): a `node:http` server echoing `req.headers.host`, fetched with
+  `headers: { host: "admin.localhost" }`, answers `127.0.0.1:<port>`.
+- Fix: a `site` / `host` option on the helpers, sent through `node:http` (or an undici dispatcher) so the header
+  survives. The app's workaround is its own `node:http` helper.
+- Shipped in 5.74.0. `host` option (and `headers.host`) on every test request helper, sent through `node:http`. Spec `test-helpers.host.spec.ts`.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-299 [bug] A root-relative sitemap image URL turns `/sitemap.xml` into a 500 (B3)
+
+- What: a page sitemap supplier returning `images: [{ loc: "/assets/work/olfa.webp" }]` fails the whole sitemap.
+- Evidence: `packages/sitemap/src/normalize-entry.ts:118` throws `image loc must be an absolute HTTP(S) URL`; the
+  sitemap is built with a `baseUrl` already (`packages/web/src/sitemap/site-sitemap.ts:164-169`).
+- Fix: resolve root-relative image URLs against the sitemap's `baseUrl`; an entry that still fails is dropped with a
+  warning instead of failing the document. Spec in `packages/sitemap`.
+- Shipped in 5.74.0. Root-relative image URLs resolved against `baseUrl`; unusable images dropped with a warning or `onImageDropped`. Specs in `packages/sitemap/tests/images.test.ts`.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-300 [bug] The write-migration skill describes a global phase sort the runner no longer does (B2)
+
+- What: two `Migration.create` files where the older one has `uuid().references("groups")` and the newer one creates
+  `groups`: `warlock migrate --fresh` fails with `relation "groups" does not exist`. The skill says pending SQL is
+  pooled and sorted globally by phase, which would have run the foreign key last.
+- Evidence: the runner keeps authored order on purpose since 5.21 (`60f1a4840`), so "add column -> backfill ->
+  NOT NULL" is never reordered: `packages/cascade/src/migration/migration-runner.ts:756-757`, `:997-1000`. The skill
+  is stale: `packages/cascade/skills/write-migration/SKILL.md:69-75`. Foreign keys are separate
+  `ALTER TABLE … ADD CONSTRAINT` statements (`packages/cascade/src/drivers/postgres/postgres-migration-driver.ts:813`).
+- Fix: correct the skill and the matching docs page. Optional: move foreign-key constraint statements to the end of
+  each transactional run, which is safe because they are separate statements. Do not bring back the global sort.
+- Shipped in 5.74.0. Skill, migrations docs, CLI help and comments now say migrations run in file order. Runner unchanged.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-301 [feature] Production request logging: one line per request, none for static files (P2)
+
+- What: at the scaffold's production level (`info`), every request writes "Starting Request", "Completed Request"
+  and a request-log line, including images, fonts and JS chunks. The app's log reached 2.5 MB in an afternoon, and its
+  QA pass measured about 25 ms per parallel asset request at `info` against about 13 ms at `warn` (not re-run).
+- Evidence: `packages/core/src/router/log-request-lifecycle.ts:147` (start line), `:161` (finish line); public files
+  are router routes, so they log too.
+- Fix: in production, one summary line per page or API request; the per-phase lines move to `debug`; static files
+  and built assets log nothing below `warn`.
+- Measured (T-310, 2026-12-18, fresh scaffold, stdout to a file): `info` against `warn` costs 86 us on a `public/`
+  file (315 vs 229), 78 us on a JSON route, 66 us on a page-cache hit, 130 us on a `br` hit and about 120 us on an
+  uncached render. The server wrote 657,724 log lines in about 2.5 minutes of load.
+- Shipped in 5.74.0. One summary line per request (`info`, `debug` for 404/422, `error` for 5xx); lifecycle lines at `debug`; `router.file()` routes write nothing below 5xx. Bench: `public/` file 298 -> 202 us, JSON 281 -> 184 us at `info`.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-302 [feature] Inline the `web.fonts` `@font-face` CSS instead of a second blocking stylesheet (P4)
+
+- Evidence: `packages/web/src/fonts/prepare-fonts.ts:174-181` (`document.stylesheetUrl`),
+  `packages/web/src/server/render-page.ts:1431`, `packages/web/src/components/head.ts:132`. The live file was 497
+  bytes with Brotli, cached for a year: one extra blocking request on a first visit.
+- Fix: below a few KB, emit the rules as a `<style>` carrying the page nonce; keep the file for large sets.
+- Shipped in 5.74.0. Font CSS up to `web.fontStylesheet.inlineMaxBytes` (4096) is inlined as a nonced `<style>`; stays linked when the CSP blocks inline styles.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-303 [feature] `web.fonts`: a `stretch` descriptor, with fallback metrics measured at that width (P5)
+
+- Evidence: `WebFontFace` (`packages/web/src/fonts/types.ts:10-21`) has no stretch field; the descriptor string is
+  built from weight, style and unicode-range only (`packages/web/src/fonts/prepare-fonts.ts:124-126`). The Next.js
+  site declares `font-stretch: 125%`.
+- Fix: `stretch` accepting a percentage or a range (`"75% 125%"`), validated like `weight`. The metric-matched
+  fallback must use the metrics at that width (the default instance is narrower), or the fallback still shifts.
+- Shipped in 5.74.0. `stretch` on faces, fallback metrics measured through `fvar`/`avar`/`HVAR`/`MVAR` at that width. Specs on a synthetic variable font (`stretch.spec.ts`); no real `wdth` font fixture in the repo.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-304 [feature] Cache rules for `public/` files (P6)
+
+- Evidence: `packages/web/src/server/register-production-public-files.ts:29-43,123`
+  (`PUBLIC_FILE_CACHE_MAX_AGE_SECONDS = 300` for every file). Revalidation is cheap (responses carry `etag` and
+  `last-modified`), so the cost is low.
+- Fix: `publicFiles.cache` rules by glob, for example `{ match: "fonts/**", maxAge: "1y", immutable: true }`, falling
+  back to today's 300 s.
+- Second source: the Zawagel page (https://claude.ai/artifact/JtHogRTW4A2Y9LuHP3Bm7H, finding 1), which also needs
+  long caching for `/favicon.ico` and `/images/*`. Its failing vitest spec (a fifth `options` argument with
+  `cache: [{ match: "images/**", maxAge: 31536000 }]`, expecting 31536000 for the image and 300 for the rest) is the
+  regression test to ship; follow T-313's rule for the key (`DEFAULT_PUBLIC_FILE_CACHE_MAX_AGE_SECONDS`).
+- Shipped in 5.74.0. `web.publicFiles` (`maxAge`, glob `cache` rules, `immutable`). The Zawagel regression spec ships in `register-production-public-files.spec.ts`.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-305 [feature] An option for `modulepreload` fetch priority (P7)
+
+- Evidence: `packages/web/src/components/head.ts:77-84` renders the hydration `modulepreload` links with no
+  `fetchPriority`; the app wraps `<Head />` and clones each link to add `fetchPriority="low"`.
+- Fix: `web.scripts.preloadPriority` (or a `<Head>` prop). Default unchanged: low priority delays interactivity.
+- Shipped in 5.74.0. `web.scripts.preloadPriority` and `<Head preloadPriority>`; unset output unchanged. Spec `head-document-slots.spec.ts`.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-310 [chore] Measure Warlock's own per-request cost against bare Fastify
+
+- Source: owner, 2026-12-17 ("how much performance gain if we retired Fastify for our own HTTP engine?").
+- Baseline measured 2026-12-17 on this server (`heavy-run`, 2 cores, 64 keep-alive connections, 2 alternating 5 s
+  rounds): bare `node:http` 24.6 us CPU per request, bare Fastify 5.12.8 27.0 us. Fastify's own share is about 2.4 us.
+  The findings page above measured Warlock 5.73 at 580 us for a static chunk and 1,300 us for a cached page hit, so
+  replacing Fastify would gain well under 1%; the rest is Warlock's own request path.
+- What: a fresh 5.73.0 web scaffold, built and started in production on its own port, with four routes: a `public/`
+  file, a small JSON API route, a `serverCache` page hit and an uncached page. Server CPU per request for each, at the
+  default log level and at `warn`, against bare Fastify serving the same file, JSON and HTML with the same load
+  generator. Rate limiting stays on with a high limit, so its cost is counted.
+- Acceptance: a table of CPU per request (Warlock vs bare Fastify) per request type, and the largest contributors
+  named from a timing breakdown (no profiler without the owner's go-ahead). Each contributor worth fixing becomes a task.
+- Measured 2026-12-18 (fresh `create-warlock@5.73.0` web scaffold, no database, `warlock build` + `warlock start`;
+  loopback, 64 keep-alive connections, 2 alternating 5 s rounds after a 2 s warm-up, server CPU of the whole process
+  group from `/proc`; scripts, bench routes and raw logs in `findings/v5.73-repro/t310-bench/`). Server CPU per request
+  in microseconds, lower of the two rounds (rounds agree within about 10%):
+
+  | Request                | Bare Fastify                         | Warlock, scaffold default (`info`) | Warlock at `warn` | `warn` + 4 features off |
+  | ---------------------- | ------------------------------------ | ---------------------------------- | ----------------- | ----------------------- |
+  | 58 KB `public/` file   | 147                                  | 315                                | 229               | not run                 |
+  | JSON API route (~1 KB) | 35                                   | 281                                | 184-203           | 135                     |
+  | `serverCache` page hit | 39                                   | 363                                | 270-297           | 205                     |
+  | same hit, `br`         | 35                                   | 392                                | 254-262           | 212                     |
+  | uncached page render   | 322 (`renderToString`, smaller page) | 688                                | 569               | not run                 |
+
+- Findings: Fastify itself is about 2.4 us of any of these. The default `info` logging costs 66-130 us per request
+  (T-301). Rate limiting, the compression hook, security headers and the `http.log` summary line each cost about
+  10-20 us (close to run-to-run noise, about +-10 us); all four together 50-65 us. The rest, about 100 us on the JSON
+  route and 170 us on a cache hit, is the core request pipeline itself and cannot be attributed further without a CPU
+  profile. Ruled out by micro-timing: the memory cache driver's `structuredClone` of a page entry (about 4 us,
+  `packages/cache/src/drivers/memory-cache-driver.ts:23-34`) and the base64 decode of P8 (0.18 us, see T-307).
+- Round 2 (2026-12-18, same app at `warn`, owner waived `heavy-run` for that session; `bench2.mjs` and logs in
+  `findings/v5.73-repro/t310-bench/`). Pipeline bisection, 64 connections, CPU per request: bare Fastify 35 us; a plain
+  Fastify route registered on Warlock's own server through `router.afterScanning` (all of Warlock's global hooks and
+  plugins, none of its router) 62 us; the same JSON through a Warlock route 189 us. So the global hooks add about
+  27 us and **the router and handler pipeline adds about 127 us, most of the overhead**. Other request types: 404
+  221 us (more than a success), POST with seal validation 270 us, the same POST failing validation 432 us (T-312),
+  built Vite asset with `br` 177 us, `public/` file 230 us, cache hit 281 us, page data request (client navigation)
+  272 us cached / 303 us uncached, HTML-only page 466 us, hydrated uncached page 581 us (hydration data about 115 us).
+  Latency sweep: CPU per request is flat at 1, 16 and 64 connections (JSON about 190 us, cache hit about 270 us). One
+  Warlock process saturates one core at about 5,600 JSON or 4,000 cache-hit requests/s; bare Fastify served about
+  22,000 and was limited by the load generator. Idle latency p50 0.18 ms vs 0.07 ms (JSON); at 64 connections p50
+  10.9 ms vs 2.6 ms.
+- Next step: one `node --cpu-prof` run of this bench app with a small cap (about 30 s), focused on the router and
+  handler pipeline (the 127 us); it needs the owner's explicit go-ahead on this shared server. Each hot spot it names
+  becomes its own task.
+- Decision (owner, 2026-12-18): Fastify stays. Replacing it would gain about 2 us per request; the work goes into
+  Warlock's own request path instead (5.75.0 in the release plan).
+- Profile (owner go-ahead 2026-12-18): `NODE_OPTIONS=--cpu-prof` on `warlock start`, 8 s windows, 16 connections,
+  `findings/v5.73-repro/t310-bench/profiles/*.cpuprofile` with `profile.mjs` and `analyze-profile.mjs`. Hot spots,
+  main thread, per request: on every route, Fastify builds a `FST_ERR_REP_ALREADY_SENT` error (12.7 us, T-317); the
+  request id costs about 20 us (T-318); on page requests a missing-cookie `JSON.parse(undefined)` throw costs 25 us
+  (T-319); a cache hit clones the entry twice (10 us, T-320). Smaller: config dot-path reads and `environment()` per
+  request (about 4-6 us), `AsyncLocalStorage` on async_hooks (5-12 us; Node 24's AsyncContextFrame removes most of
+  it), GC 8-13 us. The supervisor forwards every stdout line through a second process (part of T-301's cost). A
+  74 KB page render is mostly React (1.7 of 3.7 ms on the main thread). T-315's root cause was found (see there).
+- Shipped in 5.74.0. Bench moved into `tools/bench/request-cost/`; 5.73.0 vs 5.74.0 tables recorded in its README and the 5.74.0 release summary. The rest of the request path is 5.75.0 work.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-311 [bug] The v4 handler-signature warning flags every web page route
+
+- Source: T-310 round 2, 2026-12-18. Seen in a fresh `create-warlock@5.73.0` web scaffold on `warlock start`.
+- What: at boot the router warns "5 route handlers look like the v4 positional signature" and lists every page route,
+  including the scaffold's own `GET /` and `GET /dev/components`. Every web app gets this false warning, and it tells
+  the developer to rewrite code they never wrote.
+- Evidence: the page handler is `(context, fallback) => …` (`packages/web/src/server/create-page-route-handler.ts:1217`),
+  two parameters with a non-destructured first one, which is the rule in
+  `packages/core/src/router/positional-handler-diagnostics.ts:219-231`.
+- Repro: scaffold a web app (`npx create-warlock@5.73.0 app --stack=web --no-db --yes`), `warlock build`,
+  `warlock start`; the warning is printed before "production server started". Observed output is in
+  `findings/v5.73-repro/t310-bench/` (the `server-bench2-types.log` copy).
+- Fix: skip the check for routes registered with `isPage: true` (or mark framework-built handlers), and add a spec
+  that installs a page route and expects no suspect.
+- Shipped in 5.74.0. `inspectHandlerSignature` skips `isPage` routes. Spec `positional-handler-diagnostics.spec.ts`.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-312 [bug] Client errors are logged as warnings and errors on every request
+
+- Source: T-310 round 2, 2026-12-18.
+- What: at `warn`, every failed validation (422) writes three lines: `warn [validation] [schema] Schema Validation
+  failed`, `error [request] [validation] <id> - Validation failed` and `warn … Completed Request … 422`. Every 404
+  writes a `warn` line. These are client mistakes, not server problems: an `error` level makes alerting fire on
+  user typos, and a bot probing URLs fills the log. Cost: a failing POST took 432 us of CPU against 270 us for a
+  passing one, and the run logged 36,323 of each validation line.
+- Evidence: `packages/core/src/http/response.ts:2025` (`log.error(… "Validation failed")`),
+  `packages/core/src/validation/validateAll.ts:147` (`log.warn(… "Schema Validation failed")`),
+  `packages/core/src/router/log-request-lifecycle.ts:114` (any status >= 400 is `warn`).
+- Fix: 4xx answers log at `info` (or `debug` for 404 and 422) in the single summary line from T-301; keep `warn` for
+  401/403 bursts only if a rate is exceeded; drop the two extra validation lines.
+- Shipped in 5.74.0. 4xx at `info`/`debug`, validation lines at `debug`. Bench: failing POST 446 -> 265 us.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-313 [decision] Rule: no runtime value without an override config option
+
+- Source: owner request carried by the Zawagel page, 2026-12-18.
+- Rule as proposed: every value that changes runtime behaviour (cache lifetimes, timeouts, compression levels, size
+  and count limits, queue lengths, delays, retries) is a `DEFAULT_*` constant used only as the fallback of a
+  documented config key or per-call option, validated at boot with a message naming the key, listed in the skill and
+  docs page, with one spec for the default and one for an override. Protocol or format limits and internal
+  invariants may stay fixed with a comment saying why. Good existing examples: `core/src/http/compression.ts:72-98`
+  (`http.compression.threshold`), `web/src/sitemap/site-sitemap.ts:219`, `web/src/vite/client-chunk-mode.ts:25-36`.
+- Recommendation: adopt it in `AGENTS.md` and enforce it by naming: a workspace check flags a module-level
+  `UPPER_CASE` numeric constant in `packages/*/src` unless it is named `DEFAULT_*` and read through config, or
+  carries a `// fixed: <reason>` comment. Run the check once to size the backlog before turning it on in CI.
+- Decision (owner, 2026-12-18): adopted as recommended. Rule in `AGENTS.md`, naming check in CI from 5.74.0.
+- Shipped in 5.74.0. Rule in `AGENTS.md`; `pnpm check:runtime-constants` in CI with a shrinking baseline (420 -> 407). Backlog is T-321.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-314 [feature] Config keys for the ten fixed values on the Zawagel page
+
+- Values (definition -> use, all verified on 5.73.0, no config key reaches any of them): `BROTLI_QUALITY` 4
+  (`core/src/http/compression.ts:50` -> `:281`, `:296`); `HASHED_ASSET_CACHE_MAX_AGE_MS` 1 year
+  (`web/src/server/web-connector.ts:231` -> `:253`); `MIN_PRECOMPRESS_SIZE_BYTES` 1024
+  (`web/src/build/precompress-assets.ts:41` -> `:54`); `LOCALE_PREFERENCE_MAX_AGE` 1 year
+  (`web/src/client/navigation/change-locale-code.ts:79` -> `:96`); `PREFETCH_CACHE_LIMIT` 10, `PREFETCH_TTL_MS`
+  30 000, `PREFETCH_HOVER_DELAY_MS` 65, `PREFETCH_MAX_IN_FLIGHT` 2 (`web/src/client/navigation/prefetch.ts:46`,
+  `:59`, `:68`, `:86`); `RENDER_WAIT_MS` 30 000 (`web/src/server/page-cache-flight.ts:9` -> `:32`, `:119`);
+  `MAX_QUEUED_REPORTS` 100 (`web/src/server/report-server-error.ts:56` -> `:66`).
+- Fix: one config key each following T-313 (client-side prefetch values travel to the browser with the route
+  tables), boot validation, docs and skill entries, default and override specs.
+- Shipped in 5.74.0. All ten values have keys: `http.compression.brotli.quality`, `web.assets.hashedMaxAge`, `web.assets.precompressMinBytes`, `web.localePreference.maxAge`, `web.prefetch.*` (four), `pageCache.renderWaitTimeout`, `web.errors.maxQueuedReports`; validated once, default/override/invalid specs.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-315 [bug] Brotli on streamed pages costs about 5 ms of CPU per page
+
+- Source: the Zawagel page's "Unconfirmed" item (17 ms per store page in that app); reproduced on a fresh scaffold by
+  T-310 on 2026-12-18 (`findings/v5.73-repro/t310-bench/run-b3-compress.log`).
+- Measured: a 74 KB server-rendered page (260 product cards), 16 connections, CPU per request: identity 2.79 ms,
+  gzip 3.59 ms, br 7.78 ms (output 74,203 / 7,349 / 5,182 bytes). Brotli adds about 5 ms per page, gzip 0.8 ms.
+- Not yet isolated: a standalone stream with the same parameters (`core/src/http/compression.ts:276-286`) on similar
+  HTML costs about the same with brotli and gzip, flushes included (`findings/v5.73-repro/t310-bench/brotli-stream.mjs`).
+  So the framework path differs from the plain stream (encoder setup per request without a size hint, the
+  `flushSoon` batching at `core/src/http/compression.ts:456-468`, or chunking). The T-310 profile should name it.
+- Root cause (T-310 profile, 2026-12-18): the streamed compressor never sets a window, so every response allocates
+  brotli's default 4 MB window (`lgwin` 22) at `core/src/http/compression.ts:276-286`. Standalone, with the
+  framework's exact write shape (about 20 writes of 4 KB, one flush), brotli q4 costs 0.79 ms per page alone and
+  1.33 ms at 16 concurrent streams; with `lgwin` 18 it stays at 0.66 ms. In the app, with `lgwin` 18 patched into the
+  installed core: br 3.83 ms per request instead of 7.78 ms, gzip 3.70 ms, identity 2.87 ms, same 5,182-byte output
+  (`run-b4-lgwin18.log`). The main thread also paid about 240 us of extra GC per page for the native buffers.
+- Fix: set `BROTLI_PARAM_LGWIN` for streamed responses (18-20, or from the size hint when one is known), expose
+  quality and window under T-313/T-314, and add a spec asserting the params. Expected: about 2x capacity on
+  streamed brotli pages.
+- Also checked: the page's woff2 item is not the framework. A `public/` woff2 requested with `accept-encoding: br`
+  came back `font/woff2`, identity; `font/woff2` is not in the compressible list (`core/src/http/compression.ts:160-198`)
+  and the build precompresses text formats only (`web/src/build/precompress-assets.ts:25-34`). The Apache proxy is
+  the likely source.
+- Shipped in 5.74.0. `BROTLI_PARAM_LGWIN` (default 18, smaller with a size hint) and quality on every on-the-fly encoder; keys `http.compression.brotli.{quality,window}`. Bench: 74 KB store page with `br` 7,891 -> 3,898 us.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-316 [chore] Skill updates suggested by the Crafted Internet page
+
+- Source: the "Suggested skill additions" section of https://claude.ai/artifact/T7XeL6uAsSEkfQDzEBwJs6 (2026-12-17).
+- What: measure-web-vitals (alternate sites per round, median of 3+, never load-test production, always send a browser
+  `Accept-Encoding`, raise or turn off rate limiting on the load-test instance; spreading `X-Forwarded-For` only
+  works from a trusted proxy address); optimize-ssr-performance (log level, `--max-old-space-size` at 2-4x the live
+  heap, brotli, long cache headers for versioned files); create-a-page (`serverCache` + tags, bulk
+  `query().update()` skips model events, check for no guest `Set-Cookie` and `x-warlock-cache: hit`); load-page-data
+  (return only what components render, budget `__WARLOCK_DATA__`); render-images (pre-generate variants, exact
+  `sizes`, `priority` only on the main image); use-web-fonts (preload above-the-fold faces); localize-pages
+  (`translations: { keys: [], exhaustive: true }` for sites without translations). Skip the "migrate a Next.js site"
+  skill (AGENTS.md: never present Warlock as following another framework); fold its checks into the skills above.
+- Shipped in 5.74.0. Seven web skills updated, plus the new 5.74.0 keys.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-317 [bug] Every Warlock route makes Fastify build an "already sent" error
+
+- Source: T-310 profile, 2026-12-18. 12.7 us of 162 us per JSON request (about 8% of the main thread).
+- What: the handler registered for each route ends with `return output || response.baseResponse;`
+  (`packages/core/src/router/router.ts:1275-1279`). The reply was already sent, so Fastify's promise handling calls
+  `reply.send(value)` again (`fastify/lib/wrap-thenable.js:47-60`), which constructs `FST_ERR_REP_ALREADY_SENT`
+  with a stack trace and hands it to its log controller (`fastify/lib/reply.js:176-179`).
+- Fix: return `undefined` when `reply.sent` is true (or `return reply`); spec: a route answering through
+  `response.success()` produces no `FST_ERR_REP_ALREADY_SENT` (spy on the log controller or count error creation).
+- Shipped in 5.74.0. Route handler returns `undefined` once the reply is sent. Spec `router-already-sent.spec.ts`.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-318 [feature] Cheaper request ids
+
+- Source: T-310 profile. About 20 us per request: the field default `public id = Random.string(32)`
+  (`packages/core/src/http/request.ts:341`) draws crypto random values per call through `@mongez/reinforcements`
+  (`getRandomValues` -> `randomFillSync`, about 12 us), then `resolveRequestId` (`request.ts:392-416`) reads
+  `config.key("http.requestId")` on every request and `claimRequestId` keeps a `WeakRef` per request in a map.
+- Fix: generate the id lazily or with `crypto.randomUUID()` (pooled entropy, well under 1 us), read the config once
+  per process like `getRequestLogConfig()`, and track in-flight ids without a `WeakRef` per request. Keep the id
+  format documented if anything depends on its length.
+- Shipped in 5.74.0. `randomUUID()` without dashes (32 lowercase hex), `http.requestId` read once per process. Spec `request-id-generation.spec.ts`.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-319 [bug] Reading a missing cookie throws and catches a `SyntaxError`
+
+- Source: T-310 profile. About 25 us per page request (10% of a cache hit): `looksAuthenticated`
+  (`packages/web/src/server/page-cache-eligibility.ts`) reads session cookies a guest does not have, and
+  `decodeCookieValue` (`packages/core/src/http/request.ts:693-703`) runs `JSON.parse(undefined)`, which throws.
+- Fix: return the value unchanged when it is not a string, and skip `JSON.parse` unless the string starts like JSON;
+  spec for a missing cookie, a plain string and a JSON cookie.
+- Shipped in 5.74.0. `decodeCookieValue` parses only JSON-looking strings. Spec `request-cookie-decode.spec.ts`.
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
+### T-320 [feature] The memory cache clones each entry twice per read
+
+- Source: T-310 profile. About 10 us per page-cache hit: `memory-cache-driver.get` clones the entry
+  (`packages/cache/src/drivers/memory-cache-driver.ts:23-34`, `:467`), then `parseCachedData` in the base driver
+  clones it again with `structuredClone`.
+- Fix: clone once; let read-only callers such as the page cache read frozen entries without a clone.
+- Shipped in 5.74.0. Correction: a hit cloned once, not twice (checked in the 5.73 profile). Shipped `cache.get(key, { clone: false })` for the in-memory drivers, used by the page cache hit and refresh check; hit-path specs serve a deep-frozen entry. Bench: cache hit 362 -> 240 us (with T-301 and T-319).
+- Status: done (5.74.0, release commit `896ba4479`). Verified by the 5.74.0 QA pass (typecheck, 25,613 tests, all workspace gates, docs build) and the request-cost bench.
+
 ## Closed without a release (2026-12-18)
 
 Closed by the owner on 2026-12-18 after measurement; no code changed. Source: the Crafted Internet findings page
