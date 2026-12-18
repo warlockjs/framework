@@ -10,6 +10,8 @@ import { isNonHydrating } from "../server/page-render-bundle";
 import { CLIENT_CONFIG_SCRIPT_ID } from "../client/runtime-config";
 import { NAMED_API_ROUTES_SCRIPT_ID } from "../entry/publish-document-named-api-routes";
 
+const OMITTED_SLOTS: ReadonlySet<string> = new Set(INLINE_PAYLOAD_OMITTED_DOCUMENT_SLOTS);
+
 export type ScriptsProps = {
   /** Per-request CSP nonce for the inline payload script (root.tsx:119). */
   nonce?: string;
@@ -39,7 +41,7 @@ export function Scripts(props: ScriptsProps): ReactElement {
 
   const { payload, nonce, hydrationClientModuleUrl, namedApiRoutes, siteKey, clientConfig } =
     context;
-  const { payload: _payload, metadata: _metadata, traceSerialization, ...document } = context;
+  const { traceSerialization } = context;
   // The route table has its own script (below), and the locale-routing table
   // its own `<meta name="warlock-locale-routing">` tag (`<Head/>`), so the
   // copies the payload's `document` slot holds are left out of this one: each
@@ -47,11 +49,11 @@ export function Scripts(props: ScriptsProps): ReactElement {
   // entry-script slots: `<Head/>` and this component already render them as
   // elements. The browser rebuilds all of them from the document before it
   // hydrates (`client/hydrate-page.tsx`, `client/read-document-slots.ts`).
-  const documentSlots = Object.fromEntries(
-    Object.entries(payload.document ?? document).filter(
-      ([key]) => !(INLINE_PAYLOAD_OMITTED_DOCUMENT_SLOTS as readonly string[]).includes(key),
-    ),
-  );
+  const documentSource: Record<string, unknown> = payload.document ?? contextDocumentSlots(context);
+  const documentSlots: Record<string, unknown> = {};
+  for (const key of Object.keys(documentSource)) {
+    if (!OMITTED_SLOTS.has(key)) documentSlots[key] = documentSource[key];
+  }
   const documentPayload = { ...payload, document: documentSlots };
 
   // Explicit prop wins: v5/app's root.tsx passes `shared.nonce` today
@@ -111,4 +113,15 @@ export function Scripts(props: ScriptsProps): ReactElement {
         })
       : null,
   );
+}
+
+/** The document context without its payload and metadata: the slots the payload carries when it has no `document` of its own. */
+function contextDocumentSlots(context: object): Record<string, unknown> {
+  const {
+    payload: _payload,
+    metadata: _metadata,
+    traceSerialization: _trace,
+    ...document
+  } = context as Record<string, unknown>;
+  return document;
 }

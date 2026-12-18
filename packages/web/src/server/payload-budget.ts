@@ -98,8 +98,30 @@ function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function withoutKey(record: Record<string, unknown>, key: string): Record<string, unknown> {
-  return Object.fromEntries(Object.entries(record).filter(([name]) => name !== key));
+const OMITTED_DOCUMENT_SLOTS: ReadonlySet<string> = new Set(INLINE_PAYLOAD_OMITTED_DOCUMENT_SLOTS);
+
+/** The document slot record without the slots the document does not embed in the payload, built in one pass. */
+function withoutOmittedSlots(record: Record<string, unknown>): Record<string, unknown> {
+  const kept: Record<string, unknown> = {};
+  for (const name of Object.keys(record)) {
+    if (!OMITTED_DOCUMENT_SLOTS.has(name)) kept[name] = record[name];
+  }
+  return kept;
+}
+
+/**
+ * The route table's size per table object: the cached table is one object for
+ * the process (`resolveCachedNamedApiRoutes`), so it is measured once.
+ */
+const routeBytes = new WeakMap<object, number>();
+
+function routesBytes(routes: NamedApiRouteMetadata | undefined): number {
+  if (routes === undefined || routes === null) return 0;
+  const known = routeBytes.get(routes);
+  if (known !== undefined) return known;
+  const bytes = serializedBytes(routes);
+  routeBytes.set(routes, bytes);
+  return bytes;
 }
 
 /**
@@ -116,7 +138,7 @@ export function measureDocumentPayload(
     layout: sectionBytes(payload.layoutData, known.layout),
     app: sectionBytes(payload.appData, known.app),
     translations: serializedBytes(payload.translations),
-    routes: serializedBytes(routes),
+    routes: routesBytes(routes),
     session: serializedBytes(payload.session),
     other: 0,
   };
@@ -130,10 +152,7 @@ export function measureDocumentPayload(
     if (!SECTION_KEYS.has(key)) other[key] = value;
   }
   if (isPlainRecord(other.document)) {
-    other.document = INLINE_PAYLOAD_OMITTED_DOCUMENT_SLOTS.reduce<Record<string, unknown>>(
-      (document, key) => withoutKey(document, key),
-      other.document,
-    );
+    other.document = withoutOmittedSlots(other.document);
   }
   sections.other = serializedBytes(other);
 

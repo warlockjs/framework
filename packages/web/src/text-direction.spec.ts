@@ -60,3 +60,19 @@ describe("localeDirection (Intl.Locale text info stubbed out)", () => {
     },
   );
 });
+
+describe("localeDirection memo", () => {
+  it("answers the same for a repeated locale and for an invalid one", () => {
+    expect(localeDirection("ar-EG")).toBe("rtl");
+    expect(localeDirection("ar-EG")).toBe("rtl");
+    expect(localeDirection("en-US")).toBe("ltr");
+    expect(localeDirection("")).toBe("ltr");
+    expect(localeDirection("")).toBe("ltr");
+  });
+
+  it("keeps answering correctly past the memo bound", () => {
+    for (let index = 0; index < 600; index++) localeDirection(`x-test-${index}`);
+    expect(localeDirection("he")).toBe("rtl");
+    expect(localeDirection("fr")).toBe("ltr");
+  });
+});

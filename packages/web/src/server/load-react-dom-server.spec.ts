@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import {
   loadStreamingReactDomServer,
+  resetStreamingReactDomServerForTests,
   pickStreamingReactDomServer,
   type StreamingReactDomServer,
 } from "./load-react-dom-server";
@@ -36,5 +37,20 @@ describe("pickStreamingReactDomServer", () => {
 
     expect(loadNodeBuild).toHaveBeenCalledOnce();
     expect(picked.renderToPipeableStream).toBe(nodeBuild.renderToPipeableStream);
+  });
+});
+
+describe("loadStreamingReactDomServer memo", () => {
+  it("resolves the renderer once per process and again after a reset", async () => {
+    resetStreamingReactDomServerForTests();
+
+    const first = loadStreamingReactDomServer();
+    const second = loadStreamingReactDomServer();
+    expect(second).toBe(first);
+
+    resetStreamingReactDomServerForTests();
+    const third = loadStreamingReactDomServer();
+    expect(third).not.toBe(first);
+    expect((await third).renderToPipeableStream).toBe((await first).renderToPipeableStream);
   });
 });

@@ -73,6 +73,26 @@ function readTableDirection(locale: Intl.Locale): TextDirection {
  * input (including an empty string) resolves to `"ltr"`.
  */
 export function localeDirection(locale: string): TextDirection {
+  const known = directionByLocale.get(locale);
+  if (known !== undefined) return known;
+
+  const direction = resolveLocaleDirection(locale);
+
+  // Bounded so a client sending arbitrary locale tags cannot grow it without end.
+  if (directionByLocale.size >= MAX_MEMOIZED_LOCALES) directionByLocale.clear();
+  directionByLocale.set(locale, direction);
+
+  return direction;
+}
+
+/** The locale tags whose direction is remembered: an app has a handful. */
+// fixed: a memory bound for the memo, not a tunable behaviour
+const MAX_MEMOIZED_LOCALES = 256;
+
+/** The direction per locale tag: parsing an `Intl.Locale` costs far more than a lookup, and it runs per render. */
+const directionByLocale = new Map<string, TextDirection>();
+
+function resolveLocaleDirection(locale: string): TextDirection {
   let parsed: Intl.Locale;
 
   try {

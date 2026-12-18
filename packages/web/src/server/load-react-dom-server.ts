@@ -22,11 +22,27 @@ export type StreamingReactDomServer = {
  * subpath export) when the condition-selected module lacks the function. On
  * Node the condition-selected module already has it and is returned as is.
  */
-export async function loadStreamingReactDomServer(): Promise<StreamingReactDomServer> {
-  return pickStreamingReactDomServer(
-    await import("react-dom/server"),
-    () => import("react-dom/server.node"),
+export function loadStreamingReactDomServer(): Promise<StreamingReactDomServer> {
+  if (loaded !== undefined) return loaded;
+
+  const pending = import("react-dom/server").then((selected) =>
+    pickStreamingReactDomServer(selected, () => import("react-dom/server.node")),
   );
+  loaded = pending;
+  // A failed load is not remembered, so the next render tries again.
+  pending.catch(() => {
+    if (loaded === pending) loaded = undefined;
+  });
+
+  return pending;
+}
+
+/** The resolved renderer, per process: the module cannot change, and a dynamic `import()` per render is measurable. */
+let loaded: Promise<StreamingReactDomServer> | undefined;
+
+/** Test seam: forget the remembered renderer. */
+export function resetStreamingReactDomServerForTests(): void {
+  loaded = undefined;
 }
 
 /**

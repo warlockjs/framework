@@ -219,3 +219,32 @@ describe("reportPayloadBudget", () => {
     expect(warn).toHaveBeenCalledWith(expect.stringContaining("Could not measure"));
   });
 });
+
+describe("measureDocumentPayload slot omission", () => {
+  it("leaves every omitted document slot out of the other section and keeps the rest", () => {
+    const base = { lang: "en", dir: "ltr" } as never;
+    const withOmitted = measureDocumentPayload(
+      payloadOf({
+        document: {
+          lang: "en",
+          dir: "ltr",
+          clientConfig: { a: 1 },
+          stylesheetUrls: ["/a.css"],
+          siteKey: "x",
+        } as never,
+      }),
+      undefined,
+    );
+    const plain = measureDocumentPayload(payloadOf({ document: base }), undefined);
+
+    expect(withOmitted.sections.other).toBe(plain.sections.other);
+  });
+
+  it("measures the same route table the same on every call", () => {
+    const first = measureDocumentPayload(payloadOf({}), ROUTES);
+    const second = measureDocumentPayload(payloadOf({}), ROUTES);
+
+    expect(second.sections.routes).toBe(first.sections.routes);
+    expect(first.sections.routes).toBeGreaterThan(0);
+  });
+});
