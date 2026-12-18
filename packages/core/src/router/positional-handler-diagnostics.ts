@@ -250,14 +250,21 @@ function handlerDisplayName(handler: Function): string {
  * the v4 positional form. Called from `Router.add`, so the cost is paid once per
  * route at registration and never per request.
  *
+ * Routes registered with `isPage: true` are skipped: their handler is built by
+ * the framework, never written by the app.
+ *
  * Deliberately total: any unexpected failure in the heuristic is swallowed, so a
  * diagnostic can never be the reason a route fails to register.
  */
 export function inspectHandlerSignature(
   handler: unknown,
-  route: { method: Route["method"]; path: string; sourceFile: string },
+  route: { method: Route["method"]; path: string; sourceFile: string; isPage?: boolean },
 ) {
   try {
+    // A page route's handler is built by the web package, which calls it as
+    // `(context, fallback)`: two parameters by design, not a v4 handler.
+    if (route.isPage === true) return;
+
     if (!looksLikePositionalHandler(handler)) return;
 
     suspects.push({
