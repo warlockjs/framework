@@ -60,6 +60,26 @@ const TRANSLATOR_KEY_ARGUMENT: Readonly<Record<string, number>> = Object.freeze(
 /** Factories that return a translator bound to the current request or page. */
 const TRANSLATOR_FACTORIES = new Set(["useTrans"]);
 
+/**
+ * Names that are translators only through a binding. `trans`, `transX` and
+ * `transFrom` are specific enough to read by name; `t` is also the usual name
+ * of an easing progress, a callback parameter or a minified local, so a call
+ * counts only when `t` resolves to a translator: the result of `useTrans()`, an
+ * import of a translator, or a parameter typed as one.
+ */
+const BINDING_ONLY_TRANSLATORS = new Set(["t"]);
+
+/** Type names that mark a parameter as a translator, such as `(t: Translate) => …`. */
+const TRANSLATOR_TYPE_NAMES = new Set([
+  "Translate",
+  "Translator",
+  "TFunction",
+  "TranslateFunction",
+]);
+
+/** Third-party and minified sources: their local `t` and `e` are never a page's translator. */
+const THIRD_PARTY_SOURCE = /(?:^|[\\/])node_modules[\\/]|\.min\.[cm]?[jt]sx?$/i;
+
 /** Parent node types in which a bare translator identifier is handed on as a value. */
 const VALUE_POSITIONS = new Set([
   "CallExpression",
@@ -307,11 +327,14 @@ type TranslatorNames = {
   readonly aliases: ReadonlyMap<string, string>;
   /** Local names that look like a translator but import something else, such as `import { translateCopy as t }`. */
   readonly notTranslators: ReadonlySet<string>;
+  /** Translator factory names, including an aliased import of one. */
+  readonly factories: ReadonlySet<string>;
 };
 
 /**
  * Local names bound to a translator: the result of `useTrans()`, including an
  * aliased import of it. Calling one of them is a lookup like calling `trans`.
+ * The bare name `t` is not read by name: see `BINDING_ONLY_TRANSLATORS`.
  * An import whose local name is a translator name but whose imported name is
  * not (`import { translateCopy as t }`, `import t from "./copy"`) is recorded
  * as not a translator in this file.
@@ -363,10 +386,182 @@ function translatorNames(source: ast.SourceFile): TranslatorNames {
   // A name bound to `useTrans()` is a translator whatever else it was imported as.
   for (const name of bindings) notTranslators.delete(name);
 
-  return { bindings, aliases, notTranslators };
+  return { bindings, aliases, notTranslators, factories };
 }
 
-function isTranslatorName(name: string, names: TranslatorNames): boolean {
+/** What a name resolves to at one place in a file. */
+type Binding = "translator" | "other" | "unbound";
+
+/** Whether a type annotation names a translator: `Translate`, `Translator`, `typeof trans`. */
+function isTranslatorType(annotation: ast.Node | null | undefined): boolean {
+  if (annotation === null || annotation === undefined) return false;
+
+  const type = annotation.type === "TSTypeAnnotation" ? annotation.typeAnnotation : annotation;
+
+  if (type.type === "TSTypeReference") {
+    return type.typeName.type === "Identifier" && TRANSLATOR_TYPE_NAMES.has(type.typeName.name);
+  }
+
+  if (type.type === "TSTypeQuery") {
+    return (
+      type.exprName.type === "Identifier" &&
+      Object.hasOwn(TRANSLATOR_KEY_ARGUMENT, type.exprName.name)
+    );
+  }
+
+  return false;
+}
+
+/** The identifier a binding pattern declares under `name`, looking through defaults, rest, object and array patterns. */
+function patternBinding(pattern: ast.Node | null | undefined, name: string): ast.Node | undefined {
+  if (pattern === null || pattern === undefined) return undefined;
+
+  switch (pattern.type) {
+    case "Identifier":
+      return pattern.name === name ? pattern : undefined;
+    case "AssignmentPattern":
+      return patternBinding(pattern.left, name);
+    case "RestElement":
+      return patternBinding(pattern.argument, name);
+    case "ArrayPattern":
+      for (const element of pattern.elements) {
+        const found = patternBinding(element, name);
+        if (found !== undefined) return found;
+      }
+      return undefined;
+    case "ObjectPattern":
+      for (const property of pattern.properties) {
+        const found = patternBinding(
+          property.type === "RestElement" ? property.argument : property.value,
+          name,
+        );
+        if (found !== undefined) return found;
+      }
+      return undefined;
+    default:
+      return undefined;
+  }
+}
+
+/** Whether a variable declarator binds `name` to a translator: `const t = useTrans()` or `const t: Translate = …`. */
+function declaratorBinding(
+  declarator: ast.Node & { type: "VariableDeclarator" },
+  name: string,
+  factories: ReadonlySet<string>,
+): Binding | undefined {
+  const bound = patternBinding(declarator.id, name);
+
+  if (bound === undefined) return undefined;
+
+  if (declarator.id.type === "Identifier") {
+    const init = declarator.init === null ? undefined : unwrap(declarator.init);
+
+    if (
+      init?.type === "CallExpression" &&
+      init.callee.type === "Identifier" &&
+      factories.has(init.callee.name)
+    ) {
+      return "translator";
+    }
+
+    if (isTranslatorType(declarator.id.typeAnnotation)) return "translator";
+  }
+
+  return "other";
+}
+
+/** What `name` is when `scope` declares it directly, or `undefined` when `scope` does not declare it. */
+function declaredIn(
+  scope: ast.Node,
+  name: string,
+  names: TranslatorNames,
+  factories: ReadonlySet<string>,
+): Binding | undefined {
+  switch (scope.type) {
+    case "FunctionDeclaration":
+    case "FunctionExpression":
+    case "ArrowFunctionExpression":
+      for (const parameter of scope.params) {
+        const bound = patternBinding(parameter, name);
+        if (bound === undefined) continue;
+
+        const typed = parameter.type === "AssignmentPattern" ? parameter.left : parameter;
+
+        return typed.type === "Identifier" && isTranslatorType(typed.typeAnnotation)
+          ? "translator"
+          : "other";
+      }
+      return undefined;
+    case "CatchClause":
+      return patternBinding(scope.param, name) === undefined ? undefined : "other";
+    case "ForStatement":
+    case "ForInStatement":
+    case "ForOfStatement": {
+      const head = scope.type === "ForStatement" ? scope.init : scope.left;
+
+      if (head?.type !== "VariableDeclaration") return undefined;
+
+      return head.declarations.some((declarator) => patternBinding(declarator.id, name))
+        ? "other"
+        : undefined;
+    }
+    case "Program":
+    case "BlockStatement":
+    case "StaticBlock": {
+      for (const statement of scope.body) {
+        const declaration =
+          statement.type === "ExportNamedDeclaration" ||
+          statement.type === "ExportDefaultDeclaration"
+            ? statement.declaration
+            : statement;
+
+        if (declaration === null || declaration === undefined) continue;
+
+        if (declaration.type === "VariableDeclaration") {
+          for (const declarator of declaration.declarations) {
+            const found = declaratorBinding(declarator, name, factories);
+            if (found !== undefined) return found;
+          }
+        } else if (
+          (declaration.type === "FunctionDeclaration" || declaration.type === "ClassDeclaration") &&
+          declaration.id?.name === name
+        ) {
+          return "other";
+        } else if (declaration.type === "ImportDeclaration") {
+          for (const specifier of declaration.specifiers) {
+            if (specifier.local.name !== name) continue;
+
+            return names.aliases.has(name) ? "translator" : "other";
+          }
+        }
+      }
+      return undefined;
+    }
+    default:
+      return undefined;
+  }
+}
+
+/** Resolve `name` as seen from `from`, walking outwards through function parameters and block declarations. */
+function resolveBinding(
+  name: string,
+  from: ast.Node,
+  names: TranslatorNames,
+  factories: ReadonlySet<string>,
+): Binding {
+  for (let scope = ast.parentOf(from); scope !== undefined; scope = ast.parentOf(scope)) {
+    const found = declaredIn(scope, name, names, factories);
+    if (found !== undefined) return found;
+  }
+
+  return "unbound";
+}
+
+function isTranslatorName(name: string, names: TranslatorNames, at: ast.Node): boolean {
+  if (BINDING_ONLY_TRANSLATORS.has(name)) {
+    return resolveBinding(name, at, names, names.factories) === "translator";
+  }
+
   if (names.notTranslators.has(name)) return false;
 
   return Object.hasOwn(TRANSLATOR_KEY_ARGUMENT, name) || names.bindings.has(name);
@@ -381,8 +576,18 @@ function isTranslatorName(name: string, names: TranslatorNames): boolean {
  * value (passed on, returned, stored): whoever receives it can call it with any
  * key. A translator name imported from something that is not a translator
  * (`import { translateCopy as t }`) is not a translator in that file.
+ *
+ * `trans`, `transX` and `transFrom` are translators by name. `t` is one only
+ * where it resolves to a translator: bound from `useTrans()`, imported as a
+ * translator (`import { t } from "@warlock.js/core"`), or a parameter typed as
+ * one (`(t: Translate) => …`). A local `const t = (x) => x * x` or a callback
+ * parameter `(t) => t(1)` is not a lookup. Sources under `node_modules` and
+ * minified files (`*.min.js`) are skipped.
  */
 export function scanTranslationSource(fileName: string, text: string): TranslationSourceScan {
+  // Vendored and minified code is not the page's own: its `t` is never a translator.
+  if (THIRD_PARTY_SOURCE.test(fileName)) return { usage: EMPTY_TRANSLATION_USAGE, imports: [] };
+
   const source = ast.parseSourceFile(fileName, text);
   const constants = moduleConstants(source);
   const names = translatorNames(source);
@@ -421,7 +626,7 @@ export function scanTranslationSource(fileName: string, text: string): Translati
     } else if (node.type === "CallExpression") {
       const callee = unwrap(node.callee);
 
-      if (callee.type === "Identifier" && isTranslatorName(callee.name, names)) {
+      if (callee.type === "Identifier" && isTranslatorName(callee.name, names, node)) {
         const index = TRANSLATOR_KEY_ARGUMENT[names.aliases.get(callee.name) ?? callee.name] ?? 0;
         const argument = node.arguments[index];
         const resolution =
@@ -440,7 +645,7 @@ export function scanTranslationSource(fileName: string, text: string): Translati
           }
         }
       }
-    } else if (node.type === "Identifier" && isTranslatorName(node.name, names)) {
+    } else if (node.type === "Identifier" && isTranslatorName(node.name, names, node)) {
       const parent = ast.parentOf(node);
       if (parent !== undefined && escapesAsValue(parent, node)) markDynamic(node, node.name);
     } else if (node.type === "Literal" && typeof node.value === "string") {

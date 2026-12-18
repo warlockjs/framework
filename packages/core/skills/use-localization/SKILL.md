@@ -152,6 +152,8 @@ t("products.outOfStock", { name: "Pen", count: 0 });
 
 When an app uses `@warlock.js/web`, `warlock dev` writes `.warlock/typings/translations.d.ts` from module `locales.json` dictionaries and literal `groupedTranslations("group", { key: ... })` registrations. It augments web's `TranslationKeyRegistry`, so `useTrans()("products.notFound")` is checked against registered keys and a typo fails TypeScript. Before the generated file exists, `useTrans()` accepts `string` for a non-breaking first boot. Dynamic TypeScript groups/keys and placeholders are not inferred.
 
+The page-translation scanner (which keys a page ships, `WL9104` in `warlock check`) reads `trans`, `transX` and `transFrom` by name, and `t` only where it is bound to a translator: `const t = useTrans()`, `import { t } from "@warlock.js/core"`, or a parameter typed `Translate`. A local `const t = (x) => …` or a callback parameter named `t` is not a lookup; `node_modules` and `*.min.*` files are skipped.
+
 `useTrans()` now works correctly across hydration (5.15.0): the hydration
 payload ships a `translations` key with the active locale's keywords, and
 `@warlock.js/web` registers them into this same lookup table before the

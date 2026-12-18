@@ -272,8 +272,12 @@ Keys are found statically:
 | `trans(flag ? "a" : "b")`                          | both literal keys                                |
 | `trans(key)`, a translator passed on as a value    | every non-shared key (the full fallback, larger) |
 
-A translator is any binding of `trans`, `t`, `transX`, `transFrom`'s key
-argument, or the result of `useTrans()`, under any local name.
+A translator is a call of `trans`, `transX` or `transFrom` (key in the second
+argument), the result of `useTrans()` under any local name, or `t` where `t` is
+bound to a translator: `const t = useTrans()`, `import { t } from "@warlock.js/core"`
+or a parameter typed `Translate`. A local `const t = (x) => x * x` or a callback
+parameter `(t) => t(1)` is not a lookup, and sources under `node_modules` and
+minified files (`*.min.js`) are never read.
 
 On top of the lookups it understands, the analysis counts every string literal
 in the page's client module graph. A literal that equals an existing key, or is
@@ -341,8 +345,9 @@ A string literal in the page's modules ships only the key of that exact name (an
 its plural variants), never a group: `export const site = "client"` does not ship
 `client.*`.
 
-Matching is by name: the result of `useTrans()` under any local name, plus `t`,
-`trans`, `transX` and `transFrom` (key in the second argument). A translator
+Matching is by name for `trans`, `transX` and `transFrom` (key in the second
+argument), and by binding for the result of `useTrans()` under any local name and
+for `t` (see above). A translator
 handed on as a value (returned, stored, passed to a non-hook call) is dynamic,
 but a hook dependency list such as `useMemo(..., [t])` is not. A hook should call
 `useTrans()` itself instead of receiving `t`. A name imported from something

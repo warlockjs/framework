@@ -17,6 +17,7 @@ describe("scanTranslationSource", () => {
     const { usage } = scanTranslationSource(
       "src/web/members/page.tsx",
       `import { trans } from "@mongez/localization";
+       import { t } from "@warlock.js/core";
        const label = trans("members.title");
        const short = t("common.save");
        transX("common.cancel");`,
@@ -434,7 +435,10 @@ describe("free string literals", () => {
   });
 
   it("keeps the subtree reach of a translator call with a literal key", () => {
-    const { usage } = scanTranslationSource("src/web/a.tsx", `t("client");`);
+    const { usage } = scanTranslationSource(
+      "src/web/a.tsx",
+      `import { t } from "@warlock.js/core"; t("client");`,
+    );
 
     expect(usage.keys).toEqual(["client"]);
     expect(isTranslationKeyUsed(usage, "client.title")).toBe(true);
@@ -618,5 +622,104 @@ describe("exhaustive config.translations", () => {
 
       expect(usage.dynamic).toBe(true);
     });
+  });
+});
+
+describe("the identifier t", () => {
+  it("does not read a local function named t as a translator", () => {
+    const { usage, imports } = scanTranslationSource(
+      "src/web/ease.ts",
+      "export function easeIn(progress) {\n  const t = (x) => x * x;\n  return t(progress);\n}",
+    );
+
+    expect(usage.dynamic).toBe(false);
+    expect(usage.dynamicSites).toEqual([]);
+    expect(usage.keys).toEqual([]);
+    expect(imports).toEqual([]);
+  });
+
+  it("does not read a callback parameter named t as a translator", () => {
+    const { usage } = scanTranslationSource(
+      "src/web/p.ts",
+      "export const f = (items) => items.map((t) => t(1));",
+    );
+
+    expect(usage.dynamic).toBe(false);
+    expect(usage.keys).toEqual([]);
+  });
+
+  it("does not read a literal-key call on a local t as a key", () => {
+    const { usage } = scanTranslationSource(
+      "src/web/p.ts",
+      `const t = (name) => name.length; export const n = t("members.title");`,
+    );
+
+    expect(usage.keys).toEqual([]);
+    expect(usage.dynamic).toBe(false);
+  });
+
+  it("keeps a t bound from useTrans() with a literal key", () => {
+    const { usage } = scanTranslationSource(
+      "src/web/a.tsx",
+      `export function Page() { const t = useTrans(); return <p>{t("members.title")}</p>; }`,
+    );
+
+    expect(usage.keys).toEqual(["members.title"]);
+    expect(usage.dynamic).toBe(false);
+  });
+
+  it("keeps a t bound from useTrans() with a dynamic key", () => {
+    const { usage } = scanTranslationSource(
+      "src/web/a.tsx",
+      `export function Page({ key }) { const t = useTrans(); return <p>{t(key)}</p>; }`,
+    );
+
+    expect(usage.dynamic).toBe(true);
+    expect(usage.dynamicSites.map((site) => site.text)).toEqual(["key"]);
+  });
+
+  it("keeps a t imported as a translator and a parameter typed as one", () => {
+    const imported = scanTranslationSource(
+      "src/web/a.tsx",
+      `import { t } from "@warlock.js/core"; export const label = (key) => t(key);`,
+    );
+    const typed = scanTranslationSource(
+      "src/web/b.tsx",
+      `export const label = (t: Translate, key: string) => t(key);`,
+    );
+
+    expect(imported.usage.dynamic).toBe(true);
+    expect(typed.usage.dynamic).toBe(true);
+  });
+
+  it("lets a callback parameter shadow a useTrans() binding", () => {
+    const { usage } = scanTranslationSource(
+      "src/web/a.tsx",
+      `export function Page({ items }) {
+         const t = useTrans();
+         const doubled = items.map((t) => t(2));
+         return <p>{t("members.title")}</p>;
+       }`,
+    );
+
+    expect(usage.keys).toEqual(["members.title"]);
+    expect(usage.dynamic).toBe(false);
+  });
+});
+
+describe("third-party and minified sources", () => {
+  it("skips node_modules and .min files", () => {
+    const code = `import { useTrans } from "x"; const t = useTrans(); t(key); trans(key);`;
+
+    for (const file of [
+      "node_modules/pkg/dist/index.js",
+      "/app/node_modules/@scope/pkg/index.mjs",
+      "public/globe.min.js",
+    ]) {
+      const { usage, imports } = scanTranslationSource(file, code);
+
+      expect(usage.dynamic).toBe(false);
+      expect(imports).toEqual([]);
+    }
   });
 });

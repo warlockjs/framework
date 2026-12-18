@@ -33,4 +33,23 @@ describe("translationProblems (WL9104)", () => {
     expect(translationProblems("src/app/orders/service.ts", "trans(key);")).toEqual([]);
     expect(translationProblems("src/web/orders/page.setup.ts", "trans(key);")).toEqual([]);
   });
+
+  it("is silent for a local t that is not a translator", () => {
+    expect(
+      translationProblems(
+        "src/web/globe/ease.ts",
+        "export const ease = (p) => { const t = (x) => x * x; return t(p); };\nexport const f = (a) => a.map((t) => t(1));",
+      ),
+    ).toEqual([]);
+  });
+
+  it("still reports a computed key on a t bound from useTrans()", () => {
+    const problems = translationProblems(
+      "src/web/orders/page.tsx",
+      "export default function Page({ key }) {\n  const t = useTrans();\n  return <p>{t(key)}</p>;\n}\n",
+    );
+
+    expect(problems).toHaveLength(1);
+    expect(problems[0]?.message).toContain("`key`");
+  });
 });
