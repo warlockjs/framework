@@ -2,12 +2,13 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { publishAtomically } from "./atomic-publish";
 import { atomicWriteFile } from "./atomic-write-file";
-import { normalizeEntry } from "./normalize-entry";
+import { normalizeEntry, type NormalizeEntryContext } from "./normalize-entry";
 import type {
   DuplicateReport,
   ResolvedSitemapEntry,
   RouteSummary,
   SitemapEntry,
+  SitemapImageDropped,
   SitemapOptions,
 } from "./types";
 import { normalizeBaseUrl } from "./url";
@@ -26,14 +27,15 @@ import { buildSitemapXml } from "./xml";
 export class Sitemap {
   private readonly baseUrl: string;
 
-  private readonly defaults: Pick<
-    SitemapOptions,
-    "changefreq" | "priority" | "lastmod" | "onImageLimitExceeded"
-  >;
+  private readonly defaults: NormalizeEntryContext;
 
   private readonly warnedImageRoutes = new Set<string>();
 
+  private readonly warnedDroppedImageRoutes = new Set<string>();
+
   private readonly optionsImageReporter: SitemapOptions["onImageLimitExceeded"];
+
+  private readonly optionsDroppedImageReporter: SitemapOptions["onImageDropped"];
 
   /** Keyed by path: a duplicate `<loc>` makes the document invalid, so the later add wins. */
   private readonly entriesByPath = new Map<string, ResolvedSitemapEntry>();
@@ -47,12 +49,32 @@ export class Sitemap {
   public constructor(options: SitemapOptions) {
     this.baseUrl = normalizeBaseUrl(options?.baseUrl);
     this.optionsImageReporter = options.onImageLimitExceeded;
+    this.optionsDroppedImageReporter = options.onImageDropped;
     this.defaults = {
+      baseUrl: this.baseUrl,
       changefreq: options.changefreq,
       priority: options.priority,
       lastmod: options.lastmod,
       onImageLimitExceeded: (event) => this.reportImageLimit(event),
+      onImageDropped: (event) => this.reportDroppedImage(event),
     };
+  }
+
+  private reportDroppedImage(event: SitemapImageDropped): void {
+    if (this.optionsDroppedImageReporter) {
+      this.optionsDroppedImageReporter(event);
+
+      return;
+    }
+
+    const key = event.route ?? "unattributed";
+    if (this.warnedDroppedImageRoutes.has(key)) return;
+
+    this.warnedDroppedImageRoutes.add(key);
+    console.warn(
+      `[warlock:sitemap] ${key} (${event.path}) dropped an image ${JSON.stringify(event.loc)}: ` +
+        `${event.reason}. Further dropped images on this route are not reported again.`,
+    );
   }
 
   private reportImageLimit(event: { readonly route?: string; readonly dropped: number }): void {

@@ -70,7 +70,7 @@ A pattern like `/posts/:id` is not a URL.
 
 ## Images
 
-Set `images` to absolute HTTP(S) URLs for Google's image sitemap extension:
+Set `images` to absolute HTTP(S) URLs, or root-relative paths, for Google's image sitemap extension:
 
 ```ts
 sitemap.add({
@@ -78,6 +78,14 @@ sitemap.add({
   images: [{ loc: "https://cdn.example.com/widget.jpg" }],
 });
 ```
+
+A root-relative `loc` such as `/assets/widget.jpg` is resolved against `baseUrl`
+(`https://example.com/assets/widget.jpg`). Any other value (a relative path
+without a leading slash, a protocol-relative `//host/x.jpg`, a non-HTTP(S) URL,
+a missing or empty `loc`) drops that image, not the entry: the page is still
+written, and `onImageDropped({ route, path, loc, reason })` in `SitemapOptions`
+(or `SitemapIndexOptions`) receives each dropped image. Without it, one
+`console.warn` is issued per route. A bad entry `path` still throws.
 
 The image namespace is emitted only when an entry uses it. At most 1,000
 images are emitted for one URL. Extra images are dropped; configure

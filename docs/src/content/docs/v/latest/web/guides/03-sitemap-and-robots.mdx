@@ -128,7 +128,10 @@ answers `412`. Gzipped artifacts stream with `Content-Encoding: gzip`.
 
 ## Images and robots.txt
 
-An entry can include up to 1,000 absolute HTTP(S) image URLs. Warlock emits the
+An entry can include up to 1,000 image URLs: absolute HTTP(S) URLs, or
+root-relative paths such as `/assets/work/olfa.webp`, which are resolved against
+the site origin. An image that is neither is dropped with a warning (once per
+route) and the page is still listed. Warlock emits the
 Google image sitemap extension only where needed. More images are dropped with
 a route diagnostic; use structured data or a product feed for product price,
 stock, and description.

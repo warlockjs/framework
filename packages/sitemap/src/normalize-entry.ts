@@ -1,5 +1,6 @@
 import { InvalidSitemapEntryError } from "./errors";
 import { formatLastmod } from "./lastmod";
+import { joinOrigin } from "./url";
 import type {
   ChangeFreq,
   ResolvedSitemapEntry,
@@ -18,6 +19,15 @@ const CHANGE_FREQS: readonly ChangeFreq[] = [
   "never",
 ];
 const MAX_IMAGES_PER_URL = 1_000;
+
+/** What `normalizeEntry` needs beyond the entry: the builder's defaults, its `baseUrl` and its reporters. */
+export type NormalizeEntryContext = Pick<
+  SitemapOptions,
+  "changefreq" | "priority" | "lastmod" | "onImageLimitExceeded" | "onImageDropped"
+> & {
+  /** Resolves a root-relative image `loc`. Without it, a root-relative image is dropped. */
+  readonly baseUrl?: string;
+};
 
 function assertChangeFreq(value: unknown): asserts value is ChangeFreq {
   if (!CHANGE_FREQS.includes(value as ChangeFreq)) {
@@ -78,6 +88,30 @@ export function normalizePath(path: unknown): string {
   return encoded.startsWith("/") ? encoded : `/${encoded}`;
 }
 
+const IMAGE_LOC_REASON = "image loc must be an absolute HTTP(S) URL or a root-relative path";
+
+/**
+ * An image `loc` as the URL to emit: an absolute HTTP(S) URL as given, a
+ * root-relative path (`/assets/a.webp`, not `//host/a.webp`) joined to the
+ * `baseUrl`, or the reason it cannot be used.
+ */
+function resolveImageLoc(loc: unknown, baseUrl: string | undefined): string | { reason: string } {
+  if (typeof loc !== "string" || loc.trim() === "") return { reason: "image loc is required" };
+
+  if (/^\/(?!\/)/.test(loc) && baseUrl !== undefined) {
+    return joinOrigin(baseUrl, encodeUrlCharacters(loc));
+  }
+
+  let url: URL;
+  try {
+    url = new URL(loc);
+  } catch {
+    return { reason: IMAGE_LOC_REASON };
+  }
+
+  return url.protocol === "http:" || url.protocol === "https:" ? loc : { reason: IMAGE_LOC_REASON };
+}
+
 /**
  * Validates one entry and folds the builder's defaults into it. Defaults are
  * resolved HERE rather than at serialisation time so that `entries()` shows
@@ -86,7 +120,7 @@ export function normalizePath(path: unknown): string {
  */
 export function normalizeEntry(
   entry: SitemapEntry,
-  defaults: Pick<SitemapOptions, "changefreq" | "priority" | "lastmod" | "onImageLimitExceeded">,
+  defaults: NormalizeEntryContext,
 ): ResolvedSitemapEntry {
   const path = normalizePath(entry.path);
   const changefreq = entry.changefreq ?? defaults.changefreq;
@@ -106,22 +140,23 @@ export function normalizeEntry(
   if (entry.images !== undefined && !Array.isArray(entry.images)) {
     throw new InvalidSitemapEntryError("images must be an array");
   }
-  const images = entry.images?.slice(0, MAX_IMAGES_PER_URL).map((image): SitemapImage => {
-    if (typeof image?.loc !== "string" || image.loc.trim() === "") {
-      throw new InvalidSitemapEntryError("image loc is required");
+  // An image that cannot be written as an absolute HTTP(S) URL is dropped, with a report, instead of
+  // failing the whole document: one bad asset URL must not turn `/sitemap.xml` into a 500.
+  const images = entry.images?.slice(0, MAX_IMAGES_PER_URL).flatMap((image): SitemapImage[] => {
+    const resolution = resolveImageLoc(image?.loc, defaults.baseUrl);
+
+    if (typeof resolution !== "string") {
+      defaults.onImageDropped?.({
+        ...(entry.route === undefined ? {} : { route: entry.route }),
+        path,
+        loc: image?.loc,
+        reason: resolution.reason,
+      });
+
+      return [];
     }
 
-    let url: URL;
-    try {
-      url = new URL(image.loc);
-    } catch {
-      throw new InvalidSitemapEntryError("image loc must be an absolute HTTP(S) URL");
-    }
-    if (url.protocol !== "http:" && url.protocol !== "https:") {
-      throw new InvalidSitemapEntryError("image loc must be an absolute HTTP(S) URL");
-    }
-
-    return { loc: image.loc };
+    return [{ loc: resolution }];
   });
   if ((entry.images?.length ?? 0) > MAX_IMAGES_PER_URL) {
     defaults.onImageLimitExceeded?.({

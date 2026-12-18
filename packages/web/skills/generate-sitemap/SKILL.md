@@ -83,7 +83,10 @@ browser graph. Keep models in server modules and do not read them from the page
 component or client `register` function.
 
 Images use the image sitemap extension, with at most 1,000 images per URL;
-excess images are dropped with a warning per route. Price, stock and product
+excess images are dropped with a warning per route. An image `loc` is an
+absolute HTTP(S) URL or a root-relative path (`/assets/a.webp`), resolved against
+the site origin; any other value drops that image, with a warning per route, and
+the page is still listed. Price, stock and product
 description belong in page structured data or a product feed, not sitemap XML.
 
 ## Refreshing after changes

@@ -3,6 +3,7 @@ import type {
   DuplicateReport,
   RouteSummary,
   SitemapEntry,
+  SitemapImageDropped,
   SitemapImageLimitExceeded,
 } from "./types";
 
@@ -36,6 +37,11 @@ export type SitemapIndexOptions = {
   readonly lastmod?: string | Date;
   /** Called once per route when an entry exceeds Google's 1,000-image limit. */
   readonly onImageLimitExceeded?: (event: SitemapImageLimitExceeded) => void;
+  /**
+   * Called for every image dropped because its `loc` is not an HTTP(S) URL or a
+   * root-relative path. Without it, one `console.warn` is issued per route.
+   */
+  readonly onImageDropped?: (event: SitemapImageDropped) => void;
 };
 
 export type SitemapSetResult = {

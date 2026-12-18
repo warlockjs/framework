@@ -34,7 +34,7 @@ export type ShardWriterContext = {
   readonly maxBytesPerFile: number;
   readonly defaults: Pick<
     SitemapOptions,
-    "changefreq" | "priority" | "lastmod" | "onImageLimitExceeded"
+    "changefreq" | "priority" | "lastmod" | "onImageLimitExceeded" | "onImageDropped"
   >;
   readonly duplicates: DuplicatePathTracker;
   readonly routes: RouteCounter;
@@ -132,7 +132,7 @@ export async function writeShardGroup(
     const source = await factory();
 
     for await (const rawEntry of source) {
-      const resolved = normalizeEntry(rawEntry, ctx.defaults);
+      const resolved = normalizeEntry(rawEntry, { ...ctx.defaults, baseUrl: ctx.baseUrl });
 
       // Duplicate paths are SKIPPED, not overridden: the earlier one is already on disk.
       if (!ctx.duplicates.attempt(resolved.path, resolved.route)) continue;

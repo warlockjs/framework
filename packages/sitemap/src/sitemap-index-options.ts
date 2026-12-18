@@ -16,7 +16,7 @@ export type ResolvedSitemapIndexOptions = {
   readonly maxBytesPerFile: number;
   readonly defaults: Pick<
     SitemapOptions,
-    "changefreq" | "priority" | "lastmod" | "onImageLimitExceeded"
+    "changefreq" | "priority" | "lastmod" | "onImageLimitExceeded" | "onImageDropped"
   >;
 };
 
@@ -65,6 +65,7 @@ export function normalizeSitemapIndexOptions(
       priority: options.priority,
       lastmod: options.lastmod,
       onImageLimitExceeded: options.onImageLimitExceeded,
+      onImageDropped: options.onImageDropped,
     },
   };
 }

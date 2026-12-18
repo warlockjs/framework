@@ -18,8 +18,26 @@ export type SitemapAlternate = {
 
 /** One image associated with a page URL in Google's image sitemap extension. */
 export type SitemapImage = {
-  /** An absolute HTTP(S) URL. It may point at a verified external CDN. */
+  /**
+   * An absolute HTTP(S) URL, or a root-relative path (`/assets/a.webp`) that is
+   * resolved against the sitemap's `baseUrl`. It may point at a verified
+   * external CDN. Any other value drops the image, not the entry.
+   */
   readonly loc: string;
+};
+
+/**
+ * One image the sitemap dropped because its `loc` cannot be written as an
+ * absolute HTTP(S) URL. The page's own entry is still emitted.
+ */
+export type SitemapImageDropped = {
+  readonly route?: string;
+  /** The `path` of the entry the image belonged to. */
+  readonly path: string;
+  /** The `loc` as given. */
+  readonly loc: unknown;
+  /** Why it was dropped, in one sentence. */
+  readonly reason: string;
 };
 
 export type SitemapImageLimitExceeded = {
@@ -66,6 +84,11 @@ export type SitemapOptions = {
   readonly lastmod?: string | Date;
   /** Called once per route when an entry exceeds Google's 1,000-image limit. */
   readonly onImageLimitExceeded?: (event: SitemapImageLimitExceeded) => void;
+  /**
+   * Called for every image dropped because its `loc` is not an HTTP(S) URL or a
+   * root-relative path. Without it, one `console.warn` is issued per route.
+   */
+  readonly onImageDropped?: (event: SitemapImageDropped) => void;
 };
 
 /**

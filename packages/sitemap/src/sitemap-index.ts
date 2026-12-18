@@ -11,6 +11,7 @@ import { writeShardGroup, type ShardFile, type ShardGroup } from "./sitemap-shar
 import { buildSitemapIndexXml } from "./sitemap-index-xml";
 import { DuplicatePathTracker } from "./duplicate-path-tracker";
 import { RouteCounter } from "./route-counter";
+import type { SitemapImageDropped } from "./types";
 import type {
   SitemapFileResult,
   SitemapIndexOptions,
@@ -37,6 +38,8 @@ export class SitemapIndex {
   private readonly registeredKeys = new Set<string>();
 
   private readonly warnedImageRoutes = new Set<string>();
+
+  private readonly warnedDroppedImageRoutes = new Set<string>();
 
   public constructor(options: SitemapIndexOptions) {
     this.options = normalizeSitemapIndexOptions(options);
@@ -96,6 +99,7 @@ export class SitemapIndex {
           defaults: {
             ...this.options.defaults,
             onImageLimitExceeded: (event) => this.reportImageLimit(event),
+            onImageDropped: (event) => this.reportDroppedImage(event),
           },
           duplicates,
           routes,
@@ -136,6 +140,23 @@ export class SitemapIndex {
       duplicates: duplicates.report(),
       routes: routes.summary(),
     };
+  }
+
+  private reportDroppedImage(event: SitemapImageDropped): void {
+    if (this.options.defaults.onImageDropped) {
+      this.options.defaults.onImageDropped(event);
+
+      return;
+    }
+
+    const key = event.route ?? "unattributed";
+    if (this.warnedDroppedImageRoutes.has(key)) return;
+
+    this.warnedDroppedImageRoutes.add(key);
+    console.warn(
+      `[warlock:sitemap] ${key} (${event.path}) dropped an image ${JSON.stringify(event.loc)}: ` +
+        `${event.reason}. Further dropped images on this route are not reported again.`,
+    );
   }
 
   private reportImageLimit(event: { readonly route?: string; readonly dropped: number }): void {

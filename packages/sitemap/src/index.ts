@@ -25,6 +25,7 @@ export type {
   SitemapAlternate,
   SitemapEntry,
   SitemapImage,
+  SitemapImageDropped,
   SitemapImageLimitExceeded,
   SitemapOptions,
 } from "./types";
