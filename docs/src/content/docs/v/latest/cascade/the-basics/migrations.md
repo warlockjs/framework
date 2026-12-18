@@ -484,6 +484,10 @@ Pending migrations run in **authored order**, one migration after another. A mig
 
 `migrate:export-sql` writes the up file in this same order and the down file in the exact reverse. Put steps that depend on each other either in one migration, or in migrations whose timestamps order them.
 
+:::caution[A foreign key needs its table to exist already]
+Migrations run in file order and nothing is moved to the end. A migration whose column says `.references("groups")` fails with `relation "groups" does not exist` when the migration that creates `groups` has a LATER timestamp, including on `migrate --fresh`. Create the referenced table in an earlier migration, or add the foreign key in a later one (a `Migration.alter` after both tables exist).
+:::
+
 Two migrations with the same timestamp fall through to the name, so keep timestamps unique when the order between them matters. Override explicitly when generating migrations outside the filename convention:
 
 ```ts

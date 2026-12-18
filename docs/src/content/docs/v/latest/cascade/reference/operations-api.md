@@ -115,7 +115,7 @@ exportMigrationsSQL(options?: {
 }): Promise<void>
 ```
 
-**What it does.** Writes phase-ordered `.up.sql` and `.down.sql` files for the registered migrations under `<cwd>/database/sql/`. Default exports every registered migration. Pass `pendingOnly: true` to skip migrations already in `_migrations`; pass `compact: true` to strip block comments and blank lines from the output.
+**What it does.** Writes `.up.sql` and `.down.sql` files for the registered migrations under `<cwd>/database/sql/`, in the order `migrate` runs the migrations (the down file in reverse). Default exports every registered migration. Pass `pendingOnly: true` to skip migrations already in `_migrations`; pass `compact: true` to strip block comments and blank lines from the output.
 
 **Returns.** Nothing — purely a file-system operation, no DB writes occur.
 
