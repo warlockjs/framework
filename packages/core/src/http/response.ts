@@ -136,6 +136,20 @@ export function toSingleLineSseField(value: unknown): string {
   return String(value).replace(/[\r\n\0]/g, "");
 }
 
+const responseEventNames = new Map<string, string>();
+
+/** The `@mongez/events` name of a response event, built once per event. */
+function responseEventName(event: string): string {
+  let name = responseEventNames.get(event);
+
+  if (name === undefined) {
+    name = `response.${event}`;
+    responseEventNames.set(event, name);
+  }
+
+  return name;
+}
+
 /** A slot whose value an async `toJSON()` is still producing. */
 class PendingValue {
   public constructor(public readonly promise: Promise<unknown>) {}
@@ -308,24 +322,30 @@ export class Response {
     event: ResponseEvent,
     listener: (response: Response) => void,
   ): EventSubscription {
-    return events.subscribe(`response.${event}`, listener);
+    return events.subscribe(responseEventName(event), listener);
   }
 
   /**
    * Trigger the response event
    */
-  protected static async trigger(event: ResponseEvent, ...args: any[]) {
+  protected static trigger(event: ResponseEvent, ...args: any[]): true | Promise<unknown> {
     // Nothing subscribed: nothing to wait for. Listeners, when there are
-    // any, still run on a later turn of the event loop.
-    if (events.subscriptions(`response.${event}`).length === 0) return true;
+    // any, still run on a later turn of the event loop. Not an `async`
+    // function so the common no-listener case allocates no promise.
+    if (!Response.hasListeners(event)) return true;
 
     // make a timeout to make sure the request events is executed first
     return new Promise((resolve) => {
       setImmediate(async () => {
-        await events.triggerAllAsync(`response.${event}`, ...args);
+        await events.triggerAllAsync(responseEventName(event), ...args);
         resolve(true);
       });
     });
+  }
+
+  /** Whether any `Response.on(event)` listener is registered. */
+  protected static hasListeners(event: ResponseEvent): boolean {
+    return events.subscriptions(responseEventName(event)).length > 0;
   }
 
   /**
@@ -538,30 +558,45 @@ export class Response {
     }
 
     if (triggerEvents) {
-      await Response.trigger("sending", this);
+      if (Response.hasListeners("sending")) await Response.trigger("sending", this);
 
-      for (const callback of this.events.get("sending") || []) {
-        await callback(this);
-      }
+      const sendingCallbacks = this.runEventCallbacks("sending");
+
+      if (sendingCallbacks) await sendingCallbacks;
 
       if (this.isJson) {
-        await Response.trigger("sendingJson", this);
-        for (const callback of this.events.get("sendingJson") || []) {
-          await callback(this);
-        }
+        if (Response.hasListeners("sendingJson")) await Response.trigger("sendingJson", this);
+
+        const jsonCallbacks = this.runEventCallbacks("sendingJson");
+
+        if (jsonCallbacks) await jsonCallbacks;
 
         if (this.isOk) {
-          await Response.trigger("sendingSuccessJson", this);
-          for (const callback of this.events.get("sendingSuccessJson") || []) {
-            await callback(this);
+          if (Response.hasListeners("sendingSuccessJson")) {
+            await Response.trigger("sendingSuccessJson", this);
           }
+
+          const successCallbacks = this.runEventCallbacks("sendingSuccessJson");
+
+          if (successCallbacks) await successCallbacks;
         }
       }
     }
 
     // parse the body and make sure it is transformed to sync data instead of async data
     if (typeof this.currentBody !== "string") {
-      this.parsedBody = await this.parseBody();
+      // Synchronous when nothing in the body is async: plain data needs no
+      // extra promise (each one costs async-context propagation).
+      const pending: Promise<unknown>[] = [];
+      const parsed = this.parseNode(this.currentBody, pending);
+
+      if (parsed instanceof PendingValue) {
+        this.parsedBody = await parsed.promise;
+      } else {
+        if (pending.length > 0) await Promise.all(pending);
+
+        this.parsedBody = parsed;
+      }
     } else {
       this.parsedBody = data;
     }
@@ -577,6 +612,22 @@ export class Response {
     if (triggerEvents) this.fireSentEvents();
 
     return this;
+  }
+
+  /**
+   * The per-response callbacks of an event, run in order and awaited; returns
+   * `undefined` (nothing to await) when there are none.
+   */
+  private runEventCallbacks(event: ResponseEvent): Promise<void> | undefined {
+    const callbacks = this.events.get(event);
+
+    if (!callbacks || callbacks.length === 0) return undefined;
+
+    return (async () => {
+      for (const callback of callbacks) {
+        await callback(this);
+      }
+    })();
   }
 
   /**

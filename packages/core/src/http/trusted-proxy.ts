@@ -110,8 +110,11 @@ export type ClientIpSource = {
  */
 export function resolveClientIp(request: ClientIpSource): string {
   // `unknown`: trustProxy accepts a boolean, a CIDR list or a predicate.
-  const trustProxy: unknown = config.get("http.trustProxy", false);
-  const realIpHeader: unknown = config.get("http.realIpHeader");
+  // Read straight off the config tree: `config.get` splits and walks a dotted
+  // path per call, and this runs for every request.
+  const http = (config.list() as { http?: Record<string, unknown> | null }).http;
+  const trustProxy: unknown = http?.trustProxy ?? false;
+  const realIpHeader: unknown = http?.realIpHeader;
 
   // the header is only as trustworthy as the peer that sent it: a client
   // that reaches the process directly could set it to anything

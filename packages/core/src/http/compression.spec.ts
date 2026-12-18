@@ -9,6 +9,7 @@ import { bootHarness, type HttpHarness } from "../../tests/integration/http/harn
 import {
   brotliWindowFor,
   compressBuffer,
+  compressPayload,
   createCompressionStream,
   createFlushingCompressor,
   DEFAULT_BROTLI_QUALITY,
@@ -474,5 +475,35 @@ describe("http.compression", () => {
     expect(result.headers["content-encoding"]).toBe("br");
     expect(result.headers.vary).toContain("Accept-Encoding");
     expect(zlib.brotliDecompressSync(result.rawPayload).toString()).toBe(html);
+  });
+});
+
+describe("compressPayload fast exits", () => {
+  const settings = resolveCompressionConfig(true)!;
+  const request = { method: "GET", headers: { "accept-encoding": "gzip" } } as never;
+
+  it("returns a body under the threshold without a promise", () => {
+    const reply = { ...headerTarget({ "content-type": "application/json" }), statusCode: 200 };
+    const payload = '{"ok":true}';
+    const result = compressPayload(request, reply, payload, settings);
+
+    expect(result).toBe(payload);
+    expect(reply.getHeader("vary")).toBeUndefined();
+  });
+
+  it("returns a non-compressible type without a promise", () => {
+    const reply = { ...headerTarget({ "content-type": "image/png" }), statusCode: 200 };
+    const payload = Buffer.alloc(settings.threshold + 10);
+
+    expect(compressPayload(request, reply, payload, settings)).toBe(payload);
+  });
+
+  it("returns a promise only when it compresses", async () => {
+    const reply = { ...headerTarget({ "content-type": "application/json" }), statusCode: 200 };
+    const payload = "x".repeat(settings.threshold + 1000);
+    const result = compressPayload(request, reply, payload, settings);
+
+    expect(result).toBeInstanceOf(Promise);
+    expect(Buffer.isBuffer(await result)).toBe(true);
   });
 });

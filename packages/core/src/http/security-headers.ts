@@ -282,7 +282,13 @@ export function applySecurityHeadersToRaw(
 }
 
 /** A built header list and the config values it was built from. */
-type CachedSecurityHeaders = { inputs: readonly unknown[]; entries: [string, string][] };
+type CachedSecurityHeaders = {
+  appConfig: unknown;
+  cspEnabled: unknown;
+  cspDirectives: unknown;
+  environment: string;
+  entries: [string, string][];
+};
 
 /** The app-wide header list (no route override). */
 let appWideSecurityHeaders: CachedSecurityHeaders | undefined;
@@ -290,8 +296,9 @@ let appWideSecurityHeaders: CachedSecurityHeaders | undefined;
 /** One header list per route override object. */
 const routeSecurityHeaders = new WeakMap<object, CachedSecurityHeaders>();
 
-function sameInputs(first: readonly unknown[], second: readonly unknown[]): boolean {
-  return first.length === second.length && first.every((value, index) => value === second[index]);
+/** Test-only: forget the built header lists. */
+export function resetSecurityHeadersCacheForTests(): void {
+  appWideSecurityHeaders = undefined;
 }
 
 /**
@@ -299,15 +306,17 @@ function sameInputs(first: readonly unknown[], second: readonly unknown[]): bool
  * once and reused while the config values it depends on (compared by
  * identity: replacing a config object rebuilds it) and the environment stay
  * the same. Every request used to rebuild and re-serialise the same headers.
+ *
+ * The three config values are read straight off the config tree rather than
+ * through `config.get`, which splits and walks a dotted path on every call.
  */
 function securityHeaderEntries(routeConfig?: RouteSecurityHeaders | null): [string, string][] {
-  const appConfig = config.get("http.securityHeaders");
-  const inputs = [
-    appConfig,
-    config.get("http.csp.enabled"),
-    config.get("http.csp.directives"),
-    environment(),
-  ];
+  const http = (config.list() as { http?: Record<string, any> | null }).http;
+  const appConfig = http?.securityHeaders;
+  const csp = http?.csp;
+  const cspEnabled = csp?.enabled;
+  const cspDirectives = csp?.directives;
+  const currentEnvironment = environment();
   const routeKey = routeConfig && typeof routeConfig === "object" ? routeConfig : undefined;
   const appWide = routeConfig === undefined || routeConfig === null;
   const cached = routeKey
@@ -316,12 +325,26 @@ function securityHeaderEntries(routeConfig?: RouteSecurityHeaders | null): [stri
       ? appWideSecurityHeaders
       : undefined;
 
-  if (cached && sameInputs(cached.inputs, inputs)) return cached.entries;
+  if (
+    cached &&
+    cached.appConfig === appConfig &&
+    cached.cspEnabled === cspEnabled &&
+    cached.cspDirectives === cspDirectives &&
+    cached.environment === currentEnvironment
+  ) {
+    return cached.entries;
+  }
 
   const entries = Object.entries(
-    buildSecurityHeaders(mergeSecurityHeadersConfig(appConfig, routeConfig)),
+    buildSecurityHeaders(mergeSecurityHeadersConfig(appConfig ?? null, routeConfig)),
   );
-  const built: CachedSecurityHeaders = { inputs, entries };
+  const built: CachedSecurityHeaders = {
+    appConfig,
+    cspEnabled,
+    cspDirectives,
+    environment: currentEnvironment,
+    entries,
+  };
 
   if (routeKey) routeSecurityHeaders.set(routeKey, built);
   else if (appWide) appWideSecurityHeaders = built;
@@ -364,10 +387,12 @@ export function applyRouteSecurityHeaders(
 export function registerSecurityHeaders(server: {
   addHook(
     name: "onRequest",
-    hook: (request: unknown, reply: { raw: RawResponse }) => Promise<void>,
+    hook: (request: unknown, reply: { raw: RawResponse }, done: () => void) => unknown,
   ): unknown;
 }): void {
-  server.addHook("onRequest", async (_request, reply) => {
+  // Callback style: no promise per request for a hook that never waits.
+  server.addHook("onRequest", (_request, reply, done) => {
     applySecurityHeadersToRaw(reply.raw);
+    done();
   });
 }

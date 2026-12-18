@@ -443,38 +443,45 @@ function toBuffer(payload: unknown): Buffer | undefined {
 }
 
 /**
+ * The byte size of a string or binary payload, without copying it; `undefined`
+ * for anything else (a stream, an object).
+ */
+function payloadByteLength(payload: unknown): number | undefined {
+  if (typeof payload === "string") return Buffer.byteLength(payload);
+
+  if (ArrayBuffer.isView(payload)) return payload.byteLength;
+
+  return undefined;
+}
+
+/**
  * The `onSend` step: re-encode `payload` when the response and the client
  * allow it, otherwise return it untouched.
+ *
+ * Returns the payload itself (no promise) whenever there is nothing to
+ * encode, which is nearly every response: a body under the threshold, an
+ * incompressible type. Only an actual compression is asynchronous.
  */
-export async function compressPayload(
+export function compressPayload(
   request: Pick<FastifyRequest, "method" | "headers">,
   reply: HeaderTarget & { statusCode: number },
   payload: unknown,
   settings: ResolvedCompression,
-): Promise<unknown> {
+): unknown {
   if (payload === undefined || payload === null) return payload;
+
+  // A small body leaves before any header is read. Nothing below can touch a
+  // body under the threshold: it is returned before `Vary` is merged.
+  const size = payloadByteLength(payload);
+
+  if (size !== undefined && size < settings.threshold) return payload;
 
   if (!canCompressResponse(request.method, reply.statusCode, reply)) return payload;
 
   const body = toBuffer(payload);
 
   if (body !== undefined) {
-    if (body.length < settings.threshold) return payload;
-
-    mergeVaryAcceptEncoding(reply);
-
-    const encoding = negotiateEncoding(request.headers["accept-encoding"], settings.brotli);
-
-    if (encoding === undefined) return payload;
-
-    const compressed = await compressBuffer(body, encoding, settings);
-
-    // Already-dense data can grow; the original is the better answer then.
-    if (compressed.length >= body.length) return payload;
-
-    applyEncodingHeaders(reply, encoding);
-
-    return compressed;
+    return compressBody(request, reply, payload, body, settings);
   }
 
   if (!isNodeReadable(payload)) return payload;
@@ -510,6 +517,31 @@ export async function compressPayload(
   return compressor;
 }
 
+async function compressBody(
+  request: Pick<FastifyRequest, "method" | "headers">,
+  reply: HeaderTarget & { statusCode: number },
+  payload: unknown,
+  body: Buffer,
+  settings: ResolvedCompression,
+): Promise<unknown> {
+  if (body.length < settings.threshold) return payload;
+
+  mergeVaryAcceptEncoding(reply);
+
+  const encoding = negotiateEncoding(request.headers["accept-encoding"], settings.brotli);
+
+  if (encoding === undefined) return payload;
+
+  const compressed = await compressBuffer(body, encoding, settings);
+
+  // Already-dense data can grow; the original is the better answer then.
+  if (compressed.length >= body.length) return payload;
+
+  applyEncodingHeaders(reply, encoding);
+
+  return compressed;
+}
+
 /**
  * Register response compression on the root server when `http.compression`
  * is on. Called once by `startHttpServer`, after the JSON error formatter so
@@ -527,8 +559,37 @@ export function registerResponseCompression(server: FastifyInstance): void {
 
   server.decorate(COMPRESSION_SETTINGS, settings);
 
-  server.addHook("onSend", (request: FastifyRequest, reply: FastifyReply, payload: unknown) =>
-    compressPayload(request, reply, payload, settings),
+  // Callback style: a response that needs no encoding (most of them) is
+  // answered without creating a promise.
+  server.addHook(
+    "onSend",
+    (
+      request: FastifyRequest,
+      reply: FastifyReply,
+      payload: unknown,
+      done: (error: Error | null, payload?: unknown) => void,
+    ) => {
+      let result: unknown;
+
+      try {
+        result = compressPayload(request, reply, payload, settings);
+      } catch (error) {
+        done(error as Error);
+
+        return;
+      }
+
+      if (result instanceof Promise) {
+        result.then(
+          (value) => done(null, value),
+          (error) => done(error as Error),
+        );
+
+        return;
+      }
+
+      done(null, result);
+    },
   );
 }
 

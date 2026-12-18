@@ -16,6 +16,8 @@ function installedCookiePluginVersion(): string | undefined {
   }
 }
 
+let knownParkedSymbol: symbol | undefined;
+
 /**
  * `@fastify/cookie` only parks cookies set via `reply.setCookie()` in a map
  * keyed by a private symbol; it serialises them in its own `onSend` hook.
@@ -31,9 +33,13 @@ function installedCookiePluginVersion(): string | undefined {
  * nothing when the plugin is not registered.
  */
 export function flushPendingCookies(reply: FastifyReply): void {
-  const parkedSymbol = Object.getOwnPropertySymbols(reply).find(
-    (symbol) => symbol.description === "fastify.reply.setCookies",
-  );
+  // The plugin makes this symbol once, so every reply carries the same one:
+  // look it up on the first reply only.
+  const parkedSymbol =
+    knownParkedSymbol ??
+    (knownParkedSymbol = Object.getOwnPropertySymbols(reply).find(
+      (symbol) => symbol.description === "fastify.reply.setCookies",
+    ));
 
   if (!parkedSymbol) {
     if (typeof (reply as { setCookie?: unknown }).setCookie !== "function") return;

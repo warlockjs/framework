@@ -85,6 +85,12 @@ export function registerErrorResponseFormatter(server: FastifyInstance): void {
   server.addHook(
     "onSend",
     async (request: FastifyRequest, reply: FastifyReply, payload: unknown) => {
+      // Only error statuses are ever rewritten: leave every success before
+      // any header read or regex work.
+      if (reply.statusCode < 400 || reply.statusCode > 599) {
+        return payload;
+      }
+
       const contentType = String(reply.getHeader("content-type") ?? "");
 
       // A reply another handler already wrote (or is writing) cannot be
