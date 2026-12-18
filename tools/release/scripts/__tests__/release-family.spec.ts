@@ -3331,7 +3331,9 @@ describe("devtools dashboard gate wiring", () => {
 });
 
 describe("assertNpmTokenIsUser", () => {
-  const runtime = (run: (request: CommandRequest) => Promise<{ stdout: string; stderr: string }>) => ({
+  const runtime = (
+    run: (request: CommandRequest) => Promise<{ stdout: string; stderr: string }>,
+  ) => ({
     resolveNpmCli: () => "npm-cli.js",
     runCommand: run,
   });
@@ -3365,7 +3367,10 @@ describe("assertNpmTokenIsUser", () => {
   it("refuses an empty or non-user answer", async () => {
     for (const stdout of ["", "\n", "npm error not a user"]) {
       await assert.rejects(
-        assertNpmTokenIsUser(runtime(async () => ({ stdout, stderr: "" })), request),
+        assertNpmTokenIsUser(
+          runtime(async () => ({ stdout, stderr: "" })),
+          request,
+        ),
         /NPM_TOKEN/,
       );
     }

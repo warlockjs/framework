@@ -1983,13 +1983,7 @@ export async function assertNpmTokenIsUser(
   const result = await runtime
     .runCommand({
       command: process.execPath,
-      args: [
-        runtime.resolveNpmCli(),
-        "whoami",
-        "--registry",
-        NPM_ORIGIN,
-        ...request.configArgs,
-      ],
+      args: [runtime.resolveNpmCli(), "whoami", "--registry", NPM_ORIGIN, ...request.configArgs],
       cwd: request.cwd,
       env: request.env,
     })
