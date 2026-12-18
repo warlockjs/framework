@@ -2,10 +2,15 @@ import config from "@mongez/config";
 import { log } from "@warlock.js/logger";
 import { EventEmitter } from "node:events";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { armRequestSummary, phaseLogLevel } from "./request-phase-log";
+import { armRequestSummary, phaseLogLevel, summaryLevel } from "./request-phase-log";
 import { excludeFromRequestLog } from "./request-log/request-log-exclusions";
 
-function fakeRequest(statusCode: number, path = "/poll", url = "/poll?x=1") {
+function fakeRequest(
+  statusCode: number,
+  path = "/poll",
+  url = "/poll?x=1",
+  route: Record<string, unknown> = {},
+) {
   const raw = new EventEmitter();
   const request = {
     id: "req-1",
@@ -14,6 +19,7 @@ function fakeRequest(statusCode: number, path = "/poll", url = "/poll?x=1") {
     path,
     url,
     startTime: Date.now() - 5,
+    route,
     response: { baseResponse: { raw, statusCode } },
   };
 
@@ -23,6 +29,8 @@ function fakeRequest(statusCode: number, path = "/poll", url = "/poll?x=1") {
 describe("request phase log", () => {
   beforeEach(() => {
     config.set("http", { log: true });
+    // The test logger has no channel, which would report every level as dropped.
+    vi.spyOn(log, "isEnabled").mockReturnValue(true);
   });
 
   afterEach(() => {
@@ -66,9 +74,92 @@ describe("request phase log", () => {
     });
   });
 
-  it("writes no summary for a 5xx, which has its own error record", () => {
+  it("maps the status to a level: 5xx error, 404 and 422 debug, the rest info", () => {
+    expect(summaryLevel(200)).toBe("info");
+    expect(summaryLevel(302)).toBe("info");
+    expect(summaryLevel(400)).toBe("info");
+    expect(summaryLevel(401)).toBe("info");
+    expect(summaryLevel(403)).toBe("info");
+    expect(summaryLevel(404)).toBe("debug");
+    expect(summaryLevel(422)).toBe("debug");
+    expect(summaryLevel(429)).toBe("info");
+    expect(summaryLevel(500)).toBe("error");
+    expect(summaryLevel(503)).toBe("error");
+  });
+
+  it("writes the summary at the level of the status, one line per request", () => {
+    const spies = {
+      debug: vi.spyOn(log, "debug").mockImplementation(() => undefined as never),
+      info: vi.spyOn(log, "info").mockImplementation(() => undefined as never),
+      warn: vi.spyOn(log, "warn").mockImplementation(() => undefined as never),
+      error: vi.spyOn(log, "error").mockImplementation(() => undefined as never),
+    };
+
+    const expected: Record<number, keyof typeof spies> = {
+      200: "info",
+      401: "info",
+      404: "debug",
+      422: "debug",
+      500: "error",
+    };
+
+    for (const [status, level] of Object.entries(expected)) {
+      for (const spy of Object.values(spies)) spy.mockClear();
+
+      const { request, raw } = fakeRequest(Number(status));
+
+      armRequestSummary(request);
+      raw.emit("close");
+
+      for (const [name, spy] of Object.entries(spies)) {
+        expect(spy).toHaveBeenCalledTimes(name === level ? 1 : 0);
+      }
+    }
+  });
+
+  it("never writes a warning for a status", () => {
+    const warn = vi.spyOn(log, "warn").mockImplementation(() => undefined as never);
+
+    for (const status of [200, 301, 400, 401, 403, 404, 422, 429, 500]) {
+      const { request, raw } = fakeRequest(status);
+
+      armRequestSummary(request);
+      raw.emit("close");
+    }
+
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("writes nothing for a static file unless it fails with a 5xx", () => {
     const info = vi.spyOn(log, "info").mockImplementation(() => undefined as never);
-    const { request, raw } = fakeRequest(500);
+    const debug = vi.spyOn(log, "debug").mockImplementation(() => undefined as never);
+    const error = vi.spyOn(log, "error").mockImplementation(() => undefined as never);
+
+    for (const status of [200, 304, 404]) {
+      const { request, raw } = fakeRequest(status, "/logo.png", "/logo.png", {
+        $staticFile: true,
+      });
+
+      armRequestSummary(request);
+      raw.emit("close");
+    }
+
+    expect(info).not.toHaveBeenCalled();
+    expect(debug).not.toHaveBeenCalled();
+    expect(error).not.toHaveBeenCalled();
+
+    const failing = fakeRequest(500, "/logo.png", "/logo.png", { $staticFile: true });
+
+    armRequestSummary(failing.request);
+    failing.raw.emit("close");
+
+    expect(error).toHaveBeenCalledTimes(1);
+  });
+
+  it("skips the line when no channel keeps its level", () => {
+    vi.spyOn(log, "isEnabled").mockImplementation((level) => level !== "info");
+    const info = vi.spyOn(log, "info").mockImplementation(() => undefined as never);
+    const { request, raw } = fakeRequest(200);
 
     armRequestSummary(request);
     raw.emit("close");

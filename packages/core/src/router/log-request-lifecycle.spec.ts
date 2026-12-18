@@ -16,6 +16,7 @@ function fakePorts(): RequestLogPorts & { entries: unknown[] } {
 
   return {
     entries,
+    debug: (entry) => entries.push({ level: "debug", ...entry }),
     info: (entry) => entries.push({ level: "info", ...entry }),
     warn: (entry) => entries.push({ level: "warn", ...entry }),
     error: (entry) => entries.push({ level: "error", ...entry }),
@@ -190,5 +191,92 @@ describe("error handler path — onRequestEnd receives the error and the status"
     ).rejects.toThrow(boom);
 
     expect(results).toEqual([{ status: undefined, durationMs: 10, error: boom }]);
+  });
+});
+
+describe("log lines — progress at debug, a throw at error", () => {
+  const descriptor = (statusCode: number | undefined) => ({
+    module: "route",
+    action: "GET /x",
+    requestId: "req-1",
+    statusCode: () => statusCode,
+  });
+
+  afterEach(() => {
+    config.set("http.log", undefined);
+  });
+
+  it("writes the start and completion lines at debug, never at info, for any status", async () => {
+    config.set("http.log", true);
+
+    for (const status of [200, 404, 422, 500]) {
+      const ports = fakePorts();
+
+      await logRequestLifecycle(ports, descriptor(status), async () => "ok");
+
+      expect(ports.entries).toEqual([
+        expect.objectContaining({ level: "debug", message: "Starting Request: req-1" }),
+        expect.objectContaining({
+          level: "debug",
+          message: `Completed Request: req-1 — ${status} in 10ms`,
+        }),
+      ]);
+    }
+  });
+
+  it("writes no progress line when http.log is off", async () => {
+    config.set("http.log", false);
+
+    const ports = fakePorts();
+
+    await logRequestLifecycle(ports, descriptor(200), async () => "ok");
+
+    expect(ports.entries).toEqual([]);
+  });
+
+  it("drops the progress lines for a sink without a debug port", async () => {
+    config.set("http.log", true);
+
+    const { debug: _debug, ...withoutDebug } = fakePorts();
+    const lines: unknown[] = [];
+
+    await logRequestLifecycle(
+      { ...withoutDebug, info: (entry) => lines.push(entry) },
+      descriptor(200),
+      async () => "ok",
+    );
+
+    expect(lines).toEqual([]);
+  });
+
+  it("builds no context when the debug level is not kept", async () => {
+    config.set("http.log", true);
+
+    const context = vi.fn(() => ({ request: {} }));
+    const ports = { ...fakePorts(), isEnabled: (level: string) => level !== "debug" };
+
+    await logRequestLifecycle(ports, { ...descriptor(200), context }, async () => "ok");
+
+    expect(context).not.toHaveBeenCalled();
+    expect(ports.entries).toEqual([]);
+  });
+
+  it("writes a request that throws at error, even with http.log off", async () => {
+    config.set("http.log", false);
+
+    const ports = fakePorts();
+
+    await expect(
+      logRequestLifecycle(ports, descriptor(undefined), async () => {
+        throw new TypeError("boom");
+      }),
+    ).rejects.toThrow("boom");
+
+    expect(ports.entries).toEqual([
+      expect.objectContaining({
+        level: "error",
+        message: "Completed Request: req-1 — threw TypeError in 10ms",
+      }),
+    ]);
   });
 });

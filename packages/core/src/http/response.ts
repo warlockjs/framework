@@ -2022,7 +2022,9 @@ export class Response {
     };
     const status = validationFailureStatus();
 
-    log.error("request", "validation", `${this.request.id} - Validation failed`);
+    // The client's mistake, already visible as a 422 in the request's summary
+    // line: a progress line at debug, not an error.
+    log.debug("request", "validation", `${this.request.id} - Validation failed`);
 
     if (typeof settings.body === "function") {
       const body = await settings.body(result, this.request.route);

@@ -119,6 +119,11 @@ async function sendValidationFailure(
   return response.failedSchema(result);
 }
 
+/**
+ * A validation progress line. Failed validation is the client's mistake and
+ * the request's summary line already says it answered 422, so these lines
+ * (failed and passed alike) stay at `debug` unless `http.logPhases: "info"`.
+ */
 function validationPhaseLog(action: string, message: string): void {
   log.log({ module: "validation", action, message, type: phaseLogLevel() });
 }
@@ -144,7 +149,7 @@ export async function validateAll(
       const result = await v.validate(validation.schema, data);
 
       if (!result.isValid) {
-        log.warn("validation", "schema", "Schema Validation failed");
+        validationPhaseLog("schema", "Schema Validation failed");
         return sendValidationFailure(validation, result, request, response);
       }
 
@@ -152,7 +157,7 @@ export async function validateAll(
         validatedData = result.data;
       }
 
-      log.success("validation", "schema", "Schema Validation passed");
+      validationPhaseLog("schema", "Schema Validation passed");
     } catch (error) {
       log.warn("app.validation", "error", error);
       throw error;
@@ -165,7 +170,7 @@ export async function validateAll(
       const result = await v.validate(coercingParamsSchema(validation.params), request.params);
 
       if (!result.isValid) {
-        log.warn("validation", "params", "Route params schema validation failed");
+        validationPhaseLog("params", "Route params schema validation failed");
         return sendValidationFailure(validation, result, request, response);
       }
 
@@ -177,7 +182,7 @@ export async function validateAll(
         validatedData = { ...validatedData, ...result.data };
       }
 
-      log.success("validation", "params", "Route params schema validation passed");
+      validationPhaseLog("params", "Route params schema validation passed");
     } catch (error) {
       log.warn("app.validation", "error", error);
       throw error;

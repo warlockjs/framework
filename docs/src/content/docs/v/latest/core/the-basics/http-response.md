@@ -686,13 +686,18 @@ export default {
   compression: true,
   // or tune it:
   // compression: { threshold: 2048, brotli: false },
+  // compression: { brotli: { quality: 5, window: 18 } },
 } satisfies HttpConfigurations;
 ```
 
-| Option      | Type      | Default | Effect                                      |
-| ----------- | --------- | ------- | ------------------------------------------- |
-| `threshold` | `number`  | `1024`  | smallest body, in bytes, that is compressed |
-| `brotli`    | `boolean` | `true`  | offer `br`; `false` offers only `gzip`      |
+| Option           | Type                   | Default | Effect                                                                 |
+| ---------------- | ---------------------- | ------- | ---------------------------------------------------------------------- |
+| `threshold`      | `number`               | `1024`  | smallest body, in bytes, that is compressed                            |
+| `brotli`         | `boolean` or an object | `true`  | offer `br`; `false` offers only `gzip`; an object tunes the encoder    |
+| `brotli.quality` | `number` (0-11)        | `4`     | brotli quality of responses compressed on the fly; higher is slower    |
+| `brotli.window`  | `number` (10-24)       | `18`    | brotli window as a power of two (`18` is 256 KB); see below            |
+
+`brotli.window` is brotli's `lgwin`. Node's own default is 22, which allocates a 4 MB window for every response; on a 74 KB server-rendered page that cost about 7.8 ms of CPU per response against 3.8 ms with a window of 18, for the same output size (5,182 bytes). The framework therefore always sets the window, for buffered and streamed responses, and uses a smaller one when the body size is known and a smaller window still covers it. Raise it only for large bodies on a fast CPU; windows above 22 are rarely worth the memory. A `quality` or `window` outside its range throws a `TypeError` at boot that names `http.compression.brotli.quality` or `http.compression.brotli.window` and the value received.
 
 What is compressed: JSON, HTML, XML, plain text, SVG, CSS/JS and other text-like bodies sent through `response.send()` and its helpers, `sendFile()`/`sendBuffer()` of those types, page responses from `@warlock.js/web` (buffered and streamed), and the JSON error bodies. A streamed page (`streamReact`) is flushed after each burst of writes, so the shell and each deferred chunk still arrive as soon as they are rendered.
 

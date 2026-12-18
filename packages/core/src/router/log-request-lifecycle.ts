@@ -14,12 +14,18 @@
  * completion line is emitted on every settled path, **including a throw**,
  * which is why the error path here is not an afterthought.
  *
- * ## Why the level tracks the status
+ * ## One line per request, at `info`
  *
- * A handled 500 does not throw; it returns a response. Logging it at `info`
- * would bury the exact entries someone scanning the log is hunting for, so the
- * level is derived from the outcome: informational below 400, a warning for
- * client errors, an error for server errors and for anything that threw.
+ * The lines written here are the per-request progress lines (`Starting
+ * Request`, `Completed Request`), so they are written at `debug` and only while
+ * `http.log` is on. The line a production log keeps is the one-line summary
+ * written when the response closes (`armRequestSummary`, in
+ * `http/request-phase-log.ts`): method, path, status, duration and request id,
+ * at a level that follows the status. Writing both at `info` doubled and
+ * tripled the log for no new information.
+ *
+ * A request that **throws** is different: that is a fault, not progress, so
+ * its line is written at `error` whatever `http.log` says.
  *
  * ## Ports rather than a direct `log` import
  *
@@ -37,6 +43,7 @@
  * `isTracingEnabled()` before building any context object, so a disabled app
  * pays one boolean check and allocates nothing extra.
  */
+import { config } from "../config/config-getter";
 import type { Request } from "../http/request";
 import { isRequestLogEnabled, recordRequestLogError } from "../http/request-log";
 import { takeHandledRequestError } from "../http/tracing/handled-request-error";
@@ -61,6 +68,11 @@ export type RequestLogEntry = {
 };
 
 export type RequestLogPorts = {
+  /**
+   * Per-request progress lines. Optional: a sink without it drops them, so a
+   * port object written before progress lines moved to `debug` keeps working.
+   */
+  debug?(entry: RequestLogEntry): void;
   info(entry: RequestLogEntry): void;
   warn(entry: RequestLogEntry): void;
   error(entry: RequestLogEntry): void;
@@ -71,7 +83,7 @@ export type RequestLogPorts = {
    * returns `false` the entry (and its context) is not built at all.
    * Absent means every level is kept.
    */
-  isEnabled?(level: "info" | "warn" | "error"): boolean;
+  isEnabled?(level: "debug" | "info" | "warn" | "error"): boolean;
 };
 
 export type RequestLogDescriptor = {
@@ -102,19 +114,7 @@ export type RequestLogDescriptor = {
   request?: Request;
 };
 
-type Level = "info" | "warn" | "error";
-
-function levelForStatus(statusCode: number | undefined): Level {
-  // An unknown status is not evidence of a problem; saying "error" because we
-  // failed to read a number would be inventing a defect.
-  if (statusCode === undefined) return "info";
-
-  if (statusCode >= 500) return "error";
-
-  if (statusCode >= 400) return "warn";
-
-  return "info";
-}
+type Level = "debug" | "info" | "warn" | "error";
 
 export async function logRequestLifecycle<TResult>(
   ports: RequestLogPorts,
@@ -127,7 +127,15 @@ export async function logRequestLifecycle<TResult>(
   let context: Record<string, any> | undefined;
   let contextBuilt = false;
 
+  // Progress lines follow `http.log`, like every other per-request line. Read
+  // once per request, not per line.
+  const progressLinesOn = Boolean(config.key("http.log"));
+
   const write = (level: Level, message: string): void => {
+    const sink = ports[level];
+
+    if (sink === undefined) return;
+
     if (ports.isEnabled?.(level) === false) return;
 
     if (!contextBuilt) {
@@ -136,7 +144,7 @@ export async function logRequestLifecycle<TResult>(
         typeof descriptor.context === "function" ? descriptor.context() : descriptor.context;
     }
 
-    ports[level]({
+    sink.call(ports, {
       module: descriptor.module,
       action: descriptor.action,
       message,
@@ -144,7 +152,7 @@ export async function logRequestLifecycle<TResult>(
     });
   };
 
-  write("info", `Starting Request: ${descriptor.requestId}`);
+  if (progressLinesOn) write("debug", `Starting Request: ${descriptor.requestId}`);
 
   if (tracingEnabled && descriptor.request) {
     dispatchRequestStart(buildTracingContext(descriptor.request));
@@ -158,7 +166,10 @@ export async function logRequestLifecycle<TResult>(
       recordRequestLogError(descriptor.requestId, error);
     }
 
-    write(level, `Completed Request: ${descriptor.requestId} — ${outcome} in ${duration}ms`);
+    // A throw is a fault and is always written; a normal completion is progress.
+    if (level === "error" || progressLinesOn) {
+      write(level, `Completed Request: ${descriptor.requestId} — ${outcome} in ${duration}ms`);
+    }
 
     if (tracingEnabled && descriptor.request) {
       // A 5xx core answered itself (the handler threw) carries the error it answered for.
@@ -177,7 +188,7 @@ export async function logRequestLifecycle<TResult>(
 
     const statusCode = descriptor.statusCode();
 
-    finish(levelForStatus(statusCode), statusCode === undefined ? "no status" : String(statusCode));
+    finish("debug", statusCode === undefined ? "no status" : String(statusCode));
 
     return result;
   } catch (error) {

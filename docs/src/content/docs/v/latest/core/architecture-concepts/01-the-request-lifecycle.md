@@ -120,7 +120,9 @@ The route's rate limit applies (the same `x-ratelimit-*` headers and bucket, the
 handler. An error the route throws is handed to Fastify's error handling with `reply.send(error)`; a plugin with its own
 `setErrorHandler` should rethrow the errors of these requests so the app's handler answers them. It resolves `false`
 when no app route matches. A path registered with `excludeFromRequestLog()` gets no `Starting Request` /
-`Completed Request` log lines, so a private path does not reach the log.
+`Completed Request` log lines and no summary line, so a private path does not reach the log. Those two lines
+are written at `debug`; the line a production log keeps is the one-line summary
+(see [Logging](../digging-deeper/logging.md#request-logs-and-sensitive-routes)).
 
 ### Step 2 — Middleware chain
 

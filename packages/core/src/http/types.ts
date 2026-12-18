@@ -210,14 +210,30 @@ export type HttpServerOptions = Omit<FastifyHttpOptions<NodeHttpServer>, "http2"
 
 /**
  * `http.compression`: `true` turns response compression on with defaults,
- * an object tunes it. `threshold` is the smallest body compressed, in bytes
- * (default 1024); `brotli: false` offers only `gzip` (default `true`).
+ * an object tunes it.
+ *
+ * - `threshold`: the smallest body compressed, in bytes (default `1024`).
+ * - `brotli`: `false` offers only `gzip`; `true` (default) offers `br` with
+ *   the defaults below; an object tunes the brotli encoder used for responses
+ *   compressed on the fly (buffered and streamed pages):
+ *   - `quality`: 0-11 (default `4`). Higher is smaller and slower.
+ *   - `window`: brotli `lgwin`, a power of two in bytes, 10-24 (default `18`,
+ *     a 256 KB window). Node's own default of 22 allocates a 4 MB window per
+ *     response and about doubles the CPU cost of a typical page. When the body
+ *     size is known, a smaller window that still covers it is used.
+ *
+ * Invalid values throw a `TypeError` at boot naming the key.
  */
 export type HttpCompressionConfig =
   | boolean
   | {
       threshold?: number;
-      brotli?: boolean;
+      brotli?:
+        | boolean
+        | {
+            quality?: number;
+            window?: number;
+          };
     };
 
 /**
@@ -278,6 +294,7 @@ export interface HttpConfigurations {
    * ```ts
    * compression: true,
    * compression: { threshold: 2048, brotli: false },
+   * compression: { brotli: { quality: 5, window: 18 } },
    * ```
    */
   compression?: HttpCompressionConfig;

@@ -6,7 +6,7 @@ description: 'Vendor-neutral request tracing hooks (`http.tracing`) — observe 
 # Warlock — request tracing hooks
 
 > A request that ends `5xx` is explained by the error log, not by tracing. The
-> `Completed Request: … 500` line carries only status and duration; for a web
+> request summary line (`GET /orders 500 12ms [id]`, at `error`) carries only status and duration; for a web
 > page the cause (message, stack, page file, site, phase) is a separate
 > `error`-level record from `module: "web"`. See the `observe-page-requests`
 > topic of the `warlock-js-web` skill. The shared `log` instance is exported

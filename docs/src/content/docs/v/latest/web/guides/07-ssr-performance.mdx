@@ -115,6 +115,20 @@ Each URL must return eligible public server-cached HTML with status 200 and a po
 
 For `hydrate: false` pages, install `npm install -D beasties` and set `criticalCss: true` inside `prerender` to inline critical styles from the built client assets. The original stylesheets remain available. Check the resulting HTML size, style policy, fonts and first paint on each target page.
 
+## Keep the per-request overhead small in production
+
+Two settings in `src/config/http.ts` cost CPU on every page request, so measure them with your own pages.
+
+- **Request logging.** With `http.log: true` a request writes one summary line when it completes (`GET /products 200 12ms [id]`): `info` for a normal answer, `debug` for 404 and 422, `error` for 5xx. Per-phase lines (start, middleware, validation, handler, response) are `debug`, and static files, including everything under `public/`, write nothing below `warn` unless they fail with a 5xx. Run production at `info` or `warn`; `debug` writes several lines per request, and on a page-cache hit a log line is a measurable share of the work. Do not set `http.logPhases: "info"` on a busy server.
+- **Compression.** `http.compression: true` offers `br` and `gzip`. Streamed and buffered brotli use quality `4` and a 256 KB window (`http.compression.brotli.window: 18`) by default: Node's own window of 4 MB roughly doubled the CPU time of a 74 KB page (7.8 ms against 3.8 ms, same output size). Leave the window at its default unless a measurement on your pages says otherwise; raise `brotli.quality` only if you serve cached or small pages where bandwidth matters more than CPU. Drop compression in the app when a proxy or CDN already compresses.
+
+```ts title="src/config/http.ts"
+export default {
+  log: true,
+  compression: { brotli: { quality: 4, window: 18 } },
+};
+```
+
 ## Ship the right amount of JavaScript
 
 Choose [normal or selective hydration, HTML-only pages or isolated widgets](/v/latest/web/essentials/hydration/) based on the interactions in the entire document. Prefer native links for static pages. On hydrated pages use named `Link` prefetch for likely destinations. Compare actual script requests before and after interaction. An island registry can list widgets a visitor never sees.

@@ -7,7 +7,12 @@ import zlib from "node:zlib";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { bootHarness, type HttpHarness } from "../../tests/integration/http/harness";
 import {
+  brotliWindowFor,
+  compressBuffer,
+  createCompressionStream,
   createFlushingCompressor,
+  DEFAULT_BROTLI_QUALITY,
+  DEFAULT_BROTLI_WINDOW,
   isCompressibleType,
   mergeVaryAcceptEncoding,
   negotiateEncoding,
@@ -34,9 +39,16 @@ describe("resolveCompressionConfig", () => {
   it("is off unless enabled", () => {
     expect(resolveCompressionConfig(undefined)).toBeUndefined();
     expect(resolveCompressionConfig(false)).toBeUndefined();
-    expect(resolveCompressionConfig(true)).toEqual({ threshold: 1024, brotli: true });
+    expect(resolveCompressionConfig(true)).toEqual({
+      threshold: 1024,
+      brotli: true,
+      brotliQuality: 4,
+      brotliWindow: 18,
+    });
     expect(resolveCompressionConfig({ threshold: 10, brotli: false })).toEqual({
       threshold: 10,
+      brotliQuality: 4,
+      brotliWindow: 18,
       brotli: false,
     });
   });
@@ -44,6 +56,132 @@ describe("resolveCompressionConfig", () => {
   it("rejects a value of the wrong shape, naming the option", () => {
     expect(() => resolveCompressionConfig("yes")).toThrow(/http\.compression/);
     expect(() => resolveCompressionConfig({ threshold: -1 })).toThrow(/threshold/);
+  });
+});
+
+describe("http.compression.brotli quality and window", () => {
+  it("defaults to quality 4 and window 18", () => {
+    expect(DEFAULT_BROTLI_QUALITY).toBe(4);
+    expect(DEFAULT_BROTLI_WINDOW).toBe(18);
+    expect(resolveCompressionConfig({ brotli: true })).toMatchObject({
+      brotli: true,
+      brotliQuality: 4,
+      brotliWindow: 18,
+    });
+    expect(resolveCompressionConfig({ brotli: {} })).toMatchObject({
+      brotli: true,
+      brotliQuality: 4,
+      brotliWindow: 18,
+    });
+  });
+
+  it("takes an override of either value", () => {
+    expect(resolveCompressionConfig({ brotli: { quality: 6, window: 20 } })).toMatchObject({
+      brotli: true,
+      brotliQuality: 6,
+      brotliWindow: 20,
+    });
+    expect(resolveCompressionConfig({ brotli: { quality: 0 } })).toMatchObject({
+      brotliQuality: 0,
+      brotliWindow: 18,
+    });
+  });
+
+  it("rejects an invalid quality or window, naming the key and the value", () => {
+    expect(() => resolveCompressionConfig({ brotli: { quality: 12 } })).toThrow(
+      /http\.compression\.brotli\.quality.*Received 12/,
+    );
+    expect(() => resolveCompressionConfig({ brotli: { quality: 2.5 } })).toThrow(
+      /http\.compression\.brotli\.quality/,
+    );
+    expect(() => resolveCompressionConfig({ brotli: { window: 9 } })).toThrow(
+      /http\.compression\.brotli\.window.*Received 9/,
+    );
+    expect(() => resolveCompressionConfig({ brotli: { window: 25 } })).toThrow(
+      /http\.compression\.brotli\.window/,
+    );
+    expect(() => resolveCompressionConfig({ brotli: "fast" })).toThrow(
+      /http\.compression\.brotli: expected/,
+    );
+  });
+
+  it("shrinks the window to the smallest one that covers a body of known size", () => {
+    expect(brotliWindowFor(18)).toBe(18);
+    expect(brotliWindowFor(18, 74_000)).toBe(17);
+    expect(brotliWindowFor(18, 1_000_000)).toBe(18);
+    // Never below brotli's own minimum.
+    expect(brotliWindowFor(18, 100)).toBe(10);
+    expect(brotliWindowFor(12, 1_000_000)).toBe(12);
+  });
+
+  describe("params handed to the encoder", () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    const lgwin = zlib.constants.BROTLI_PARAM_LGWIN;
+    const quality = zlib.constants.BROTLI_PARAM_QUALITY;
+
+    it("sets the default window and quality on a streamed encoder", () => {
+      const spy = vi.spyOn(zlib, "createBrotliCompress");
+
+      const stream = createCompressionStream("br");
+
+      stream.destroy();
+
+      const params = (spy.mock.calls[0]?.[0] as zlib.BrotliOptions).params ?? {};
+
+      expect(params[lgwin]).toBe(18);
+      expect(params[quality]).toBe(4);
+    });
+
+    it("sets the configured window and quality on a streamed encoder", () => {
+      const spy = vi.spyOn(zlib, "createBrotliCompress");
+
+      const stream = createCompressionStream("br", undefined, {
+        brotliQuality: 7,
+        brotliWindow: 20,
+      });
+
+      stream.destroy();
+
+      const params = (spy.mock.calls[0]?.[0] as zlib.BrotliOptions).params ?? {};
+
+      expect(params[lgwin]).toBe(20);
+      expect(params[quality]).toBe(7);
+    });
+
+    it("uses a smaller window for a streamed body whose size is known", () => {
+      const spy = vi.spyOn(zlib, "createBrotliCompress");
+
+      createCompressionStream("br", 70_000).destroy();
+
+      const params = (spy.mock.calls[0]?.[0] as zlib.BrotliOptions).params ?? {};
+
+      expect(params[lgwin]).toBe(17);
+      expect(params[zlib.constants.BROTLI_PARAM_SIZE_HINT]).toBe(70_000);
+    });
+
+    it("sets the window and quality on a buffered body", async () => {
+      const spy = vi.spyOn(zlib, "brotliCompress");
+      const body = Buffer.from("<p>hello</p>".repeat(10_000));
+
+      const compressed = await compressBuffer(body, "br", { brotliQuality: 5, brotliWindow: 16 });
+
+      const params = (spy.mock.calls[0]?.[1] as zlib.BrotliOptions).params ?? {};
+
+      expect(params[lgwin]).toBe(16);
+      expect(params[quality]).toBe(5);
+      expect(zlib.brotliDecompressSync(compressed).equals(body)).toBe(true);
+    });
+
+    it("never builds a brotli encoder for gzip", () => {
+      const spy = vi.spyOn(zlib, "createBrotliCompress");
+
+      createCompressionStream("gzip").destroy();
+
+      expect(spy).not.toHaveBeenCalled();
+    });
   });
 });
 

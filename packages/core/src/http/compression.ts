@@ -37,7 +37,14 @@ export type ResolvedCompression = {
   threshold: number;
   /** Whether `br` is offered (otherwise only `gzip`). */
   brotli: boolean;
+  /** Brotli quality (0-11) of responses compressed on the fly. */
+  brotliQuality: number;
+  /** Brotli window (`lgwin`, 10-24) of responses compressed on the fly. */
+  brotliWindow: number;
 };
+
+/** The brotli parameters an encoder is created with. */
+export type BrotliParams = Pick<ResolvedCompression, "brotliQuality" | "brotliWindow">;
 
 /** Bodies below this many bytes are sent as they are by default. */
 export const DEFAULT_COMPRESSION_THRESHOLD = 1024;
@@ -45,15 +52,101 @@ export const DEFAULT_COMPRESSION_THRESHOLD = 1024;
 /**
  * Brotli quality for responses compressed on the fly: 4 keeps the CPU cost
  * near gzip's while still producing smaller output. The maximum (11) is meant
- * for assets compressed once at build time.
+ * for assets compressed once at build time. Override with
+ * `http.compression.brotli.quality`.
  */
-const BROTLI_QUALITY = 4;
+export const DEFAULT_BROTLI_QUALITY = 4;
 
-const brotliCompress = promisify(zlib.brotliCompress);
+/**
+ * Brotli window (`lgwin`, a power of two in bytes) for responses compressed on
+ * the fly. Node's default is 22, a 4 MB window allocated for every response;
+ * 18 (256 KB) halves the CPU cost of a typical page and produces the same
+ * output size. Override with `http.compression.brotli.window`.
+ */
+export const DEFAULT_BROTLI_WINDOW = 18;
+
+// fixed: the brotli format's window range (`BROTLI_MIN_WINDOW_BITS` / `BROTLI_MAX_WINDOW_BITS`).
+const BROTLI_MIN_WINDOW = 10;
+// fixed: a larger window needs brotli's large-window mode, which browsers do not decode.
+const BROTLI_MAX_WINDOW = 24;
+// fixed: the brotli format's quality range.
+const BROTLI_MAX_QUALITY = 11;
+
+/**
+ * Parameters of the encoders created for streamed responses, which are built
+ * deep inside the React stream writer and cannot be handed the settings.
+ * Set by {@link registerResponseCompression} once at boot.
+ */
+let streamBrotliParams: BrotliParams = {
+  brotliQuality: DEFAULT_BROTLI_QUALITY,
+  brotliWindow: DEFAULT_BROTLI_WINDOW,
+};
+
+/** Looked up on every call (not captured at load) so the encoder parameters can be asserted. */
+function brotliCompress(body: Buffer, options: zlib.BrotliOptions): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    zlib.brotliCompress(body, options, (error, result) =>
+      error ? reject(error) : resolve(result),
+    );
+  });
+}
+
 const gzip = promisify(zlib.gzip);
 
 /** Where the resolved settings live on the root server (children inherit it). */
 const COMPRESSION_SETTINGS = Symbol.for("warlock.http.compression");
+
+/** Validate `http.compression.brotli` and fill in the quality and window defaults. */
+function resolveBrotliConfig(
+  value: unknown,
+): Pick<ResolvedCompression, "brotli" | "brotliQuality" | "brotliWindow"> {
+  const defaults = { brotliQuality: DEFAULT_BROTLI_QUALITY, brotliWindow: DEFAULT_BROTLI_WINDOW };
+
+  if (value === undefined || typeof value === "boolean") {
+    return { brotli: value ?? true, ...defaults };
+  }
+
+  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    throw new TypeError(
+      "Invalid http.compression.brotli: expected true, false or " +
+        `{ quality?: number; window?: number }. Received ${value === null ? "null" : typeof value}.`,
+    );
+  }
+
+  const { quality, window } = value as { quality?: unknown; window?: unknown };
+
+  if (
+    quality !== undefined &&
+    (typeof quality !== "number" ||
+      !Number.isInteger(quality) ||
+      quality < 0 ||
+      quality > BROTLI_MAX_QUALITY)
+  ) {
+    throw new TypeError(
+      `Invalid http.compression.brotli.quality: expected an integer from 0 to ${BROTLI_MAX_QUALITY}. ` +
+        `Received ${String(quality)}.`,
+    );
+  }
+
+  if (
+    window !== undefined &&
+    (typeof window !== "number" ||
+      !Number.isInteger(window) ||
+      window < BROTLI_MIN_WINDOW ||
+      window > BROTLI_MAX_WINDOW)
+  ) {
+    throw new TypeError(
+      `Invalid http.compression.brotli.window: expected an integer from ${BROTLI_MIN_WINDOW} to ` +
+        `${BROTLI_MAX_WINDOW}. Received ${String(window)}.`,
+    );
+  }
+
+  return {
+    brotli: true,
+    brotliQuality: (quality as number | undefined) ?? DEFAULT_BROTLI_QUALITY,
+    brotliWindow: (window as number | undefined) ?? DEFAULT_BROTLI_WINDOW,
+  };
+}
 
 /**
  * Normalise the `http.compression` value. `false`/unset turns compression
@@ -65,7 +158,12 @@ export function resolveCompressionConfig(value: unknown): ResolvedCompression | 
   if (value === undefined || value === null || value === false) return undefined;
 
   if (value === true) {
-    return { threshold: DEFAULT_COMPRESSION_THRESHOLD, brotli: true };
+    return {
+      threshold: DEFAULT_COMPRESSION_THRESHOLD,
+      brotli: true,
+      brotliQuality: DEFAULT_BROTLI_QUALITY,
+      brotliWindow: DEFAULT_BROTLI_WINDOW,
+    };
   }
 
   if (typeof value === "object" && !Array.isArray(value)) {
@@ -81,21 +179,18 @@ export function resolveCompressionConfig(value: unknown): ResolvedCompression | 
       );
     }
 
-    if (brotli !== undefined && typeof brotli !== "boolean") {
-      throw new TypeError(
-        `Invalid http.compression.brotli: expected true or false. Received ${typeof brotli}.`,
-      );
-    }
+    const brotliSettings = resolveBrotliConfig(brotli);
 
     return {
       threshold: threshold ?? DEFAULT_COMPRESSION_THRESHOLD,
-      brotli: brotli ?? true,
+      ...brotliSettings,
     };
   }
 
   throw new TypeError(
     "Invalid http.compression configuration: expected true, false, or " +
-      `{ threshold?: number; brotli?: boolean }. Received ${typeof value}.`,
+      "{ threshold?: number; brotli?: boolean | { quality?: number; window?: number } }. " +
+      `Received ${typeof value}.`,
   );
 }
 
@@ -272,31 +367,54 @@ function applyEncodingHeaders(target: HeaderTarget, encoding: CompressionEncodin
   }
 }
 
-/** A zlib stream for `encoding`, tuned for responses compressed on the fly. */
-export function createCompressionStream(encoding: CompressionEncoding, sizeHint?: number) {
+/**
+ * The window to use for a body of `sizeHint` bytes: the configured window, or
+ * the smallest one that still covers the body when that is smaller (a 3 KB
+ * body gains nothing from a 256 KB window and pays to allocate it).
+ */
+export function brotliWindowFor(window: number, sizeHint?: number): number {
+  if (sizeHint === undefined || !Number.isFinite(sizeHint) || sizeHint <= 0) return window;
+
+  return Math.min(window, Math.max(BROTLI_MIN_WINDOW, Math.ceil(Math.log2(sizeHint))));
+}
+
+function brotliOptions(params: BrotliParams, sizeHint?: number) {
+  return {
+    params: {
+      [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT,
+      [zlib.constants.BROTLI_PARAM_QUALITY]: params.brotliQuality,
+      [zlib.constants.BROTLI_PARAM_LGWIN]: brotliWindowFor(params.brotliWindow, sizeHint),
+      ...(sizeHint !== undefined && { [zlib.constants.BROTLI_PARAM_SIZE_HINT]: sizeHint }),
+    },
+  };
+}
+
+/**
+ * A zlib stream for `encoding`, tuned for responses compressed on the fly.
+ * Brotli uses `params` (the active `http.compression.brotli` settings when
+ * omitted) and always an explicit window: without one Node allocates a 4 MB
+ * window per response.
+ */
+export function createCompressionStream(
+  encoding: CompressionEncoding,
+  sizeHint?: number,
+  params: BrotliParams = streamBrotliParams,
+) {
   if (encoding === "br") {
-    return zlib.createBrotliCompress({
-      params: {
-        [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT,
-        [zlib.constants.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY,
-        ...(sizeHint !== undefined && { [zlib.constants.BROTLI_PARAM_SIZE_HINT]: sizeHint }),
-      },
-    });
+    return zlib.createBrotliCompress(brotliOptions(params, sizeHint));
   }
 
   return zlib.createGzip();
 }
 
 /** Compress a whole body off the main thread (zlib runs on the libuv pool). */
-export function compressBuffer(body: Buffer, encoding: CompressionEncoding): Promise<Buffer> {
+export function compressBuffer(
+  body: Buffer,
+  encoding: CompressionEncoding,
+  params: BrotliParams = streamBrotliParams,
+): Promise<Buffer> {
   if (encoding === "br") {
-    return brotliCompress(body, {
-      params: {
-        [zlib.constants.BROTLI_PARAM_MODE]: zlib.constants.BROTLI_MODE_TEXT,
-        [zlib.constants.BROTLI_PARAM_QUALITY]: BROTLI_QUALITY,
-        [zlib.constants.BROTLI_PARAM_SIZE_HINT]: body.length,
-      },
-    });
+    return brotliCompress(body, brotliOptions(params, body.length));
   }
 
   return gzip(body);
@@ -348,7 +466,7 @@ export async function compressPayload(
 
     if (encoding === undefined) return payload;
 
-    const compressed = await compressBuffer(body, encoding);
+    const compressed = await compressBuffer(body, encoding, settings);
 
     // Already-dense data can grow; the original is the better answer then.
     if (compressed.length >= body.length) return payload;
@@ -381,6 +499,7 @@ export async function compressPayload(
   const compressor = createCompressionStream(
     encoding,
     Number.isFinite(declaredLength) && declaredLength > 0 ? declaredLength : undefined,
+    settings,
   );
 
   // The source's errors reach the compressor, which Fastify watches like any
@@ -402,6 +521,8 @@ export function registerResponseCompression(server: FastifyInstance): void {
   const settings = resolveCompressionConfig(config.get("http.compression"));
 
   if (settings === undefined) return;
+
+  streamBrotliParams = settings;
 
   server.decorate(COMPRESSION_SETTINGS, settings);
 

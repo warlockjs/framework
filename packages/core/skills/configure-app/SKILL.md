@@ -41,7 +41,7 @@ import { Application, env } from "@warlock.js/core";
 const httpConfigurations: HttpConfigurations = {
   port: env("HTTP_PORT", 3000),
   host: env("HTTP_HOST", "localhost"),
-  log: true, // one info summary line per request; per-phase lines at debug (logPhases: "info" restores them)
+  log: true, // one summary line per request (info; 404/422 debug; 5xx error), none for static files; per-phase lines at debug (logPhases: "info" restores them)
   fileUploadLimit: 10 * 1024 * 1024, // largest single file; parts are buffered in memory before middleware runs
   multipart: { maxTotalSize: 25 * 1024 * 1024, routes: "declared" }, // whole-request cap; parse only on routes with `uploads`
   requestTimeout: 300_000, // ms to send one request (default); 0 turns it off
@@ -98,8 +98,13 @@ setting them in `serverOptions` as well overrides those keys.
 Off by default (new scaffolds turn it on). `compression: true` (type
 `HttpCompressionConfig`) compresses JSON, HTML (streamed pages included), XML,
 text and other text-like bodies with `br` or `gzip`, as `Accept-Encoding`
-allows; `{ threshold?: number /* bytes, default 1024 */, brotli?: boolean /*
-default true */ }` tunes it. Skipped: HEAD, 204/206/304, small bodies,
+allows; `{ threshold?: number /* bytes, default 1024 */, brotli?: boolean |
+{ quality?: number /* 0-11, default 4 */, window?: number /* lgwin 10-24,
+default 18 */ } /* default true */ }` tunes it. The window matters: Node's own
+default (22) allocates a 4 MB window per response and about doubles the CPU
+cost of a streamed page, so the encoder always gets an explicit one (a smaller
+one still when the body size is known). An invalid value throws a `TypeError`
+naming `http.compression.brotli.quality` / `.window` at boot. Skipped: HEAD, 204/206/304, small bodies,
 responses that already set `Content-Encoding` (or `Cache-Control:
 no-transform`), binary types, `sse()`, `stream()` and NDJSON. `Vary` gains
 `Accept-Encoding` (merged into the one header), `Content-Length` is dropped and
@@ -111,6 +116,7 @@ input must not be compressed over HTTPS: there is no per-route option, so set
 ```ts
 compression: true,
 // compression: { threshold: 2048, brotli: false },
+// compression: { brotli: { quality: 5, window: 18 } },
 ```
 
 ### `securityHeaders` — security response headers (5.42.0)

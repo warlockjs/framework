@@ -6,7 +6,7 @@ sidebar:
   label: "Request log"
 ---
 
-**New in 5.38.** When a request fails in production, the terminal is long gone and the log has a `Completed Request … 500` line and little else. The request log keeps one record per request: the URL, the route, the status and timing, the input (redacted), the response, the log entries the request emitted, how many queries it ran, and the error with its stack, phase, page file and site.
+**New in 5.38.** When a request fails in production, the terminal is long gone and the log has a one-line summary (`GET /orders 500 12ms [request id]`, at `error`) and little else. The request log keeps one record per request: the URL, the route, the status and timing, the input (redacted), the response, the log entries the request emitted, how many queries it ran, and the error with its stack, phase, page file and site.
 
 It is written **after the response has been sent**, through buffered logger channels, so it never slows a request down, and a failure in the log is reported once and never reaches the request.
 
