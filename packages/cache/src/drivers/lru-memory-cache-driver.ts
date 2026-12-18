@@ -2,6 +2,7 @@ import { maskEmailsInText } from "@warlock.js/logger";
 import type {
   CacheData,
   CacheDriver,
+  CacheGetOptions,
   CacheKey,
   CacheSetOptions,
   CacheSetResult,
@@ -501,7 +502,7 @@ export class LRUMemoryCacheDriver
   /**
    * {@inheritdoc}
    */
-  public async get(key: CacheKey) {
+  public async get(key: CacheKey, options?: CacheGetOptions) {
     const parsedKey = this.parseKey(key);
 
     this.log("fetching", parsedKey);
@@ -539,7 +540,9 @@ export class LRUMemoryCacheDriver
     }
 
     const type = typeof value;
-    if (type === "string" || type === "number" || type === "boolean") {
+    // Primitives are immutable; a read-only caller (`{ clone: false }`) takes
+    // the stored value itself.
+    if (type === "string" || type === "number" || type === "boolean" || options?.clone === false) {
       // Emit hit event
       await this.emit("hit", { key: parsedKey, value });
       return value;

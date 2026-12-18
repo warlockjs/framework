@@ -194,6 +194,26 @@ export type RememberOptions = {
  *   onConflict: "create",
  * });
  */
+/**
+ * Options for one `get()` call.
+ */
+export type CacheGetOptions = {
+  /**
+   * Whether an object or array value is deep-cloned before it is returned.
+   *
+   * `true` (the default) hands out a private copy: the caller may change it
+   * without touching the cached entry. `false` returns the stored value itself
+   * from the drivers that keep values in process memory (`memory`,
+   * `memoryExtended`, `lru`), saving one `structuredClone` per read. Use it only
+   * when the caller treats the value as read-only: a change would alter the
+   * entry every later reader gets. Drivers that deserialize on every read
+   * (`file`, `redis`, `pg`) always return a fresh value and ignore it.
+   *
+   * @default true
+   */
+  clone?: boolean;
+};
+
 export type CacheSetOptions = {
   /**
    * Relative TTL (seconds or duration string). Mutually exclusive with `expiresAt`.
@@ -841,9 +861,12 @@ export interface CacheDriver<ClientType, Options> {
    */
   set(key: CacheKey, value: any, ttlOrOptions?: CacheTtl | CacheSetOptions): Promise<any>;
   /**
-   * Get a value from the cache
+   * Get a value from the cache.
+   *
+   * @param options `{ clone: false }` skips the defensive copy of an object
+   *                value on the in-memory drivers; see {@link CacheGetOptions}.
    */
-  get<T = any>(key: CacheKey): Promise<T | null>;
+  get<T = any>(key: CacheKey, options?: CacheGetOptions): Promise<T | null>;
   /**
    * Remove a value from the cache
    */

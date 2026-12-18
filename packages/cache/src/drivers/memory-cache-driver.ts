@@ -2,6 +2,7 @@ import { maskEmailsInText } from "@warlock.js/logger";
 import type {
   CacheData,
   CacheDriver,
+  CacheGetOptions,
   CacheKey,
   CacheSetOptions,
   CacheSetResult,
@@ -458,7 +459,7 @@ export class MemoryCacheDriver
   /**
    * {@inheritdoc}
    */
-  public async get(key: CacheKey) {
+  public async get(key: CacheKey, options?: CacheGetOptions) {
     const parsedKey = this.parseKey(key);
 
     this.log("fetching", parsedKey);
@@ -476,8 +477,9 @@ export class MemoryCacheDriver
     this.touch(parsedKey, entry);
 
     // The one clone of a read: `parseCachedData` hands out a private copy, so a
-    // caller mutating the result never changes the stored entry.
-    const result = await this.parseCachedData(parsedKey, entry);
+    // caller mutating the result never changes the stored entry. A read-only
+    // caller opts out with `{ clone: false }` and gets the stored value itself.
+    const result = await this.parseCachedData(parsedKey, entry, options?.clone !== false);
 
     // Emit hit event
     await this.emit("hit", { key: parsedKey, value: result });

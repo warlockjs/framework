@@ -11,6 +11,7 @@ import type {
   CacheEventData,
   CacheEventHandler,
   CacheEventType,
+  CacheGetOptions,
   CacheKey,
   CacheListAccessor,
   CacheOperationType,
@@ -457,7 +458,7 @@ export abstract class BaseCacheDriver<
   /**
    * {@inheritdoc}
    */
-  public abstract get(key: CacheKey): Promise<any>;
+  public abstract get(key: CacheKey, options?: CacheGetOptions): Promise<any>;
 
   /**
    * {@inheritdoc}

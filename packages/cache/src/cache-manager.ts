@@ -7,6 +7,7 @@ import type {
   CacheDriver,
   CacheEventHandler,
   CacheEventType,
+  CacheGetOptions,
   CacheKey,
   CacheListAccessor,
   CacheMetricsSnapshot,
@@ -214,9 +215,9 @@ export class CacheManager implements CacheDriver<any, any> {
   /**
    * {@inheritdoc}
    */
-  public async get<T = any>(key: CacheKey): Promise<T | null> {
+  public async get<T = any>(key: CacheKey, options?: CacheGetOptions): Promise<T | null> {
     this.ensureDriverInitialized();
-    return this.timed(() => this.currentDriver!.get<T>(key));
+    return this.timed(() => this.currentDriver!.get<T>(key, options));
   }
 
   /**

@@ -314,6 +314,12 @@ await cache.set("name", "John");
 await cache.set("user", { name: "John" });
 ```
 
+A large object read on a hot path, and never changed by the reader, can skip the clone on the in-memory drivers:
+
+```ts
+const page = await cache.get("page.home", { clone: false }); // read-only
+```
+
 ### Choose the Right Driver
 
 | Use Case                               | Recommended Driver                                                 |

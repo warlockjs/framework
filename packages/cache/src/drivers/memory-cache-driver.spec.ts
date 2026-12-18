@@ -594,3 +594,58 @@ describe("MemoryCacheDriver clone count", () => {
     await expect(driver.get("page")).resolves.toEqual({ body: { parts: ["a"] } });
   });
 });
+
+describe("MemoryCacheDriver get({ clone: false })", () => {
+  let driver: MemoryCacheDriver;
+
+  beforeEach(() => {
+    driver = new MemoryCacheDriver();
+    driver.setOptions({});
+    driver.setLoggingState(false);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await driver.disconnect();
+  });
+
+  it("returns the stored value without cloning it", async () => {
+    await driver.set("page", { body: "<p>hi</p>", headers: { a: "b" } });
+
+    const spy = vi.spyOn(globalThis, "structuredClone");
+
+    const first = await driver.get("page", { clone: false });
+    const second = await driver.get("page", { clone: false });
+
+    expect(spy).not.toHaveBeenCalled();
+    expect(second).toBe(first);
+    expect(first).toEqual({ body: "<p>hi</p>", headers: { a: "b" } });
+  });
+
+  it("still clones by default, so a plain read stays isolated", async () => {
+    await driver.set("page", { body: { parts: ["a"] } });
+
+    const shared = await driver.get("page", { clone: false });
+    const copy = await driver.get("page");
+
+    expect(copy).not.toBe(shared);
+    copy.body.parts.push("mutated");
+
+    await expect(driver.get("page", { clone: false })).resolves.toEqual({
+      body: { parts: ["a"] },
+    });
+  });
+
+  it("is honoured through the cache manager", async () => {
+    const { CacheManager } = await import("../cache-manager");
+    const manager = new CacheManager();
+    await manager.use(driver);
+    await manager.set("page", { body: "x" });
+
+    const spy = vi.spyOn(globalThis, "structuredClone");
+
+    await manager.get("page", { clone: false });
+
+    expect(spy).not.toHaveBeenCalled();
+  });
+});

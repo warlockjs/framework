@@ -59,12 +59,12 @@ await cache.set("product.123", product, {
 
 See [Set Options](/v/latest/cache/set-options/) for the full option reference.
 
-## get(key)
+## get(key, options?)
 
 Retrieve a value from cache. Returns the value if found and not expired, otherwise `null`.
 
 ```ts
-get<T = any>(key: string | GenericObject): Promise<T | null>;
+get<T = any>(key: string | GenericObject, options?: CacheGetOptions): Promise<T | null>;
 ```
 
 Example:
@@ -75,6 +75,17 @@ if (product === null) {
   console.log("Product not in cache");
 }
 ```
+
+An object or array value is deep-cloned on every read (`structuredClone`), so changing what you read never changes the cache. A caller that only reads the value can skip that copy with `{ clone: false }` (5.74.0):
+
+```ts
+const page = await cache.get("page.home", { clone: false });
+// `page` is the cached object itself: read it, never change it.
+```
+
+| Option  | Type      | Default | Description                                                                                                                                                                                                                                                             |
+| ------- | --------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `clone` | `boolean` | `true`  | `false` returns the stored value itself on the drivers that keep values in memory (`memory`, `memoryExtended`, `lru`), saving one deep clone per read. A change to it would reach every later reader. `file`, `redis` and `pg` deserialize on every read and ignore it. |
 
 ## has(key)
 

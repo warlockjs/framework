@@ -3,6 +3,7 @@ import type {
   CacheCall,
   CacheData,
   CacheDriver,
+  CacheGetOptions,
   CacheKey,
   CacheSetOptions,
   CacheSetResult,
@@ -215,7 +216,7 @@ export class MockCacheDriver
    * Standard `get` with TTL handling. Emits `hit` / `miss` events to keep
    * downstream metrics tests realistic.
    */
-  public async get<T = any>(key: CacheKey): Promise<T | null> {
+  public async get<T = any>(key: CacheKey, options?: CacheGetOptions): Promise<T | null> {
     const parsedKey = this.parseKey(key);
 
     this.recordCall("get", parsedKey);
@@ -230,7 +231,7 @@ export class MockCacheDriver
       return null;
     }
 
-    const value = await this.parseCachedData(parsedKey, data);
+    const value = await this.parseCachedData(parsedKey, data, options?.clone !== false);
 
     if (value === null) {
       // expired — the parse helper already logged + queued the cleanup

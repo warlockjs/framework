@@ -434,3 +434,37 @@ describe("LRUMemoryCacheDriver — extend", () => {
     });
   });
 });
+
+describe("LRUMemoryCacheDriver get({ clone: false })", () => {
+  let driver: LRUMemoryCacheDriver;
+
+  beforeEach(() => {
+    driver = new LRUMemoryCacheDriver();
+    driver.setOptions({ capacity: 3 });
+    driver.setLoggingState(false);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    await driver.disconnect();
+  });
+
+  it("returns the stored value without cloning it", async () => {
+    await driver.set("page", { body: "x" });
+
+    const spy = vi.spyOn(globalThis, "structuredClone");
+    const first = await driver.get("page", { clone: false });
+
+    expect(spy).not.toHaveBeenCalled();
+    await expect(driver.get("page", { clone: false })).resolves.toBe(first);
+  });
+
+  it("still hands out a private copy by default", async () => {
+    await driver.set("page", { parts: ["a"] });
+
+    const copy = await driver.get("page");
+    copy.parts.push("mutated");
+
+    await expect(driver.get("page")).resolves.toEqual({ parts: ["a"] });
+  });
+});
