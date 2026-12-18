@@ -9,6 +9,7 @@ import { isNonHydrating } from "../server/page-render-bundle";
 import { useDocumentContext } from "./document-context";
 import { translationPreloadLinks } from "./translation-preload";
 import { DOCUMENT_SLOT, DOCUMENT_SLOT_ATTRIBUTE } from "./document-slot-marker";
+import { assertModulePreloadPriority, type ModulePreloadPriority } from "./scripts-config";
 import { LOCALE_ROUTING_META_NAME } from "../routing/locale-routing-meta-name";
 
 function renderDescriptor(descriptor: MetadataDescriptor): ReactElement {
@@ -37,22 +38,36 @@ function renderDescriptor(descriptor: MetadataDescriptor): ReactElement {
   }
 }
 
+export type HeadProps = {
+  /**
+   * `fetchpriority` for the hydration `<link rel="modulepreload">` tags this
+   * `<Head/>` renders, overriding `web.scripts.preloadPriority` for the page.
+   * `"high"` or `"low"` hints the browser's scheduler, `"auto"` writes the
+   * default explicitly. Omitted: the config value, and with none, no attribute.
+   */
+  preloadPriority?: ModulePreloadPriority;
+};
+
 /**
  * OPTIONAL placement override for the framework's `<head>` injection — the
  * page's `metadata` output, the stylesheet/preload tags and the
  * canonical/alternate links land here when it is present, and at the default
- * position when it is not (root.tsx:85-92). Takes no props: it says WHERE, and
- * only that.
+ * position when it is not (root.tsx:85-92). It says WHERE; its one prop,
+ * {@link HeadProps.preloadPriority}, only tunes how the module preloads are
+ * fetched.
  *
  * The metadata tags themselves come from {@link resolveMetadataDescriptors} —
  * the SAME ordered descriptor list `client/navigation/document-metadata.ts`
  * applies after a client-side navigation, so the two agree by construction
  * rather than by two hand-kept lists of fallback rules.
  */
-export function Head(): ReactElement {
+export function Head(props: HeadProps = {}): ReactElement {
   const {
     metadata,
     fontPreloads,
+    fontStylesheetCss,
+    modulePreloadPriority,
+    nonce,
     stylesheetUrls,
     localeAlternates,
     localeRouting,
@@ -62,6 +77,9 @@ export function Head(): ReactElement {
 
   const viewport = resolveViewport(metadata);
   const hydrate = !isNonHydrating(payload);
+  const preloadPriority =
+    assertModulePreloadPriority(props.preloadPriority, "<Head preloadPriority>") ??
+    modulePreloadPriority;
 
   return createElement(
     Fragment,
@@ -79,6 +97,7 @@ export function Head(): ReactElement {
         key: `modulepreload-${url}`,
         rel: "modulepreload",
         href: url,
+        ...(preloadPriority === undefined ? {} : { fetchPriority: preloadPriority }),
         [DOCUMENT_SLOT_ATTRIBUTE]: DOCUMENT_SLOT.modulePreload,
       }),
     ),
@@ -129,6 +148,20 @@ export function Head(): ReactElement {
     // inserted them (right before `</head>`, after everything else the
     // document already put there) — see `stylesheetUrls` on
     // `DocumentContextValue`.
+    // Small @font-face sets travel inline (`web.fontStylesheet`): no second
+    // render-blocking request, and the request's CSP nonce rides on the element
+    // (hidden from the DOM by the browser, so hydration skips the comparison).
+    ...(fontStylesheetCss
+      ? [
+          createElement("style", {
+            key: "font-css",
+            nonce,
+            suppressHydrationWarning: true,
+            [DOCUMENT_SLOT_ATTRIBUTE]: DOCUMENT_SLOT.fontStyle,
+            dangerouslySetInnerHTML: { __html: fontStylesheetCss },
+          }),
+        ]
+      : []),
     ...(stylesheetUrls ?? []).map((url) =>
       createElement("link", {
         key: url,

@@ -300,6 +300,20 @@ export type DocumentContextValue = {
   /** Critical declared faces for this rendered document, deduplicated by URL. */
   fontPreloads?: readonly import("../fonts/types").FontPreload[];
   /**
+   * The generated `@font-face` rules, when they are small enough to ride in the
+   * document (`web.fontStylesheet.inlineMaxBytes`). `<Head/>` renders them as a
+   * `<style>` carrying {@link nonce}; the font stylesheet is then absent from
+   * {@link stylesheetUrls}. Absent means the stylesheet is linked, or the app
+   * declares no fonts.
+   */
+  fontStylesheetCss?: string;
+  /**
+   * `fetchpriority` for the hydration `<link rel="modulepreload">` tags
+   * (`web.scripts.preloadPriority`). A `<Head preloadPriority>` prop wins over
+   * it. Absent renders no attribute.
+   */
+  modulePreloadPriority?: import("./scripts-config").ModulePreloadPriority;
+  /**
    * The browser module appended after the server-rendered document, rendered
    * by `<Scripts/>` as a `<script type="module">` carrying the same `nonce`
    * as the hydration payload script. Same Stage 1 move as

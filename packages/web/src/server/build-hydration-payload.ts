@@ -187,6 +187,8 @@ export function navigationHydrationPayload(
     nonce: _nonce,
     stylesheetUrls: _styles,
     fontPreloads: _fonts,
+    fontStylesheetCss: _fontCss,
+    modulePreloadPriority: _priority,
     hydrationClientModuleUrl: _entry,
     hydrationClientModulePreloadUrls: _preloads,
     localeAlternates: _alternates,

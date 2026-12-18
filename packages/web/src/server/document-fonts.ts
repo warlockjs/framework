@@ -19,6 +19,7 @@ export function documentFonts(appRoot = process.cwd()): FontDocument | undefined
     const document = JSON.parse(readFileSync(file, "utf8")) as FontDocument;
     if (
       !/^\/assets\/font-[a-f0-9]+\.css$/.test(document.stylesheetUrl) ||
+      (document.css !== undefined && typeof document.css !== "string") ||
       !Array.isArray(document.preloads) ||
       document.preloads.some(
         (preload) =>

@@ -14,6 +14,7 @@ export const DOCUMENT_SLOT = {
   stylesheet: "css",
   modulePreload: "mp",
   fontPreload: "font",
+  fontStyle: "font-css",
   alternate: "alt",
   entry: "entry",
 } as const;
@@ -28,6 +29,8 @@ export const INLINE_PAYLOAD_OMITTED_DOCUMENT_SLOTS = [
   "localeRouting",
   "stylesheetUrls",
   "fontPreloads",
+  "fontStylesheetCss",
+  "modulePreloadPriority",
   "hydrationClientModuleUrl",
   "hydrationClientModulePreloadUrls",
   "localeAlternates",

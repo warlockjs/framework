@@ -6,6 +6,8 @@ export type DocumentElementSlots = Pick<
   DocumentContextValue,
   | "stylesheetUrls"
   | "fontPreloads"
+  | "fontStylesheetCss"
+  | "modulePreloadPriority"
   | "hydrationClientModuleUrl"
   | "hydrationClientModulePreloadUrls"
   | "localeAlternates"
@@ -41,6 +43,17 @@ export function readDocumentSlots(documentNode: Document): DocumentElementSlots 
     (element) => element.getAttribute("href") ?? "",
   );
   if (modulePreloadUrls.length > 0) slots.hydrationClientModulePreloadUrls = modulePreloadUrls;
+
+  // Every module preload carries the same priority, so the first one speaks for all.
+  const priority = marked(documentNode, DOCUMENT_SLOT.modulePreload)[0]?.getAttribute(
+    "fetchpriority",
+  );
+  if (priority === "auto" || priority === "high" || priority === "low")
+    slots.modulePreloadPriority = priority;
+
+  // The inline font stylesheet is read back as rendered (a nonce never reaches the DOM text).
+  const fontStylesheetCss = marked(documentNode, DOCUMENT_SLOT.fontStyle)[0]?.textContent;
+  if (fontStylesheetCss) slots.fontStylesheetCss = fontStylesheetCss;
 
   const fontPreloads = marked(documentNode, DOCUMENT_SLOT.fontPreload).map((element) => ({
     href: element.getAttribute("href") ?? "",

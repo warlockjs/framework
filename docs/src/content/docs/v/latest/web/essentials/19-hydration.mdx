@@ -121,3 +121,25 @@ Use split or merged client chunks. Single-chunk builds cannot emit a separate re
 - Each widget hydrates in a separate React root. Supply explicit stable IDs through props for label relationships. Avoid relying on `useId` matching the server's full tree. Create any necessary providers inside the widget. Use ordinary anchors with resolved URLs. The document's providers and client navigation state are unavailable in that root.
 
 Keep ordinary hydration when widgets need shared application context. Check downloads before and after the first interaction. A build report separates the registry's static imports from possible dynamic imports. Even a `when="load"` widget uses a dynamic import, so the first-visit budget alone can understate actual startup transfer.
+
+## Set the fetch priority of module preloads
+
+`<Head />` renders a `<link rel="modulepreload">` for the hydration entry, its static imports and the route's modules, so the browser starts them before it reaches the entry script. By default the links carry no `fetchpriority`, and the browser picks the priority itself. Set one when the page needs to decide between interactivity and the content it is also fetching:
+
+```ts title="src/config/web.ts"
+import type { WebConfigurations } from "@warlock.js/web";
+
+export default {
+  scripts: { preloadPriority: "high" },
+} satisfies WebConfigurations;
+```
+
+`web.scripts.preloadPriority` is `"auto"`, `"high"` or `"low"`. `"high"` fetches the hydration modules ahead of other low-priority work, which shortens the time before the page responds to clicks. `"low"` keeps them behind the content, which suits a page whose first paint matters more than interactivity. `"auto"` writes the browser's default into the markup explicitly. Left unset, the links are rendered exactly as before, with no attribute. Any other value stops the server's first render with a `TypeError` that names the key and the value it received.
+
+A single page overrides the configured value through the `preloadPriority` prop on a custom `<Head />`:
+
+```tsx title="src/web/root.tsx"
+<Head preloadPriority="low" />
+```
+
+The prop wins over the config key; an invalid prop value throws a `TypeError` naming `<Head preloadPriority>`. The font preloads, translation preloads and stylesheets are not affected, and the `Link` headers of `web.earlyHints` stay as they are: a `Link` header has no standard `fetchpriority` parameter, so the early hint starts the fetch and the `<link>` in the document sets its priority.

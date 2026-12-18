@@ -57,7 +57,7 @@ function entry(): PageRouteEntry {
     },
   };
 }
-async function render(route = entry(), dataRequest = false, appRoot?: string) {
+async function render(route = entry(), dataRequest = false, appRoot?: string, nonce?: string) {
   const rendered = await renderPageRequest("/", {
     routes: [route],
     appRoot,
@@ -68,7 +68,7 @@ async function render(route = entry(), dataRequest = false, appRoot?: string) {
       // attached in this renderer harness.
       vi.spyOn(response, "header").mockReturnValue(response);
       return {
-        request: { locale: "en", path: "/", method: "GET" } as unknown as Request,
+        request: { locale: "en", path: "/", method: "GET", nonce } as unknown as Request,
         response,
       };
     },
@@ -91,9 +91,12 @@ async function render(route = entry(), dataRequest = false, appRoot?: string) {
 }
 
 describe("fonts in rendered documents", () => {
+  // `inlineMaxBytes: 0` keeps the linked stylesheet, the case these tests pin.
+  const linked = { fontStylesheet: { inlineMaxBytes: 0 } };
   it.each(["development", "production"])(
     "links CSS and preloads once in %s HTML and the streamed head",
     async (mode) => {
+      config.set("web", { fonts, ...linked });
       const prepared = prepareFonts(process.cwd(), fonts);
       const preload = prepared.document.preloads[0];
       if (!preload) throw new Error("missing font preload");
@@ -105,6 +108,7 @@ describe("fonts in rendered documents", () => {
         manifest.value = { clientDir };
         config.set("web", {
           fonts: [{ ...fonts[0], files: [{ path: "missing-in-production.woff2" }] }],
+          ...linked,
         });
       }
       const rendered = await render();
@@ -125,9 +129,69 @@ describe("fonts in rendered documents", () => {
       route.triple[level].fontPreload = false;
       const rendered = await render(route);
       expect(rendered.streamed).not.toContain('as="font"');
-      expect(rendered.streamed).toContain("/@warlock/fonts.css");
+      expect(rendered.streamed).toContain("@font-face{");
     },
   );
+  describe("inline @font-face stylesheet", () => {
+    it.each(["development", "production"])(
+      "writes a small set as a nonced <style> in %s, with no second request",
+      async (mode) => {
+        const prepared = prepareFonts(process.cwd(), fonts);
+        if (mode === "production") {
+          const clientDir = mkdtempSync(path.join(os.tmpdir(), "warlock-font-manifest-"));
+          directories.push(clientDir);
+          mkdirSync(path.join(clientDir, ".vite"));
+          writeFileSync(path.join(clientDir, FONT_MANIFEST), JSON.stringify(prepared.document));
+          manifest.value = { clientDir };
+          config.set("web", {
+            fonts: [{ ...fonts[0], files: [{ path: "missing-in-production.woff2" }] }],
+          });
+        }
+        const rendered = await render(entry(), false, undefined, "abc123");
+        for (const html of [rendered.html, rendered.streamed]) {
+          expect(html).toContain('nonce="abc123"');
+          expect(html).toContain('data-wl="font-css"');
+          expect(html).toContain('@font-face{font-family:"Display"');
+          expect(html).not.toContain('rel="stylesheet"');
+          expect(html).not.toContain("/@warlock/fonts.css");
+          expect(html).not.toContain(prepared.document.stylesheetUrl);
+          // The preloads still start the file downloads from the head.
+          expect(html.match(/rel="preload" as="font"/g)).toHaveLength(1);
+        }
+        expect(rendered.bundle?.document?.fontStylesheetCss).toBe(prepared.css);
+        expect(rendered.bundle?.document?.stylesheetUrls ?? []).not.toContain(
+          prepared.document.stylesheetUrl,
+        );
+      },
+    );
+    it("keeps the linked file for a set above web.fontStylesheet.inlineMaxBytes", async () => {
+      config.set("web", { fonts, fontStylesheet: { inlineMaxBytes: 64 } });
+      const rendered = await render();
+      expect(rendered.streamed).toContain('rel="stylesheet" href="/@warlock/fonts.css"');
+      expect(rendered.streamed).not.toContain('data-wl="font-css"');
+      expect(rendered.bundle?.document?.fontStylesheetCss).toBeUndefined();
+    });
+    it("inlines when the set fits an overridden limit", async () => {
+      const css = prepareFonts(process.cwd(), fonts).css;
+      config.set("web", {
+        fonts,
+        fontStylesheet: { inlineMaxBytes: Buffer.byteLength(css) },
+      });
+      expect((await render()).streamed).toContain('data-wl="font-css"');
+    });
+    it("links a production manifest written before the CSS was recorded in it", async () => {
+      const prepared = prepareFonts(process.cwd(), fonts);
+      const clientDir = mkdtempSync(path.join(os.tmpdir(), "warlock-font-manifest-"));
+      directories.push(clientDir);
+      mkdirSync(path.join(clientDir, ".vite"));
+      const { css: _css, ...older } = prepared.document;
+      writeFileSync(path.join(clientDir, FONT_MANIFEST), JSON.stringify(older));
+      manifest.value = { clientDir };
+      const rendered = await render();
+      expect(rendered.streamed).toContain(`href="${prepared.document.stylesheetUrl}"`);
+      expect(rendered.streamed).not.toContain('data-wl="font-css"');
+    });
+  });
   it("resolves development fonts against the configured application root", async () => {
     const root = mkdtempSync(path.join(os.tmpdir(), "warlock-font-root-"));
     directories.push(root);

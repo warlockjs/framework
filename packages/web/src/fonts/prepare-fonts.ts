@@ -26,6 +26,36 @@ function quote(value: string): string {
   }).join("")}"`;
 }
 
+/**
+ * `font-stretch` descriptor percentages, `"125%"` or `"75% 125%"`. Returns the
+ * descriptor text and the width the fallback metrics are measured at: a single
+ * value as declared, a range at `100%` held inside the range.
+ */
+export function parseStretch(
+  value: unknown,
+  file: string,
+): { descriptor: string; measured: number } {
+  const text = typeof value === "string" ? value.trim() : "";
+  const percentages = text.split(/\s+/);
+  const numbers = percentages.map((part) =>
+    /^\d+(\.\d+)?%$/.test(part) ? Number.parseFloat(part) : NaN,
+  );
+
+  if (
+    !text ||
+    percentages.length > 2 ||
+    numbers.some((number) => !(number > 0) || number > 1000) ||
+    (numbers.length === 2 && numbers[0]! > numbers[1]!)
+  )
+    throw new Error(
+      `Invalid font stretch for ${file}: ${JSON.stringify(value)}. Use a percentage from 0% to 1000% such as "125%", or a range with the narrower width first such as "75% 125%".`,
+    );
+
+  const [low, high] = [numbers[0]!, numbers[numbers.length - 1]!];
+
+  return { descriptor: percentages.join(" "), measured: Math.min(Math.max(100, low), high) };
+}
+
 function assetName(source: Buffer | string, extension: string) {
   return `assets/font-${createHash("sha256").update(source).digest("hex").slice(0, 16)}.${extension}`;
 }
@@ -121,13 +151,15 @@ export function prepareFonts(root: string, fonts: readonly WebFont[]): PreparedF
       const name = assetName(source, extension);
       assets.set(name, source);
       const href = `/${name}`;
-      const descriptors = `font-weight:${weight};font-style:${style};${face.unicodeRange ? `unicode-range:${face.unicodeRange};` : ""}`;
+      const stretch =
+        face.stretch === undefined ? undefined : parseStretch(face.stretch, face.path);
+      const descriptors = `font-weight:${weight};font-style:${style};${stretch ? `font-stretch:${stretch.descriptor};` : ""}${face.unicodeRange ? `unicode-range:${face.unicodeRange};` : ""}`;
       css.push(
         `@font-face{font-family:${quote(font.family)};src:url(${quote(href)}) format(${quote(format)});font-display:${display};${descriptors}}`,
       );
       const metrics = (() => {
         try {
-          return readFontMetrics(source);
+          return readFontMetrics(source, { stretch: stretch?.measured });
         } catch (error) {
           if (!face.metricsPath)
             throw new Error(
@@ -178,7 +210,11 @@ export function prepareFonts(root: string, fonts: readonly WebFont[]): PreparedF
     css: stylesheet,
     assets,
     diagnostics,
-    document: { stylesheetUrl: `/${stylesheetName}`, preloads: [...preloads.values()] },
+    document: {
+      stylesheetUrl: `/${stylesheetName}`,
+      preloads: [...preloads.values()],
+      css: stylesheet,
+    },
   };
 }
 

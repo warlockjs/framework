@@ -1,5 +1,6 @@
 import { brotliDecompressSync, inflateSync } from "node:zlib";
 import { latinWeightings } from "./latin-weightings";
+import { readWidthVariation } from "./variation-metrics";
 
 export type FontMetrics = {
   unitsPerEm: number;
@@ -14,6 +15,16 @@ export type ReadFontMetrics = FontMetrics & {
   typo?: { ascent: number; descent: number; lineGap: number };
   xAvgCharWidth?: number;
   widthSource: "hmtx" | "OS/2";
+  /** The `wdth` the values were measured at, only when a variable font was read away from its default. */
+  stretch?: number;
+};
+
+export type ReadFontMetricsOptions = {
+  /**
+   * Measure a variable font's `wdth` axis at this width (percent), held inside the axis's
+   * own range. A font without that axis, or already at that width, reads as it is.
+   */
+  stretch?: number;
 };
 
 // W3C WOFF2 §4.1: directory tags, Base128 lengths and transform versions.
@@ -205,8 +216,15 @@ function glyphFor(cmap: Buffer, code: number): number {
   return 0;
 }
 
-/** Reads only metrics, never outlines. USE_TYPO_METRICS selects OS/2 vertical values. */
-export function readFontMetrics(data: Buffer): ReadFontMetrics {
+/**
+ * Reads only metrics, never outlines. USE_TYPO_METRICS selects OS/2 vertical values.
+ * With `options.stretch`, a variable font with a `wdth` axis is measured at that
+ * width through its `HVAR` and `MVAR` tables (`variation-metrics.ts`).
+ */
+export function readFontMetrics(
+  data: Buffer,
+  options: ReadFontMetricsOptions = {},
+): ReadFontMetrics {
   if (data.length > MAX_FONT_BYTES) throw new Error("Font exceeds size limit");
   const tables = tablesFrom(data);
   const required = (tag: string, minimum: number) => {
@@ -218,15 +236,21 @@ export function readFontMetrics(data: Buffer): ReadFontMetrics {
   const hhea = required("hhea", 36);
   const unitsPerEm = head.readUInt16BE(18);
   if (!unitsPerEm) throw new Error("Invalid font unitsPerEm");
+  const variation =
+    options.stretch === undefined ? undefined : readWidthVariation(tables, options.stretch);
   const vertical = {
-    ascent: hhea.readInt16BE(4),
-    descent: hhea.readInt16BE(6),
-    lineGap: hhea.readInt16BE(8),
+    ascent: hhea.readInt16BE(4) + (variation?.ascent ?? 0),
+    descent: hhea.readInt16BE(6) + (variation?.descent ?? 0),
+    lineGap: hhea.readInt16BE(8) + (variation?.lineGap ?? 0),
   };
   const os2 = tables.get("OS/2");
   const typo =
     os2 && os2.length >= 74
-      ? { ascent: os2.readInt16BE(68), descent: os2.readInt16BE(70), lineGap: os2.readInt16BE(72) }
+      ? {
+          ascent: os2.readInt16BE(68) + (variation?.ascent ?? 0),
+          descent: os2.readInt16BE(70) + (variation?.descent ?? 0),
+          lineGap: os2.readInt16BE(72) + (variation?.lineGap ?? 0),
+        }
       : undefined;
   const xAvgCharWidth = os2 && os2.length >= 4 ? os2.readInt16BE(2) : undefined;
   let xWidthAvg = xAvgCharWidth ?? 0;
@@ -241,7 +265,9 @@ export function readFontMetrics(data: Buffer): ReadFontMetrics {
     for (const [character, weight] of Object.entries(latinWeightings)) {
       const glyph = glyphFor(cmap, character.charCodeAt(0));
       const index = Math.min(glyph, count - 1);
-      const width = hmtx.readUInt16BE(transformed ? 1 + index * 2 : index * 4);
+      const width =
+        hmtx.readUInt16BE(transformed ? 1 + index * 2 : index * 4) +
+        Math.round(variation?.advanceDelta(glyph) ?? 0);
       sum += width * weight;
       frequency += weight;
     }
@@ -250,6 +276,10 @@ export function readFontMetrics(data: Buffer): ReadFontMetrics {
       widthSource = "hmtx";
     }
   }
+  if (variation && widthSource !== "hmtx")
+    throw new Error(
+      `Font has no hmtx advances, so its widths at ${variation.stretch}% cannot be measured`,
+    );
   if (!(xWidthAvg > 0)) throw new Error("Font has no usable average advance width");
   const useTypo = os2 && os2.length >= 64 && (os2.readUInt16BE(62) & 128) !== 0;
   return {
@@ -260,5 +290,6 @@ export function readFontMetrics(data: Buffer): ReadFontMetrics {
     typo,
     xAvgCharWidth,
     widthSource,
+    ...(variation ? { stretch: variation.stretch } : {}),
   };
 }
