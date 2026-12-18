@@ -47,7 +47,8 @@ hit 100-120 us) was not fully reached.
   - Then one QA agent: typecheck, lint, format, all tests, workspace gates, docs build, the request-cost bench
     against 5.75.0 from npm (two alternating sessions; `public-file` must be at or below 5.74.0, no
     `MaxListenersExceededWarning` in the server log), release notes with the table, gate run, publish run.
-- **Separate, later:** T-309 client-rendered mode (design page first).
+- **After 5.76.0:** T-309 client-rendered (SPA) mode, postponed by the owner on 2026-12-19 (design page first, after
+  the owner's three decisions).
 - **Dropped:** replacing Fastify (owner, 2026-12-18; see T-310); T-306, T-307 and T-308 (closed 2026-12-18).
 
 - 5.70.1 shipped T-290, T-291, T-292 and T-293 (Codex's review of 5.70.0: the early page-chunk load removed,
