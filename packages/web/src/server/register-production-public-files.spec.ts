@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import config from "@mongez/config";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { Router } from "@warlock.js/core";
 import {
@@ -8,6 +9,7 @@ import {
   MissingProductionPublicFileError,
   registerProductionPublicFiles,
 } from "./register-production-public-files";
+import { resetPublicFilesConfigForTests } from "./public-files-config";
 
 const temporaryDirectories: string[] = [];
 
@@ -185,5 +187,102 @@ describe("registerProductionPublicFiles", () => {
 
       expect(warn).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe("registerProductionPublicFiles cache rules (web.publicFiles)", () => {
+  const files = {
+    "favicon.ico": "ico",
+    "images/logo.png": "png",
+    "images/team/ceo.webp": "webp",
+    "fonts/body.woff2": "font",
+    "robots.txt": "text",
+  };
+
+  function registeredCacheArguments(
+    publicFiles: string[],
+    options?: Parameters<typeof registerProductionPublicFiles>[4],
+  ): Record<string, unknown> {
+    const clientDir = clientDirectory(files);
+    const file = vi.fn();
+
+    registerProductionPublicFiles(
+      { file } as unknown as Router,
+      clientDir,
+      publicFiles,
+      () => undefined,
+      options,
+    );
+
+    return Object.fromEntries(file.mock.calls.map(([url, , cache]) => [url, cache]));
+  }
+
+  afterEach(() => {
+    config.set("web", {});
+    resetPublicFilesConfigForTests();
+  });
+
+  it("gives an image a year and every other file 300 seconds when a rule matches images/**", () => {
+    const caches = registeredCacheArguments(
+      ["images/logo.png", "images/team/ceo.webp", "robots.txt"],
+      {
+        cache: [{ match: "images/**", maxAge: 31_536_000 }],
+      },
+    );
+
+    expect(caches["/images/logo.png"]).toBe(31_536_000);
+    expect(caches["/images/team/ceo.webp"]).toBe(31_536_000);
+    expect(caches["/robots.txt"]).toBe(300);
+  });
+
+  it("keeps 300 seconds for every file when no rule is configured", () => {
+    const caches = registeredCacheArguments(["favicon.ico", "images/logo.png"]);
+
+    expect(caches).toEqual({ "/favicon.ico": 300, "/images/logo.png": 300 });
+  });
+
+  it("overrides the default lifetime with web.publicFiles.maxAge", () => {
+    const caches = registeredCacheArguments(["favicon.ico"], { maxAge: 60 });
+
+    expect(caches["/favicon.ico"]).toBe(60);
+  });
+
+  it("uses the first matching rule", () => {
+    const caches = registeredCacheArguments(["images/logo.png", "favicon.ico"], {
+      cache: [
+        { match: "images/logo.png", maxAge: 10 },
+        { match: "images/**", maxAge: 20 },
+        { match: "*.ico", maxAge: 30 },
+      ],
+    });
+
+    expect(caches["/images/logo.png"]).toBe(10);
+    expect(caches["/favicon.ico"]).toBe(30);
+  });
+
+  it("adds immutable to the response options when a rule asks for it", () => {
+    const caches = registeredCacheArguments(["fonts/body.woff2", "robots.txt"], {
+      cache: [{ match: "fonts/**", maxAge: 31_536_000, immutable: true }],
+    });
+
+    expect(caches["/fonts/body.woff2"]).toEqual({ cacheTime: 31_536_000, immutable: true });
+    expect(caches["/robots.txt"]).toBe(300);
+  });
+
+  it("reads web.publicFiles from the app config when no options are passed", () => {
+    config.set("web", { publicFiles: { cache: [{ match: "*.ico", maxAge: 86_400 }] } });
+    resetPublicFilesConfigForTests();
+
+    const caches = registeredCacheArguments(["favicon.ico", "robots.txt"]);
+
+    expect(caches).toEqual({ "/favicon.ico": 86_400, "/robots.txt": 300 });
+  });
+
+  it("throws a TypeError naming the rule key for an invalid rule", () => {
+    expect(() =>
+      registeredCacheArguments(["favicon.ico"], {
+        cache: [{ match: "images/**", maxAge: "1y" as unknown as number }],
+      }),
+    ).toThrow(/web\.publicFiles\.cache\[0\]\.maxAge/);
   });
 });

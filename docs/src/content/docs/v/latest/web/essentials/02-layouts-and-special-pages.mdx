@@ -413,6 +413,22 @@ never retried for that failure — it cannot recurse into itself and it cannot
 take the server down. On a graceful shutdown, any `report` calls still in
 flight get a brief, bounded window to finish before the process exits.
 
+`report` calls run at most ten at a time. Reports waiting for a free slot are held
+in a queue of `web.errors.maxQueuedReports` entries (a positive integer, default
+`100`); when it is full the oldest waiting report is dropped and one line is logged.
+Raise it when a burst of failures should not lose reports, lower it to bound the
+memory a slow sink can hold. The value is read once per process, and a value that
+isn't a positive integer fails with a `TypeError` naming `web.errors.maxQueuedReports`.
+
+```ts title="src/config/web.ts"
+export default {
+  errors: {
+    report,
+    maxQueuedReports: 500,
+  },
+};
+```
+
 ### Server: `onPageError` (register at runtime)
 
 A config file runs before the application boots, in every process that reads

@@ -13,6 +13,8 @@
  * the other's reader to see it.
  */
 
+import { resolveConfigInteger } from "./config-number";
+
 /** What kind of server-side failure produced this report. */
 export type ServerErrorKind = "render" | "loader" | "defer" | "error-page" | "request-handler";
 
@@ -69,7 +71,30 @@ export type ServerErrorContext = {
  */
 export type WebErrorReportingConfigurations = {
   report?: (error: unknown, context: ServerErrorContext) => void | Promise<void>;
+  /**
+   * Most reports that may wait for a free reporter slot (ten reports run at once).
+   * When the queue is full the oldest waiting report is dropped and logged.
+   * Defaults to 100. A positive integer; read once per process.
+   */
+  maxQueuedReports?: number;
 };
+
+/** Reports that may wait in the `web.errors.report` queue before the oldest is dropped. */
+export const DEFAULT_MAX_QUEUED_REPORTS = 100;
+
+/**
+ * Validate `web.errors.maxQueuedReports` and fall back to
+ * {@link DEFAULT_MAX_QUEUED_REPORTS}.
+ *
+ * @throws TypeError naming the key and the value received.
+ */
+export function resolveMaxQueuedReports(value: unknown): number {
+  return resolveConfigInteger("web.errors.maxQueuedReports", value, {
+    min: 1,
+    unit: "reports",
+    fallback: DEFAULT_MAX_QUEUED_REPORTS,
+  });
+}
 
 /**
  * The decoded path, no query string, off a request-shaped value that MAY be

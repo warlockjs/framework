@@ -4,10 +4,12 @@ import type { FastifyInstance, Request } from "@warlock.js/core";
 import { WARLOCK_DATA_REQUEST_HEADER, WARLOCK_DATA_REQUEST_VALUE } from "../routing/data-request";
 import type { PageCacheOptIn } from "../routing/route-identity";
 import type { PageCacheVariant } from "./page-cache-key";
+import { readPageCacheRenderWaitTimeout } from "./page-cache-config";
 import { pageCacheInvalidationGeneration, type StoredPageCacheEntry } from "./page-cache-store";
 
-const RENDER_WAIT_MS = 30_000;
+// fixed: bounds the memory of the in-flight map; a cap this size is never reached by honest traffic
 const MAX_FLIGHTS = 1_000;
+// fixed: background refreshes re-run whole page renders, so their count is bounded by design
 const MAX_REFRESHES = 16;
 
 type FinishRender = (stored: boolean) => void;
@@ -29,7 +31,7 @@ export function claimPageRender(cache: PageCacheOptIn, key: string): RenderFligh
   const done = new Promise<boolean>((complete) => {
     resolve = complete;
   });
-  const timer = setTimeout(() => finish(false), RENDER_WAIT_MS);
+  const timer = setTimeout(() => finish(false), readPageCacheRenderWaitTimeout());
   timer.unref();
   function finish(stored: boolean) {
     if (map.get(key) !== done) return;
@@ -116,7 +118,7 @@ export function refreshStalePage(options: {
   if (variant === "json") headers[WARLOCK_DATA_REQUEST_HEADER] = WARLOCK_DATA_REQUEST_VALUE;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), RENDER_WAIT_MS);
+  const timer = setTimeout(() => controller.abort(), readPageCacheRenderWaitTimeout());
   timer.unref();
   activeKeys.add(key);
   refreshing.set(server, activeKeys);

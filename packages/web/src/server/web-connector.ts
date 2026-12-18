@@ -92,6 +92,7 @@ import { setIslandEntry, builtIslandEntry } from "./document-islands";
 import { consumePageManifest, type PageManifest } from "./page-manifest";
 import { createSiteDispatch, filterActiveSites, type SiteDispatchInstall } from "./site-dispatch";
 import { registerTlsAsk } from "./register-tls-ask";
+import { readAssetsConfig, resolveAssetsConfig, type WebAssetsConfig } from "./assets-config";
 import { registerProductionPublicFiles } from "./register-production-public-files";
 import { createManifestSitemapPageSource } from "../sitemap/manifest-sitemap-page-source";
 import { setProductionSitemapPageSource } from "../sitemap/production-sitemap-page-source";
@@ -221,16 +222,6 @@ class WebClientDirMissingError extends Error {
 }
 
 /**
- * `@fastify/static`'s `maxAge` is milliseconds (the `send` package's option,
- * not seconds like `Cache-Control`'s own `max-age`) Ã¢â‚¬â€ one year, matching the
- * header this produces: `public, max-age=31536000, immutable`. Safe forever
- * because every filename under {@link CLIENT_ASSET_URL_PREFIX} is content-hashed
- * by the client build: a changed file is a changed URL, never a changed
- * response at the same URL, which is the one condition `immutable` requires.
- */
-const HASHED_ASSET_CACHE_MAX_AGE_MS = 31536000 * 1000;
-
-/**
  * Exported so a test can assert the real options this connector hands
  * `router.directory` Ã¢â‚¬â€ the same object `boot()` uses below, not a copy a spec
  * could drift from unnoticed.
@@ -246,11 +237,19 @@ const HASHED_ASSET_CACHE_MAX_AGE_MS = 31536000 * 1000;
  * via `setHeaders` on every response (identity included, since the response
  * still varies on the header even when the negotiation picks the original).
  */
-export function productionAssetsDirectoryOptions(clientDir: string) {
+export function productionAssetsDirectoryOptions(clientDir: string, options?: WebAssetsConfig) {
+  // `@fastify/static`'s `maxAge` is milliseconds (the `send` package's option, not the
+  // seconds of `Cache-Control`'s own `max-age`). Safe to cache for `web.assets.hashedMaxAge`
+  // with `immutable` because every filename under CLIENT_ASSET_URL_PREFIX is content-hashed
+  // by the client build: a changed file is a changed URL, never a changed response at the
+  // same URL, which is the one condition `immutable` requires.
+  const { hashedMaxAge } =
+    options === undefined ? readAssetsConfig() : resolveAssetsConfig(options);
+
   return {
     root: path.join(clientDir, "assets"),
     prefix: `${CLIENT_ASSET_URL_PREFIX}/`,
-    maxAge: HASHED_ASSET_CACHE_MAX_AGE_MS,
+    maxAge: hashedMaxAge * 1000,
     immutable: true,
     preCompressed: true,
     // Typed structurally against `@fastify/static`'s own `setHeaders` shape

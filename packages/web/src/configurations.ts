@@ -8,6 +8,12 @@ import type { NamedApiRoutesOption } from "./named-api-routes-config";
 import type { HostResolver, SitesConfig } from "./sites/site-config.types";
 import type { ResolveCacheOptions } from "./sites/site-selector";
 import type { TlsAskAllow } from "./server/tls-ask";
+import type { WebPublicFilesConfig } from "./server/public-files-config";
+import type { WebAssetsConfig } from "./server/assets-config";
+import type { WebPrefetchConfig } from "./client/navigation/prefetch-config";
+import type { WebLocalePreferenceConfig } from "./locale-preference-config";
+import type { WebScriptsConfig } from "./components/scripts-config";
+import type { WebFontStylesheetConfig } from "./fonts/types";
 
 /** Customises crawler detection for the fully resolved-document renderer. */
 export type CrawlerDetectionOptions = {
@@ -80,7 +86,30 @@ export type WebConfigurations = {
   sitemap?: WebSitemapConfig;
   robots?: RobotsConfig;
   localeRouting?: { strategy?: LocaleRoutingStrategy };
+  /** Server error reporting: the `report()` hook and `maxQueuedReports` (default 100). */
   errors?: WebErrorReportingConfigurations;
+  /**
+   * Cache lifetime of the files served from `public/` in production: `maxAge` in seconds
+   * (default 300) and `cache` rules by glob (`{ match: "images/**", maxAge: 31536000 }`),
+   * first match wins.
+   */
+  publicFiles?: WebPublicFilesConfig;
+  /**
+   * The hashed client bundle under `/assets/`: `hashedMaxAge` in seconds (default 31536000)
+   * and `precompressMinBytes` (default 1024, read by `warlock build`).
+   */
+  assets?: WebAssetsConfig;
+  /**
+   * Link prefetching in the browser: `cacheLimit` (default 10), `ttl` in ms (30000),
+   * `hoverDelay` in ms (65) and `maxInFlight` (2).
+   */
+  prefetch?: WebPrefetchConfig;
+  /** The remembered-locale cookie: `maxAge` in seconds (default 31536000). */
+  localePreference?: WebLocalePreferenceConfig;
+  /** Script tags the document renders: `preloadPriority` for hydration `modulepreload` links (unset = no attribute). */
+  scripts?: WebScriptsConfig;
+  /** The font stylesheet: `inlineMaxBytes` (default 4096; `0` never inlines it). */
+  fontStylesheet?: WebFontStylesheetConfig;
   /** Resolves the signed-in user for pages, e.g. auth's `pageSession()`. */
   session?: SessionResolver;
   /**

@@ -20,13 +20,13 @@
  *
  * QUEUE: `./bounded-task-queue.ts`'s `BoundedTaskQueue` bounds this on TWO
  * axes, not one — at most {@link REPORT_CONCURRENCY} calls to the app hook
- * are ever ACTUALLY IN FLIGHT at once, and at most {@link MAX_QUEUED_REPORTS}
+ * are ever ACTUALLY IN FLIGHT at once, and at most `web.errors.maxQueuedReports` (default 100)
  * more NOT-YET-STARTED reports may wait their turn behind those. A report
  * that would overflow the queue drops the OLDEST QUEUED (never-started, never
  * an already-active) report and counts the drop; as each in-flight call
  * settles, the next queued report is dequeued and started. This is what
  * keeps the number of ACTIVE reporter calls bounded even when far more than
- * {@link MAX_QUEUED_REPORTS} reports arrive — the earlier "drop from the
+ * `web.errors.maxQueuedReports` (default 100) reports arrive — the earlier "drop from the
  * active set, then start a new call anyway" shape let active calls grow
  * without bound. Nothing here is ever awaited by a caller on the response
  * path — see `create-page-route-handler.ts` and friends, none of which
@@ -45,15 +45,13 @@
 import { config, log } from "@warlock.js/core";
 import type { PageErrorDetails } from "../components/document-context";
 import { BoundedTaskQueue } from "./bounded-task-queue";
-import type { ServerErrorContext } from "./error-reporting-config";
+import { resolveMaxQueuedReports, type ServerErrorContext } from "./error-reporting-config";
 import { currentPageErrorScope } from "./page-error-scope";
 import { registeredPageErrorHooks } from "./page-error-hooks";
 
+// fixed: the reporter concurrency is a protection for the app's own sink, not a tuning knob
 /** Concurrency limit — at most this many app-hook calls are ever ACTIVE at once. */
 const REPORT_CONCURRENCY = 10;
-
-/** Bounded queue size for NOT-yet-started reports (Aria's ruling: "e.g. max 100 pending"). */
-const MAX_QUEUED_REPORTS = 100;
 
 /** Stamped onto an already-reported error object — see the file header's DEDUPE note. */
 const REPORTED_TO_APP_HOOK = Symbol.for("warlock.web.errorReportedToAppHook");
@@ -61,21 +59,31 @@ const REPORTED_TO_APP_HOOK = Symbol.for("warlock.web.errorReportedToAppHook");
 let droppedReportCount = 0;
 
 function createReportQueue(): BoundedTaskQueue {
+  // Bound on NOT-yet-started reports: `web.errors.maxQueuedReports`, default 100.
+  const maxQueued = resolveMaxQueuedReports(config.get("web", {}).errors?.maxQueuedReports);
+
   return new BoundedTaskQueue({
     concurrency: REPORT_CONCURRENCY,
-    maxQueued: MAX_QUEUED_REPORTS,
+    maxQueued,
     onDrop: () => {
       droppedReportCount += 1;
 
       console.error(
-        `[warlock:web] error report queue is full (${MAX_QUEUED_REPORTS} pending); dropped the ` +
+        `[warlock:web] error report queue is full (${maxQueued} pending); dropped the ` +
           `oldest pending report (${droppedReportCount} dropped in total this process).`,
       );
     },
   });
 }
 
-let reportQueue = createReportQueue();
+let queue: BoundedTaskQueue | undefined;
+
+/** The report queue, created (and `web.errors.maxQueuedReports` read) on first use. */
+function reportQueue(): BoundedTaskQueue {
+  queue ??= createReportQueue();
+
+  return queue;
+}
 
 /**
  * `true` when `thrown` already carries the dedupe marker; stamps it
@@ -118,7 +126,7 @@ function enqueueAppHookReport(thrown: unknown, context: ServerErrorContext): voi
   if (alreadyReportedToAppHook(thrown)) return;
 
   for (const [label, report] of reporters) {
-    reportQueue.push(() =>
+    reportQueue().push(() =>
       Promise.resolve()
         .then(() => report(thrown, context))
         .catch((reporterError) => {
@@ -279,24 +287,25 @@ export function reportServerError(
  * failure is already isolated and logged by {@link enqueueAppHookReport}.
  */
 export async function flushPendingServerErrorReports(timeoutMs = 2000): Promise<void> {
-  if (reportQueue.activeCount === 0 && reportQueue.queuedCount === 0) return;
+  if (queue === undefined) return;
+  if (queue.activeCount === 0 && queue.queuedCount === 0) return;
 
-  await reportQueue.drain(timeoutMs);
+  await queue.drain(timeoutMs);
 }
 
 /** Test-only: how many `web.errors.report()` calls are still pending, active + queued. */
 export function pendingServerErrorReportCount(): number {
-  return reportQueue.activeCount + reportQueue.queuedCount;
+  return (queue?.activeCount ?? 0) + (queue?.queuedCount ?? 0);
 }
 
 /** Test-only: how many `web.errors.report()` calls are ACTUALLY in flight right now. */
 export function activeServerErrorReportCallCount(): number {
-  return reportQueue.activeCount;
+  return queue?.activeCount ?? 0;
 }
 
 /** Test-only: how many reports are queued, not yet started. */
 export function queuedServerErrorReportCount(): number {
-  return reportQueue.queuedCount;
+  return queue?.queuedCount ?? 0;
 }
 
 /** Test-only: how many pending reports have been dropped for exceeding the bound. */
@@ -306,7 +315,7 @@ export function droppedServerErrorReportCount(): number {
 
 /** Test-only: reset queue/drop-count state between specs. */
 export function resetServerErrorReportingStateForTests(): void {
-  reportQueue.reset();
-  reportQueue = createReportQueue();
+  queue?.reset();
+  queue = undefined;
   droppedReportCount = 0;
 }

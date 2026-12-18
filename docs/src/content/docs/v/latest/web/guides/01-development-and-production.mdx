@@ -102,6 +102,50 @@ after it is logged, so a process manager shows the app as errored instead of
 online and serving nothing; an error after boot is logged and the server keeps
 running.
 
+### Cache lifetime of public files and hashed assets
+
+Files from `public/` keep their own names, so a rebuild can change a file's bytes
+without changing its URL. They are served with `Cache-Control: public, max-age=300`
+(five minutes), which bounds how stale a browser can be after a deploy. A file that
+never changes under its name (an image, a font, the favicon) can be kept longer.
+`web.publicFiles` sets the default and the per-path rules:
+
+```ts title="src/config/web.ts"
+export default {
+  publicFiles: {
+    maxAge: 300, // seconds, for every file no rule matches
+    cache: [
+      // A rule is a glob relative to public/, in seconds. The first match wins.
+      { match: "fonts/**", maxAge: 31_536_000, immutable: true },
+      { match: "images/**", maxAge: 31_536_000 },
+      { match: "favicon.ico", maxAge: 86_400 },
+    ],
+  },
+};
+```
+
+The glob understands `*` (within one folder), `**` (across folders), `?` and
+`{png,webp}`. `immutable: true` adds `immutable` to `Cache-Control`; use it only for
+files whose URL changes whenever their bytes do. `maxAge` and each rule's `maxAge`
+are integers of seconds (`0` sends no `max-age`). A wrong value fails when the
+production server registers the files, with a `TypeError` that names the key, for
+example `web.publicFiles.cache[0].maxAge`. The values are read once per process.
+
+Everything under `/assets/` is content-hashed, so it is served with a one-year
+immutable cache. `web.assets` changes the numbers:
+
+```ts title="src/config/web.ts"
+export default {
+  assets: {
+    hashedMaxAge: 31_536_000, // seconds the browser keeps a hashed file (default one year)
+    precompressMinBytes: 1024, // smallest file `warlock build` writes .br and .gz copies for
+  },
+};
+```
+
+`hashedMaxAge` must be a positive integer and `precompressMinBytes` an integer of
+`0` or more. Both default to the values shown.
+
 ### Assets and the rate limiter
 
 Core's global rate limiter (`http.rateLimit`, 60 requests per minute per IP by

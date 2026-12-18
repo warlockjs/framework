@@ -108,6 +108,22 @@ export default {
 };
 ```
 
+**Concurrent renders of one key share a single slot, held at most
+`pageCache.renderWaitTimeout`** (milliseconds, default `30_000`). While one
+request renders a page for a cache key, requests for the same key wait for it
+and then read the stored entry. When the render does not store anything within
+the timeout, the waiting requests stop waiting and render for themselves, and a
+background refresh that runs this long is aborted. Lower it when a stalled
+render should release its followers sooner. A value that isn't a positive
+integer fails with a `TypeError` naming `pageCache.renderWaitTimeout`, and the
+value is read once per process:
+
+```ts title="src/config/pageCache.ts"
+export default {
+  renderWaitTimeout: 10_000,
+};
+```
+
 **One entry is capped at `pageCache.maxEntryBytes`** (default `1_048_576`,
 1 MiB). A cache miss copies the document for storage up to that size. A page
 larger than the cap is still sent to the visitor in full, but it isn't cached,

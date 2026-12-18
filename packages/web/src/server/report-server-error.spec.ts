@@ -204,6 +204,27 @@ describe("reportServerError()", () => {
     for (const resolve of pendingPromises) resolve();
   });
 
+  it("honours web.errors.maxQueuedReports", () => {
+    const report = vi.fn(() => new Promise<void>(() => undefined));
+    config.set("web", { errors: { report, maxQueuedReports: 3 } });
+
+    for (let index = 0; index < 20; index++) {
+      reportServerError(`failure ${index}`, new Error(`failure ${index}`), baseContext);
+    }
+
+    expect(activeServerErrorReportCallCount()).toBe(10);
+    expect(queuedServerErrorReportCount()).toBe(3);
+    expect(droppedServerErrorReportCount()).toBe(7);
+  });
+
+  it("throws a TypeError naming web.errors.maxQueuedReports when it is invalid", () => {
+    config.set("web", { errors: { report: vi.fn(), maxQueuedReports: 0 } });
+
+    expect(() => reportServerError("boom", new Error("boom"), baseContext)).toThrow(
+      /web\.errors\.maxQueuedReports/,
+    );
+  });
+
   it("red spec: 150 distinct errors with a reporter that never settles never exceeds the concurrency limit or the queue bound", () => {
     // Card 1db238ca blocker 2: the old "drop oldest from the pending set,
     // then start a new call anyway" shape let ACTIVE calls grow without

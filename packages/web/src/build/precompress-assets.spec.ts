@@ -52,6 +52,33 @@ describe("precompressAssets", () => {
     expect(fs.existsSync(path.join(dir, "tiny.js.gz"))).toBe(false);
   });
 
+  it("precompresses a file below the default threshold when options.minBytes is lowered", async () => {
+    const dir = temporaryDirectory("warlock-precompress-min-bytes-");
+    fs.writeFileSync(path.join(dir, "small.js"), "console.log('a small file');", "utf-8");
+
+    await precompressAssets(dir, { minBytes: 0 });
+
+    expect(fs.existsSync(path.join(dir, "small.js.br"))).toBe(true);
+    expect(fs.existsSync(path.join(dir, "small.js.gz"))).toBe(true);
+  });
+
+  it("skips a file at or below options.minBytes when it is raised", async () => {
+    const dir = temporaryDirectory("warlock-precompress-min-bytes-high-");
+    fs.writeFileSync(path.join(dir, "mid.js"), "x".repeat(2000), "utf-8");
+
+    await precompressAssets(dir, { minBytes: 4096 });
+
+    expect(fs.existsSync(path.join(dir, "mid.js.br"))).toBe(false);
+  });
+
+  it("throws a TypeError naming web.assets.precompressMinBytes for an invalid minBytes", async () => {
+    const dir = temporaryDirectory("warlock-precompress-min-bytes-bad-");
+
+    await expect(precompressAssets(dir, { minBytes: -1 })).rejects.toThrow(
+      /web\.assets\.precompressMinBytes/,
+    );
+  });
+
   it("skips non-text asset types even when large", async () => {
     const dir = temporaryDirectory("warlock-precompress-binary-");
     fs.writeFileSync(path.join(dir, "sprite.png"), Buffer.alloc(4096, 1), undefined);

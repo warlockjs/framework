@@ -16,6 +16,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import zlib from "node:zlib";
+import { resolveAssetsConfig } from "../server/assets-config";
 
 /**
  * Extensions worth precompressing. Deliberately text/text-like formats only —
@@ -33,25 +34,18 @@ const PRECOMPRESSIBLE_EXTENSIONS = new Set([
   "xml",
 ]);
 
-/**
- * Below this, brotli/gzip framing overhead can outweigh the saving, and the
- * effort is not worth it. Matches `@fastify/static`'s own stated behavior of
- * "skip compression for smaller files that do not benefit from it".
- */
-const MIN_PRECOMPRESS_SIZE_BYTES = 1024;
-
 function isPrecompressedSibling(filename: string): boolean {
   return filename.endsWith(".br") || filename.endsWith(".gz");
 }
 
-function isEligibleAsset(filename: string, sizeInBytes: number): boolean {
+function isEligibleAsset(filename: string, sizeInBytes: number, minSizeInBytes: number): boolean {
   if (isPrecompressedSibling(filename)) return false;
 
   const extension = path.extname(filename).slice(1).toLowerCase();
 
   if (!PRECOMPRESSIBLE_EXTENSIONS.has(extension)) return false;
 
-  return sizeInBytes >= MIN_PRECOMPRESS_SIZE_BYTES;
+  return sizeInBytes >= minSizeInBytes;
 }
 
 async function precompressFile(absolutePath: string): Promise<void> {
@@ -69,14 +63,31 @@ async function precompressFile(absolutePath: string): Promise<void> {
   await fs.promises.writeFile(`${absolutePath}.gz`, gzip);
 }
 
+/** Options of {@link precompressAssets}. */
+export type PrecompressAssetsOptions = {
+  /**
+   * Smallest file, in bytes, that gets `.br` and `.gz` siblings: the build's
+   * `web.assets.precompressMinBytes`. Defaults to 1024. The build process does
+   * not load the app config, so the caller passes the value it read from
+   * `src/config/web.ts`.
+   */
+  minBytes?: number;
+};
+
 /**
  * Walks `directory` recursively and writes `.br`/`.gz` siblings for every
- * eligible asset (see {@link PRECOMPRESSIBLE_EXTENSIONS} and
- * {@link MIN_PRECOMPRESS_SIZE_BYTES}). A missing directory is a no-op —
+ * eligible asset (see {@link PRECOMPRESSIBLE_EXTENSIONS}; files smaller than
+ * `options.minBytes`, default 1024, are skipped). A missing directory is a no-op —
  * a zero-page build produces no `assets/` directory at all, and this must
  * not fail that build.
  */
-export async function precompressAssets(directory: string): Promise<void> {
+export async function precompressAssets(
+  directory: string,
+  options: PrecompressAssetsOptions = {},
+): Promise<void> {
+  const minBytes = resolveAssetsConfig({
+    precompressMinBytes: options.minBytes,
+  }).precompressMinBytes;
   let root: fs.Stats;
 
   try {
@@ -103,7 +114,7 @@ export async function precompressAssets(directory: string): Promise<void> {
 
       const stat = await fs.promises.stat(absolute);
 
-      if (!isEligibleAsset(entry.name, stat.size)) continue;
+      if (!isEligibleAsset(entry.name, stat.size, minBytes)) continue;
 
       await precompressFile(absolute);
     }
