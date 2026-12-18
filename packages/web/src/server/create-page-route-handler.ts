@@ -24,6 +24,7 @@ import { stringify } from "devalue";
 import { LIVE_PAGE_REQUEST_HEADER } from "../live-page-data";
 import {
   buildTracingContext,
+  config,
   container,
   dispatchPhase,
   isTracingEnabled,
@@ -54,7 +55,7 @@ import { type PageCacheVariant } from "./page-cache-key";
 import { pageVaryHeader } from "./page-vary-header";
 import {
   currentPageErrorScope,
-  inErrorPhase,
+  tagErrorPhaseOf,
   runInPageErrorScope,
   tagErrorPhase,
   taggedErrorPhase,
@@ -146,7 +147,15 @@ export function defaultApplyBufferedCookie(response: Response, cookie: BufferedC
  * this is `moduleId => vite.ssrLoadModule(moduleId)`; the connector already
  * owns the dev/prod split, so the handler never learns which one it got.
  */
-export type PageModuleLoader = (moduleId: string) => Promise<unknown>;
+export type PageModuleLoader = ((moduleId: string) => Promise<unknown>) & {
+  /**
+   * Set by loaders over modules that are already in memory and never change
+   * (the production manifest): the module for `moduleId` without a promise, or
+   * `undefined` when unknown. The handler then loads without awaiting and keeps
+   * the layout chain its installer resolved.
+   */
+  peek?: (moduleId: string) => unknown;
+};
 
 export type PageRouteHandlerOptions = {
   /** App root for declared development font files. */
@@ -473,6 +482,69 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
     ensureSetCookieCacheFloorHook(httpServer);
   }
 
+  // Module loading. A production loader (`loadModule.peek`) answers from memory
+  // and its layout chain is fixed, so after the first request nothing here is a
+  // promise; a development loader (a fresh module graph per request) always is.
+  const peekModule = loadModule.peek;
+  let settledLayout: unknown;
+  let settledRegistrationLayouts: readonly RegisterableModuleNamespace[] | undefined;
+
+  const loadLayout = (): unknown => {
+    if (!layoutFile) return {};
+    if (settledLayout !== undefined) return settledLayout;
+
+    if (loadComposedLayout !== undefined) {
+      const composed = loadComposedLayout();
+
+      return peekModule === undefined
+        ? composed
+        : composed.then((module) => (settledLayout = module));
+    }
+
+    const peeked = peekModule?.(layoutFile);
+
+    if (peeked !== undefined) {
+      return (settledLayout = normalizePageModule(peeked, "layout", layoutFile));
+    }
+
+    return loadModule(layoutFile).then((module) =>
+      normalizePageModule(module, "layout", layoutFile),
+    );
+  };
+
+  const loadRegistration = ():
+    | readonly RegisterableModuleNamespace[]
+    | Promise<readonly RegisterableModuleNamespace[]> => {
+    if (settledRegistrationLayouts !== undefined) return settledRegistrationLayouts;
+    if (loadRegistrationLayouts === undefined) return [];
+
+    const layouts = loadRegistrationLayouts();
+
+    return peekModule === undefined
+      ? layouts
+      : layouts.then((resolved) => (settledRegistrationLayouts = resolved));
+  };
+
+  const loadModules = ():
+    | [unknown, unknown, unknown, readonly RegisterableModuleNamespace[]]
+    | Promise<[unknown, unknown, unknown, readonly RegisterableModuleNamespace[]]> => {
+    const app = peekModule?.(appFile) ?? loadModule(appFile);
+    const layout = loadLayout();
+    const page = peekModule?.(pageFile) ?? loadModule(pageFile);
+    const registration = loadRegistration();
+
+    if (
+      app instanceof Promise ||
+      layout instanceof Promise ||
+      page instanceof Promise ||
+      registration instanceof Promise
+    ) {
+      return Promise.all([app, layout, page, registration]);
+    }
+
+    return [app, layout, page, registration];
+  };
+
   const handlePageRequest: PageRouteHandler = async (context, fallback) => {
     const { request, response } = context;
     const refresh = currentPageRefresh(request);
@@ -538,7 +610,14 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
     // Opt-in (`web.earlyHints`): tell the browser which entry and stylesheets
     // this document needs before the loaders run, so it fetches them while the
     // server is still working. A document request only.
-    if (!wantsData && !actionMode) {
+    //
+    // The link list is built only when the feature is on (`sendEarlyHints`
+    // checks the same key): a deployment without it paid for the list per request.
+    if (
+      !wantsData &&
+      !actionMode &&
+      (config.get("web", {}) as { earlyHints?: boolean }).earlyHints === true
+    ) {
       sendEarlyHints(
         request,
         response,
@@ -629,21 +708,9 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
     const cacheLookupTranslationsRevision = routeTranslations?.revision;
 
     try {
-      const [rawAppModule, layoutModule, rawPageModule, registrationLayouts] = await inErrorPhase(
-        "module-load",
-        () =>
-          Promise.all([
-            loadModule(appFile),
-            layoutFile
-              ? (loadComposedLayout?.() ??
-                loadModule(layoutFile).then((module) =>
-                  normalizePageModule(module, "layout", layoutFile),
-                ))
-              : Promise.resolve({}),
-            loadModule(pageFile),
-            loadRegistrationLayouts?.() ?? Promise.resolve([]),
-          ]),
-      );
+      const loadingModules = tagErrorPhaseOf("module-load", loadModules);
+      const [rawAppModule, layoutModule, rawPageModule, registrationLayouts] =
+        loadingModules instanceof Promise ? await loadingModules : loadingModules;
 
       // Refuse invalid live app/page namespaces before their registration hooks
       // can run. Registration itself still receives the original namespaces so

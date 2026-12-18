@@ -6,7 +6,11 @@ const { getPageCacheEntry, configValues } = vi.hoisted(() => ({
   configValues: new Map<string, unknown>(),
 }));
 
-vi.mock("../page-cache-store", () => ({ getPageCacheEntry, setPageCacheEntry: vi.fn() }));
+vi.mock("../page-cache-store", () => ({
+  getPageCacheEntry,
+  readPageCacheEntry: (key: string) => getPageCacheEntry(key),
+  setPageCacheEntry: vi.fn(),
+}));
 vi.mock("@warlock.js/core", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   config: { get: (key: string) => configValues.get(key) },

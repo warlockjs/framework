@@ -541,7 +541,14 @@ function validatePageSitemap(value: unknown, sourceFile: string): SitemapPageExp
  * on every request. A namespace that fails validation is never stored, so it
  * fails again, with the same message, on its next use.
  */
-const normalizedModules = new WeakMap<object, Map<string, NormalizedPageModule>>();
+const normalizedModules = new WeakMap<object, NormalizedForNamespace[]>();
+
+/** One normalized view of a namespace, per kind and source file (a namespace rarely has more than one). */
+type NormalizedForNamespace = {
+  kind: PageModuleKind;
+  sourceFile: string;
+  module: NormalizedPageModule;
+};
 
 /**
  * Validate a raw ESM namespace and project config into the existing internal
@@ -556,14 +563,20 @@ export function normalizePageModule(
 ): NormalizedPageModule {
   if (!plainObject(raw)) fail(sourceFile, "module namespace must be an object.");
 
-  const cacheKey = `${kind}\0${sourceFile}`;
-  const known = normalizedModules.get(raw)?.get(cacheKey);
-  if (known !== undefined) return known;
+  // No key string is built per call: a hit is one WeakMap read and a short scan.
+  const views = normalizedModules.get(raw);
+
+  if (views !== undefined) {
+    for (const view of views) {
+      if (view.kind === kind && view.sourceFile === sourceFile) return view.module;
+    }
+  }
 
   const normalized = normalizeUncached(raw, kind, sourceFile);
-  const forNamespace = normalizedModules.get(raw) ?? new Map<string, NormalizedPageModule>();
-  forNamespace.set(cacheKey, normalized);
-  normalizedModules.set(raw, forNamespace);
+  const entry = { kind, sourceFile, module: normalized };
+
+  if (views === undefined) normalizedModules.set(raw, [entry]);
+  else views.push(entry);
 
   return normalized;
 }

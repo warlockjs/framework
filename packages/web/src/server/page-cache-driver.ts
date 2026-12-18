@@ -56,6 +56,8 @@ const PAGE_CACHE_DRIVER_MODULE_SLOT = Symbol.for("warlock.web.pageCacheDriverMod
 
 type PageCacheDriverModuleState = {
   cacheModulePromise: Promise<typeof import("@warlock.js/cache")> | undefined;
+  /** The module once the promise settled, so a later request can read it without awaiting. */
+  cacheModule: typeof import("@warlock.js/cache") | undefined;
   warnedAboutInProcessDriver: boolean;
 };
 
@@ -68,6 +70,7 @@ function driverModuleState(): PageCacheDriverModuleState {
 
   return (host[PAGE_CACHE_DRIVER_MODULE_SLOT] ??= {
     cacheModulePromise: undefined,
+    cacheModule: undefined,
     warnedAboutInProcessDriver: false,
   });
 }
@@ -85,15 +88,28 @@ export async function loadPageCacheDriver(): Promise<typeof import("@warlock.js/
       // Reset so a later call (a different process state, a retried boot) can
       // try again instead of replaying the same rejected promise forever.
       state.cacheModulePromise = undefined;
+      state.cacheModule = undefined;
       throw new PageCacheDependencyMissingError(cause);
     });
   }
 
   const cacheModule = await state.cacheModulePromise;
 
+  state.cacheModule = cacheModule;
   warnIfInProcessDriver(cacheModule);
 
   return cacheModule;
+}
+
+/**
+ * `@warlock.js/cache` when an earlier {@link loadPageCacheDriver} already
+ * loaded it, otherwise `undefined`. The hit path reads it without awaiting;
+ * the caller must have seen the same `currentDriver` through
+ * `loadPageCacheDriver` before (the in-process-driver warning ran then), which
+ * `peekPageCacheStore` in `page-cache-store-driver.ts` checks by identity.
+ */
+export function peekPageCacheDriverModule(): typeof import("@warlock.js/cache") | undefined {
+  return driverModuleState().cacheModule;
 }
 
 /**
@@ -127,5 +143,6 @@ export function resetPageCacheDriverStateForTests(): void {
   const state = driverModuleState();
 
   state.cacheModulePromise = undefined;
+  state.cacheModule = undefined;
   state.warnedAboutInProcessDriver = false;
 }

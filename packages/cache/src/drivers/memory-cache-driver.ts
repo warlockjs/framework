@@ -488,6 +488,57 @@ export class MemoryCacheDriver
   }
 
   /**
+   * Answers a read without a promise, or `undefined` when it cannot: the same
+   * entry, expiry check, LRU touch and sliding expiry as {@link get}, for the
+   * hot read path of a caller that already holds this driver (the web page
+   * cache). `null` is a miss, exactly as `get()` answers it.
+   *
+   * It declines (`undefined`, the caller then awaits `get()`) whenever `get()`
+   * would do asynchronous work: a `hit`/`miss` listener is registered, the
+   * entry is past its expiry, a subclass replaced `get()`, or the value is an
+   * object that must be cloned (pass `{ clone: false }` to read it as stored).
+   */
+  public getSync<T = any>(key: CacheKey, options?: CacheGetOptions): T | null | undefined {
+    if (this.get !== MemoryCacheDriver.prototype.get) return undefined;
+
+    const parsedKey = this.parseKey(key);
+    const entry = this.readLive(parsedKey);
+
+    if (!entry) {
+      if (this.eventListeners.get("miss")?.size) return undefined;
+
+      this.log("fetching", parsedKey);
+      this.log("notFound", parsedKey);
+
+      return null;
+    }
+
+    if (this.eventListeners.get("hit")?.size) return undefined;
+    if (entry.expiresAt && entry.expiresAt < Date.now()) return undefined;
+
+    const value = entry.data;
+    const type = typeof value;
+
+    if (
+      value !== null &&
+      value !== undefined &&
+      type !== "string" &&
+      type !== "number" &&
+      type !== "boolean" &&
+      options?.clone !== false
+    ) {
+      return undefined;
+    }
+
+    this.log("fetching", parsedKey);
+    this.onRead(parsedKey, entry);
+    this.touch(parsedKey, entry);
+    this.log("fetched", parsedKey);
+
+    return value as T;
+  }
+
+  /**
    * Read the raw {@link CacheData} wrapper (cloned), including `staleAt` metadata.
    * Returns `null` for missing or expired entries so the SWR flow can branch
    * cleanly. Does not emit `hit`/`miss` events — that's `get()`'s job.

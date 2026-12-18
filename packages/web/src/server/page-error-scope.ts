@@ -62,3 +62,26 @@ export async function inErrorPhase<T>(phase: string, run: () => T | Promise<T>):
     throw thrown;
   }
 }
+
+/**
+ * {@link inErrorPhase} for a stage that may finish without a promise: a
+ * synchronous result (or throw) is handled in place, a promise is tagged when
+ * it rejects. The caller awaits only a returned promise.
+ */
+export function tagErrorPhaseOf<T>(phase: string, run: () => T | Promise<T>): T | Promise<T> {
+  try {
+    const result = run();
+
+    if (result instanceof Promise) {
+      return result.catch((thrown: unknown) => {
+        tagErrorPhase(thrown, phase);
+        throw thrown;
+      });
+    }
+
+    return result;
+  } catch (thrown) {
+    tagErrorPhase(thrown, phase);
+    throw thrown;
+  }
+}

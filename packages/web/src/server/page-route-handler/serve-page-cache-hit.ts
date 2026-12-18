@@ -14,9 +14,10 @@ import {
   type PageCacheRefresh,
 } from "../page-cache-flight";
 import {
-  getPageCacheEntry,
+  readPageCacheEntry,
   matchesPageRefresh,
   pageCacheInvalidationGeneration,
+  type StoredPageCacheEntry,
 } from "../page-cache-store";
 import { prerenderWorker } from "../prerender-store";
 import { markPageResponse } from "../set-cookie-cache-floor-hook";
@@ -51,6 +52,27 @@ function selectedSiteCacheHost(requestHost: string, site: SelectedPageSite): str
   return port === undefined ? site.host.toLowerCase() : `${site.host.toLowerCase()}:${port}`;
 }
 
+/** The last `app.url` parsed: the string rarely changes, `new URL` is not free per request. */
+let lastConfiguredUrl: string | undefined;
+let lastConfiguredHost: string | undefined;
+
+function configuredAppHost(configured: string): string | undefined {
+  if (configured === lastConfiguredUrl) return lastConfiguredHost;
+
+  let host: string | undefined;
+
+  try {
+    host = new URL(configured).host.toLowerCase();
+  } catch {
+    host = undefined;
+  }
+
+  lastConfiguredUrl = configured;
+  lastConfiguredHost = host;
+
+  return host;
+}
+
 /**
  * Decides the host a page cache entry is keyed under. For a selected site, the
  * key uses the host site selection chose (lowercased, with the request's port)
@@ -69,13 +91,9 @@ export function resolvePageCacheHost(
 
   if (!configured) return requestHost;
 
-  let configuredHost: string;
+  const configuredHost = configuredAppHost(configured);
 
-  try {
-    configuredHost = new URL(configured).host.toLowerCase();
-  } catch {
-    return requestHost;
-  }
+  if (configuredHost === undefined) return requestHost;
 
   return requestHost.toLowerCase() === configuredHost ? requestHost : "bypass";
 }
@@ -220,14 +238,20 @@ export async function resolvePageCacheHitOrMiss(options: {
     !hasUnkeyedQueryParams(request.query as Record<string, unknown>, cache.query);
   const staleWindow = cache.staleWhileRevalidate ?? 0;
   const generation = staleWindow > 0 ? pageCacheInvalidationGeneration() : 0;
-  let hit: Awaited<ReturnType<typeof getPageCacheEntry>>;
+  let hit: Readonly<StoredPageCacheEntry> | undefined;
   let finishRender: ((stored: boolean) => void) | undefined;
-  const readUsableEntry = async () => {
-    const entry = await getPageCacheEntry(cacheKey);
-    if (entry?.freshUntil !== undefined && Date.now() >= entry.freshUntil + staleWindow * 1000) {
-      return undefined;
-    }
-    return entry;
+  const usableEntry = (entry: Readonly<StoredPageCacheEntry> | undefined) =>
+    entry?.freshUntil !== undefined && Date.now() >= entry.freshUntil + staleWindow * 1000
+      ? undefined
+      : entry;
+  // The in-memory read answers without a promise, so a warm hit awaits nothing here.
+  const readUsableEntry = ():
+    | Readonly<StoredPageCacheEntry>
+    | undefined
+    | Promise<Readonly<StoredPageCacheEntry> | undefined> => {
+    const entry = readPageCacheEntry(cacheKey);
+
+    return entry instanceof Promise ? entry.then(usableEntry) : usableEntry(entry);
   };
 
   try {
@@ -249,7 +273,9 @@ export async function resolvePageCacheHitOrMiss(options: {
         finishRender: trackPageRefreshRender(refresh),
       };
     }
-    hit = await readUsableEntry();
+    const found = readUsableEntry();
+
+    hit = found instanceof Promise ? await found : found;
     if (
       hit === undefined &&
       canWrite &&

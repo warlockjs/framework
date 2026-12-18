@@ -24,6 +24,13 @@ describe("production page module loader", () => {
     await expect(loadModule("src/app/main/web/home.page.tsx")).resolves.toBe(pageModule);
   });
 
+  it("peeks a module from the table without a promise, and answers undefined for an unknown id", () => {
+    const loadModule = createPageModuleLoader(manifest);
+
+    expect(loadModule.peek?.("src/app/main/web/home.page.tsx")).toBe(pageModule);
+    expect(loadModule.peek?.("src/web/missing.tsx")).toBeUndefined();
+  });
+
   it("resolves a layout id from a page's layout chain", async () => {
     const loadModule = createPageModuleLoader(manifest);
 

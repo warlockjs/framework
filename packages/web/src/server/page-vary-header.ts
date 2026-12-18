@@ -70,12 +70,16 @@ function localeVariesByRequest(request: Request): boolean {
   if (pathLocaleRequests.has(request)) return false;
 
   const codes = config.get("app.localeCodes") as unknown;
-  const supported = Array.isArray(codes)
-    ? codes.filter((code): code is string => typeof code === "string" && code.length > 0)
-    : [];
+  let supported = 0;
+
+  if (Array.isArray(codes)) {
+    for (const code of codes) {
+      if (typeof code === "string" && code.length > 0) supported++;
+    }
+  }
 
   // Without a declared list core accepts any requested code, so it can vary.
-  return supported.length !== 1;
+  return supported !== 1;
 }
 
 export function pageVaryHeader(options: {

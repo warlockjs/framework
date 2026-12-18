@@ -113,7 +113,7 @@ export function createPageModuleLoader(manifest: PageManifest): PageModuleLoader
   // throw: the handler awaits every module through one `Promise.all`, and a
   // loader that fails both ways depending on the reason is a loader callers
   // have to guard twice.
-  return async (moduleId: string) => {
+  const loadModule: PageModuleLoader = async (moduleId: string) => {
     const module = modulesById.get(moduleId);
 
     if (module === undefined) {
@@ -122,4 +122,12 @@ export function createPageModuleLoader(manifest: PageManifest): PageModuleLoader
 
     return module;
   };
+
+  // The table never changes after the build, so the page handler reads a module
+  // straight from it (no promise per request) and may keep what the layout
+  // loaders resolved. An unknown id answers `undefined` here and reaches the
+  // rejection above through `loadModule`.
+  loadModule.peek = (moduleId: string) => modulesById.get(moduleId);
+
+  return loadModule;
 }

@@ -9,6 +9,9 @@ import { CacheConfigurationError } from "./types";
  */
 const KEY_SEPARATOR_CHARACTERS = /[%.,:{}"[\]]/g;
 
+/** Characters `parseCacheKey` removes or turns into `.`; a key without them is already parsed. */
+const KEY_SYNTAX_CHARACTERS = /[{}"[\]:,]/;
+
 /**
  * Escape a value for use as ONE segment of a cache key or namespace: the
  * characters the key format treats as separators or strips (`.` `,` `:`
@@ -73,8 +76,11 @@ export function parseCacheKey(
     key = JSON.stringify(escapeKeyObject(key));
   }
 
-  // remove any curly braces and double quotes along with []
-  key = key.replace(/[{}"[\]]/g, "").replaceAll(/[:,]/g, ".");
+  // remove any curly braces and double quotes along with []; `:` and `,` become `.`.
+  // Most keys (a page-cache key, `user.1`) carry none of them, so skip both passes then.
+  if (KEY_SYNTAX_CHARACTERS.test(key)) {
+    key = key.replace(/[{}"[\]]/g, "").replaceAll(/[:,]/g, ".");
+  }
 
   const cachePrefix =
     typeof options.globalPrefix === "function" ? options.globalPrefix() : options.globalPrefix;

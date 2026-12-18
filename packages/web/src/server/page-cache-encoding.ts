@@ -67,19 +67,20 @@ export async function encodeForStore(
 }
 
 /**
- * The stored coding an `Accept-Encoding` header asks for: the acceptable one
- * with the highest weight, `br` before `gzip` on a tie. `undefined` sends the
- * body as it is.
+ * Fixed: the number of distinct `Accept-Encoding` header values whose parsed
+ * weights are kept. Browsers send a handful of values; the bound only stops a
+ * client from growing the map with made-up headers.
  */
-export function pickStoredEncoding(
-  header: unknown,
-  encoded: StoredEncodings | undefined,
-): PageCacheEncodingChoice | undefined {
-  if (encoded === undefined) return undefined;
+// fixed: memory bound for client-controlled header values, not a tuning knob
+const ACCEPT_ENCODING_MEMO_LIMIT = 64;
 
-  const value = Array.isArray(header) ? header.join(",") : header;
+const acceptEncodingMemo = new Map<string, Map<string, number>>();
 
-  if (typeof value !== "string" || value.length === 0) return undefined;
+/** Parses an `Accept-Encoding` header into coding name to weight, memoized per header value. */
+function acceptEncodingWeights(value: string): Map<string, number> {
+  const known = acceptEncodingMemo.get(value);
+
+  if (known !== undefined) return known;
 
   const weights = new Map<string, number>();
 
@@ -102,6 +103,30 @@ export function pickStoredEncoding(
 
     weights.set(name, quality);
   }
+
+  if (acceptEncodingMemo.size >= ACCEPT_ENCODING_MEMO_LIMIT) acceptEncodingMemo.clear();
+
+  acceptEncodingMemo.set(value, weights);
+
+  return weights;
+}
+
+/**
+ * The stored coding an `Accept-Encoding` header asks for: the acceptable one
+ * with the highest weight, `br` before `gzip` on a tie. `undefined` sends the
+ * body as it is.
+ */
+export function pickStoredEncoding(
+  header: unknown,
+  encoded: StoredEncodings | undefined,
+): PageCacheEncodingChoice | undefined {
+  if (encoded === undefined) return undefined;
+
+  const value = Array.isArray(header) ? header.join(",") : header;
+
+  if (typeof value !== "string" || value.length === 0) return undefined;
+
+  const weights = acceptEncodingWeights(value);
 
   const any = weights.get("*");
   const weightOf = (name: string, alias?: string): number =>

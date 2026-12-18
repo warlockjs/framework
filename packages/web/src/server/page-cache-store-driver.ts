@@ -56,7 +56,7 @@
 import type { CacheDriver, DriverClass } from "@warlock.js/cache";
 
 import { resolvePageCacheDeployment } from "./page-cache-deployment";
-import { loadPageCacheDriver } from "./page-cache-driver";
+import { loadPageCacheDriver, peekPageCacheDriverModule } from "./page-cache-driver";
 import { composePageCacheNamespace } from "./page-cache-namespace";
 
 /** The page cache's driver instance, and the namespace every key and tag goes under. */
@@ -69,6 +69,8 @@ type PageCacheStoreState = {
   /** The app driver this instance was cloned from — a switch rebuilds it. */
   source: CacheDriver<any, any>;
   store: Promise<PageCacheStore>;
+  /** The built store once `store` resolved, so later requests skip the awaits. */
+  resolved?: PageCacheStore;
 };
 
 const PAGE_CACHE_STORE_SLOT = Symbol.for("warlock.web.pageCacheStore");
@@ -115,13 +117,37 @@ export async function resolvePageCacheStoreDriver(): Promise<PageCacheStore> {
       throw cause;
     });
 
-    writeState({ source, store });
+    const next: PageCacheStoreState = { source, store };
+
+    writeState(next);
+    void store.then(
+      (built) => {
+        next.resolved = built;
+      },
+      () => {},
+    );
 
     // The superseded instance holds its own connection/timers — release them.
     previous?.store.then((stale) => stale.driver.disconnect()).catch(() => {});
   }
 
   return readState()!.store;
+}
+
+/**
+ * The store when it is already built for the app's current driver, otherwise
+ * `undefined`: a plain read, no promise. The page-cache hit path uses it after
+ * the first request; `undefined` sends the caller through
+ * {@link resolvePageCacheStoreDriver}, which also handles a switched driver.
+ */
+export function peekPageCacheStore(): PageCacheStore | undefined {
+  const state = readState();
+
+  if (state?.resolved === undefined) return undefined;
+
+  const source = peekPageCacheDriverModule()?.cache.currentDriver;
+
+  return source !== undefined && source === state.source ? state.resolved : undefined;
 }
 
 /**

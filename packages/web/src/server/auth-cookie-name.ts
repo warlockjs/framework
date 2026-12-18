@@ -12,11 +12,17 @@ import { config } from "@warlock.js/core";
  * (`auth/src/services/auth-config.ts`) reads, by convention rather than by
  * import — the two packages agree on the key name, not on any shared code.
  *
- * Read fresh on every call, deliberately not memoized: config can change
- * between tests (and, in principle, between requests in a hot-reloadable
- * dev config), matching `auth-config.ts`'s own `config.key(...)` call, which
- * carries no memoization either.
+ * Read once per process (the first call), like the other per-request
+ * settings: a request never re-reads config for a value that is fixed at boot.
+ * Specs that change `auth.cookie.name` call {@link resetAuthCookieNameForTests}.
  */
+let resolvedAuthCookieName: string | undefined;
+
 export function resolveAuthCookieName(): string {
-  return config.key("auth.cookie.name", "access_token");
+  return (resolvedAuthCookieName ??= config.key("auth.cookie.name", "access_token"));
+}
+
+/** Test-only: forget the cached `auth.cookie.name`. */
+export function resetAuthCookieNameForTests(): void {
+  resolvedAuthCookieName = undefined;
 }

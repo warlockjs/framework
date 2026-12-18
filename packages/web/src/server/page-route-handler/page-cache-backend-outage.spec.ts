@@ -5,7 +5,11 @@ const { getPageCacheEntry, setPageCacheEntry } = vi.hoisted(() => ({
   setPageCacheEntry: vi.fn(),
 }));
 
-vi.mock("../page-cache-store", () => ({ getPageCacheEntry, setPageCacheEntry }));
+vi.mock("../page-cache-store", () => ({
+  getPageCacheEntry,
+  readPageCacheEntry: (key: string) => getPageCacheEntry(key),
+  setPageCacheEntry,
+}));
 
 import { resolvePageCacheHitOrMiss } from "./serve-page-cache-hit";
 import {

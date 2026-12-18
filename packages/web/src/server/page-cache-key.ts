@@ -54,7 +54,8 @@ const IGNORED_TRACKING_PARAMS = /^(utm_[a-z0-9_]*|fbclid|gclid|msclkid|mc_eid|_g
  * except for the root `"/"`.
  */
 function normalisePathname(path: string): string {
-  const [pathname = path] = path.split("?");
+  const queryStart = path.indexOf("?");
+  const pathname = queryStart === -1 ? path : path.slice(0, queryStart);
 
   // Case is KEPT: production routing is case-sensitive and params keep their
   // case, so `/users/Alice` and `/users/alice` are two different pages.
@@ -131,9 +132,12 @@ function normaliseQuery(
   query: Record<string, unknown>,
   allowlist: readonly string[] | undefined,
 ): string {
-  const keys = Object.keys(query)
-    .filter((key) => isKeyedQueryParam(key, allowlist))
-    .sort();
+  const queryKeys = Object.keys(query);
+
+  // The common request has no query string: skip the filter, sort and parser.
+  if (queryKeys.length === 0) return "";
+
+  const keys = queryKeys.filter((key) => isKeyedQueryParam(key, allowlist)).sort();
   const params = new URLSearchParams();
 
   for (const key of keys) {

@@ -12,7 +12,7 @@
 import { prerenderWorker } from "./prerender-store";
 import type { PageCacheRefresh } from "./page-cache-flight";
 import { namespacePageCacheKey, namespacePageCacheTags } from "./page-cache-namespace";
-import { resolvePageCacheStoreDriver } from "./page-cache-store-driver";
+import { peekPageCacheStore, resolvePageCacheStoreDriver } from "./page-cache-store-driver";
 
 /** What a stored entry holds — enough to replay a HIT without re-rendering. */
 export type StoredPageCacheEntry = {
@@ -111,6 +111,36 @@ export async function getPageCacheEntry(
   });
 
   return value ?? undefined;
+}
+
+/**
+ * {@link getPageCacheEntry} without a promise whenever the answer is already
+ * in memory: the store was built by an earlier request and the driver is an
+ * in-memory one that can read synchronously. Otherwise (first request, a
+ * switched driver, redis/pg/file, a registered `hit`/`miss` listener) it
+ * returns the same promise `getPageCacheEntry` does. Callers check
+ * `instanceof Promise` and await only then; a promise is never an entry.
+ */
+export function readPageCacheEntry(
+  key: string,
+):
+  | Readonly<StoredPageCacheEntry>
+  | undefined
+  | Promise<Readonly<StoredPageCacheEntry> | undefined> {
+  if (prerenderWorker()) return undefined;
+
+  const store = peekPageCacheStore();
+  const driver = store?.driver as
+    | { getSync?: (key: string, options: { clone: false }) => unknown }
+    | undefined;
+
+  if (store !== undefined && typeof driver?.getSync === "function") {
+    const value = driver.getSync(namespacePageCacheKey(store.namespace, key), { clone: false });
+
+    if (value !== undefined) return (value as StoredPageCacheEntry | null) ?? undefined;
+  }
+
+  return getPageCacheEntry(key);
 }
 
 /**

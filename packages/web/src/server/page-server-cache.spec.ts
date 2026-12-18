@@ -120,6 +120,7 @@ vi.mock("@warlock.js/cache", async (importOriginal) => {
 import { createPageRouteHandler } from "./create-page-route-handler";
 import { invalidatePageCache } from "./invalidate-page-cache";
 import { resetPageCacheFailureThrottle } from "./page-route-handler/store-page-cache-after-render";
+import { resetAuthCookieNameForTests } from "./auth-cookie-name";
 import { resetPageCacheDriverStateForTests } from "./page-cache-driver";
 import {
   DEFAULT_PAGE_CACHE_MAX_ENTRY_BYTES,
@@ -432,6 +433,7 @@ describe("server-side page cache (route.cache.serverCache)", () => {
 
   afterEach(() => {
     setConfig("auth.cookie.name", undefined as never);
+    resetAuthCookieNameForTests();
     setConfig("pageCache.maxEntryBytes", undefined as never);
     setConfig("app.url", undefined as never);
   });
@@ -1042,6 +1044,7 @@ describe("server-side page cache (route.cache.serverCache)", () => {
 
   it("a custom configured auth.cookie.name is honoured for the HIT bypass check", async () => {
     setConfig("auth.cookie.name", "session_token");
+    resetAuthCookieNameForTests();
 
     const miss = await server.inject({ method: "GET", url: "/__scache-basic" });
     expect(miss.headers["x-warlock-cache"]).toBe("miss");
