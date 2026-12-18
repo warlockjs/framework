@@ -7,7 +7,8 @@ export type ParsedLocaleDictionary = {
   /**
    * Present only when something was dropped: locale codes the app does not
    * configure (for example `ar` after `app.localeCodes` is narrowed to `["en"]`)
-   * are ignored instead of failing the build.
+   * are ignored instead of failing the build. Holds one message per file,
+   * naming every ignored locale code and how many entries carried it.
    */
   warnings?: string[];
 };
@@ -207,7 +208,7 @@ function readLeaf(
   key: string,
   value: JsonObject,
   localeCodes: readonly string[] | undefined,
-  warnings: string[],
+  ignored: Map<string, number>,
 ): Record<string, string> {
   const locales = localeCodes === undefined ? undefined : new Set(localeCodes);
   const entry: Record<string, string> = Object.create(null) as Record<string, string>;
@@ -216,9 +217,7 @@ function readLeaf(
     if (typeof translation !== "string")
       fail(sourceFile, `${key}.${locale}`, "locale values must be strings");
     if (locales !== undefined && !locales.has(locale)) {
-      warnings.push(
-        `Ignored locale "${locale}" at "${key}.${locale}" in "${sourceFile}": it is not listed in app.localeCodes.`,
-      );
+      ignored.set(locale, (ignored.get(locale) ?? 0) + 1);
       continue;
     }
     entry[locale] = translation;
@@ -236,7 +235,7 @@ function collectEntries(
   localeCodes: readonly string[] | undefined,
   entries: LocaleDictionaryEntries,
   nested: boolean,
-  warnings: string[],
+  ignored: Map<string, number>,
 ): void {
   if (nested && object.size === 0) fail(sourceFile, group, "nested objects cannot be empty");
   for (const [segment, value] of object) {
@@ -252,14 +251,23 @@ function collectEntries(
     if (hasString) {
       if (!values.every((item) => typeof item === "string"))
         fail(sourceFile, key, "cannot mix locale values with nested entries");
-      entries[key] = readLeaf(sourceFile, key, value, localeCodes, warnings);
+      entries[key] = readLeaf(sourceFile, key, value, localeCodes, ignored);
       continue;
     }
     if (!allObjects) fail(sourceFile, key, "cannot mix locale values with nested entries");
     if (localeCodes !== undefined && [...value.keys()].some((child) => localeCodes.includes(child)))
       fail(sourceFile, key, "cannot mix locale codes with nested entries");
-    collectEntries(sourceFile, value, key, localeCodes, entries, true, warnings);
+    collectEntries(sourceFile, value, key, localeCodes, entries, true, ignored);
   }
+}
+
+/** One message per file: every ignored locale code with the number of entries that carried it. */
+function ignoredLocalesWarning(sourceFile: string, ignored: Map<string, number>): string {
+  const locales = [...ignored]
+    .map(([locale, count]) => `"${locale}" (${count} ${count === 1 ? "entry" : "entries"})`)
+    .join(", ");
+
+  return `Ignored ${ignored.size === 1 ? "locale" : "locales"} ${locales} in "${sourceFile}": not listed in app.localeCodes. Add the locale to app.localeCodes or delete its text from that file.`;
 }
 
 /** Parses one locale dictionary source without reading the filesystem or loading application code. */
@@ -287,9 +295,9 @@ export function parseLocaleDictionary(input: {
   const entries: LocaleDictionaryEntries = Object.create(null) as LocaleDictionaryEntries;
   const rootEntries = new Map(parsed);
   rootEntries.delete("$group");
-  const warnings: string[] = [];
-  collectEntries(sourceFile, rootEntries, group, localeCodes, entries, false, warnings);
-  return warnings.length > 0
-    ? { sourceFile, group, entries, warnings }
+  const ignored = new Map<string, number>();
+  collectEntries(sourceFile, rootEntries, group, localeCodes, entries, false, ignored);
+  return ignored.size > 0
+    ? { sourceFile, group, entries, warnings: [ignoredLocalesWarning(sourceFile, ignored)] }
     : { sourceFile, group, entries };
 }

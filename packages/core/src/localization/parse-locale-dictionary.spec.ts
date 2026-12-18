@@ -97,9 +97,56 @@ describe("parseLocaleDictionary with unconfigured locale codes", () => {
       "products.title": { en: "Title" },
       "products.card.add": { en: "Add" },
     });
-    expect(parsed.warnings).toHaveLength(2);
-    expect(parsed.warnings?.[0]).toContain('Ignored locale "ar"');
+    expect(parsed.warnings).toHaveLength(1);
+    expect(parsed.warnings?.[0]).toContain('Ignored locale "ar" (2 entries)');
     expect(parsed.warnings?.[0]).toContain(sourceFile);
+  });
+
+  it("reports one warning per file however many keys and ignored locales it has", () => {
+    const keys = Array.from({ length: 50 }, (_, index) => index);
+    const source = JSON.stringify(
+      Object.fromEntries(
+        keys.map((index) => [
+          `key${index}`,
+          { en: "Text", ar: "نص", ...(index < 5 ? { fr: "Texte" } : {}) },
+        ]),
+      ),
+    );
+    const parsed = parseLocaleDictionary({
+      sourceFile,
+      source,
+      defaultNamespace: "products",
+      localeCodes: ["en"],
+    });
+
+    expect(Object.keys(parsed.entries)).toHaveLength(50);
+    expect(parsed.warnings).toHaveLength(1);
+    expect(parsed.warnings?.[0]).toContain('"ar" (50 entries)');
+    expect(parsed.warnings?.[0]).toContain('"fr" (5 entries)');
+    expect(parsed.warnings?.[0]).toContain(sourceFile);
+  });
+
+  it("counts a single ignored entry in the singular", () => {
+    const parsed = parseLocaleDictionary({
+      sourceFile,
+      source: '{"title":{"en":"Title","ar":"العنوان"}}',
+      defaultNamespace: "products",
+      localeCodes: ["en"],
+    });
+
+    expect(parsed.warnings).toHaveLength(1);
+    expect(parsed.warnings?.[0]).toContain('"ar" (1 entry)');
+  });
+
+  it("reports no warning when every locale is configured", () => {
+    const parsed = parseLocaleDictionary({
+      sourceFile,
+      source: '{"title":{"en":"Title","ar":"العنوان"}}',
+      defaultNamespace: "products",
+      localeCodes: ["en", "ar"],
+    });
+
+    expect(parsed.warnings).toBeUndefined();
   });
 
   it("still requires every configured locale", () => {

@@ -138,6 +138,8 @@ Category: your code · skill: `add-connector`
 
 **A locale dictionary has translations for a locale the app does not configure.** Add the locale to app.localeCodes in src/config/app.ts, or delete that locale's text from the locales.json file named in the warning. The text is ignored until then.
 
+The warning is printed once per `locales.json` file, naming the file, every ignored locale code and how many entries carried it.
+
 Category: your code · skill: `use-localization`
 
 ### WL1011

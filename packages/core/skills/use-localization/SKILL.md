@@ -77,6 +77,13 @@ registry.
 - Only `utils/locales.json` and `utils/locales/<feature>.json` (one level deep)
   are loaded.
 
+### Locales the app does not configure
+
+A locale in `locales.json` that `app.localeCodes` does not list is ignored
+instead of failing the build, with one `WL1010` process warning per file. It
+names the file, each ignored locale code and the number of entries that carried
+it. Add the locale to `app.localeCodes` or delete its text from that file.
+
 ### Every key needs every configured locale
 
 `npx warlock check` reports `WL9105` for each key that lacks one of the
