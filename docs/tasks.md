@@ -20,8 +20,7 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
-- T-331 (2026-12-18): may the framework session run one short, capped CPU profile of the `public-file` bench row on
-  5.74.0 and 5.75.0 (about 30 s of load each) to find the 10-20 us regression?
+- T-331 (2026-12-18): ship the fix as a 5.75.1 patch now (recommended), or with 5.76.0?
 - T-328 (Zawagel 5.74 report, 2026-12-18): per-site fonts in 5.76.0? Recommended: yes (two apps asked). Asked again
   in the 5.75.0 release mail.
 - Next-major items (T-007, T-009, T-033, and the 6.0 halves of T-042 and T-047) wait for 6.0.
@@ -40,7 +39,7 @@ hit 100-120 us) was not fully reached.
   apps); T-327 request-path leftovers (a few microseconds each; also check the raw-Fastify row, which read +5-7 us at
   `warn` in two 5.75.0 A/B rounds, within the bench's ~10 us noise); T-329 the bench row for a page whose loader
   queries a database; T-330 (e2e: out-of-process iframes stay pending, mocks miss them) and T-331 (`public/` files
-  10-20 us slower on 5.75.0, profile pending the owner's go-ahead). T-321 stays open for the constants that do not run
+  10-20 us slower on 5.75.0: an 11th `close` listener makes Node warn per request; 5.75.1 patch recommended). T-321 stays open for the constants that do not run
   while serving a request.
 - **Separate, later:** T-309 client-rendered mode (design page first).
 - **Dropped:** replacing Fastify (owner, 2026-12-18; see T-310); T-306, T-307 and T-308 (closed 2026-12-18).
@@ -207,24 +206,37 @@ its U-1, filed unconfirmed) and Zawagel's "Warlock 5.75 Benchmark"
   session covers attach, routing and completion; docs (e2e page) and the e2e skill mention iframes; CHANGELOG entry.
 - Status: open, confirmed. Candidate for 5.76.0.
 
-### T-331 [bug] `public/` files cost about 10-20 us more per request on 5.75.0 than on 5.74.0
+### T-331 [bug] `public/` files: 5.75.0 adds an 11th `close` listener, so Node warns on every file request
 
 - Source: Zawagel's 5.75 bench (`/home/zawagel/zawagel-warlock/docs/bench/server-cost-wjs575-2026-12-18.json`,
-  `public-image` = `/images/logo.webp`) and the framework's npm-vs-npm bench of the same day
-  (`~/.cache/warlock-5.75.0-release/npm-vs-npm/`, `public-file` = 58 KB `public/bench/chunk.js`).
-- Evidence: Zawagel, two rounds, 5.74.0 -> 5.75.0: 224 -> 244 and 223 -> 242 us (+9%; the rounds agree within
-  2 us, so it is not their bench's round-to-round noise, which their page cites). Framework bench, two alternating
-  sessions: 222 -> 228 and 211 -> 225 us (+3%, +7%) while bare Fastify's `public-file` row moved -1% and -3%. The
-  earlier local-build bench read 231 -> 227 us (-2%), so one of three runs disagrees. Every other request type got
-  faster, and `raw-fastify` (global hooks only) dropped 17%, so the extra cost is on the static-file path.
-- Not found by reading: the 5.75.0 diff of `packages/core/src/http/compression.ts` (callback-style `onSend`,
-  `payloadByteLength`) returns a stream payload before any new work; `lazy-static.ts` and `plugins.ts` did not
-  change. Candidates: the request-id release on response close (T-323) on the stream path, the callback `onSend`
-  hook with a stream payload.
-- Next step: a short CPU profile of the `public-file` row on both versions (`tools/bench/request-cost/profile.mjs
-  --only public-file --seconds 5`); profiling needs the owner's go-ahead (asked 2026-12-18).
-- Acceptance: the cause named with `file:line`; `public-file` at or below 5.74.0 in two alternating sessions.
-- Status: open, measured (not yet profiled).
+  `public-image` = `/images/logo.webp`: 224 -> 244 and 223 -> 242 us, rounds within 2 us) and the framework's
+  npm-vs-npm bench of the same day (`public-file`: 222 -> 228 and 211 -> 225 us, bare Fastify flat). Root cause found
+  2026-12-18 with a capped CPU profile (owner's go-ahead) of 5.74.0 and 5.75.0 from npm, `--log info`.
+- Cause: a `public/` file response already carried 10 `close` listeners on 5.74.0, Node's default limit. 5.75.0's
+  in-flight request-id tracking adds one more (`Request.claimRequestId`, `packages/core/src/http/request.ts:558`,
+  `raw.once("close", ...)`), so Node emits `MaxListenersExceededWarning` ("11 close listeners added to
+  [ServerResponse]") once per response object, i.e. on every file request: 38,524 warnings in a 7 s profile window.
+  Building, scheduling and printing the warning costs what the bench shows.
+- Evidence (`~/.cache/warlock-5.75.0-release/t331/`): listener census per response (a preload that records where each
+  `close` listener comes from): 5.74.0 `/bench/chunk.js` 10, 5.75.0 11; every other bench response 4-8 on both. Of
+  the 10: 4 from Fastify's thenable `Reply.then` (`fastify/lib/reply.js:537`; the `public/` route handler in
+  `packages/core/src/http/lazy-static.ts:262-269` is `async`, awaits the upstream handler and returns `reply`, so the
+  reply is assimilated as a promise), 3 from Fastify's `sendStream`, 1 `server.ts:263`, 1 `@fastify/multipart`,
+  1 `armRequestSummary` (`request-phase-log.ts:56`). Profile, per request: busy 168 us (5.74.0) vs 205 us (5.75.0);
+  5.75.0 alone spends `nextTick` 18.1 us, `genericNodeError` 9.9 us and `consoleCall` 8.5 us on the warning (about
+  37 us, the whole difference), while `@warlock.js/core`'s own self time fell from 31.2 to 21.5 us.
+- Fix (5.75.1): (1) `claimRequestId` adds no listener of its own: release the id from one shared per-response `close`
+  handler (the one `armRequestSummary` already adds, or a single core-owned listener that runs both) or from
+  Fastify's `onResponse` hook; (2) `lazy-static.ts`: after initialization answer without making Fastify assimilate
+  the `Reply` thenable (a non-async handler path, no `await` of a value that may be the reply), which removes up to 4
+  listeners and their microtasks; (3) a regression spec: a `public/` file response emits no
+  `MaxListenersExceededWarning` (a `process.on("warning")` listener) and stays under a listener budget. Never raise
+  `setMaxListeners` to hide it.
+- Risk beyond `public/`: rendered pages carry 8 listeners on 5.75.0; an app plugin that adds 3 more per response
+  would hit the same warning there (not reproduced).
+- Acceptance: the bench's `public-file` row at or below 5.74.0 in two alternating sessions, no warning in the server
+  log during a bench run, specs and CHANGELOG.
+- Status: open, cause confirmed. Recommended as a 5.75.1 patch.
 
 ## From the 2026-12-18 Zawagel field report (5.74.0)
 

@@ -46,9 +46,13 @@ const scenarios = [
   },
   { id: "not-found", path: "/api/bench/missing", seconds: 4 },
   { id: "page-uncached", path: "/bench/plain", seconds: 7 },
+  // Opt-in (--only public-file): the 58 KB `public/` file, served by the static plugin, not the router.
+  { id: "public-file", path: "/bench/chunk.js", seconds: 7, optIn: true },
 ];
 const only = (options.only ?? "").split(",").filter(Boolean);
-const selected = only.length ? scenarios.filter((s) => only.includes(s.id)) : scenarios;
+const selected = only.length
+  ? scenarios.filter((s) => only.includes(s.id))
+  : scenarios.filter((s) => !s.optIn);
 if (only.length && selected.length !== only.length) {
   console.error(`Unknown --only id. Known ids: ${scenarios.map((s) => s.id).join(", ")}`);
   process.exit(2);

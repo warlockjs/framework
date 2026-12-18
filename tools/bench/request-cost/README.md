@@ -107,6 +107,7 @@ and run it through your resource wrapper with a small cap.
 ```sh
 node profile.mjs --label 5.74.0-warn                       # json, cache-hit, post-valid, not-found, page-uncached
 node profile.mjs --label 5.74.0-warn --only json --seconds 5
+node profile.mjs --label 5.75.0-info --only public-file     # opt-in: the 58 KB `public/` file
 WINDOW_MS=7000 node analyze-profile.mjs <work dir>/profiles/5.74.0-warn/json/<worker>.cpuprofile <requests>
 ```
 
