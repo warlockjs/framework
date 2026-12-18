@@ -2,6 +2,48 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## Closed without a release (2026-12-18)
+
+Closed by the owner on 2026-12-18 after measurement; no code changed. Source: the Crafted Internet findings page
+(https://claude.ai/artifact/T7XeL6uAsSEkfQDzEBwJs6) and T-310.
+
+### T-306 [decision] Critical CSS for server-rendered and page-cached pages (P1) — CLOSED
+
+- What: critical CSS inlining exists only for build-time prerendering (`web.prerender.criticalCss`, Beasties,
+  `packages/web/src/build/prerender.ts:88-99`). Suggested: run Beasties once when a page enters `serverCache`.
+- Correction (2026-12-18): `web.prerender` + `criticalCss` is not a workaround for hydrated pages. The build refuses
+  them (`packages/web/src/build/prerender.ts:113-114`, "Use hydrate: false for critical CSS extraction"), as the docs
+  say (`docs/src/content/docs/v/latest/web/guides/07-ssr-performance.mdx:116`). The earlier advice here was wrong.
+- Measured by the app session (2026-12-18): the live hydrated `/services` HTML run through Beasties 0.5.7 with the
+  `prerender.ts:99-106` options, served as-is (A) and inlined (B) from one local proxy, Lighthouse 12.6 simulated,
+  5 runs per cell, order rotated. Mobile FCP 755 / 755 ms (Next.js 752); mobile LCP 3,244 / 3,385 ms (B worse: the
+  document grew from 7.9 to 13.4 KB Brotli, 29 KB of the 73 KB stylesheet inlined); desktop FCP 206 / 205 ms. No
+  first-paint gain. Scripts and medians: `/home/crafted/public_html/apps/crafted-v2-wjs/scripts/bench/p1-critical-css/`.
+- Design points if ever built: once per `serverCache` fill, also for hydrated pages; document that it pays off only
+  when the CSS is large relative to the HTML. Beasties' `swap` mode adds an inline `onload` (CSP nonce);
+  `packages/web/src/client/read-document-slots.ts:35` reads `link[data-wl="css"]` for client navigation, so
+  rewritten links may break it; compute per route, not per URL.
+- Recommendation: close as not worth building; reopen if an app with a large stylesheet measures a gain.
+- Status: closed 2026-12-18 by the owner, not built. Verified by the app session's measurement above (no first-paint
+  gain, mobile LCP 141 ms worse); reopen if an app with a large stylesheet measures a gain.
+
+### T-307 [chore] Page cache stores compressed bodies as base64 (P8) — CLOSED
+
+- Evidence: `packages/web/src/server/page-cache-encoding.ts:52-66`, decoded per hit at
+  `packages/web/src/server/page-route-handler/serve-page-cache-hit.ts:400`.
+- Note: the page's fix (store `Buffer`s) would backfire. Entries go through the cache drivers
+  (`packages/web/src/server/page-cache-store.ts:126`), where a `Buffer` becomes a JSON byte array.
+- Measured (T-310, 2026-12-18): decoding the base64 `br` body of a 4.8 KB page takes 0.18 us per hit, against about
+  260 us for the whole hit. Recommendation: close as not worth changing.
+- Status: closed 2026-12-18 by the owner, not changed. Verified by the T-310 micro-timing (0.18 us per hit).
+
+### T-308 [decision] Let a page omit `og:type` (M1) — CLOSED
+
+- What: any Open Graph field emits `og:type` (default `"website"`,
+  `packages/web/src/metadata/metadata-descriptors.ts:419`); the app wanted parity with Next.js pages that had none.
+- Recommendation: decline. The Open Graph spec lists `og:type` as required and consumers assume `website` without it.
+- Status: declined 2026-12-18 by the owner. `og:type` stays emitted with any Open Graph field.
+
 ## 5.73.0 (2026-12-16)
 
 Shipped [v5.73.0](https://github.com/warlockjs/framework/tree/v5.73.0) at `9b0e276e8`.
