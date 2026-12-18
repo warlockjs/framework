@@ -79,7 +79,7 @@ export async function freshMigrate(
 }
 
 /**
- * Export registered migrations as phase-ordered `.up.sql` and `.down.sql`
+ * Export registered migrations, in migration order, as `.up.sql` and `.down.sql`
  * files under `<cwd>/database/sql/`.
  *
  * @example

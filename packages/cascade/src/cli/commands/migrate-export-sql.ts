@@ -4,14 +4,14 @@ import { loadMigrations } from "../load-migrations";
 import { withCliConnection } from "../with-cli-connection";
 
 /**
- * `cascade migrate:export-sql` — write phase-ordered `.up.sql` /
+ * `cascade migrate:export-sql` — write `.up.sql` /
  * `.down.sql` files for the registered migrations under
  * `<cwd>/database/sql/`. No DB writes occur.
  */
 export const migrateExportSqlCommand = defineCommand({
   meta: {
     name: "migrate:export-sql",
-    description: "Write phase-ordered SQL files for the registered migrations.",
+    description: "Write SQL files, in migration order, for the registered migrations.",
   },
   args: {
     "pending-only": {

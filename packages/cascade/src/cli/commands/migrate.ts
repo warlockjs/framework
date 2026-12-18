@@ -8,7 +8,7 @@ import { withCliConnection } from "../with-cli-connection";
 /**
  * `cascade migrate` — run all pending migrations against the configured
  * data source. With `--fresh` rolls back everything first and re-runs;
- * with `--sql` writes phase-ordered SQL files instead of executing.
+ * with `--sql` writes SQL files in migration order instead of executing.
  */
 export const migrateCommand = defineCommand({
   meta: {
@@ -37,7 +37,7 @@ export const migrateCommand = defineCommand({
     sql: {
       type: "boolean",
       alias: "s",
-      description: "Export migrations to phase-ordered SQL files instead of executing.",
+      description: "Export migrations to SQL files, in migration order, instead of executing.",
       default: false,
     },
     "pending-only": {

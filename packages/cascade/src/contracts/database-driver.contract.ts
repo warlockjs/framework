@@ -532,7 +532,7 @@ export interface DriverContract {
    *
    * Transaction-aware: when called inside a `transaction()` scope the driver
    * routes the query through the active transaction client automatically.
-   * Used by the runner to execute phase-ordered SQL and by `Model.raw()`.
+   * Used by the runner to execute migration SQL and by `Model.raw()`.
    *
    * @typeParam T - The expected row shape.
    * @param sql - SQL query string
