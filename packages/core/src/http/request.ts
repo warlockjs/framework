@@ -2,7 +2,7 @@ import { colors } from "@mongez/copper";
 import { readRawBody } from "./raw-body";
 import events from "@mongez/events";
 import { trans, transFrom } from "@mongez/localization";
-import { Random, except, get, only, set, unset } from "@mongez/reinforcements";
+import { except, get, only, set, unset } from "@mongez/reinforcements";
 import { isEmpty } from "@mongez/supportive-is";
 import { markRawInput as markObjectAsRawInput } from "@warlock.js/cascade";
 import type { LogLevel } from "@warlock.js/logger";
@@ -10,7 +10,7 @@ import { log } from "@warlock.js/logger";
 import { environment } from "../utils/environment";
 import { BaseValidator, v } from "@warlock.js/seal";
 import type { FastifyRequest } from "fastify";
-import { randomBytes } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { type IncomingHttpHeaders } from "node:http2";
 import { config } from "../config/config-getter";
 import {
@@ -120,6 +120,70 @@ const validatedWithoutSchemaWarned = new Set<string>();
 
 /** A request-bound translator: keyword in, translated string out. */
 export type RequestTranslator = (keyword: string, placeholders?: Record<string, unknown>) => string;
+
+/**
+ * The default request id: a v4 UUID without its dashes, 32 hex characters. It
+ * draws from Node's pooled entropy, so it costs far less than filling a
+ * character set from fresh random bytes on every request.
+ */
+function generateRequestId(): string {
+  return randomUUID().replace(/-/g, "");
+}
+
+/** `http.requestId`, resolved once per process. */
+type ResolvedRequestIdConfig = {
+  enabled: boolean;
+  /** Lower-cased inbound header name. */
+  header: string;
+  generator?: () => string;
+};
+
+let resolvedRequestIdConfig: ResolvedRequestIdConfig | undefined;
+
+function getRequestIdConfig(): ResolvedRequestIdConfig {
+  if (resolvedRequestIdConfig) return resolvedRequestIdConfig;
+
+  const configured = config.key("http.requestId") || {};
+
+  resolvedRequestIdConfig = {
+    enabled: configured.enabled !== false,
+    header: (configured.header || "x-request-id").toLowerCase(),
+    generator: typeof configured.generator === "function" ? configured.generator : undefined,
+  };
+
+  return resolvedRequestIdConfig;
+}
+
+/** Test-only: forget the cached `http.requestId` settings. */
+export function resetRequestIdConfigForTests(): void {
+  resolvedRequestIdConfig = undefined;
+}
+
+/**
+ * Whether a cookie string looks like JSON: an object, array, string, number or
+ * one of `true`, `false`, `null`. Anything else is a plain string that
+ * `JSON.parse` would only throw on.
+ */
+function looksLikeJson(value: string): boolean {
+  const first = value.charCodeAt(0);
+
+  // { [ " - 0-9, and the whitespace JSON allows before a value
+  if (
+    first === 123 ||
+    first === 91 ||
+    first === 34 ||
+    first === 45 ||
+    (first >= 48 && first <= 57) ||
+    first === 32 ||
+    first === 9 ||
+    first === 10 ||
+    first === 13
+  ) {
+    return true;
+  }
+
+  return value === "true" || value === "false" || value === "null";
+}
 
 export class Request<RequestValidation = any> {
   /**
@@ -336,9 +400,10 @@ export class Request<RequestValidation = any> {
   protected validatedData?: RequestValidation;
 
   /**
-   * Request id
+   * Request id: 32 random lowercase hex characters unless `X-Request-Id` or
+   * `http.requestId.generator` supplies one.
    */
-  public id = Random.string(32);
+  public id = generateRequestId();
 
   /**
    * Trace id. The inbound `traceparent` header's trace id
@@ -382,20 +447,21 @@ export class Request<RequestValidation = any> {
 
   /**
    * Inherit `X-Request-Id` from the incoming request, fall back to a custom
-   * generator, then to the field-init default (`Random.string(32)`).
+   * generator, then to the field-init default (32 random hex characters).
    *
    * Inherited values are validated (length cap + printable-ASCII) to prevent
    * log-injection from a malicious client. Disable the whole behavior by
    * setting `http.requestId.enabled = false` — in which case the field-init
    * default is used regardless of any incoming header.
+   *
+   * `http.requestId` is read once per process, on the first request.
    */
   protected resolveRequestId() {
-    const requestIdConfig = config.key("http.requestId") || {};
+    const requestIdConfig = getRequestIdConfig();
 
-    if (requestIdConfig.enabled === false) return;
+    if (!requestIdConfig.enabled) return;
 
-    const headerName = (requestIdConfig.header || "x-request-id").toLowerCase();
-    const incoming = this.baseRequest.headers[headerName];
+    const incoming = this.baseRequest.headers[requestIdConfig.header];
 
     // `request.id` keys per-request bookkeeping (the request-log scope, log
     // correlation). A client that repeats the id of a request still in
@@ -408,7 +474,7 @@ export class Request<RequestValidation = any> {
       return;
     }
 
-    if (typeof requestIdConfig.generator === "function") {
+    if (requestIdConfig.generator) {
       this.id = requestIdConfig.generator();
     }
 
@@ -693,7 +759,9 @@ export class Request<RequestValidation = any> {
   protected decodeCookieValue(value: any, options: RequestCookieOptions) {
     const json = options.json ?? config.key("http.cookies.json") !== false;
 
-    if (!json) return value;
+    // A missing cookie (`undefined`), a non-string default and a plain string
+    // never reach `JSON.parse`: it would only throw for them.
+    if (!json || typeof value !== "string" || !looksLikeJson(value)) return value;
 
     try {
       return JSON.parse(value);

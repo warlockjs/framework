@@ -185,13 +185,15 @@ Every request gets a `request.id`. The framework echoes it back as a response he
 
 Inherited values are validated before use — non-empty printable ASCII, max 128 characters — to block log-injection from a malicious client (a forged newline in a header could otherwise corrupt your log stream). Knobs under `http.requestId`:
 
-| Key         | Default          | Effect                          |
-| ----------- | ---------------- | ------------------------------- |
-| `header`    | `"X-Request-Id"` | Inbound + outbound header name. |
-| `generator` | random 32-char   | Override the id generator.      |
+| Key         | Default                  | Effect                                                                                            |
+| ----------- | ------------------------ | ------------------------------------------------------------------------------------------------- |
+| `header`    | `"X-Request-Id"`         | Inbound + outbound header name.                                                                   |
+| `generator` | 32 random hex characters | Override the id generator.                                                                        |
+| `enabled`   | `true`                   | Set `false` to stop echoing and inheriting. `request.id` is still generated for internal logging. |
+
+`http.requestId` is read once per process, on the first request, so a change needs a restart.
 
 An inherited id is used only while no other request with the same id is being answered: `request.id` keys the request's log records, so a client repeating the id of a request in flight gets a fresh id instead of merging its records into that one.
-| `enabled` | `true` | Set `false` to stop echoing and inheriting. `request.id` is still generated for internal logging. |
 
 ### Content-Security-Policy — new in 5.12
 

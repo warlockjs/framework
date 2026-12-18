@@ -130,6 +130,18 @@ async function runRouteHooks(
   return undefined;
 }
 
+/**
+ * What a route's async handler hands back to Fastify. Once the reply is out
+ * (`response.success()`, `response.send()`, a redirect, ...) nothing is
+ * returned: Fastify sends a returned value, and a second send on a finished
+ * reply makes it build and log an already-sent error on every request. Until
+ * the reply is out (a handler that only returned a value), the value is sent
+ * as before.
+ */
+function answeredReturn<T>(reply: FastifyReply, value: T): T | undefined {
+  return reply.sent ? undefined : value;
+}
+
 /** Class name of a controller instance or class; `null` for a plain object literal. */
 function controllerClassName(controller: GenericObject): string | null {
   const name = typeof controller === "function" ? controller.name : controller.constructor?.name;
@@ -1275,7 +1287,7 @@ export class Router {
         async (baseRequest: FastifyRequest, reply: FastifyReply) => {
           const { output, response } = await handle(baseRequest, reply);
 
-          return output || response.baseResponse;
+          return answeredReturn(reply, output || response.baseResponse);
         },
       );
     });
@@ -1537,7 +1549,7 @@ export class Router {
           fastifyReply,
         );
 
-        return output || response.baseResponse;
+        return answeredReturn(fastifyReply, output || response.baseResponse);
       } catch (error) {
         log.error("router", "dev-dispatch", error as Error, {
           method: fastifyRequest.method,
