@@ -140,9 +140,9 @@ production, except that a site's stylesheet is served from
 `/@warlock/fonts-<id>.css` instead of a hashed file. `fontPreload: false` on a
 root, layout or page works as before. A site's `fonts` that is not an array
 fails boot with `SITE_FONTS_INVALID`. A production build made before this
-setting existed has no per-site entries: rebuild so the server finds the entry
-it expects (a missing entry fails the first render with
-`Malformed web font manifest; rebuild the application`).
+setting existed has no per-site entries: rebuild after upgrading. Until then a
+site whose entry is missing gets the app-wide `web.fonts`, and the server logs
+one warning per site naming it.
 
 ## Declaration options
 

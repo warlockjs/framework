@@ -24,7 +24,9 @@ function open() {
   try {
     db = new sqlite.DatabaseSync(file, { readOnly: true });
   } catch (error) {
-    throw new Error(`bench database not found at ${file}; run setup-app.mjs (or set BENCH_DB): ${error.message}`);
+    throw new Error(
+      `bench database not found at ${file}; run setup-app.mjs (or set BENCH_DB): ${error.message}`,
+    );
   }
   statements = {
     count: db.prepare("SELECT COUNT(*) AS total FROM products WHERE category_id = ?"),

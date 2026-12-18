@@ -11,7 +11,8 @@ export const REVIEW_COUNT = 6000;
 /** Creates `file` (replacing it) with categories, products and reviews. Needs `node:sqlite` (Node 22.5+). */
 export function seedDatabase(file) {
   const sqlite = process.getBuiltinModule?.("node:sqlite");
-  if (!sqlite) throw new Error("node:sqlite is not available; the db page bench needs Node 22.5 or newer.");
+  if (!sqlite)
+    throw new Error("node:sqlite is not available; the db page bench needs Node 22.5 or newer.");
   mkdirSync(path.dirname(file), { recursive: true });
   rmSync(file, { force: true });
   const db = new sqlite.DatabaseSync(file);
@@ -46,7 +47,12 @@ export function seedDatabase(file) {
   }
   const review = db.prepare("INSERT INTO reviews VALUES (?, ?, ?, ?)");
   for (let id = 1; id <= REVIEW_COUNT; id++)
-    review.run(id, (next() % PRODUCT_COUNT) + 1, (next() % 5) + 1, `Review ${id}: a sentence a customer would write about the product.`);
+    review.run(
+      id,
+      (next() % PRODUCT_COUNT) + 1,
+      (next() % 5) + 1,
+      `Review ${id}: a sentence a customer would write about the product.`,
+    );
   db.exec("COMMIT");
   db.close();
 }

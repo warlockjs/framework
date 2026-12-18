@@ -7,6 +7,8 @@ import type { FontDocument, FontManifest } from "../fonts/types";
 import { consumePageManifest } from "./page-manifest";
 
 const manifests = new Map<string, FontManifest>();
+/** `<manifest file>\0<site key>` pairs already warned about, so a stale build logs once per site. */
+const warnedMissingSites = new Set<string>();
 
 function assertDocument(document: unknown): asserts document is FontDocument {
   const value = document as Partial<FontDocument> | null;
@@ -30,7 +32,9 @@ function readManifest(file: string): FontManifest {
   const previous = manifests.get(file);
   if (previous) return previous;
   const manifest = JSON.parse(readFileSync(file, "utf8")) as FontManifest;
-  if (manifest.stylesheetUrl !== undefined) assertDocument(manifest);
+  // Checked through a copy of the reference: asserting `manifest` itself would narrow it to a bare document.
+  const appWide: unknown = manifest;
+  if (manifest.stylesheetUrl !== undefined) assertDocument(appWide);
   for (const document of Object.values(manifest.sites ?? {}))
     if (document !== null) assertDocument(document);
   manifests.set(file, manifest);
@@ -49,11 +53,21 @@ export function documentFonts(appRoot = process.cwd(), siteKey?: string): FontDo
   if (!fonts?.length) return undefined;
   const clientDir = consumePageManifest()?.clientDir;
   if (clientDir !== undefined) {
-    const manifest = readManifest(path.resolve(appRoot, clientDir, FONT_MANIFEST));
+    const file = path.resolve(appRoot, clientDir, FONT_MANIFEST);
+    const manifest = readManifest(file);
     if (siteDeclaresFonts(web.sites, siteKey)) {
       const document = manifest.sites?.[siteKey!];
-      if (!document) throw new Error("Malformed web font manifest; rebuild the application");
-      return document;
+      if (document) return document;
+      // A build made before the site declared `fonts` (or before 5.76.0) has no
+      // entry for it: serve the app-wide fonts rather than fail the page.
+      const warned = `${file}\0${siteKey}`;
+      if (!warnedMissingSites.has(warned)) {
+        warnedMissingSites.add(warned);
+        console.warn(
+          `[warlock:web] Site ${JSON.stringify(siteKey)} declares its own fonts, but the font manifest (${file}) has no entry for it: serving the app-wide web.fonts instead. Rebuild the application with warlock build.`,
+        );
+      }
+      if (manifest.stylesheetUrl === undefined) return undefined;
     }
     assertDocument(manifest);
     return manifest;

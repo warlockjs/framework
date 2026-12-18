@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > ⚠ **Versioning: `@warlock.js/*` does not follow SemVer strictly — breaking changes may ship in a minor.** This is a deliberate decision, not an oversight: the framework is pre-adoption and the cost of a major per behaviour fix currently outweighs the benefit. **Pin an exact version or a tilde range (`~4.13.0`) if you need to opt into changes rather than receive them.** Every breaking change is marked **BREAKING** in its entry and summarised in an _Upgrading_ section at the top of the release. **This policy will change once the framework has consumers beyond its author.**
 
+## 5.76.0
+
+### Added
+
+- `ResponseStatus` gains `REQUEST_TIMEOUT` (408), `GONE` (410), `UNSUPPORTED_MEDIA_TYPE` (415), `NOT_IMPLEMENTED` (501), `BAD_GATEWAY` (502) and `GATEWAY_TIMEOUT` (504).
+- `HttpStatusCode`: a type listing every standard HTTP status code from 100 to 599.
+
+### Changed
+
+- A handler's `responseSchema` (`ResponseSchema`) is keyed by `HttpStatusCode` instead of the `ResponseStatus` enum, so any standard status can be declared (410, 502 and 504 no longer fail with TS2353); a number that is not a status code is still a type error, and `ResponseStatus` members stay valid keys.
+- The OpenAPI document describes every standard status code with its reason phrase (410 "Gone", 502 "Bad gateway", 504 "Gateway timeout"); an unknown code still reads "Status <code>".
+- `CdpConnection.command()` takes an optional `sessionId` to address a child target, and `CdpConnection.on()` listeners receive the event's `sessionId` as a second argument.
+- The client-IP lookup reads `http.trustProxy` and `http.realIpHeader` once and again only when config changes, instead of on every request.
+- A route decides whether its URL is excluded from the request log once per URL instead of on every request, and skips the check while no exclusion is registered.
+- The request id release, the request summary line and the connection drain tracker share one `close` listener per response instead of adding one each.
+
+### Fixed
+
+- `public/` files (fonts, images, `favicon.ico`) no longer make Node print `MaxListenersExceededWarning` on every request: a file response carries 5 `close` listeners instead of 9 (11 on 5.75.0 with the newest `@fastify/multipart`), and the `public/` route no longer hands the Fastify `Reply` back to Fastify.
+- `warlock check` WL9021 and WL9025 no longer treat a plain type as a model: a `type` or `interface` named like a model, declared in the file or imported from a file that exports one (re-exports followed), gives no error and `--fix` leaves its reads alone.
+- `WL1010` is printed once per `locales.json` file, naming every ignored locale code and how many entries carried it, instead of once per key and locale.
+- e2e: sandboxed and cross-site iframes (which run in their own browser process) no longer leave their document request pending, so `waitForNetworkIdle()` and `runE2E` no longer time out on pages that embed them. Their requests, console output and failures are observed, and `mockRequests()` and `setExtraHeaders()` apply inside them, including mocks set after the frame loaded.
+- e2e: `waitFor({ selector, text })` passes when any visible element matching the selector contains the text, not only the first match.
+
 ## 5.75.0 - 2026-12-18
 
 ### Upgrading

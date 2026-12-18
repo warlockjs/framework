@@ -1894,7 +1894,7 @@ createProductController.description = "Create a new product (admin only)";
 
 ## Declaring response types with `responseSchema`
 
-Set `responseSchema` on the handler, next to `validation`, to declare the body per status code. The same declaration types the client (web's `ApiRouteRegistry`, `useSubmitForm`) and fills the `responses` of the OpenAPI document.
+Set `responseSchema` on the handler, next to `validation`, to declare the body per status code. Any standard HTTP status code is a valid key (`HttpStatusCode`, `100` to `599`: `410`, `502` and `504` included; `ResponseStatus` members work too). The same declaration types the client (web's `ApiRouteRegistry`, `useSubmitForm`) and fills the `responses` of the OpenAPI document.
 
 ```ts title="src/app/auth/controllers/login.controller.ts"
 import type { RequestHandler } from "@warlock.js/core";
@@ -3057,6 +3057,8 @@ createImportController.responseSchema = {
 Undeclared, the configured failure status (`validation.response.status`, default 422) gets a description-only response, and a route-level `onFailure` also produces a warning. Any declared 4xx entry on a route with `onFailure` is trusted as its failure response.
 
 ### Responses from `responseSchema`
+
+Every declared status becomes a response with its standard reason phrase as the description (`410` Gone, `502` Bad gateway, `504` Gateway timeout). Any standard code `100` to `599` is a valid key (`HttpStatusCode`).
 
 The grammar is the one described in the `create-controller` topic ("Declaring response types with `responseSchema`" section): cast strings with suffixes, a resource, `[Resource]`, nested objects.
 
@@ -6950,6 +6952,7 @@ return response.header("X-Cache", "HIT").replay({
 - **Don't manually set the status code.** Use the matching helper. `response.send(...)` with a hand-rolled status loses error-handler integration.
 - **Don't call multiple helpers.** First helper wins; subsequent calls log a "response already sent" warning.
 - **Don't hand-set `secure: Application.isProduction` any more.** Since 4.10.0 `secure` already tracks the environment (on everywhere except development). Writing it by hand narrows the default — it would also switch `secure` off in test and staging.
+- **`ResponseStatus` is not the list of valid status keys.** It names the codes the framework sends (now including `GONE` 410, `BAD_GATEWAY` 502, `GATEWAY_TIMEOUT` 504, `UNSUPPORTED_MEDIA_TYPE` 415, `REQUEST_TIMEOUT` 408, `NOT_IMPLEMENTED` 501). A route's `responseSchema` is keyed by `HttpStatusCode` (any standard code `100` to `599`), so a code the enum lacks is still declarable.
 - **Streaming and SSE consume the response.** No `response.success(...)` afterward — call `stream.end()` / `sse.end()` to finish.
 
 ## See also
@@ -7852,7 +7855,8 @@ port-file handshake above when the app supports binding `0` itself.
   control leaves the document scroll where it was and a criterion about scroll position holds.
 - `fill` clears editable content, then sends CDP text input; `type` appends Unicode
   text. Values do not appear in step names. `type` does not simulate shortcuts.
-- `waitFor({ selector, text, url, timeoutMs })` combines conditions. Arm navigation
+- `waitFor({ selector, text, url, timeoutMs })` combines conditions. With a selector and
+  text, any visible match of the selector may hold the text, not only the first. Arm navigation
   **before** clicking with `waitForNavigation(() => page.click(...))`.
 - `setViewport({ name, width, height, mobile })`, `assertViewport()` and
   `screenshot(name)` are available independently. `captureViewports(name)` checks
@@ -7878,6 +7882,11 @@ port-file handshake above when the app supports binding `0` itself.
   headers? }` or `{ url, fail: "unreachable" }`, the first matching rule wins and other requests go
   through; `page.clearMocks()` stops it. A faked failure still counts in the evidence, so list the URL
   under `allowNetworkFailures`. `page.setExtraHeaders({ locale: "ar" })` sends headers with every request.
+- Sandboxed and cross-site iframes run in their own browser process; the page attaches to them,
+  so their requests count toward network idle, their console output and failed requests reach the
+  evidence, and `mockRequests()` / `setExtraHeaders()` apply inside them (also when set after the
+  frame loaded). Selector helpers still act on the main document only. Do not list a frame's URL
+  in `allowPendingRequests` to work around a stuck network idle; that is no longer needed.
 - `page.evaluate<T>(expression)` is an escape hatch for assertions in the main
   document. Selector helpers do not enter frames or closed shadow roots.
 
@@ -11155,6 +11164,13 @@ registry.
 - Only `utils/locales.json` and `utils/locales/<feature>.json` (one level deep)
   are loaded.
 
+### Locales the app does not configure
+
+A locale in `locales.json` that `app.localeCodes` does not list is ignored
+instead of failing the build, with one `WL1010` process warning per file. It
+names the file, each ignored locale code and the number of entries that carried
+it. Add the locale to `app.localeCodes` or delete its text from that file.
+
 ### Every key needs every configured locale
 
 `npx warlock check` reports `WL9105` for each key that lacks one of the
@@ -13412,7 +13428,7 @@ They parse real TypeScript/JSX syntax with the same oxc-parser adapter as the ex
 | `WL9018` | Exported `RequestHandler` in `src/app/**/controllers` lacks `responseSchema`                       | Assign `handler.responseSchema` to document each response status.                                                                                                  |
 | `WL9019` | Browser route call (`apiHref`, `useSubmitForm({ route })`) takes a run-time name                   | Pass a string literal or a template with a static prefix, or declare the names with `config.apiRoutes` in a page setup file.                                       |
 | `WL9020` | Browser code names a route registered with `clientVisible: false` (error)                          | Call the endpoint from the server, or remove `clientVisible: false` from the route.                                                                                |
-| `WL9021` | A Cascade column is read or written as a model property (warning)                                  | Use `model.get("column")` / `model.set("column", value)`; `--fix` rewrites it.                                                                                     |
+| `WL9021` | A Cascade column is read or written as a model property (warning)                                  | Use `model.get("column")` / `model.set("column", value)`; `--fix` rewrites it. A `type` or `interface` named like a model is a plain type and is skipped.          |
 | `WL9025` | `merge()` on an object column of a Cascade model keeps the keys the new value omits (warning)      | Use `model.set({ column: value })` or `model.set("column", value)`; there is no automatic fix.                                                                     |
 | `WL9026` | A convention rule used more than its time budget and was skipped for the rest of the run (warning) | Use `--changed`, raise `ruleBudgetMs` in `.warlock-check.json` (0 turns it off), or turn the rule off.                                                             |
 | `WL9024` | Integration spec imports nothing that needs the app (warning)                                      | Use `<name>.unit.spec.ts` under `src/`, for example in `src/app/<module>/tests/`.                                                                                  |
@@ -36308,6 +36324,8 @@ const originAndMount = siteUrl();
 
 `<Link to="platform.home">` and `navigateTo()` take the same names; a link to another site loads that site in full. `src/config/web.ts` may import the resolver from `app/...`: `warlock build` resolves the alias when it reads `web.sites`.
 
+A site may carry its own `fonts` (same list shape as `web.fonts`). It replaces `web.fonts` for that site, never concatenated; `fonts: []` gives the site no fonts, and a site without `fonts` keeps `web.fonts`. The build prepares each distinct list once, sites with identical lists share one stylesheet and a shared font file is emitted once, and each request links and preloads only its own site's faces (fixed and dynamic sites alike; the page cache is already keyed by site). `web.fontStylesheet.inlineMaxBytes` applies per site, so a small site's stylesheet is inlined while a larger site's stays linked. A non-array `fonts` fails boot with `SITE_FONTS_INVALID`. See the `use-web-fonts` skill.
+
 A site (and a `resolveHost` result) may carry `robots`, merged over `web.robots` for that host (`groups`/`extra` replaced whole). With sitemap and robots enabled, `/sitemap.xml` and `/robots.txt` are selected per site. A dynamic site is indexable only when its resolver result says `indexable: true`; otherwise its sitemap is a 404 and robots disallows crawling. Set `web.tlsAsk` to expose Caddy's domain check endpoint; it requires `web.sites` and permits configured fixed hosts or domains claimed by `resolveHost`. It is public by default (`tlsAskAllow: "any"`); set `tlsAskAllow: "loopback"` when Caddy runs on the same machine, `"private"` for a private network, or a list of exact caller IPs — other callers get 403. Each site's sitemap is reused for `web.sitemap.regenerateEvery` (5 minutes when unset) with an `ETag`. Page sitemap suppliers receive `{ site, tenantKey, shared }`: a dynamic site's supplier must filter its rows by `tenantKey`, or every tenant's sitemap lists every tenant's URLs.
 
 ```caddyfile
@@ -37126,7 +37144,7 @@ app's `forbidden.page.tsx` (see the `create-a-page` topic).
 
 ## Inline payload budget
 
-Each rendered document is checked against `build.budgets.payload` (default `64kb`). An over-budget route logs one line per process with the size of each section (page, layout, app, translations, routes, session, other) and its largest data keys. The runtime check is advisory: it never fails a request. `warlock build` measures the two sections the build knows (translations and the route table, both upper bounds) and, with `mode: "error"`, fails the build when a page is over its limit before any page data is added; page, layout, app and session data are measured only at runtime. Raise the limit for a route with a `pages` glob, or reduce the data the page loads. The e2e kit records the same measurement with `page.measurePayload({ limit })`.
+Each rendered document is checked against `build.budgets.payload` (default `64kb`). An over-budget route logs one line per process with the size of each section (page, layout, app, translations, routes, session, other) and its largest data keys. The runtime check is advisory: it never fails a request. The check measures the document once as one number (translations, session and the other slots as one text, so it can differ from the sum of the sections by a few bytes) and splits it into sections only for the line it logs. `warlock build` measures the two sections the build knows (translations and the route table, both upper bounds) and, with `mode: "error"`, fails the build when a page is over its limit before any page data is added; page, layout, app and session data are measured only at runtime. Raise the limit for a route with a `pages` glob, or reduce the data the page loads. The e2e kit records the same measurement with `page.measurePayload({ limit })`.
 
 ## optimize-client-performance  `@warlock.js/web/skills/optimize-client-performance/SKILL.md`
 
@@ -39907,6 +39925,18 @@ export default function AboutPage() {
   the file stays linked unless `style-src` (or `style-src-elem`) allows
   `'unsafe-inline'` without a nonce or hash, since the policy would block the
   inline `<style>`.
+- Per-site fonts (5.76.0): in a multi-site app, `web.sites.<key>.fonts` (same
+  list shape as `web.fonts`) replaces `web.fonts` for that site, never
+  concatenated; `[]` gives the site no fonts and a site without `fonts` keeps
+  `web.fonts`. The build calls `prepareFonts()` once per distinct list, so sites
+  with identical lists share one stylesheet and a font file used by two lists is
+  emitted once. Each request links and preloads only its own site's faces (fixed
+  and dynamic sites; the page cache is keyed by site), and
+  `web.fontStylesheet.inlineMaxBytes` applies to each site's stylesheet. In
+  development a site's stylesheet is `/@warlock/fonts-<id>.css`. A non-array
+  `fonts` fails boot with `SITE_FONTS_INVALID`. Rebuild after adding it: an
+  older build has no per-site manifest entry, so that site gets the app-wide
+  `web.fonts` and the server logs one warning per site until the rebuild.
 - `display` defaults to `swap`. `fallback` accepts Arial, Helvetica, Times New
   Roman, Segoe UI, Roboto, Liberation Sans, or an array. An Arial fallback also lists local("Liberation Sans") so the same adjusted face applies on Linux. Use names from this recorded set; any other value (for example one read from JSON) fails before any font is processed with an error that names the family, the value and the supported list.
 - Use the CSS variable; naming only the real family bypasses the adjusted stack.

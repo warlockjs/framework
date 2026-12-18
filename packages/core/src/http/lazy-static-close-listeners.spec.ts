@@ -60,7 +60,7 @@ beforeEach(() => {
   http.ServerResponse.prototype.emit = function (this: http.ServerResponse, event, ...args) {
     if (event === "close") closeCounts.push(this.listenerCount("close"));
 
-    return originalEmit.call(this, event, ...(args as []));
+    return originalEmit.call(this, event, ...(args as unknown as []));
   } as typeof originalEmit;
   root = mkdtempSync(path.join(tmpdir(), "warlock-close-listeners-"));
 
@@ -78,37 +78,42 @@ afterEach(async () => {
 });
 
 describe("public file responses and the close listener budget", () => {
-  it.each(FILES)("%s (Accept-Encoding: br, gzip) stays within the listener budget without a warning", async (file) => {
-    server = Fastify();
-    trackConnectionsForDrain(server.server);
-    // What the router does for every request: claim the request id and arm the summary line.
-    server.addHook("onRequest", async (fastifyRequest, reply) => {
-      const request = new Request();
-      const response = new Response();
+  it.each(FILES)(
+    "%s (Accept-Encoding: br, gzip) stays within the listener budget without a warning",
+    async (file) => {
+      server = Fastify();
+      trackConnectionsForDrain(server.server);
+      // What the router does for every request: claim the request id and arm the summary line.
+      server.addHook("onRequest", async (fastifyRequest, reply) => {
+        const request = new Request();
+        const response = new Response();
 
-      response.setResponse(reply);
-      response.request = request;
-      request.response = response;
-      request.setRequest(fastifyRequest);
-      armRequestSummary(request);
-    });
-    // A plugin that adds one close listener per request, like @fastify/multipart 10.1.10.
-    server.addHook("onRequest", async (_request, reply) => {
-      reply.raw.once("close", () => undefined);
-    });
-    registerLazyStatic(server, { root, prefix: "/public/" });
-    await server.listen({ host: "127.0.0.1", port: 0 });
+        response.setResponse(reply);
+        response.request = request;
+        request.response = response;
+        request.setRequest(fastifyRequest);
+        armRequestSummary(request);
+      });
+      // A plugin that adds one close listener per request, like @fastify/multipart 10.1.10.
+      server.addHook("onRequest", async (_request, reply) => {
+        reply.raw.once("close", () => undefined);
+      });
+      registerLazyStatic(server, { root, prefix: "/public/" });
+      await server.listen({ host: "127.0.0.1", port: 0 });
 
-    const port = (server.server.address() as { port: number }).port;
+      const port = (server.server.address() as { port: number }).port;
 
-    // the first request initializes the static plugin, the rest take the ready path
-    for (let index = 0; index < 3; index++) expect(await get(port, file)).toBe(200);
+      // the first request initializes the static plugin, the rest take the ready path
+      for (let index = 0; index < 3; index++) expect(await get(port, file)).toBe(200);
 
-    // process warnings are emitted on the next tick
-    await new Promise((resolve) => setTimeout(resolve, 50));
+      // process warnings are emitted on the next tick
+      await new Promise((resolve) => setTimeout(resolve, 50));
 
-    expect(closeCounts).toHaveLength(3);
-    for (const count of closeCounts) expect(count).toBeLessThanOrEqual(LISTENER_BUDGET);
-    expect(warnings.filter((warning) => warning.name === "MaxListenersExceededWarning")).toEqual([]);
-  });
+      expect(closeCounts).toHaveLength(3);
+      for (const count of closeCounts) expect(count).toBeLessThanOrEqual(LISTENER_BUDGET);
+      expect(warnings.filter((warning) => warning.name === "MaxListenersExceededWarning")).toEqual(
+        [],
+      );
+    },
+  );
 });

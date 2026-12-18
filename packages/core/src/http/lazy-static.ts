@@ -217,7 +217,9 @@ async function prepareStatic(
         reply.callNotFound();
       }
 
-      if (isThenable(pending)) {
+      // An upstream handler may also return the reply itself (`return reply.send(...)`):
+      // `reply.then()` is Fastify's own thenable and must never be called here.
+      if (pending !== reply && isThenable(pending)) {
         pending.then(undefined, (error: unknown) => failReply(reply, error));
       }
     } catch (error) {

@@ -15,11 +15,7 @@
       "Config read per request is cached until config changes. `config.set()` is seen at once; code that writes into the object returned by `config.list()` must call `invalidateConfigReads()` afterwards.",
       "`ImageVariantsConfigError` now extends `TypeError`. `instanceof Error` checks keep working."
     ],
-    "featured": [
-      "@warlock.js/core",
-      "@warlock.js/web",
-      "@warlock.js/cache"
-    ]
+    "featured": ["@warlock.js/core", "@warlock.js/web", "@warlock.js/cache"]
   },
   "5.74.0": {
     "publishedAt": "2026-12-18T02:35:22.077Z",

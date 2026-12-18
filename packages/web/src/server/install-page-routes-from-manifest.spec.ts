@@ -611,7 +611,10 @@ describe("installPageRoutesFromManifest — the layout middleware chain", () => 
     expect(registrationLayouts?.[0]).toBe(outerModule);
     expect(registrationLayouts?.[1]).toBe(innerModule);
     await expect(built[0].loadModule("src/app/users/web/layout.tsx")).resolves.toBe(outerModule);
-    await expect(built[0].loadComposedLayout?.()).resolves.not.toBe(outerModule);
+    // Production hands the composed layout over as a value, not a promise.
+    const composed = built[0]!.loadComposedLayout?.();
+    expect(composed).not.toBeInstanceOf(Promise);
+    expect(composed).not.toBe(outerModule);
   });
 
   it("hands the handler the resolved layouts, the same objects on every call, not promises", () => {
@@ -625,13 +628,13 @@ describe("installPageRoutesFromManifest — the layout middleware chain", () => 
 
     run();
 
-    const registration = built[0].loadRegistrationLayouts?.();
-    const composed = built[0].loadComposedLayout?.();
+    const registration = built[0]!.loadRegistrationLayouts?.();
+    const composed = built[0]!.loadComposedLayout?.();
 
     expect(registration).not.toBeInstanceOf(Promise);
     expect(composed).not.toBeInstanceOf(Promise);
-    expect(built[0].loadRegistrationLayouts?.()).toBe(registration);
-    expect(built[0].loadComposedLayout?.()).toBe(composed);
+    expect(built[0]!.loadRegistrationLayouts?.()).toBe(registration);
+    expect(built[0]!.loadComposedLayout?.()).toBe(composed);
   });
 
   it("stops a composed layout loader chain when an outer loader redirects", async () => {
@@ -833,7 +836,7 @@ describe("installPageRoutesFromManifest — the layout middleware chain", () => 
     expect(registered[0].path).toBe("/contact-us");
     expect(built[0].layoutFile).toBeUndefined();
     await expect(layoutMiddlewareOf(built[0])).resolves.toEqual([]);
-    await expect(built[0].loadRegistrationLayouts?.()).resolves.toEqual([]);
+    expect(built[0]!.loadRegistrationLayouts?.()).toEqual([]);
   });
 
   it("composes the same effective path discoverPages() computes for the same tree", () => {

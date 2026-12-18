@@ -388,7 +388,10 @@ function parsedFile(file: string, cwd: string, parsed: ParsedFiles): ast.SourceF
 
 /** The statement a top-level export wraps, or the statement itself. */
 function declarationOf(statement: ast.Node): ast.Node {
-  if (statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration") {
+  if (
+    statement.type === "ExportNamedDeclaration" ||
+    statement.type === "ExportDefaultDeclaration"
+  ) {
     return child(statement, "declaration") ?? statement;
   }
 
@@ -507,7 +510,9 @@ function exportedNameKind(
 
         const resolved = resolveLocal(source, file, cwd);
 
-        kinds.push(resolved ? exportedNameKind(resolved, local, cwd, parsed, depth + 1) : undefined);
+        kinds.push(
+          resolved ? exportedNameKind(resolved, local, cwd, parsed, depth + 1) : undefined,
+        );
       }
     } else if (statement.type === "ExportAllDeclaration" && !child(statement, "exported")) {
       const source = identifierOrLiteralName(child(statement, "source"));

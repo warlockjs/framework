@@ -147,10 +147,7 @@ export function resolveClientIp(request: ClientIpSource): string {
 
   // the header is only as trustworthy as the peer that sent it: a client
   // that reaches the process directly could set it to anything
-  if (
-    realIpHeader !== undefined &&
-    isTrustedProxyPeer(request.socket?.remoteAddress, trustProxy)
-  ) {
+  if (realIpHeader !== undefined && isTrustedProxyPeer(request.socket?.remoteAddress, trustProxy)) {
     const realIp = request.headers[realIpHeader];
 
     if (realIp) {

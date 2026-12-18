@@ -2,6 +2,21 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
+## 5.76.0
+
+### Added
+
+- Per-site fonts: `fonts` on a `web.sites` entry (fixed or dynamic) replaces `web.fonts` for that site (`[]` for no fonts). Each request links and preloads only its own site's faces, and `web.fontStylesheet.inlineMaxBytes` applies to each site's stylesheet. The build prepares each distinct list once; identical lists share one stylesheet and a shared font file is emitted once.
+- `SITE_FONTS_INVALID` boot error for a site `fonts` that is not an array.
+
+### Changed
+
+- The production font manifest (`.vite/warlock-fonts.json`) gains a `sites` map when a site declares `fonts`; without one the file is unchanged. A site missing from an older build's manifest gets the app-wide `web.fonts` with one warning until the app is rebuilt.
+- Development font parsing is cached per font list instead of once per app.
+- Production pages hand their layouts to the page handler as ready values, so a request no longer waits on a promise for them. `loadComposedLayout` and `loadRegistrationLayouts` may return the value directly as well as a promise.
+- Crawler detection reads its config once (until config changes) and remembers its answer per `User-Agent`; a configured `detect` function still runs on every request.
+- The inline payload budget measures a document as one number and splits it into sections only for the line it logs when a route is over budget. That total can differ from the sum of the sections by a few bytes.
+
 ## 5.75.0 - 2026-12-18
 
 ### Added

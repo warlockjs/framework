@@ -369,9 +369,14 @@ describe("fonts in rendered documents", () => {
       "keeps the app-wide list for a site without fonts and for a request outside any site in %s",
       async (mode) => {
         if (mode === "production") production();
+        // The app-wide set is a little larger than the inline limit here, so it stays linked.
+        const appWideLink =
+          mode === "production"
+            ? `rel="stylesheet" href="${prepareFonts(process.cwd(), appWide).document.stylesheetUrl}"`
+            : 'rel="stylesheet" href="/@warlock/fonts.css"';
         for (const siteKey of ["plain", undefined, "unknown"]) {
           const rendered = await render(entry(), false, undefined, undefined, siteKey);
-          expect(rendered.streamed).toContain('font-family:"Everyone"');
+          expect(rendered.streamed).toContain(appWideLink);
           expect(rendered.streamed).not.toContain('"Reader"');
           expect(rendered.streamed).not.toContain('"Console"');
         }
@@ -402,14 +407,23 @@ describe("fonts in rendered documents", () => {
       );
     });
 
-    it("names a stale production build instead of serving another site's fonts", async () => {
+    it("serves the app-wide fonts to a site a stale production build has no entry for, warning once", async () => {
       production();
       const { manifest: written } = prepareFontManifest(process.cwd(), appWide, {
         public: sites.public,
       });
       writeFileSync(path.join(manifest.value!.clientDir, FONT_MANIFEST), JSON.stringify(written));
-      expect(() => documentFonts(process.cwd(), "admin")).toThrow("rebuild the application");
-      expect(documentFonts(process.cwd(), "public")?.css).toContain("Reader");
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+      try {
+        expect(documentFonts(process.cwd(), "admin")?.css).toContain("Everyone");
+        expect(documentFonts(process.cwd(), "admin")?.css).toContain("Everyone");
+        const lines = warn.mock.calls.map((call) => String(call[0]));
+        expect(lines.filter((line) => line.includes('Site "admin"'))).toHaveLength(1);
+        expect(lines.join("\n")).toContain("Rebuild the application");
+        expect(documentFonts(process.cwd(), "public")?.css).toContain("Reader");
+      } finally {
+        warn.mockRestore();
+      }
     });
   });
 });
