@@ -158,6 +158,10 @@ microseconds and the release takes them all. Line numbers are 5.74.0 `esm/*.mjs`
   in `router.ts` `handleRoute`; resolve it once per route (the route path is fixed) or memoize per URL path.
 - `resolveClientIp` (`packages/core/src/http/trusted-proxy.ts`) reads the config tree per request; key it on
   `getConfigVersion()`.
+- `public/` files: in the npm-vs-npm bench of 2026-12-18 (5.74.0 and 5.75.0 both from npm, `info`, two alternating
+  sessions; results in `~/.cache/warlock-5.75.0-release/npm-vs-npm/`) the `public-file` row read 222 -> 228 and
+  211 -> 225 us (+3%, +7%) while bare Fastify's same row read -1%, -3%. Within the bench's ~10 us noise, but both
+  sessions point the same way; profile the static-file path before calling it noise.
 - Acceptance: the request-cost bench rows touched by each item drop; existing specs stay green.
 - Status: open; candidates for the next speed release.
 
