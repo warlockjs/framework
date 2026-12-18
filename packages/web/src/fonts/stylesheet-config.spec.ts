@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  cspAllowsInlineStyle,
   DEFAULT_FONT_STYLESHEET_INLINE_MAX_BYTES,
   inlineFontStylesheet,
   resolveFontStylesheetInlineMaxBytes,
@@ -56,4 +57,42 @@ describe("web.fontStylesheet.inlineMaxBytes", () => {
       );
     },
   );
+});
+
+describe("cspAllowsInlineStyle", () => {
+  it("allows inline styles without a policy", () => {
+    expect(cspAllowsInlineStyle(undefined)).toBe(true);
+    expect(cspAllowsInlineStyle({ enabled: false })).toBe(true);
+  });
+
+  it("refuses under the default policy (style-src 'self')", () => {
+    expect(cspAllowsInlineStyle({ enabled: true })).toBe(false);
+    expect(cspAllowsInlineStyle({ enabled: true, directives: { "style-src": ["'self'"] } })).toBe(
+      false,
+    );
+  });
+
+  it("allows 'unsafe-inline' unless a nonce or hash switches it off", () => {
+    expect(
+      cspAllowsInlineStyle({
+        enabled: true,
+        directives: { "style-src": ["'self'", "'unsafe-inline'"] },
+      }),
+    ).toBe(true);
+    expect(
+      cspAllowsInlineStyle({
+        enabled: true,
+        directives: { "style-src": ["'self'", "'unsafe-inline'", "'sha256-abc='"] },
+      }),
+    ).toBe(false);
+  });
+
+  it("reads style-src-elem first", () => {
+    expect(
+      cspAllowsInlineStyle({
+        enabled: true,
+        directives: { "style-src": ["'self'"], "style-src-elem": ["'unsafe-inline'"] },
+      }),
+    ).toBe(true);
+  });
 });

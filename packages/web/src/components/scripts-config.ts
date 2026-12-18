@@ -46,9 +46,10 @@ let resolved: ModulePreloadPriority | undefined;
  * (not on every request). `undefined` when unset: no attribute is rendered.
  */
 export function resolveScriptsPreloadPriority(
-  config: WebScriptsConfig | undefined,
+  config: WebScriptsConfig | null | undefined,
 ): ModulePreloadPriority | undefined {
-  if (config === undefined) return undefined;
+  // An unset key reads as `null` or `undefined` depending on the config store.
+  if (config === undefined || config === null) return undefined;
   if (config === resolvedFor) return resolved;
 
   resolved = assertModulePreloadPriority(config.preloadPriority, "web.scripts.preloadPriority");

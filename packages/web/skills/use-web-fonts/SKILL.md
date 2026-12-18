@@ -121,15 +121,25 @@ export default function AboutPage() {
 - A face of a width-axis font declares `stretch` (5.74.0): a single value such
   as `"125%"` or a range such as `"75% 125%"`. The fallback's size adjustments
   are measured at that width, so a condensed or expanded face is matched against
-  the fallback at its own width instead of the normal one.
+  the fallback at its own width instead of the normal one. For a range, the
+  metrics are measured at 100% clamped into the range. Measuring a width needs
+  the font's `HVAR` table; a variable font with a `wdth` axis but no `HVAR`
+  fails with an error naming the file, so give that face a `metricsPath` to a
+  static instance at the declared width.
 - `web.fontStylesheet.inlineMaxBytes` (5.74.0, bytes, default `4096`; `0` never
   inlines) inlines a small generated `@font-face` set in a `<style>` in the head,
   carrying the page's nonce, and saves one stylesheet request. A larger set stays a hashed, immutable stylesheet.
+  The inline `<style>` sits in the head before the app's own stylesheets, so app
+  CSS still overrides it. Set `0` to keep the linked file. With `http.csp` on,
+  the file stays linked unless `style-src` (or `style-src-elem`) allows
+  `'unsafe-inline'` without a nonce or hash, since the policy would block the
+  inline `<style>`.
 - `display` defaults to `swap`. `fallback` accepts Arial, Helvetica, Times New
   Roman, Segoe UI, Roboto, Liberation Sans, or an array. An Arial fallback also lists local("Liberation Sans") so the same adjusted face applies on Linux. Use names from this recorded set; any other value (for example one read from JSON) fails before any font is processed with an error that names the family, the value and the supported list.
 - Use the CSS variable; naming only the real family bypasses the adjusted stack.
-- Inspect initial HTML: one cross-origin font preload per critical URL and a
-  stylesheet link appear inside the head in development and production.
+- Inspect initial HTML: one cross-origin font preload per critical URL and
+  either the inline `<style data-wl="font-css">` or a stylesheet link appear
+  inside the head in development and production.
 - Inspect a production font response: hashed `/assets/font-…` URL,
   `Cache-Control: public, max-age=31536000, immutable`. Unhashed public URLs
   retain their usual policy. No automatic conversion: supply WOFF2 yourself.
@@ -137,4 +147,5 @@ export default function AboutPage() {
 - Metrics use Capsize's weighted Latin sample and recorded system-font data
   (MIT attribution in `src/fonts`). Width matching is approximate; test the
   actual hero at its breakpoints with an empty browser cache. Variable fonts
-  use default-instance metrics; non-Latin sampling is not implemented.
+  use default-instance metrics, except at the width a face declares with
+  `stretch`; non-Latin sampling is not implemented.

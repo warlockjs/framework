@@ -23,7 +23,13 @@ describe("pageCache.renderWaitTimeout", () => {
     expect(resolvePageCacheRenderWaitTimeout(5000)).toBe(5000);
   });
 
-  it.each([0, -1, 1.5, "30s", null])("throws a TypeError naming the key for %j", (value) => {
+  it("reads a missing key (null in the config store) as the default", () => {
+    expect(resolvePageCacheRenderWaitTimeout(null)).toBe(30_000);
+    config.set("pageCache", {});
+    expect(readPageCacheRenderWaitTimeout()).toBe(30_000);
+  });
+
+  it.each([0, -1, 1.5, "30s"])("throws a TypeError naming the key for %j", (value) => {
     expect(() => resolvePageCacheRenderWaitTimeout(value)).toThrow(TypeError);
     expect(() => resolvePageCacheRenderWaitTimeout(value)).toThrow(/pageCache\.renderWaitTimeout/);
   });

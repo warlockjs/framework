@@ -11,6 +11,7 @@ import { connectPageContext, type PageRouteEntry } from "./execute-page-request"
 import { normalizePageModule } from "./normalize-page-module";
 import { composeLayoutModules } from "./compose-layout-modules";
 import { renderPageRequest } from "./render-page";
+import { resetDocumentHeadConfigForTests } from "./document-head-config";
 import { FONT_MANIFEST, prepareFonts } from "../fonts/prepare-fonts";
 import type { WebFont } from "../fonts/types";
 
@@ -30,6 +31,8 @@ const fonts: WebFont[] = [
 const directories: string[] = [];
 let previousWeb: unknown;
 beforeEach(() => {
+  // `web.fontStylesheet` is read once per process; each test sets its own.
+  resetDocumentHeadConfigForTests();
   previousWeb = config.get("web");
   config.set("web", { fonts });
   connectPageContext({
@@ -170,6 +173,17 @@ describe("fonts in rendered documents", () => {
       expect(rendered.streamed).toContain('rel="stylesheet" href="/@warlock/fonts.css"');
       expect(rendered.streamed).not.toContain('data-wl="font-css"');
       expect(rendered.bundle?.document?.fontStylesheetCss).toBeUndefined();
+    });
+    it("keeps the linked file when http.csp blocks inline styles", async () => {
+      const previousHttp = config.get("http");
+      config.set("http", { ...(previousHttp ?? {}), csp: { enabled: true } });
+      try {
+        const rendered = await render();
+        expect(rendered.streamed).toContain('rel="stylesheet" href="/@warlock/fonts.css"');
+        expect(rendered.streamed).not.toContain('data-wl="font-css"');
+      } finally {
+        config.set("http", previousHttp);
+      }
     });
     it("inlines when the set fits an overridden limit", async () => {
       const css = prepareFonts(process.cwd(), fonts).css;

@@ -81,8 +81,10 @@ the file's MIME type and `crossorigin="anonymous"`.
 The generated `@font-face` rules are a few hundred bytes for a typical family.
 A separate `<link rel="stylesheet">` for them is one more render-blocking
 request on a first visit, so a small set is written into the document as a
-`<style>` instead. The element carries the request's CSP nonce, so a strict
-`style-src` policy still allows it, and it sits where the link would have been.
+`<style>` instead, carrying the request's nonce, where the link would have
+been. With `http.csp` enabled, the framework adds the nonce to `script-src`
+only, so the stylesheet stays linked unless the policy's `style-src` (or
+`style-src-elem`) allows `'unsafe-inline'` without a nonce or hash source.
 The font files themselves are still fetched from the hashed `/assets/font-….woff2`
 URLs, and the preloads still start those downloads from the head.
 

@@ -93,6 +93,7 @@ import { consumePageManifest, type PageManifest } from "./page-manifest";
 import { createSiteDispatch, filterActiveSites, type SiteDispatchInstall } from "./site-dispatch";
 import { registerTlsAsk } from "./register-tls-ask";
 import { readAssetsConfig, resolveAssetsConfig, type WebAssetsConfig } from "./assets-config";
+import { resolveMaxQueuedReports } from "./error-reporting-config";
 import { registerProductionPublicFiles } from "./register-production-public-files";
 import { createManifestSitemapPageSource } from "../sitemap/manifest-sitemap-page-source";
 import { setProductionSitemapPageSource } from "../sitemap/production-sitemap-page-source";
@@ -427,6 +428,10 @@ export class WebConnector extends BaseConnector {
 
       return;
     }
+
+    // `web.errors.maxQueuedReports` is read when the first error is reported;
+    // refuse an invalid value now rather than on the error path.
+    resolveMaxQueuedReports(config.get("web", {}).errors?.maxQueuedReports);
 
     // THE MODE BRANCH. One `if`, and it reads the mode Ã¢â‚¬â€ never the value.
     // `consumePageManifest()` returning `undefined` must not mean two different

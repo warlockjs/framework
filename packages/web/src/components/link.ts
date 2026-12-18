@@ -665,7 +665,7 @@ export function Link({
     None of these start under Save-Data; `prefetchPageData` and
     `schedulePrefetchPageData` check it.
 
-    Hover waits for the pointer to rest (`PREFETCH_HOVER_DELAY_MS`) and leaving
+    Hover waits for the pointer to rest (`web.prefetch.hoverDelay`) and leaving
     first cancels it, so sweeping across a menu sends nothing. Focus is
     immediate.
   */

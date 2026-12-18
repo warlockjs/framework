@@ -280,6 +280,7 @@ export function createWebBuildContribution(
   let publishedClientDir: string | undefined;
   let sites: SitesConfig | undefined;
   let fonts: readonly import("../fonts/types").WebFont[] | undefined;
+  let assetsConfig: import("../server/assets-config").WebAssetsConfig | undefined;
   let moduleBoundary: "error" | "warn" | "off" | undefined;
 
   return {
@@ -329,6 +330,7 @@ export function createWebBuildContribution(
       const webConfig = await loadWebBuildConfig(context.appRoot);
       sites = options.sites ?? webConfig.sites;
       fonts = webConfig.fonts;
+      assetsConfig = webConfig.assets;
       prerender = webConfig.prerender;
       loaderMode = webConfig.loaders ?? "serial";
       const localeCodes = webConfig.localeCodes;
@@ -517,7 +519,9 @@ export function createWebBuildContribution(
 
         if (options.precompress !== false) {
           const { precompressAssets } = await import("./precompress-assets");
-          await precompressAssets(path.join(resolveClientOutDir(context), "assets"));
+          await precompressAssets(path.join(resolveClientOutDir(context), "assets"), {
+            minBytes: assetsConfig?.precompressMinBytes,
+          });
         }
       }
 

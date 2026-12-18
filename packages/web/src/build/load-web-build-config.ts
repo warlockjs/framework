@@ -5,12 +5,14 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import type { SitesConfig } from "../sites/site-config.types";
 
-/** The build-safe web configuration: site routing facts and font declarations. */
+/** The build-safe web configuration: site routing facts, font declarations and asset options. */
 export type WebBuildConfig = {
   prerender?: import("../configurations").PrerenderOptions;
   sites?: SitesConfig;
   loaders?: "serial" | "parallel";
   fonts?: readonly import("../fonts/types").WebFont[];
+  /** `web.assets`: the build reads `precompressMinBytes` from it. */
+  assets?: import("../server/assets-config").WebAssetsConfig;
   moduleBoundary?: "error" | "warn" | "off";
   /** `app.localeCodes`, so the build can check route locale files the way boot does. */
   localeCodes?: readonly string[];
@@ -94,6 +96,7 @@ export async function loadWebBuildConfig(appRoot: string): Promise<WebBuildConfi
     ...(webModule.prerender !== undefined ? { prerender: webModule.prerender } : {}),
     ...(webModule.loaders === "parallel" ? { loaders: "parallel" as const } : {}),
     fonts: webModule.fonts,
+    ...(webModule.assets !== undefined ? { assets: webModule.assets } : {}),
     ...(moduleBoundary === "error" || moduleBoundary === "warn" || moduleBoundary === "off"
       ? { moduleBoundary }
       : {}),

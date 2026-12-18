@@ -310,7 +310,7 @@ must never replay one request's error to another user.
 Every page request that answers `5xx` writes one error-level log record, once,
 however many stages saw the error. It goes to the logger channels you
 configured (and to `console.error` when none is configured), so a failure is
-never reduced to the `Completed Request: … 500` line. The record's `module` is
+never reduced to the request summary line (`GET /x 500 12ms [id]`, at `error`). The record's `module` is
 `web`, its `action` is `page.<phase>`, and its context carries:
 
 | Field                             | Meaning                                                                                                        |

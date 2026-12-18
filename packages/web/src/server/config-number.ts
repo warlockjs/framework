@@ -19,7 +19,8 @@ export function describeConfigValue(value: unknown): string {
 
 /**
  * Return `value` when it is an integer of at least `min`, `fallback` when it
- * is `undefined`, and throw a `TypeError` naming `key` otherwise.
+ * is unset (`undefined`, or `null`, which the config store returns for a
+ * missing key), and throw a `TypeError` naming `key` otherwise.
  *
  * @param unit - What the number counts, for the message (for example `"seconds"`).
  */
@@ -28,7 +29,7 @@ export function resolveConfigInteger(
   value: unknown,
   options: { min: number; unit: string; fallback: number },
 ): number {
-  if (value === undefined) return options.fallback;
+  if (value === undefined || value === null) return options.fallback;
 
   if (typeof value !== "number" || !Number.isInteger(value) || value < options.min) {
     throw new TypeError(
@@ -40,11 +41,11 @@ export function resolveConfigInteger(
   return value;
 }
 
-/** Throw a `TypeError` naming `key` unless `value` is `undefined` or a plain object. */
+/** Throw a `TypeError` naming `key` unless `value` is unset (`undefined` or `null`) or a plain object. */
 export function assertConfigObject(key: string, value: unknown): void {
-  if (value === undefined) return;
+  if (value === undefined || value === null) return;
 
-  if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  if (typeof value !== "object" || Array.isArray(value)) {
     throw new TypeError(
       `Invalid ${key}: expected an object. Received ${describeConfigValue(value)}.`,
     );

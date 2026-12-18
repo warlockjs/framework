@@ -2,7 +2,8 @@ import { traceSerialization } from "./trace-serialization";
 import { islandEntry } from "./document-islands";
 import { documentFonts } from "./document-fonts";
 import { inlineFontStylesheet } from "../fonts/stylesheet-config";
-import { resolveScriptsPreloadPriority } from "../components/scripts-config";
+import { resolveClientRuntimeConfig } from "./client-runtime-config";
+import { readDocumentHeadConfig } from "./document-head-config";
 import { createElement, Fragment, StrictMode, type ComponentType, type ReactNode } from "react";
 import type { PipeableStream, RenderToPipeableStreamOptions } from "react-dom/server";
 import {
@@ -1416,10 +1417,11 @@ async function finishRender(
     bundle.metadata?.alternates !== undefined && Object.keys(bundle.metadata.alternates).length > 0;
 
   const fonts = documentFonts(streamOptions.appRoot);
+  const headConfig = readDocumentHeadConfig();
   // Small generated @font-face sets ride in the document as a nonced <style>
   // instead of a second render-blocking request (`web.fontStylesheet`).
   const fontStylesheetCss = fonts
-    ? inlineFontStylesheet(fonts.css, config.get("web.fontStylesheet"))
+    ? inlineFontStylesheet(fonts.css, headConfig.fontStylesheet)
     : undefined;
   const preloadFonts = [triple.app, triple.layout, triple.page].every(
     (module) => module.fontPreload !== false,
@@ -1434,7 +1436,7 @@ async function finishRender(
     lang: documentSlots.locale,
     fontPreloads: preloadFonts ? fonts?.preloads : undefined,
     fontStylesheetCss,
-    modulePreloadPriority: resolveScriptsPreloadPriority(config.get("web.scripts")),
+    modulePreloadPriority: headConfig.modulePreloadPriority,
     stylesheetUrls: documentStylesheetUrls(
       fonts && fontStylesheetCss === undefined
         ? [fonts.stylesheetUrl, ...(streamOptions.stylesheetUrls ?? [])]
@@ -1465,6 +1467,7 @@ async function finishRender(
         guest: (bundle as Bundle).session !== undefined && (bundle as Bundle).session?.user == null,
       }),
     ),
+    clientConfig: resolveClientRuntimeConfig(),
   };
 
   // Resolve document slots before either wire representation is serialized.

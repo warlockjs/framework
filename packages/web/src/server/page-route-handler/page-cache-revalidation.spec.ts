@@ -15,6 +15,15 @@ vi.mock("@warlock.js/core", async (importOriginal) => ({
 import { encodeForStore, pageCacheEtag } from "../page-cache-encoding";
 import { resolvePageCacheHitOrMiss } from "./serve-page-cache-hit";
 
+function deepFreeze<T>(value: T): T {
+  if (typeof value === "object" && value !== null) {
+    for (const nested of Object.values(value)) deepFreeze(nested);
+    Object.freeze(value);
+  }
+
+  return value;
+}
+
 const BODY = `<!doctype html><html><body>${"hello ".repeat(400)}</body></html>`;
 const cache = { public: true, maxAge: 60, serverCache: true, tags: ["landing"] } as const;
 
@@ -59,13 +68,18 @@ beforeEach(async () => {
   configValues.clear();
   configValues.set("http.compression", true);
   getPageCacheEntry.mockReset();
-  getPageCacheEntry.mockResolvedValue({
-    body: BODY,
-    status: 200,
-    contentType: "text/html",
-    usesDefer: false,
-    ...(await encodeForStore(BODY)),
-  });
+  // The store hands out the cached object itself (no clone): frozen here, so
+  // any write on the HIT path throws.
+  getPageCacheEntry.mockResolvedValue(
+    deepFreeze({
+      body: BODY,
+      status: 200,
+      contentType: "text/html",
+      usesDefer: false,
+      headers: { "x-robots-tag": "noindex" },
+      ...(await encodeForStore(BODY)),
+    }),
+  );
 });
 
 describe("page cache HIT revalidation and stored encodings", () => {

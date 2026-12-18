@@ -125,8 +125,20 @@ function enqueueAppHookReport(thrown: unknown, context: ServerErrorContext): voi
   if (reporters.length === 0) return;
   if (alreadyReportedToAppHook(thrown)) return;
 
+  let reports: BoundedTaskQueue;
+
+  try {
+    reports = reportQueue();
+  } catch (configError) {
+    // An invalid `web.errors.maxQueuedReports` (normally refused at boot) must
+    // not turn the error path into a throw: say so and skip the hooks.
+    console.error("[warlock:web] web.errors.report() skipped:", configError);
+
+    return;
+  }
+
   for (const [label, report] of reporters) {
-    reportQueue().push(() =>
+    reports.push(() =>
       Promise.resolve()
         .then(() => report(thrown, context))
         .catch((reporterError) => {

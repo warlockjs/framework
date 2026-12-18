@@ -73,4 +73,19 @@ describe("loadWebBuildConfig", () => {
     expect(config).toEqual({ sites: { tenant: { hosts: ["acme.test"] } } });
     expect(fs.readdirSync(appRoot).filter((name) => name.endsWith(".mjs"))).toEqual([]);
   });
+
+  it("carries web.assets so the build can read precompressMinBytes", async () => {
+    const appRoot = fs.mkdtempSync(path.join(os.tmpdir(), "warlock-web-build-config-"));
+    roots.push(appRoot);
+    fs.mkdirSync(path.join(appRoot, "src", "config"), { recursive: true });
+    fs.writeFileSync(
+      path.join(appRoot, "src", "config", "web.ts"),
+      "export default { assets: { precompressMinBytes: 4096 } };\n",
+      "utf8",
+    );
+
+    const config = await loadWebBuildConfig(appRoot);
+
+    expect(config.assets).toEqual({ precompressMinBytes: 4096 });
+  });
 });

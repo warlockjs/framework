@@ -93,11 +93,22 @@ export async function withPageCacheInvalidation<T>(invalidate: () => Promise<T>)
  * Reads a stored entry. Returns `undefined` on a miss — `@warlock.js/cache`
  * itself answers a miss with `null`, normalised here so callers only ever
  * deal with `undefined`.
+ *
+ * The entry is READ-ONLY. It is read with `{ clone: false }`, so on the
+ * in-memory drivers it is the stored object itself, not a copy (a
+ * `structuredClone` of the whole document per hit, about 10 us). The HIT path
+ * (`page-route-handler/serve-page-cache-hit.ts`, the stale refresh in
+ * `page-cache-flight.ts`, `matchesPageRefresh`) only reads it; a caller that
+ * needs to change it must copy it first.
  */
-export async function getPageCacheEntry(key: string): Promise<StoredPageCacheEntry | undefined> {
+export async function getPageCacheEntry(
+  key: string,
+): Promise<Readonly<StoredPageCacheEntry> | undefined> {
   if (prerenderWorker()) return undefined;
   const { driver, namespace } = await resolvePageCacheStoreDriver();
-  const value = await driver.get<StoredPageCacheEntry>(namespacePageCacheKey(namespace, key));
+  const value = await driver.get<StoredPageCacheEntry>(namespacePageCacheKey(namespace, key), {
+    clone: false,
+  });
 
   return value ?? undefined;
 }
@@ -117,7 +128,7 @@ export async function setPageCacheEntry(
   const storeKey = namespacePageCacheKey(namespace, key);
   if (
     refresh !== undefined &&
-    !matchesPageRefresh(refresh, await driver.get<StoredPageCacheEntry>(storeKey))
+    !matchesPageRefresh(refresh, await driver.get<StoredPageCacheEntry>(storeKey, { clone: false }))
   ) {
     return false;
   }

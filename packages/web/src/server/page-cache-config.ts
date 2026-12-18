@@ -39,7 +39,7 @@ let cached: number | undefined;
 
 /** Read `pageCache.renderWaitTimeout` once per process; later calls return the first result. */
 export function readPageCacheRenderWaitTimeout(): number {
-  cached ??= resolvePageCacheRenderWaitTimeout(config.key("pageCache.renderWaitTimeout"));
+  cached ??= resolvePageCacheRenderWaitTimeout(config.get("pageCache.renderWaitTimeout"));
 
   return cached;
 }

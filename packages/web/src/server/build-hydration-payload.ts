@@ -192,6 +192,7 @@ export function navigationHydrationPayload(
     hydrationClientModuleUrl: _entry,
     hydrationClientModulePreloadUrls: _preloads,
     localeAlternates: _alternates,
+    clientConfig: _clientConfig,
     ...document
   } = payload.document;
 

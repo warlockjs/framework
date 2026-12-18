@@ -53,4 +53,6 @@ Use `npx warlock performance.analyze --failed` to inspect the last failed report
 
 Web already splits reusable runtime code in split builds, advertises entry and setup assets, checks literal links directly, overlaps translations with confirmed page imports and trims navigation responses. Rebuild and deploy matching server and client assets. Check that the browser reuses hashed files on a return visit after an unrelated deployment. Avoid duplicating framework preloads or adding a client route matcher.
 
+To change the priority of the hydration `modulepreload` links `<Head />` renders, set `web.scripts.preloadPriority` (`"auto"`, `"high"` or `"low"`, read once per process) in `src/config/web.ts`, or pass `<Head preloadPriority="low" />` for one document; the prop wins. Unset, no `fetchpriority` attribute is written, exactly as before. `"low"` lets the LCP image and fonts go first but delays interactivity, so measure both. `103 Early Hints` (`web.earlyHints`) are not affected.
+
 Compare a cold visit, a return visit, a client navigation, the first interaction and a live refresh as applicable. Keep device, network and data comparable. Report measured changes and regressions, including any cost moved to the first click. For field data, use `measure-web-vitals` to inspect p75 LCP, INP and CLS by device and route.

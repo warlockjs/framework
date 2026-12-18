@@ -9,7 +9,7 @@ import {
   reportServerError,
   resetServerErrorReportingStateForTests,
 } from "./report-server-error";
-import type { ServerErrorContext } from "./error-reporting-config";
+import { resolveMaxQueuedReports, type ServerErrorContext } from "./error-reporting-config";
 
 const baseContext: ServerErrorContext = {
   kind: "render",
@@ -217,12 +217,22 @@ describe("reportServerError()", () => {
     expect(droppedServerErrorReportCount()).toBe(7);
   });
 
-  it("throws a TypeError naming web.errors.maxQueuedReports when it is invalid", () => {
-    config.set("web", { errors: { report: vi.fn(), maxQueuedReports: 0 } });
+  it("never throws on the error path for an invalid web.errors.maxQueuedReports: it names the key and skips the hook", () => {
+    const report = vi.fn();
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    config.set("web", { errors: { report, maxQueuedReports: 0 } });
 
-    expect(() => reportServerError("boom", new Error("boom"), baseContext)).toThrow(
-      /web\.errors\.maxQueuedReports/,
-    );
+    expect(() => reportServerError("boom", new Error("boom"), baseContext)).not.toThrow();
+    expect(report).not.toHaveBeenCalled();
+    expect(
+      consoleError.mock.calls.some((call) =>
+        call.some((part) => String(part).includes("web.errors.maxQueuedReports")),
+      ),
+    ).toBe(true);
+  });
+
+  it("rejects an invalid web.errors.maxQueuedReports with a TypeError naming the key", () => {
+    expect(() => resolveMaxQueuedReports(0)).toThrow(/web\.errors\.maxQueuedReports/);
   });
 
   it("red spec: 150 distinct errors with a reporter that never settles never exceeds the concurrency limit or the queue bound", () => {

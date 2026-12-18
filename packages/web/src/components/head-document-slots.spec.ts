@@ -34,7 +34,12 @@ function tree(value: DocumentContextValue, props: HeadProps = {}) {
   return createElement(
     DocumentContext.Provider,
     { value },
-    createElement(Fragment, null, createElement(Head, props), createElement(Scripts, {})),
+    createElement(
+      Fragment,
+      null,
+      createElement<HeadProps>(Head, props),
+      createElement(Scripts, {}),
+    ),
   );
 }
 
@@ -94,6 +99,7 @@ describe("modulepreload fetch priority", () => {
 
   it("reads and validates web.scripts.preloadPriority", () => {
     expect(resolveScriptsPreloadPriority(undefined)).toBeUndefined();
+    expect(resolveScriptsPreloadPriority(null)).toBeUndefined();
     expect(resolveScriptsPreloadPriority({})).toBeUndefined();
     expect(resolveScriptsPreloadPriority({ preloadPriority: "low" })).toBe("low");
     expect(() => resolveScriptsPreloadPriority({ preloadPriority: "fast" as never })).toThrow(

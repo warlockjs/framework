@@ -121,12 +121,10 @@ export function registerProductionPublicFiles(
 
     const { maxAge, immutable } = publicFileCachePolicy(cacheConfig, publicFile);
 
-    // `Response.sendFile` accepts `{ cacheTime, immutable }` as well as a bare number of
-    // seconds; `Router.file` types its argument as a number only.
     router.file(
       `/${publicFile}`,
       absoluteFile,
-      immutable ? ({ cacheTime: maxAge, immutable: true } as unknown as number) : maxAge,
+      immutable ? { cacheTime: maxAge, immutable } : maxAge,
     );
   }
 }
