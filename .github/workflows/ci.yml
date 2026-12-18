@@ -100,6 +100,9 @@ jobs:
       - name: Public text contains no private references
         run: pnpm run check:public-text
 
+      - name: Runtime values are configurable or marked fixed
+        run: pnpm run check:runtime-constants
+
       - name: Core ships a copy of every release summary
         run: pnpm run check:release-notes
 

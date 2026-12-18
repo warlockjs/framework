@@ -13,6 +13,14 @@ CI and the release gate both run this check before artifacts are built.
 
 Run its regression tests with `node --test scripts/check-public-text.test.mjs`.
 
+`node scripts/check-runtime-constants.mjs` (also `pnpm check:runtime-constants`) enforces the
+runtime-constants rule from `AGENTS.md`: a column-0 `const UPPER_CASE = <number or numeric expression>` in
+`packages/*/src` must be named `DEFAULT_*` or carry `// fixed: <reason>` on the line above. Specs, fixtures,
+`.d.ts` and generated files are skipped. `scripts/runtime-constants-baseline.json` holds the backlog from before
+the rule (keyed by file and name); only findings outside it fail, entries that no longer exist are listed as
+stale (`--strict` fails on them), `--update` rewrites it and `--json` prints machine output. Exit codes are
+documented in the script header. Tests: `node --test scripts/check-runtime-constants.test.mjs`.
+
 `releases/` (the family release summaries) is scanned too. `@warlock.js/core` ships
 those summaries for `warlock release-notes`, but a package ships only paths inside its own root, so `packages/core/releases/` holds a copy.
 `node scripts/sync-release-notes.mjs` refreshes it (`--check` fails on a difference,

@@ -23,6 +23,16 @@ agent-kit derives each agent's guide (CLAUDE.md, etc.) from this file.
 - Every code change ships with its tests, docs and a `CHANGELOG.md` entry in the
   same change.
 - No `.js` extensions in import paths. Use `type`, never `kind`, for discriminators.
+- Every value that changes runtime behaviour (cache lifetimes, timeouts, compression levels, size and
+  count limits, queue lengths, delays, retries) is a module-level `DEFAULT_*` constant used only as the
+  fallback of a documented config key or per-call option. The key is validated once (at boot or on first
+  read) with a `TypeError` naming the full key and the value received, read once per process, listed with
+  its default and unit in the type's JSDoc, the docs page and the package skill, and covered by specs for
+  the default, an override and an invalid value. A protocol or format limit or an internal invariant may
+  stay fixed: keep it `UPPER_CASE` with a `// fixed: <reason>` comment on the line above. The workspace
+  check `pnpm check:runtime-constants` enforces this by naming (a module-level `UPPER_CASE` numeric
+  constant in `packages/*/src` that is neither `DEFAULT_*` nor `// fixed:` fails CI); the backlog from
+  before the rule lives in `scripts/runtime-constants-baseline.json` and only shrinks (`--update`).
 - Never present Warlock.js as following another framework. Public text (docs,
   changelogs, skills, release notes, code comments) describes our APIs on their
   own terms: no "Laravel calls this …", "Laravel-style", or "matches Rails".

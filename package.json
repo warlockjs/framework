@@ -19,6 +19,7 @@
     "docs:dev": "pnpm --filter @warlock.js/docs dev",
     "docs:build": "pnpm --filter @warlock.js/docs build",
     "check:public-text": "node scripts/check-public-text.mjs",
+    "check:runtime-constants": "node scripts/check-runtime-constants.mjs",
     "check:release-notes": "node scripts/sync-release-notes.mjs --check",
     "sync:release-notes": "node scripts/sync-release-notes.mjs",
     "sync:app-skills": "node scripts/sync-app-skills.mjs",
