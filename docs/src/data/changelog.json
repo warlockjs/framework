@@ -140,6 +140,173 @@
   ],
   "releases": [
     {
+      "version": "5.75.0",
+      "id": "v5-75-0",
+      "date": "December 18, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "Warlock.js uses about a third less server CPU per request again: API routes, 404s, cached pages and page data requests.",
+      "highlights": [
+        "Measured on the same app and machine at the default <code>info</code> log level against 5.74.0: a JSON route went from 206 to 138 us of CPU, a 404 from 176 to 109 us, a brotli page-cache hit from 247 to 165 us, a page data request from 248 to 162 us and an uncached hydrated page from 628 to 459 us. One process serves about 50% more JSON and page data requests per second.",
+        "Settings read on every request are read once and again only when config changes; routes without middleware or validation, small responses and in-memory page-cache hits skip extra async steps; request ids are released when the response closes.",
+        "New config keys with the old values as defaults: <code>http.logging.requests.limits</code>, <code>http.rateLimit.errorLogInterval</code>, <code>http.idempotency.maxKeyLength</code>, <code>uploads.images</code>, <code>web.errors.reportConcurrency</code>, <code>pageCache.maxBackgroundRefreshes</code>, <code>pageCache.failureLogInterval</code>, <code>web.sitemap</code> and <code>web.translations.recentTables</code>, plus <code>batchSize</code> on <code>updateMany()</code> and <code>maxSelfDepth</code> on resources.",
+        "New APIs: <code>getConfigVersion()</code> and <code>invalidateConfigReads()</code> in Core, and <code>MemoryCacheDriver.getSync()</code> in Cache.",
+        "Fix: the translation scanner counts <code>t(\"key\")</code> calls where <code>t</code> is destructured from typed props."
+      ],
+      "upgradeNotes": [
+        "A request that throws after its 5xx error record was written now writes its <code>Completed Request … threw</code> line at <code>debug</code>. The error record and the summary line still report it at <code>error</code>; update alerts that matched the <code>threw</code> line.",
+        "Config read per request is cached until config changes. <code>config.set()</code> is seen at once; code that writes into the object returned by <code>config.list()</code> must call <code>invalidateConfigReads()</code> afterwards.",
+        "<code>ImageVariantsConfigError</code> now extends <code>TypeError</code>. <code>instanceof Error</code> checks keep working."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.75.0-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 12,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 8
+            },
+            {
+              "type": "Changed",
+              "n": 3
+            },
+            {
+              "type": "Fixed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "The request log's per-request caps are config keys under <code>http.logging.requests.limits</code>: <code>maxScopes</code> (default 5000), <code>maxLogs</code> (200), <code>maxPhases</code> (100), <code>maxContextBytes</code> (2048), <code>maxMessageLength</code> (2000), <code>maxDepth</code> (8) and <code>nPlusOneThreshold</code> (5)."
+            },
+            {
+              "type": "Added",
+              "html": "<code>http.rateLimit.errorLogInterval</code> (milliseconds, default 60000, <code>0</code> logs every failure): how often a failing shared rate-limit store is logged."
+            },
+            {
+              "type": "Added",
+              "html": "<code>http.idempotency.maxKeyLength</code>, and the <code>maxKeyLength</code> option of the idempotency middleware (default 255): the longest accepted <code>Idempotency-Key</code>."
+            },
+            {
+              "type": "Added",
+              "html": "<code>uploads.images</code> keys: <code>sweepInterval</code> (seconds, default 60), <code>maxVariantDimension</code> (pixels, default 8192), <code>overlapChecksLimit</code> (default 64), <code>orphanTempAge</code> (seconds, default 3600) and <code>emptyGenerationGrace</code> (seconds, default 300)."
+            },
+            {
+              "type": "Added",
+              "html": "<code>updateMany(filter, data, { batchSize })</code>: how many records one batch loads and writes (default 500)."
+            },
+            {
+              "type": "Added",
+              "html": "<code>maxSelfDepth</code> on a resource (<code>static maxSelfDepth</code> or <code>defineResource({ maxSelfDepth })</code>, default 10): how deep a resource may render itself."
+            },
+            {
+              "type": "Added",
+              "html": "<code>getConfigVersion()</code>, a number that changes whenever config may have changed, so a value derived from config can be kept until then; <code>invalidateConfigReads()</code> marks a change made by writing into <code>config.list()</code>."
+            },
+            {
+              "type": "Added",
+              "html": "An invalid value for any of the keys above throws a <code>TypeError</code> naming the key and the value received."
+            },
+            {
+              "type": "Changed",
+              "html": "Faster request handling: the settings every request reads (<code>http.log</code>, <code>http.logPhases</code>, the locale list, the input limits, <code>http.cookies.json</code>, <code>http.middleware</code>, the request-id header) are read from config once and re-read only when config changes. Request ids are released when the response closes, CSP nonces come from a pooled random buffer, and a route with no middleware or validation no longer creates a promise per step."
+            },
+            {
+              "type": "Changed",
+              "html": "Faster responses: security headers, the client-IP lookup, <code>Response.send</code> event dispatch, the JSON error formatter and the compression hook do less work per request. Responses are unchanged."
+            },
+            {
+              "type": "Changed",
+              "html": "<code>ImageVariantsConfigError</code> now extends <code>TypeError</code>."
+            },
+            {
+              "type": "Fixed",
+              "html": "The translation scanner counts <code>t(\"key\")</code> calls where <code>t</code> is destructured from typed props, for example <code>({ t }: { t: Translate })</code> or <code>({ t }: Props)</code> when <code>Props</code> is declared in the same file."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/web",
+          "slug": "web",
+          "total": 8,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 5
+            },
+            {
+              "type": "Changed",
+              "n": 3
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>web.errors.reportConcurrency</code> (default 10): how many <code>web.errors.report()</code> calls run at once."
+            },
+            {
+              "type": "Added",
+              "html": "<code>pageCache.maxBackgroundRefreshes</code> (default 16): how many stale pages may refresh in the background at once in one process. <code>pageCache.failureLogInterval</code> (milliseconds, default 60000): the shortest gap between two logged cache backend failures."
+            },
+            {
+              "type": "Added",
+              "html": "<code>web.sitemap</code> limit keys: <code>supplierConcurrency</code> (4), <code>notGeneratedRetryAfter</code> (seconds, 30), <code>unknownGenerationRelistMs</code> (1000), <code>retentionCount</code> (2), <code>retentionGraceMs</code> (3600000) and <code>maxFenceClaimAttempts</code> (32)."
+            },
+            {
+              "type": "Added",
+              "html": "<code>web.translations.recentTables</code> (default 8): how many translation tables each locale keeps servable."
+            },
+            {
+              "type": "Added",
+              "html": "An invalid value for any of these keys throws a <code>TypeError</code> naming the key and the value received."
+            },
+            {
+              "type": "Changed",
+              "html": "A server-cached page answers a hit with far less work per request: an in-memory cache entry is read without extra async hops, production page modules and layouts load without awaiting, and <code>Accept-Encoding</code> parsing is memoized. Responses are unchanged."
+            },
+            {
+              "type": "Changed",
+              "html": "Page rendering does less work per request: a locale's text direction, the streaming renderer and the route table's size are computed once and reused, and the payload budget and <code>Scripts</code> build fewer objects. Rendered HTML is unchanged."
+            },
+            {
+              "type": "Changed",
+              "html": "The early-hints link list is built only when <code>web.earlyHints</code> is on."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/cache",
+          "slug": "cache",
+          "total": 2,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 1
+            },
+            {
+              "type": "Changed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>MemoryCacheDriver.getSync(key, options)</code> reads an entry without a promise when it can (the same expiry, LRU and sliding-TTL handling as <code>get()</code>), and returns <code>undefined</code> when the read needs <code>get()</code>: a <code>hit</code>/<code>miss</code> listener, an object that must be cloned (pass <code>{ clone: false }</code>), or a subclass that changes how reads are answered. The web page cache uses it on hits."
+            },
+            {
+              "type": "Changed",
+              "html": "Parsing a cache key without <code>{ } \" [ ] : ,</code> skips the clean-up passes."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.74.0",
       "id": "v5-74-0",
       "date": "December 18, 2026",

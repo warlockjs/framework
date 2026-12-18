@@ -1,4 +1,26 @@
 {
+  "5.75.0": {
+    "publishedAt": "2026-12-18T14:10:26.705Z",
+    "matrix": "none",
+    "headline": "Warlock.js uses about a third less server CPU per request again: API routes, 404s, cached pages and page data requests.",
+    "highlights": [
+      "Measured on the same app and machine at the default `info` log level against 5.74.0: a JSON route went from 206 to 138 us of CPU, a 404 from 176 to 109 us, a brotli page-cache hit from 247 to 165 us, a page data request from 248 to 162 us and an uncached hydrated page from 628 to 459 us. One process serves about 50% more JSON and page data requests per second.",
+      "Settings read on every request are read once and again only when config changes; routes without middleware or validation, small responses and in-memory page-cache hits skip extra async steps; request ids are released when the response closes.",
+      "New config keys with the old values as defaults: `http.logging.requests.limits`, `http.rateLimit.errorLogInterval`, `http.idempotency.maxKeyLength`, `uploads.images`, `web.errors.reportConcurrency`, `pageCache.maxBackgroundRefreshes`, `pageCache.failureLogInterval`, `web.sitemap` and `web.translations.recentTables`, plus `batchSize` on `updateMany()` and `maxSelfDepth` on resources.",
+      "New APIs: `getConfigVersion()` and `invalidateConfigReads()` in Core, and `MemoryCacheDriver.getSync()` in Cache.",
+      "Fix: the translation scanner counts `t(\"key\")` calls where `t` is destructured from typed props."
+    ],
+    "upgradeNotes": [
+      "A request that throws after its 5xx error record was written now writes its `Completed Request … threw` line at `debug`. The error record and the summary line still report it at `error`; update alerts that matched the `threw` line.",
+      "Config read per request is cached until config changes. `config.set()` is seen at once; code that writes into the object returned by `config.list()` must call `invalidateConfigReads()` afterwards.",
+      "`ImageVariantsConfigError` now extends `TypeError`. `instanceof Error` checks keep working."
+    ],
+    "featured": [
+      "@warlock.js/core",
+      "@warlock.js/web",
+      "@warlock.js/cache"
+    ]
+  },
   "5.74.0": {
     "publishedAt": "2026-12-18T02:35:22.077Z",
     "matrix": "none",

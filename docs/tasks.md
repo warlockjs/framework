@@ -20,31 +20,24 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
+- T-328 (Zawagel 5.74 report, 2026-12-18): per-site fonts in 5.76.0? Recommended: yes (two apps asked). Asked again
+  in the 5.75.0 release mail.
 - Next-major items (T-007, T-009, T-033, and the 6.0 halves of T-042 and T-047) wait for 6.0.
 - Parked until an app asks: T-171 (item 7 now T-328, asked by a second app), T-196, the streaming half of T-183. Windows-only items (T-100, T-180, T-120) need a
   Windows machine or Windows CI runs.
 
 ## Next release
 
-**Release plan (proposed 2026-12-18; owner's go-ahead 2026-12-18, T-313 adopted). 5.74.0 shipped 2026-12-18 (see `tasks.completed.md`).** Two minors instead of one, so the bug fixes
-apps are waiting on do not wait for the profile, and each release carries its own measured before/after table from
-the T-310 bench (`findings/v5.73-repro/t310-bench/`).
+**5.75.0 shipped 2026-12-18** (release commit `9657c2c3d`, publish run 50307779425; T-289, T-322..T-326 and the
+request-path half of T-321 in `tasks.completed.md`). 5.74.0 shipped earlier the same day. Both releases carry a
+measured before/after table from the request-cost bench (`tools/bench/request-cost`). 5.75.0 against 5.74.0 at `info`:
+JSON route 206 -> 138 us, 404 176 -> 109 us, cache hit `br` 247 -> 165 us. The plan's target (JSON 80-100 us, cache
+hit 100-120 us) was not fully reached.
 
-- **5.74.0, fixes and quick wins (no profile needed), in this order:** T-313 rule and check first (the config work
-  follows it); the T-310 bench moved into the repo and the 5.73.0 "before" table recorded; T-301 + T-312 logging;
-  T-315 brotli window fix plus the quality and window keys; the profile quick wins T-317, T-318, T-319, T-320;
-  T-304 + T-314 config keys; bugs T-295, T-296, T-297, T-298, T-299, T-300, T-311; T-302, T-303, T-305; T-316 skill
-  updates; then one verify pass, the "after" table in the release notes, release. Expected on default settings: about
-  35% less CPU on JSON routes, about 28% on cache hits, about 50% on streamed brotli pages (estimates in T-310).
-- **5.75.0, request-path speed (owner's go-ahead 2026-12-18, including one capped CPU profile of the 5.74.0 bench
-  app, about 30 s, as the first step; scope also takes T-321 core/web constants read per request, T-322 and T-289's
-  tooling step):** the rest of the router and handler pipeline (Request/Response objects per
-  request, hook chain, config reads; target about 40 us of today's 127); global hooks and per-feature costs; the hydration payload; before/after table.
-  Target: JSON routes about 80-100 us and cache hits about 100-120 us, about 3x today's capacity per core.
-  Started 2026-12-18: profile done (T-323..T-326 below); "before" bench of 5.74.0 from npm at `warn` and `info`;
-  implementers by area: A core request/router (T-323, T-322 `http.log` and 5xx lines), B core response and global
-  hooks (T-324), C web page render (T-325), D web page-cache hit (T-326), E T-289 tooling and T-322 scanner,
-  F T-321 for the core and web constants that run while serving a request (the rest of T-321 stays open).
+- **Next (proposed for 5.76.0):** T-328 per-site fonts (owner decision waiting; recommended for 5.76.0, asked by two
+  apps); T-327 request-path leftovers (a few microseconds each; also check the raw-Fastify row, which read +5-7 us at
+  `warn` in two 5.75.0 A/B rounds, within the bench's ~10 us noise); T-329 the bench row for a page whose loader
+  queries a database. T-321 stays open for the constants that do not run while serving a request.
 - **Separate, later:** T-309 client-rendered mode (design page first).
 - **Dropped:** replacing Fastify (owner, 2026-12-18; see T-310); T-306, T-307 and T-308 (closed 2026-12-18).
 
@@ -139,66 +132,13 @@ the T-310 bench (`findings/v5.73-repro/t310-bench/`).
 
 ## From the 5.75.0 profile (2026-12-18)
 
-Source for T-323..T-326: one capped `--cpu-prof` run of a fresh `create-warlock@5.74.0` bench app at `--log warn`
+Source for T-323..T-326 (shipped in 5.75.0, see `tasks.completed.md`) and T-327: one capped `--cpu-prof` run of a fresh `create-warlock@5.74.0` bench app at `--log warn`
 (owner's go-ahead 2026-12-18), 16 connections, 30 s of load over five request types
 (`tools/bench/request-cost/profile.mjs`, `analyze-profile.mjs`; profiles in
 `~/.cache/warlock-request-cost-bench/profiles/5.74.0-warn/`). Main-thread busy time per request under the profiler:
 JSON 146 us, 404 157 us, cache hit 222 us, POST + validation 228 us, hydrated uncached page 647 us. Of the JSON
 route, about 21 us is the socket write (`writev`) and 8 us GC; the rest is spread thinly, so each fix below is a few
 microseconds and the release takes them all. Line numbers are 5.74.0 `esm/*.mjs` unless a `src` path is given.
-
-### T-323 [feature] Request lifecycle: per-request work in core's request and router
-
-- Request id in-flight tracking: `claimRequestId` (`packages/core/src/http/request.ts:506`) keeps a `WeakRef` per
-  request in a FIFO map of up to 10,000 entries that are never removed when the response finishes; with
-  `resolveRequestId` and `generateRequestId` about 10-12 us per request plus GC. Track in-flight ids in a map that the
-  response's finish removes, with no `WeakRef`.
-- `config.key` dot-path reads per request (about 6 us on a cache hit): `resolveLocale`, `cacheLocale`,
-  `phaseLogLevel`, `armRequestSummary`, `collectMiddlewares`, `Request.log`, `maxInputDepth`, `maxInputArrayIndex`,
-  `logRequestLifecycle` (T-322's `http.log`). Read once per process like `getRequestIdConfig()`.
-- `request.nonce` draws `randomBytes(16)` per page render (15 us on an uncached page); draw from a pooled buffer.
-- The route handler and middleware runner create promises per step; on Node 22 each costs `AsyncLocalStorage`
-  propagation through async hooks (5-17 us per request). Skip awaits for synchronous steps.
-- Acceptance: the bench's JSON and 404 rows drop; specs for in-flight id reuse after finish, config read once, nonce
-  format (24 base64 characters, unique per request).
-- Status: done in 5.75.0 (QA passed 2026-12-18); the bench's before/after table and the release are next. Request
-  settings are kept until config changes (`getConfigVersion()` in `packages/core/src/config/config-getter.ts`).
-
-### T-324 [feature] Response and global hooks: per-request work in core's response, headers and plugins
-
-- `applySecurityHeadersToRaw` / `securityHeaderEntries` (`packages/core/src/http/security-headers.ts`) read config
-  and call `environment()` (a `process.env` read) on every response, about 7 us; `resolveClientIp`
-  (`trusted-proxy.ts`) and `stampRequestIdHeader` read config per request too.
-- `response.send` about 7 us self, `parseNode`, `getHeaders` (7 us on a page), `toBuffer` and
-  `isCompressibleType` in `compression.ts`; the 404 path (`error-response.ts`, about 6 us); `@fastify/multipart`'s
-  `onResponse` hook runs on every route.
-- Acceptance: the `raw-fastify` row (global hooks only) and every row drop; existing header, compression and 404
-  specs stay green.
-- Status: done in 5.75.0 (QA passed 2026-12-18), except `environment()`: caching it changed behaviour for code that
-  writes `process.env.NODE_ENV` directly, so the QA pass kept the live read (about 0.25 us per call).
-
-### T-325 [feature] Page render: per-render work in web's renderer and document components
-
-- The payload budget serializes the whole hydration payload a second time with devalue only to measure it
-  (`measureDocumentPayload`, `serializedBytes`, `withoutKey` in `packages/web/src/server/payload-budget.ts`), about
-  40 us per uncached page. Measure the text the document already emits.
-- `localeDirection` (`packages/web/src/text-direction.ts:75`) builds an `Intl.Locale` per render (16 us); memoize by
-  locale. `loadStreamingReactDomServer` (`load-react-dom-server.ts`) runs a dynamic `import()` per render (12.5 us);
-  memoize the promise. `Scripts` (21 us), `Head` (7 us), `assertPageDataSerializable` (3.7 us),
-  `render-page.ts:400` (19.5 us) are the next largest owners.
-- Acceptance: the `page-uncached`, `html-only` and `data-uncached` rows drop; the rendered HTML is byte-identical
-  for the bench pages.
-- Status: done in 5.75.0 for direction, renderer, route-table size, the payload budget's slot filter and `Scripts`
-  (QA passed 2026-12-18). The rest of the payload budget is T-327.
-
-### T-326 [feature] Page-cache hit: per-hit work in web's page route handler
-
-- On a hit: `handlePageRequest` (3.9 us self), `resolvePageCacheHitOrMiss` (3 us), the handler closure at
-  `create-page-route-handler.mjs:232` (2.6 us), `parseCacheKey` (1.8 us), `getPageCacheEntry`, `normalizePageModule`
-  (1.4 us, per hit), `loadPageCacheDriver` awaited per request, plus their promises (see T-323 on async hooks).
-- Acceptance: the `cache-hit`, `cache-hit-br` and `data-cached` rows drop; page-cache specs stay green.
-- Status: done in 5.75.0 (QA passed 2026-12-18): `MemoryCacheDriver.getSync`, `readPageCacheEntry`, `loadModule.peek`
-  with memoized production layouts, memoized `Accept-Encoding` and `app.url` parses.
 
 ### T-327 [chore] Request-path leftovers found in the 5.75.0 work
 
@@ -272,7 +212,7 @@ files) and where they do not.
   in `packages/web/src/server/` (`page-cache-flight.ts`, `report-server-error.ts`); a strict reading of T-313 gives them
   keys.
 - Acceptance: the baseline is empty, or each remaining entry has a task.
-- 5.75.0 (not yet released, QA passed 2026-12-18): the request-path entries of core and web are done. Core gained
+- 5.75.0 (shipped 2026-12-18, release commit `9657c2c3d`): the request-path entries of core and web are done. Core gained
   keys for the request log caps (`http.logging.requests.limits.*`), `http.rateLimit.errorLogInterval`,
   `http.idempotency.maxKeyLength`, `uploads.images.{sweepInterval, maxVariantDimension, overlapChecksLimit,
   orphanTempAge, emptyGenerationGrace}`, `updateMany`'s `batchSize` and resources' `maxSelfDepth`, and marked
@@ -284,22 +224,6 @@ files) and where they do not.
   fixed. The baseline was refreshed with `--update`.
 - Status: open for the entries that do not run while serving a request (devtools, ai-*, grimoire, cascade, the rest
   of core and web, and the other packages listed above).
-
-### T-322 [chore] Small leftovers from the 5.74.0 review
-
-- Source: the 5.74.0 QA pass, 2026-12-18.
-- `http.log` is still read with `config.key` on every request by the request summary and lifecycle code
-  (`packages/core/src/http/request-phase-log.ts`, `packages/core/src/router/log-request-lifecycle.ts`); read it once per
-  process like the other request settings. Fits the 5.75.0 request-path work.
-- A `t` destructured from typed props (`({ t }: { t: Translate })`) is not counted as a translator by the scanner
-  (`packages/core/src/localization/translation-usage.ts`); no template or docs page uses that pattern.
-- A throwing API handler that answers 5xx writes three lines (its error record, "Completed Request … threw" at
-  `debug`/`error` and the `error` summary line). Decide whether the summary line should be skipped when an error
-  record was already written.
-- Done in 5.75.0 (QA passed 2026-12-18, not yet released): `http.log` is read through `getRequestSettings()`; the
-  scanner counts a `t` destructured from typed props; a throwing request whose 5xx error record is already written
-  writes its "Completed Request … threw" line at `debug`, and `Request.execute` skips its second error line. Move to
-  `tasks.completed.md` with the release.
 
 ## From the 2026-12-17 Crafted Internet findings page (5.73.0)
 
@@ -390,30 +314,6 @@ hits it.
   checking each site's `modulepreload` links (and Early Hints with `web.earlyHints`) name its own entry's imports only.
 - Acceptance: both checks recorded here with what was seen; a difference becomes a bug entry.
 - Status: open.
-
-### T-289 [chore] The npm publish token: renew before 2026-12-30, and say why a publish was refused
-
-- Source: the 5.70.0 release, 2026-12-14. Two publish runs (49327978554, 49336208985) passed the gate and failed at
-  "Publish to npm with provenance" with `npm error 404 Not Found - PUT https://registry.npmjs.org/@warlock.js%2faccess`
-  ("could not be found or you do not have permission"). Nothing was published. The third run (49344853869) passed
-  after the owner stored a new `NPM_TOKEN` in the `release` environment. Why the earlier token was refused is not
-  known: it published 5.69.0 on 2026-12-11, and the dispatch token cannot read the secret or its dates.
-- Renewal: the owner says the token expires on 2026-12-30. Before that date, create a new one on npmjs.com (account
-  `hassanzohdy`, read and write on the whole `@warlock.js` scope and `create-warlock`) and store it as `NPM_TOKEN` on
-  the `release` environment, or move the 34 packages to npm trusted publishing so no token is needed
-  (`skills/release-the-warlock-family/SKILL.md`, "Trusted publishing").
-- Tooling: the release costs a full gate (about 18 minutes) before it learns the token is refused, and the error is
-  npm's generic 404. Add a first step to the `publish` job that asks the registry who the token is (`npm whoami`) and
-  fails with one sentence naming `NPM_TOKEN` when the answer is not a user, before anything is packed or signed.
-  Files: `.github/workflows/release.yml`, `tools/release/scripts/release-family.ts`.
-- Acceptance: a release run with a refused token fails in its first minute with a message that names the secret; the
-  token is renewed or replaced by trusted publishing before 2026-12-30.
-- Renewed (owner, 2026-12-18): a new token is stored as `NPM_TOKEN` on the `release` environment. Not yet exercised;
-  the next publish run is its check.
-- Tooling done in 5.75.0 (QA passed 2026-12-18): the publish job's first step runs `npm whoami` with `NPM_TOKEN`, and
-  `release-family.ts publish` repeats it (`assertNpmTokenIsUser`) when `NPM_TOKEN` is set.
-- Status: open until the next publish run exercises the renewed token and the new check. Trusted publishing would
-  remove the token.
 
 ### T-278 [feature] A server file save invalidates every transitive importer, barrels included (D4)
 

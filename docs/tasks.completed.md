@@ -2,6 +2,111 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.75.0 (2026-12-18)
+
+Shipped [v5.75.0](https://github.com/warlockjs/framework/tree/v5.75.0) at `9657c2c3d` (publish run 50307779425, all 34 packages confirmed at the npm origin). Request-cost bench at the default `info` level (5.74.0 -> 5.75.0, CPU per request): JSON route 206 -> 138 us, 404 176 -> 109 us, POST + validation 283 -> 222 us, page-cache hit `br` 247 -> 165 us, page data cached 248 -> 162 us, hydrated uncached page 628 -> 459 us.
+
+### T-323 [feature] Request lifecycle: per-request work in core's request and router
+
+- Request id in-flight tracking: `claimRequestId` (`packages/core/src/http/request.ts:506`) keeps a `WeakRef` per
+  request in a FIFO map of up to 10,000 entries that are never removed when the response finishes; with
+  `resolveRequestId` and `generateRequestId` about 10-12 us per request plus GC. Track in-flight ids in a map that the
+  response's finish removes, with no `WeakRef`.
+- `config.key` dot-path reads per request (about 6 us on a cache hit): `resolveLocale`, `cacheLocale`,
+  `phaseLogLevel`, `armRequestSummary`, `collectMiddlewares`, `Request.log`, `maxInputDepth`, `maxInputArrayIndex`,
+  `logRequestLifecycle` (T-322's `http.log`). Read once per process like `getRequestIdConfig()`.
+- `request.nonce` draws `randomBytes(16)` per page render (15 us on an uncached page); draw from a pooled buffer.
+- The route handler and middleware runner create promises per step; on Node 22 each costs `AsyncLocalStorage`
+  propagation through async hooks (5-17 us per request). Skip awaits for synchronous steps.
+- Acceptance: the bench's JSON and 404 rows drop; specs for in-flight id reuse after finish, config read once, nonce
+  format (24 base64 characters, unique per request).
+- Implementation notes: done in 5.75.0 (QA passed 2026-12-18); the bench's before/after table and the release are next. Request
+  settings are kept until config changes (`getConfigVersion()` in `packages/core/src/config/config-getter.ts`).
+- Status: done (shipped in 5.75.0, release commit `9657c2c3d`, verified by the QA pass (typecheck, 25,722 tests, all gates, docs build) and the request-cost bench). Publish run 50307779425.
+
+### T-324 [feature] Response and global hooks: per-request work in core's response, headers and plugins
+
+- `applySecurityHeadersToRaw` / `securityHeaderEntries` (`packages/core/src/http/security-headers.ts`) read config
+  and call `environment()` (a `process.env` read) on every response, about 7 us; `resolveClientIp`
+  (`trusted-proxy.ts`) and `stampRequestIdHeader` read config per request too.
+- `response.send` about 7 us self, `parseNode`, `getHeaders` (7 us on a page), `toBuffer` and
+  `isCompressibleType` in `compression.ts`; the 404 path (`error-response.ts`, about 6 us); `@fastify/multipart`'s
+  `onResponse` hook runs on every route.
+- Acceptance: the `raw-fastify` row (global hooks only) and every row drop; existing header, compression and 404
+  specs stay green.
+- Implementation notes: done in 5.75.0 (QA passed 2026-12-18), except `environment()`: caching it changed behaviour for code that
+  writes `process.env.NODE_ENV` directly, so the QA pass kept the live read (about 0.25 us per call).
+- Status: done (shipped in 5.75.0, release commit `9657c2c3d`, verified by the QA pass (typecheck, 25,722 tests, all gates, docs build) and the request-cost bench). Publish run 50307779425.
+
+### T-325 [feature] Page render: per-render work in web's renderer and document components
+
+- The payload budget serializes the whole hydration payload a second time with devalue only to measure it
+  (`measureDocumentPayload`, `serializedBytes`, `withoutKey` in `packages/web/src/server/payload-budget.ts`), about
+  40 us per uncached page. Measure the text the document already emits.
+- `localeDirection` (`packages/web/src/text-direction.ts:75`) builds an `Intl.Locale` per render (16 us); memoize by
+  locale. `loadStreamingReactDomServer` (`load-react-dom-server.ts`) runs a dynamic `import()` per render (12.5 us);
+  memoize the promise. `Scripts` (21 us), `Head` (7 us), `assertPageDataSerializable` (3.7 us),
+  `render-page.ts:400` (19.5 us) are the next largest owners.
+- Acceptance: the `page-uncached`, `html-only` and `data-uncached` rows drop; the rendered HTML is byte-identical
+  for the bench pages.
+- Implementation notes: done in 5.75.0 for direction, renderer, route-table size, the payload budget's slot filter and `Scripts`
+  (QA passed 2026-12-18). The rest of the payload budget is T-327.
+- Status: done (shipped in 5.75.0, release commit `9657c2c3d`, verified by the QA pass (typecheck, 25,722 tests, all gates, docs build) and the request-cost bench). Publish run 50307779425.
+
+### T-326 [feature] Page-cache hit: per-hit work in web's page route handler
+
+- On a hit: `handlePageRequest` (3.9 us self), `resolvePageCacheHitOrMiss` (3 us), the handler closure at
+  `create-page-route-handler.mjs:232` (2.6 us), `parseCacheKey` (1.8 us), `getPageCacheEntry`, `normalizePageModule`
+  (1.4 us, per hit), `loadPageCacheDriver` awaited per request, plus their promises (see T-323 on async hooks).
+- Acceptance: the `cache-hit`, `cache-hit-br` and `data-cached` rows drop; page-cache specs stay green.
+- Implementation notes: done in 5.75.0 (QA passed 2026-12-18): `MemoryCacheDriver.getSync`, `readPageCacheEntry`, `loadModule.peek`
+  with memoized production layouts, memoized `Accept-Encoding` and `app.url` parses.
+- Status: done (shipped in 5.75.0, release commit `9657c2c3d`, verified by the QA pass (typecheck, 25,722 tests, all gates, docs build) and the request-cost bench). Publish run 50307779425.
+
+### T-322 [chore] Small leftovers from the 5.74.0 review
+
+- Source: the 5.74.0 QA pass, 2026-12-18.
+- `http.log` is still read with `config.key` on every request by the request summary and lifecycle code
+  (`packages/core/src/http/request-phase-log.ts`, `packages/core/src/router/log-request-lifecycle.ts`); read it once per
+  process like the other request settings. Fits the 5.75.0 request-path work.
+- A `t` destructured from typed props (`({ t }: { t: Translate })`) is not counted as a translator by the scanner
+  (`packages/core/src/localization/translation-usage.ts`); no template or docs page uses that pattern.
+- A throwing API handler that answers 5xx writes three lines (its error record, "Completed Request … threw" at
+  `debug`/`error` and the `error` summary line). Decide whether the summary line should be skipped when an error
+  record was already written.
+- Done in 5.75.0 (QA passed 2026-12-18, not yet released): `http.log` is read through `getRequestSettings()`; the
+  scanner counts a `t` destructured from typed props; a throwing request whose 5xx error record is already written
+  writes its "Completed Request … threw" line at `debug`, and `Request.execute` skips its second error line. Move to
+  `tasks.completed.md` with the release.
+- Status: done (shipped in 5.75.0, release commit `9657c2c3d`, verified by the QA pass (typecheck, 25,722 tests, all gates, docs build) and the request-cost bench). Publish run 50307779425.
+
+### T-289 [chore] The npm publish token: renew before 2026-12-30, and say why a publish was refused
+
+- Source: the 5.70.0 release, 2026-12-14. Two publish runs (49327978554, 49336208985) passed the gate and failed at
+  "Publish to npm with provenance" with `npm error 404 Not Found - PUT https://registry.npmjs.org/@warlock.js%2faccess`
+  ("could not be found or you do not have permission"). Nothing was published. The third run (49344853869) passed
+  after the owner stored a new `NPM_TOKEN` in the `release` environment. Why the earlier token was refused is not
+  known: it published 5.69.0 on 2026-12-11, and the dispatch token cannot read the secret or its dates.
+- Renewal: the owner says the token expires on 2026-12-30. Before that date, create a new one on npmjs.com (account
+  `hassanzohdy`, read and write on the whole `@warlock.js` scope and `create-warlock`) and store it as `NPM_TOKEN` on
+  the `release` environment, or move the 34 packages to npm trusted publishing so no token is needed
+  (`skills/release-the-warlock-family/SKILL.md`, "Trusted publishing").
+- Tooling: the release costs a full gate (about 18 minutes) before it learns the token is refused, and the error is
+  npm's generic 404. Add a first step to the `publish` job that asks the registry who the token is (`npm whoami`) and
+  fails with one sentence naming `NPM_TOKEN` when the answer is not a user, before anything is packed or signed.
+  Files: `.github/workflows/release.yml`, `tools/release/scripts/release-family.ts`.
+- Acceptance: a release run with a refused token fails in its first minute with a message that names the secret; the
+  token is renewed or replaced by trusted publishing before 2026-12-30.
+- Renewed (owner, 2026-12-18): a new token is stored as `NPM_TOKEN` on the `release` environment. Not yet exercised;
+  the next publish run is its check.
+- Tooling done in 5.75.0 (QA passed 2026-12-18): the publish job's first step runs `npm whoami` with `NPM_TOKEN`, and
+  `release-family.ts publish` repeats it (`assertNpmTokenIsUser`) when `NPM_TOKEN` is set.
+- Implementation notes: open until the next publish run exercises the renewed token and the new check. Trusted publishing would
+  remove the token.
+- Status: done (5.75.0, release commit `9657c2c3d`). The publish run 50307779425 passed its first step "The
+  npm token is a user" (`npm whoami` with the renewed `NPM_TOKEN`) and published all 34 packages. Trusted
+  publishing stays a separate owner option.
+
 ## Host changes (2026-12-18)
 
 ### T-263 [bug] 40 pages on warlockjs.dev answer 403 (ModSecurity rule 951240)
