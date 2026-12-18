@@ -20,12 +20,15 @@ export const DEFAULT_IDEMPOTENCY_MAX_KEY_LENGTH = 255;
  *
  * @throws TypeError naming the key and the value received when it is not a positive integer
  */
-export function resolveIdempotencyMaxKeyLength(raw: unknown): number {
+export function resolveIdempotencyMaxKeyLength(
+  raw: unknown,
+  key: string = "http.idempotency.maxKeyLength",
+): number {
   if (raw === undefined || raw === null) return DEFAULT_IDEMPOTENCY_MAX_KEY_LENGTH;
 
   if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) {
     throw new TypeError(
-      `Invalid http.idempotency.maxKeyLength: expected a positive integer number of characters. ` +
+      `Invalid ${key}: expected a positive integer number of characters. ` +
         `Received ${JSON.stringify(raw)}.`,
     );
   }

@@ -34,12 +34,16 @@ let knownParkedSymbol: symbol | undefined;
  */
 export function flushPendingCookies(reply: FastifyReply): void {
   // The plugin makes this symbol once, so every reply carries the same one:
-  // look it up on the first reply only.
-  const parkedSymbol =
-    knownParkedSymbol ??
-    (knownParkedSymbol = Object.getOwnPropertySymbols(reply).find(
+  // remember it, and scan the reply's symbols only when it does not carry it.
+  let parkedSymbol = knownParkedSymbol;
+
+  if (parkedSymbol === undefined || !Object.prototype.hasOwnProperty.call(reply, parkedSymbol)) {
+    parkedSymbol = Object.getOwnPropertySymbols(reply).find(
       (symbol) => symbol.description === "fastify.reply.setCookies",
-    ));
+    );
+
+    if (parkedSymbol !== undefined) knownParkedSymbol = parkedSymbol;
+  }
 
   if (!parkedSymbol) {
     if (typeof (reply as { setCookie?: unknown }).setCookie !== "function") return;

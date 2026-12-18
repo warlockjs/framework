@@ -25,6 +25,11 @@ import { InMemoryTagIndex } from "./in-memory-tag-index";
  */
 const DEFAULT_MAX_SIZE = 10_000;
 
+/** The base `parseCachedData`, so `getSync()` can tell when a subclass replaced it. */
+const BASE_PARSE_CACHED_DATA = (
+  BaseCacheDriver.prototype as unknown as { parseCachedData: unknown }
+).parseCachedData;
+
 export class MemoryCacheDriver
   extends BaseCacheDriver<MemoryCacheDriver, MemoryCacheOptions>
   implements CacheDriver<MemoryCacheDriver, MemoryCacheOptions>, StructuresCapable
@@ -495,11 +500,18 @@ export class MemoryCacheDriver
    *
    * It declines (`undefined`, the caller then awaits `get()`) whenever `get()`
    * would do asynchronous work: a `hit`/`miss` listener is registered, the
-   * entry is past its expiry, a subclass replaced `get()`, or the value is an
+   * entry is past its expiry, a subclass replaced `get()` or how it parses a
+   * stored entry, or the value is an
    * object that must be cloned (pass `{ clone: false }` to read it as stored).
    */
   public getSync<T = any>(key: CacheKey, options?: CacheGetOptions): T | null | undefined {
-    if (this.get !== MemoryCacheDriver.prototype.get) return undefined;
+    // A subclass that changes how a read is answered keeps its own `get()`.
+    if (
+      this.get !== MemoryCacheDriver.prototype.get ||
+      this.parseCachedData !== BASE_PARSE_CACHED_DATA
+    ) {
+      return undefined;
+    }
 
     const parsedKey = this.parseKey(key);
     const entry = this.readLive(parsedKey);

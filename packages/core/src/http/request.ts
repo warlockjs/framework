@@ -518,10 +518,12 @@ export class Request<RequestValidation = any> {
   private static readonly inFlightIds = new Map<string, Request>();
 
   /**
-   * Most ids tracked at once. Only reached by a response that never emits
-   * `close` (a test double), which the oldest-first eviction keeps bounded.
+   * Most ids tracked at once. Entries leave when their response closes, so
+   * only more than this many requests in flight at once (or a test double
+   * that never emits `close`) reaches it; the oldest entry is then forgotten,
+   * which only stops that one id from being refused as a duplicate.
    */
-  // fixed: a memory bound for a case that does not happen on a real socket
+  // fixed: a memory bound on internal bookkeeping, not a behaviour a deployment tunes
   private static readonly MAX_IN_FLIGHT_IDS = 10_000;
 
   /** Whether another request with this id is still being answered. */

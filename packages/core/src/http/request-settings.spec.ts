@@ -1,5 +1,6 @@
 import config from "@mongez/config";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { getConfigVersion, invalidateConfigReads } from "../config/config-getter";
 import { getRequestSettings, resetRequestSettingsForTests } from "./request-settings";
 
 describe("request settings", () => {
@@ -69,5 +70,47 @@ describe("request settings", () => {
       key === "http.log" ? true : undefined) as typeof config.get);
 
     expect(getRequestSettings().log).toBe(true);
+  });
+
+  it("sees a write made after a spy on config.set was restored", () => {
+    vi.spyOn(config, "set");
+    getRequestSettings();
+    vi.restoreAllMocks();
+
+    config.set("http", { log: true });
+
+    expect(getRequestSettings().log).toBe(true);
+  });
+
+  it("sees a replaced config data object", () => {
+    expect(getRequestSettings().log).toBe(false);
+
+    const previous = config.data;
+    config.data = { ...previous, http: { log: true } };
+
+    try {
+      expect(getRequestSettings().log).toBe(true);
+    } finally {
+      config.data = previous;
+    }
+  });
+
+  it("does not see a write into list() until invalidateConfigReads()", () => {
+    getRequestSettings();
+
+    const list = config.list() as Record<string, any>;
+    list.http = { log: true };
+
+    expect(getRequestSettings().log).toBe(false);
+
+    invalidateConfigReads();
+
+    expect(getRequestSettings().log).toBe(true);
+  });
+
+  it("keeps one version while nothing changes", () => {
+    const first = getConfigVersion();
+
+    expect(getConfigVersion()).toBe(first);
   });
 });

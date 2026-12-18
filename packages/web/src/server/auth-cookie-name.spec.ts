@@ -12,14 +12,21 @@ describe("resolveAuthCookieName", () => {
     expect(resolveAuthCookieName()).toBe("access_token");
   });
 
-  it("reads the config once per process", () => {
+  it("keeps the value while config does not change", () => {
+    setConfig("auth.cookie.name", "first");
+
+    expect(resolveAuthCookieName()).toBe("first");
+    expect(resolveAuthCookieName()).toBe("first");
+  });
+
+  it("sees a config change without a reset", () => {
     setConfig("auth.cookie.name", "first");
 
     expect(resolveAuthCookieName()).toBe("first");
 
     setConfig("auth.cookie.name", "second");
 
-    expect(resolveAuthCookieName()).toBe("first");
+    expect(resolveAuthCookieName()).toBe("second");
   });
 
   it("reads the config again after a reset", () => {

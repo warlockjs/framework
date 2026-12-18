@@ -296,11 +296,6 @@ let appWideSecurityHeaders: CachedSecurityHeaders | undefined;
 /** One header list per route override object. */
 const routeSecurityHeaders = new WeakMap<object, CachedSecurityHeaders>();
 
-/** Test-only: forget the built header lists. */
-export function resetSecurityHeadersCacheForTests(): void {
-  appWideSecurityHeaders = undefined;
-}
-
 /**
  * The header list for the app config and an optional route override, built
  * once and reused while the config values it depends on (compared by

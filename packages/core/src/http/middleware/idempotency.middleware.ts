@@ -185,9 +185,10 @@ export function idempotencyMiddleware(options: IdempotencyOptions = {}): Middlew
 
     if (!idempotencyKey) return;
 
-    maxKeyLength ??= resolveIdempotencyMaxKeyLength(
-      options.maxKeyLength ?? config.get("http.idempotency.maxKeyLength"),
-    );
+    maxKeyLength ??=
+      options.maxKeyLength !== undefined
+        ? resolveIdempotencyMaxKeyLength(options.maxKeyLength, "idempotency({ maxKeyLength })")
+        : resolveIdempotencyMaxKeyLength(config.get("http.idempotency.maxKeyLength"));
 
     if (!isValidIdempotencyKey(idempotencyKey, maxKeyLength)) {
       return response.badRequest({

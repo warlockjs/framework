@@ -1,4 +1,4 @@
-import { config } from "@warlock.js/core";
+import { config, getConfigVersion } from "@warlock.js/core";
 
 /**
  * Resolves the auth cookie name the server-side page cache's HIT bypass check
@@ -12,14 +12,22 @@ import { config } from "@warlock.js/core";
  * (`auth/src/services/auth-config.ts`) reads, by convention rather than by
  * import — the two packages agree on the key name, not on any shared code.
  *
- * Read once per process (the first call), like the other per-request
- * settings: a request never re-reads config for a value that is fixed at boot.
- * Specs that change `auth.cookie.name` call {@link resetAuthCookieNameForTests}.
+ * Read once and kept until config changes (`getConfigVersion()` from core):
+ * a request never re-walks the dot path, and a config write (a spec, a dev
+ * config reload) is still seen on the next call.
  */
 let resolvedAuthCookieName: string | undefined;
+let resolvedAtVersion = -1;
 
 export function resolveAuthCookieName(): string {
-  return (resolvedAuthCookieName ??= config.key("auth.cookie.name", "access_token"));
+  const version = getConfigVersion();
+
+  if (resolvedAuthCookieName === undefined || version !== resolvedAtVersion) {
+    resolvedAuthCookieName = config.key("auth.cookie.name", "access_token");
+    resolvedAtVersion = version;
+  }
+
+  return resolvedAuthCookieName;
 }
 
 /** Test-only: forget the cached `auth.cookie.name`. */

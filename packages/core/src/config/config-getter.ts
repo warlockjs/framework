@@ -46,55 +46,101 @@ export const config: ConfigAccessor = {
 };
 
 /**
- * Counts every write to the configuration store, so a module that derives a
- * value from config can keep it until the config changes instead of walking a
- * dot path on every request.
+ * Change tracking for config, so a module that derives a value from config
+ * can keep it until the config changes instead of walking a dot path on
+ * every request.
  *
- * `@mongez/config` has no change event, so the three documented mutators
- * (`set`, `unset`, `remove`) are wrapped once, on first use. A swapped `get`
- * (a spec's `vi.spyOn(config, "get")`) counts as a change too. Writing
- * through `list()` is not a documented way to change config and is not seen.
+ * `@mongez/config` has no change event, so its three documented mutators
+ * (`set`, `unset`, `remove`) are wrapped, and every call through them bumps a
+ * counter. The wrap is checked on every read of the version and re-applied
+ * when something replaced a mutator (a spec's `vi.spyOn(config, "set")` that
+ * was later restored), and the re-wrap itself counts as a change. Replacing
+ * the store's `data` object, or a getter (`config.get`, or `key`/`get` on the
+ * typed accessor above, as a spec's spy does), counts as a change too.
+ *
+ * The counter and the marker live on `globalThis` under `Symbol.for` keys, so
+ * two copies of this module in one process (a dev module graph, a spec's
+ * `vi.resetModules()`) share one counter and never wrap each other's
+ * wrappers in a loop.
+ *
+ * Writing into the object `list()` returns is not a documented way to change
+ * config (`@mongez/config` says so) and is not seen.
  */
-let configVersion = 0;
+const CONFIG_VERSION_SLOT = Symbol.for("warlock.core.configVersion");
+const WRAPPED_MUTATOR = Symbol.for("warlock.core.configMutator");
+const MUTATOR_NAMES = ["set", "unset", "remove"] as const;
+
+type ConfigVersionState = { version: number };
+
+const versionState: ConfigVersionState = ((globalThis as Record<symbol, unknown>)[
+  CONFIG_VERSION_SLOT
+] ??= { version: 0 }) as ConfigVersionState;
+
+type ConfigStore = Record<string, unknown> & { data?: unknown };
+
+const store = baseConfig as unknown as ConfigStore;
+
 let observedGet: unknown;
-let mutatorsWrapped = false;
+let observedKey: unknown;
+let observedAccessorGet: unknown;
+let observedData: unknown;
 
+function isWrapped(mutator: unknown): boolean {
+  return (
+    typeof mutator === "function" &&
+    (mutator as unknown as Record<symbol, unknown>)[WRAPPED_MUTATOR] === true
+  );
+}
+
+/** Wrap every mutator that is not wrapped yet; a mutator that is already wrapped is left alone. */
 function wrapMutators(): void {
-  mutatorsWrapped = true;
-
-  const store = baseConfig as unknown as Record<string, unknown>;
-
-  for (const name of ["set", "unset", "remove"]) {
+  for (const name of MUTATOR_NAMES) {
     const original = store[name];
 
-    if (typeof original !== "function") continue;
+    if (typeof original !== "function" || isWrapped(original)) continue;
 
-    store[name] = function (this: unknown, ...args: unknown[]) {
-      configVersion++;
+    const wrapped = function (this: unknown, ...args: unknown[]) {
+      versionState.version++;
 
       return (original as (...rest: unknown[]) => unknown).apply(this, args);
     };
+
+    (wrapped as unknown as Record<symbol, unknown>)[WRAPPED_MUTATOR] = true;
+    store[name] = wrapped;
   }
+
+  versionState.version++;
 }
 
 /**
- * A number that changes whenever the configuration may have changed. Cheap
- * enough to compare on every request.
+ * A number that changes whenever the configuration may have changed. A few
+ * identity compares: cheap enough to call on every request.
  */
 export function getConfigVersion(): number {
-  if (!mutatorsWrapped) wrapMutators();
-
-  const currentGet = (baseConfig as { get?: unknown }).get;
-
-  if (currentGet !== observedGet) {
-    observedGet = currentGet;
-    configVersion++;
+  if (!isWrapped(store.set) || !isWrapped(store.unset) || !isWrapped(store.remove)) {
+    wrapMutators();
   }
 
-  return configVersion;
+  if (
+    store.get !== observedGet ||
+    store.data !== observedData ||
+    config.key !== observedKey ||
+    config.get !== observedAccessorGet
+  ) {
+    observedGet = store.get;
+    observedData = store.data;
+    observedKey = config.key;
+    observedAccessorGet = config.get;
+    versionState.version++;
+  }
+
+  return versionState.version;
 }
 
-/** Test-only: make every module that caches config re-read it. */
+/**
+ * Make every module that caches config re-read it on its next use. For a
+ * change made outside `set`/`unset`/`remove` (writing into `list()`).
+ */
 export function invalidateConfigReads(): void {
-  configVersion++;
+  versionState.version++;
 }

@@ -1354,7 +1354,10 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
     data: any,
     options?: { batchSize?: number },
   ): Promise<number> {
-    return this.adapter.updateMany(filter, data, options);
+    // Without options the adapter is called exactly as before the option existed.
+    return options === undefined
+      ? this.adapter.updateMany(filter, data)
+      : this.adapter.updateMany(filter, data, options);
   }
 
   /**

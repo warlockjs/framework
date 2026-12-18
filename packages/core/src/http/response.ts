@@ -8,6 +8,7 @@ import type { LogLevel } from "@warlock.js/logger";
 import { log } from "@warlock.js/logger";
 import type { ValidationResult } from "@warlock.js/seal";
 import { phaseLogLevel } from "./request-phase-log";
+import { getRequestSettings } from "./request-settings";
 import type { ValidationResponseConfiguration } from "../validation/types";
 import { validationFailureStatus } from "../validation/validation-failure-status";
 import type { FastifyReply } from "fastify";
@@ -349,10 +350,20 @@ export class Response {
   }
 
   /**
-   * Parse body
+   * Parse the body for sending (see {@link parse}). Returns the parsed value
+   * itself when nothing in the body is async, and a promise only when an
+   * async `toJSON()` is still running: plain data needs no extra promise
+   * (each one costs async-context propagation). An override may be `async`.
    */
-  protected async parseBody() {
-    return await this.parse(this.currentBody);
+  protected parseBody(): unknown {
+    const pending: Promise<unknown>[] = [];
+    const parsed = this.parseNode(this.currentBody, pending);
+
+    if (parsed instanceof PendingValue) return parsed.promise;
+
+    if (pending.length > 0) return Promise.all(pending).then(() => parsed);
+
+    return parsed;
   }
 
   /**
@@ -482,7 +493,7 @@ export class Response {
    * Make a log message
    */
   public log(message: string, level: LogLevel = "info") {
-    if (!config.get("http.log")) return;
+    if (!getRequestSettings().log) return;
 
     const type = phaseLogLevel(level);
 
@@ -585,18 +596,10 @@ export class Response {
 
     // parse the body and make sure it is transformed to sync data instead of async data
     if (typeof this.currentBody !== "string") {
-      // Synchronous when nothing in the body is async: plain data needs no
-      // extra promise (each one costs async-context propagation).
-      const pending: Promise<unknown>[] = [];
-      const parsed = this.parseNode(this.currentBody, pending);
+      // Awaited only when parsing is still running (an async `toJSON()`).
+      const parsed = this.parseBody();
 
-      if (parsed instanceof PendingValue) {
-        this.parsedBody = await parsed.promise;
-      } else {
-        if (pending.length > 0) await Promise.all(pending);
-
-        this.parsedBody = parsed;
-      }
+      this.parsedBody = parsed instanceof Promise ? await parsed : parsed;
     } else {
       this.parsedBody = data;
     }

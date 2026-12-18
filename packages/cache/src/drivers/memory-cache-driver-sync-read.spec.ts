@@ -52,6 +52,31 @@ describe("MemoryCacheDriver.getSync", () => {
     expect(driver.getSync("missing")).toBeUndefined();
   });
 
+  it("declines on a subclass that replaces get() or how a stored entry is parsed", async () => {
+    class OwnGet extends MemoryCacheDriver {
+      public override async get(key: string) {
+        return `own:${key}`;
+      }
+    }
+
+    class OwnParse extends MemoryCacheDriver {
+      protected override async parseCachedData() {
+        return "parsed";
+      }
+    }
+
+    for (const Driver of [OwnGet, OwnParse]) {
+      const subclass = new Driver();
+      subclass.setOptions({});
+      subclass.setLoggingState(false);
+      await subclass.set("name", "John");
+
+      expect(subclass.getSync("name")).toBeUndefined();
+
+      await subclass.disconnect();
+    }
+  });
+
   it("treats an expired entry as missing through get(), never as a hit", async () => {
     await driver.set("short", "value", 1);
 
