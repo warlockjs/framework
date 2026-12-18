@@ -3177,13 +3177,13 @@ Name files with a timestamp prefix (`MM-DD-YYYY_HH-MM-SS-<name>.migration.ts`) s
 
 ### How ordering actually works
 
-Every pending migration's SQL is pooled and sorted **globally**, by three keys in order:
+Pending migrations run in **authored order**, one migration after another; a migration's own statements stay together in the order it queued them. Nothing is pooled or regrouped by kind across migrations, so "add column -> backfill -> NOT NULL" is never reordered. Migrations are ordered by three keys:
 
-1. **Phase** — the dependency-safe DDL order, derived from the statement itself: extensions/types (1), `CREATE TABLE` (2), `ADD COLUMN` (3), foreign keys (4), drops/alters (5). A `CREATE TABLE` from a newer migration therefore still runs before an older migration's `ALTER`.
+1. **Origin** — package migrations before app migrations; an `order` number on a migration (default `0`, lower first) breaks ties inside one origin.
 2. **`createdAt`** — parsed from the filename prefix.
 3. **Migration name** — alphabetical, only when the timestamps can't decide.
 
-Because phase wins, cross-migration ordering matters most for statements that share a phase — two migrations both altering the same table, for instance.
+**Foreign keys follow file order too.** A `.references("groups")` column in a migration fails with `relation "groups" does not exist` when the migration that creates `groups` is LATER in this order (`migrate --fresh` hits it first). Create referenced tables in earlier migrations, or add the foreign key in a later `Migration.alter`.
 
 :::caution[`MM-DD` vs `DD-MM` is a guess]
 The parser tells the two apart by whether the first field is greater than 12 — a month can't be. When both fields are ≤ 12 the stamp is genuinely ambiguous and it assumes `MM-DD`. Two migrations generated on `01-08` and `08-01` of the same year sort by that assumption rather than by fact. If exact ordering between two such files matters, make it unambiguous — a differing hour is enough.

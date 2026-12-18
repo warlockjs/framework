@@ -1259,7 +1259,7 @@ import { Application, env } from "@warlock.js/core";
 const httpConfigurations: HttpConfigurations = {
   port: env("HTTP_PORT", 3000),
   host: env("HTTP_HOST", "localhost"),
-  log: true, // one info summary line per request; per-phase lines at debug (logPhases: "info" restores them)
+  log: true, // one summary line per request (info; 404/422 debug; 5xx error), none for static files; per-phase lines at debug (logPhases: "info" restores them)
   fileUploadLimit: 10 * 1024 * 1024, // largest single file; parts are buffered in memory before middleware runs
   multipart: { maxTotalSize: 25 * 1024 * 1024, routes: "declared" }, // whole-request cap; parse only on routes with `uploads`
   requestTimeout: 300_000, // ms to send one request (default); 0 turns it off
@@ -1316,8 +1316,13 @@ setting them in `serverOptions` as well overrides those keys.
 Off by default (new scaffolds turn it on). `compression: true` (type
 `HttpCompressionConfig`) compresses JSON, HTML (streamed pages included), XML,
 text and other text-like bodies with `br` or `gzip`, as `Accept-Encoding`
-allows; `{ threshold?: number /* bytes, default 1024 */, brotli?: boolean /*
-default true */ }` tunes it. Skipped: HEAD, 204/206/304, small bodies,
+allows; `{ threshold?: number /* bytes, default 1024 */, brotli?: boolean |
+{ quality?: number /* 0-11, default 4 */, window?: number /* lgwin 10-24,
+default 18 */ } /* default true */ }` tunes it. The window matters: Node's own
+default (22) allocates a 4 MB window per response and about doubles the CPU
+cost of a streamed page, so the encoder always gets an explicit one (a smaller
+one still when the body size is known). An invalid value throws a `TypeError`
+naming `http.compression.brotli.quality` / `.window` at boot. Skipped: HEAD, 204/206/304, small bodies,
 responses that already set `Content-Encoding` (or `Cache-Control:
 no-transform`), binary types, `sse()`, `stream()` and NDJSON. `Vary` gains
 `Accept-Encoding` (merged into the one header), `Content-Length` is dropped and
@@ -1329,6 +1334,7 @@ input must not be compressed over HTTPS: there is no per-route option, so set
 ```ts
 compression: true,
 // compression: { threshold: 2048, brotli: false },
+// compression: { brotli: { quality: 5, window: 18 } },
 ```
 
 ### `securityHeaders` — security response headers (5.42.0)
@@ -4820,7 +4826,7 @@ description: 'Vendor-neutral request tracing hooks (`http.tracing`) — observe 
 # Warlock — request tracing hooks
 
 > A request that ends `5xx` is explained by the error log, not by tracing. The
-> `Completed Request: … 500` line carries only status and duration; for a web
+> request summary line (`GET /orders 500 12ms [id]`, at `error`) carries only status and duration; for a web
 > page the cause (message, stack, page file, site, phase) is a separate
 > `error`-level record from `module: "web"`. See the `observe-page-requests`
 > topic of the `warlock-js-web` skill. The shared `log` instance is exported
@@ -8330,7 +8336,7 @@ if (process.env.VITEST) {
 
 ## HTTP request helpers
 
-Everything is built on native `fetch` — no extra dependency, no special wire format.
+Everything is built on native `fetch` (`node:http` only when a request sets `host`, see below) — no extra dependency, no special wire format.
 
 ### URL resolution
 
@@ -8363,6 +8369,18 @@ await testDelete("/products/42");
 ```
 
 All accept a relative path (leading `/` optional) and a standard `RequestInit`. The body, if passed, is JSON-stringified automatically; the `Content-Type: application/json` header is set unless you override.
+
+### Multi-site apps — the `host` option
+
+Every helper takes `host` next to the usual `RequestInit` fields: the `Host` header the server sees. Use it for an app that routes by host (one site per domain), where `fetch` alone would reach the default site because it always sends the URL's own host:
+
+```ts
+await testGet("/", { host: "admin.localhost" });
+await testPost("/login", { email, password }, { host: "admin.localhost" });
+await testGet("/", { headers: { host: "shop.localhost" } }); // same effect; `host` wins when both are set
+```
+
+A request that names a host is sent through `node:http` and returns the same standard `Response` (status, headers with every `set-cookie`, decoded body; `redirect: "manual" | "error"` and `signal` work, a redirect keeps the host). Requests without a host keep using `fetch`. `actingAs(user)` clients and `createTestHttpServer()` clients accept it too.
 
 `testRequest(path, options)` is the underlying primitive — use it when you need a method the helpers don't cover (e.g., `OPTIONS`).
 
@@ -9073,6 +9091,8 @@ setupTest({ importModule: (file) => import(file) });
 ```
 
 The generated `src/test-setup.ts` already does this. Without it, `setupTest()` under Vitest warns once.
+
+With `importModule` set, the runtime also installs no native TypeScript loader hook, so the web connector's Vite server evaluates `src/app/**` modules for page loaders and setups in the same graph (extensionless imports, `enum` and aliases work in integration tests). Without `importModule`, core's loader hook is installed as in development.
 
 ## Runtime lifetime, unit projects and setup profiling
 
@@ -11192,6 +11212,8 @@ t("products.outOfStock", { name: "Pen", count: 0 });
 ### Web `useTrans()` key checking
 
 When an app uses `@warlock.js/web`, `warlock dev` writes `.warlock/typings/translations.d.ts` from module `locales.json` dictionaries and literal `groupedTranslations("group", { key: ... })` registrations. It augments web's `TranslationKeyRegistry`, so `useTrans()("products.notFound")` is checked against registered keys and a typo fails TypeScript. Before the generated file exists, `useTrans()` accepts `string` for a non-breaking first boot. Dynamic TypeScript groups/keys and placeholders are not inferred.
+
+The page-translation scanner (which keys a page ships, `WL9104` in `warlock check`) reads `trans`, `transX` and `transFrom` by name, and `t` only where it is bound to a translator: `const t = useTrans()`, `import { t } from "@warlock.js/core"`, or a parameter typed `Translate`. A local `const t = (x) => …` or a callback parameter named `t` is not a lookup; `node_modules` and `*.min.*` files are skipped.
 
 `useTrans()` now works correctly across hydration (5.15.0): the hydration
 payload ships a `translations` key with the active locale's keywords, and
@@ -14475,7 +14497,7 @@ that route's params, rate limit (same headers, same bucket, same 429), hooks and
 unknown-URL answer (a web site's `route_not_found` JSON or its document 404). An error that route throws goes to
 Fastify's error handling (`reply.send(error)`); a plugin with its own `setErrorHandler` rethrows the errors of these
 requests so the app's handler answers. It resolves `false` when no app route matches; then call `reply.callNotFound()`.
-A path registered with `excludeFromRequestLog` gets no `Starting Request`/`Completed Request` log lines.
+A path registered with `excludeFromRequestLog` writes no request log lines: no request summary line (`GET /x 200 12ms [id]`) and no `debug` progress lines.
 
 ## Gotchas
 

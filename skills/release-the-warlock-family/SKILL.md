@@ -681,8 +681,9 @@ that gate passes, and do not run this work in parallel with publication.
 3. Inspect the exact docs diff, commit it (only `docs/` paths) and push `main`.
    A hand commit of `docs/` is intended; the never-commit-by-hand rule below
    applies to the release edits (package manifests).
-4. Deploy the site from this server: since 5.68 warlockjs.dev is served from our
-   own web root, not GitHub Pages, so a green Docs workflow does not publish it.
+4. Deploy the site from this server: since 2026-12-08 (T-254) warlockjs.dev is
+   served from our own web root, not GitHub Pages, so a green Docs workflow does
+   not publish it.
    Run `pnpm docs:build`, then `bash docs/scripts/deploy-public-html.sh`. The
    script rsyncs `docs/dist` into the web root and crawls every live page; it
    exits 1 while any page answers non-200 (pages the host's firewall refuses
