@@ -84,13 +84,91 @@ export enum ResponseStatus {
   FORBIDDEN = 403,
   NOT_FOUND = 404,
   METHOD_NOT_ALLOWED = 405,
+  REQUEST_TIMEOUT = 408,
   CONFLICT = 409,
+  GONE = 410,
   CONTENT_TOO_LARGE = 413,
+  UNSUPPORTED_MEDIA_TYPE = 415,
   UNPROCESSABLE_ENTITY = 422,
   TOO_MANY_REQUESTS = 429,
   INTERNAL_SERVER_ERROR = 500,
+  NOT_IMPLEMENTED = 501,
+  BAD_GATEWAY = 502,
   SERVICE_UNAVAILABLE = 503,
+  GATEWAY_TIMEOUT = 504,
 }
+
+/**
+ * Any standard HTTP status code (RFC 9110 and the common extensions), `100` to `599`.
+ *
+ * Use it where a status is declared by number, for example the keys of a route's
+ * `responseSchema`. `ResponseStatus` names the codes the framework sends itself and is
+ * assignable to this type, but it is not exhaustive, so a code it does not list never
+ * blocks a contract.
+ */
+export type HttpStatusCode =
+  | 100
+  | 101
+  | 102
+  | 103
+  | 200
+  | 201
+  | 202
+  | 203
+  | 204
+  | 205
+  | 206
+  | 207
+  | 208
+  | 226
+  | 300
+  | 301
+  | 302
+  | 303
+  | 304
+  | 305
+  | 307
+  | 308
+  | 400
+  | 401
+  | 402
+  | 403
+  | 404
+  | 405
+  | 406
+  | 407
+  | 408
+  | 409
+  | 410
+  | 411
+  | 412
+  | 413
+  | 414
+  | 415
+  | 416
+  | 417
+  | 418
+  | 421
+  | 422
+  | 423
+  | 424
+  | 425
+  | 426
+  | 428
+  | 429
+  | 431
+  | 451
+  | 500
+  | 501
+  | 502
+  | 503
+  | 504
+  | 505
+  | 506
+  | 507
+  | 508
+  | 510
+  | 511;
 
 /**
  * Options for sending files

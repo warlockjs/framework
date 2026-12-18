@@ -142,7 +142,7 @@ createProductController.description = "Create a new product (admin only)";
 
 ## Declaring response types with `responseSchema`
 
-Set `responseSchema` on the handler, next to `validation`, to declare the body per status code. The same declaration types the client (web's `ApiRouteRegistry`, `useSubmitForm`) and fills the `responses` of the OpenAPI document.
+Set `responseSchema` on the handler, next to `validation`, to declare the body per status code. Any standard HTTP status code is a valid key (`HttpStatusCode`, `100` to `599`: `410`, `502` and `504` included; `ResponseStatus` members work too). The same declaration types the client (web's `ApiRouteRegistry`, `useSubmitForm`) and fills the `responses` of the OpenAPI document.
 
 ```ts title="src/app/auth/controllers/login.controller.ts"
 import type { RequestHandler } from "@warlock.js/core";

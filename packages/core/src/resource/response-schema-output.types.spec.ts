@@ -99,6 +99,30 @@ describe("ResponseBodyOutput", () => {
   });
 });
 
+describe("ResponseSchema status keys", () => {
+  it("accepts 410, 502 and 504 and every ResponseStatus member", () => {
+    const schema = {
+      [ResponseStatus.OK]: { body: { id: "number" } },
+      [ResponseStatus.GONE]: { body: { error: "string" } },
+      [ResponseStatus.BAD_GATEWAY]: { body: { error: "string" } },
+      [ResponseStatus.GATEWAY_TIMEOUT]: { body: { error: "string" } },
+      [ResponseStatus.UNSUPPORTED_MEDIA_TYPE]: { body: { error: "string" } },
+      418: { body: { error: "string" } },
+    } satisfies ResponseSchema;
+
+    expect(Object.keys(schema)).toHaveLength(6);
+  });
+
+  it("rejects a number that is not a status code", () => {
+    const schema: ResponseSchema = {
+      // @ts-expect-error 999 is not an HTTP status code
+      999: { body: { error: "string" } },
+    };
+
+    expect(Object.keys(schema)).toEqual(["999"]);
+  });
+});
+
 describe("ResponseSchemaOutput", () => {
   it("maps each declared status to its body output", () => {
     const schema = {

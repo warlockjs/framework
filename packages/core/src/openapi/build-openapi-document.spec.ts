@@ -484,6 +484,28 @@ describe("buildOpenApiDocument — request schemas", () => {
 });
 
 describe("buildOpenApiDocument — responses from responseSchema", () => {
+  it("lists 410, 502 and 504 with their reason phrases", () => {
+    const op = operation(
+      [
+        route("GET", "/a", {
+          responseSchema: {
+            200: { body: { id: "int" } },
+            410: { body: { error: "string" } },
+            502: { body: { error: "string" } },
+            504: {},
+          },
+        }),
+      ],
+      "/a",
+      "get",
+    );
+
+    expect(Object.keys(op.responses).sort()).toEqual(["200", "410", "502", "504"]);
+    expect(op.responses["410"]?.description).toBe("Gone");
+    expect(op.responses["502"]?.description).toBe("Bad gateway");
+    expect(op.responses["504"]).toEqual({ description: "Gateway timeout" });
+  });
+
   it("documents only a 200 description when nothing is declared", () => {
     expect(operation([route("GET", "/a")], "/a", "get").responses).toEqual({
       "200": { description: "Successful response" },

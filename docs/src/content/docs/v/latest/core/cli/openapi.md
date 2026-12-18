@@ -74,6 +74,8 @@ router.post("/products", createProduct, {
 
 `POST /products` now appears with its request body (from `createProductSchema`), a `201` response that references `ProductResource`, a `422` for failed validation, a `401`, and a bearer security requirement.
 
+Every status declared in `responseSchema` becomes a response of the operation, with the standard reason phrase as its description (for example `410` is "Gone", `502` is "Bad gateway", `504` is "Gateway timeout"); any standard status code from `100` to `599` can be declared.
+
 The grammar of a `responseSchema` body — cast strings with suffixes, a resource, `[Resource]`, nested objects — is covered in [Controllers](../the-basics/03-controllers.md#declare-response-types-with-responseschema). The same declaration also types the client; see [Typed API responses](/v/latest/web/essentials/14-form-submission/#typed-api-responses).
 
 ## What is documented

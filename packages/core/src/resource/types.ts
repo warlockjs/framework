@@ -1,5 +1,5 @@
 import { type Lazy } from "@mongez/reinforcements";
-import { ResponseStatus } from "../http";
+import { type HttpStatusCode } from "../http";
 import { type NullableResource } from "./nullable-resource";
 import { type ResourceConstructor, type ResourceContract } from "./resource";
 import { type ResourceFieldBuilder } from "./resource-field-builder";
@@ -118,10 +118,11 @@ export type ResponseBodyValue =
 
 /**
  * Response schema for a controller — used for documentation / OpenAPI generation.
- * Keyed by HTTP status code, each entry declares the expected response body shape.
+ * Keyed by any standard HTTP status code (`HttpStatusCode`, so `410`, `502` and `504` work as
+ * well as the `ResponseStatus` members), each entry declares the expected response body shape.
  */
 export type ResponseSchema = {
-  [statusCode in ResponseStatus]?: {
+  [statusCode in HttpStatusCode]?: {
     body: { [key: string]: ResponseBodyValue };
   };
 };

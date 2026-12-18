@@ -275,7 +275,7 @@ createProductController.responseSchema = {
 
 ## Declare response types with `responseSchema`
 
-`responseSchema` is keyed by HTTP status code; each entry has a `body` object. The values of a body are one of:
+`responseSchema` is keyed by HTTP status code; each entry has a `body` object. Any standard status code works as a key (the `HttpStatusCode` type, `100` to `599`), so `410`, `502` and `504` are declared the same way as `200` or `422`; a number that is not an HTTP status, such as `999`, is a type error. The `ResponseStatus` enum members are valid keys too. The values of a body are one of:
 
 | Value                                     | Meaning                                                                                                                                                                                                                                                              |
 | ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

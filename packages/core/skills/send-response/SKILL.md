@@ -410,6 +410,7 @@ return response.header("X-Cache", "HIT").replay({
 - **Don't manually set the status code.** Use the matching helper. `response.send(...)` with a hand-rolled status loses error-handler integration.
 - **Don't call multiple helpers.** First helper wins; subsequent calls log a "response already sent" warning.
 - **Don't hand-set `secure: Application.isProduction` any more.** Since 4.10.0 `secure` already tracks the environment (on everywhere except development). Writing it by hand narrows the default — it would also switch `secure` off in test and staging.
+- **`ResponseStatus` is not the list of valid status keys.** It names the codes the framework sends (now including `GONE` 410, `BAD_GATEWAY` 502, `GATEWAY_TIMEOUT` 504, `UNSUPPORTED_MEDIA_TYPE` 415, `REQUEST_TIMEOUT` 408, `NOT_IMPLEMENTED` 501). A route's `responseSchema` is keyed by `HttpStatusCode` (any standard code `100` to `599`), so a code the enum lacks is still declarable.
 - **Streaming and SSE consume the response.** No `response.success(...)` afterward — call `stream.end()` / `sse.end()` to finish.
 
 ## See also

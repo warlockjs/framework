@@ -70,6 +70,8 @@ Undeclared, the configured failure status (`validation.response.status`, default
 
 ### Responses from `responseSchema`
 
+Every declared status becomes a response with its standard reason phrase as the description (`410` Gone, `502` Bad gateway, `504` Gateway timeout). Any standard code `100` to `599` is a valid key (`HttpStatusCode`).
+
 The grammar is the one described in the `create-controller` topic ("Declaring response types with `responseSchema`" section): cast strings with suffixes, a resource, `[Resource]`, nested objects.
 
 ```ts
