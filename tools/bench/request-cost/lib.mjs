@@ -2,12 +2,24 @@
 // and process-group handling. Plain Node, no dependencies.
 import http from "node:http";
 import { execFileSync, spawn } from "node:child_process";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const benchRoot = path.dirname(fileURLToPath(import.meta.url));
-export const defaultWorkDir = path.join(benchRoot, ".work");
+// Outside this repository on purpose: an app scaffolded inside a pnpm workspace gets no build approvals
+// (create-warlock leaves them to the workspace), so pnpm 11 refuses esbuild's build script.
+export const defaultWorkDir = path.join(os.homedir(), ".cache", "warlock-request-cost-bench");
+
+/** The nearest `pnpm-workspace.yaml` at or above `dir`, or `undefined`. */
+export function findPnpmWorkspace(dir) {
+  for (let current = path.resolve(dir); ; current = path.dirname(current)) {
+    const candidate = path.join(current, "pnpm-workspace.yaml");
+    if (existsSync(candidate)) return candidate;
+    if (path.dirname(current) === current) return undefined;
+  }
+}
 /** Project name (and folder, inside the work dir) of the scaffolded bench app. */
 export const appName = "wlbench";
 

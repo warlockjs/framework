@@ -5,7 +5,7 @@
 //                     [--warm-ms 2000] [--measure-ms 5000] [--connections 64] [--store-connections 16]
 //                     [--only <id,id,...>] [--no-bare] [--port 47321] [--bare-port 47391]
 //
-// Needs the app that `setup-app.mjs` scaffolded and built (default work dir: .work/). Starts `warlock start` and a
+// Needs the app that `setup-app.mjs` scaffolded and built (default work dir: ~/.cache/warlock-request-cost-bench). Starts `warlock start` and a
 // bare Fastify server on 127.0.0.1, each in its own process group, measures, and stops only those two groups
 // (by pid) in a finally block. It never connects to any other address, and it refuses to start when a port is taken.
 // Linux only: CPU time comes from /proc. Run one bench at a time, never against production.

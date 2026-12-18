@@ -63,8 +63,10 @@ node run.mjs --label 5.73.0-warn --out results/5.73.0-warn.json
 node compare.mjs results/5.73.0-warn.json results/5.74.0-warn.json
 ```
 
-`setup-app.mjs` puts everything in `.work/` (git-ignored): the app in `.work/wlbench`, server logs in `.work/logs`,
-results in `.work/results` unless `--out` says otherwise. `--dir` changes the work dir for both scripts, so two
+`setup-app.mjs` puts everything in `~/.cache/warlock-request-cost-bench/`: the app in `wlbench/`, server logs in `logs/`,
+results in `results/` unless `--out` says otherwise. The work dir must be outside every pnpm workspace, this
+repository included: create-warlock leaves build approvals to an enclosing workspace, so pnpm 11 would refuse
+esbuild's build script, and the script stops with that message. `--dir` changes the work dir for both scripts, so two
 versions can sit side by side (`--dir /tmp/bench-5.73`). `--force` replaces an app that this script created.
 
 `setup-app.mjs` does this: `npx create-warlock@<version> wlbench --stack=web --no-db --yes`, copies the bench routes

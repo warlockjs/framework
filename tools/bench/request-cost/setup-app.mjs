@@ -11,7 +11,8 @@
 //                       defaults to tools/release/builds/@warlock.js and <version> is packages/core/package.json's.
 //                       Build the packages first (see README.md); a missing build is an error that names it.
 //   --log info|warn     console log level of the production channel (default info: the scaffold's own level).
-//   --dir <work dir>    default tools/bench/request-cost/.work/ (git-ignored). The app lands in <dir>/wlbench.
+//   --dir <work dir>    default ~/.cache/warlock-request-cost-bench (must be outside any pnpm workspace,
+//                       this repository included). The app lands in <dir>/wlbench.
 //   --force             replace an existing <dir>/wlbench that this script created.
 //   --skip-build        scaffold and configure, do not run `warlock build`.
 //
@@ -27,7 +28,7 @@ import {
 } from "node:fs";
 import { execFileSync } from "node:child_process";
 import path from "node:path";
-import { appName, benchRoot, defaultWorkDir, parseArguments } from "./lib.mjs";
+import { appName, benchRoot, defaultWorkDir, findPnpmWorkspace, parseArguments } from "./lib.mjs";
 
 const options = parseArguments(process.argv.slice(2), {
   booleans: ["local", "force", "skip-build", "help"],
@@ -90,6 +91,13 @@ if (existsSync(appDir)) {
   rmSync(appDir, { recursive: true, force: true });
 }
 mkdirSync(workDir, { recursive: true });
+
+const enclosingWorkspace = findPnpmWorkspace(workDir);
+if (enclosingWorkspace)
+  fail(
+    `${workDir} is inside the pnpm workspace of ${enclosingWorkspace}. create-warlock leaves build ` +
+      "approvals to an enclosing workspace, so the install fails (ERR_PNPM_IGNORED_BUILDS). Pick a --dir outside it.",
+  );
 
 // 1. Scaffold (installs dependencies from npm).
 run(
