@@ -20,6 +20,8 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
+- T-331 (2026-12-18): may the framework session run one short, capped CPU profile of the `public-file` bench row on
+  5.74.0 and 5.75.0 (about 30 s of load each) to find the 10-20 us regression?
 - T-328 (Zawagel 5.74 report, 2026-12-18): per-site fonts in 5.76.0? Recommended: yes (two apps asked). Asked again
   in the 5.75.0 release mail.
 - Next-major items (T-007, T-009, T-033, and the 6.0 halves of T-042 and T-047) wait for 6.0.
@@ -37,7 +39,9 @@ hit 100-120 us) was not fully reached.
 - **Next (proposed for 5.76.0):** T-328 per-site fonts (owner decision waiting; recommended for 5.76.0, asked by two
   apps); T-327 request-path leftovers (a few microseconds each; also check the raw-Fastify row, which read +5-7 us at
   `warn` in two 5.75.0 A/B rounds, within the bench's ~10 us noise); T-329 the bench row for a page whose loader
-  queries a database. T-321 stays open for the constants that do not run while serving a request.
+  queries a database; T-330 (e2e: out-of-process iframes stay pending, mocks miss them) and T-331 (`public/` files
+  10-20 us slower on 5.75.0, profile pending the owner's go-ahead). T-321 stays open for the constants that do not run
+  while serving a request.
 - **Separate, later:** T-309 client-rendered mode (design page first).
 - **Dropped:** replacing Fastify (owner, 2026-12-18; see T-310); T-306, T-307 and T-308 (closed 2026-12-18).
 
@@ -158,12 +162,69 @@ microseconds and the release takes them all. Line numbers are 5.74.0 `esm/*.mjs`
   in `router.ts` `handleRoute`; resolve it once per route (the route path is fixed) or memoize per URL path.
 - `resolveClientIp` (`packages/core/src/http/trusted-proxy.ts`) reads the config tree per request; key it on
   `getConfigVersion()`.
-- `public/` files: in the npm-vs-npm bench of 2026-12-18 (5.74.0 and 5.75.0 both from npm, `info`, two alternating
-  sessions; results in `~/.cache/warlock-5.75.0-release/npm-vs-npm/`) the `public-file` row read 222 -> 228 and
-  211 -> 225 us (+3%, +7%) while bare Fastify's same row read -1%, -3%. Within the bench's ~10 us noise, but both
-  sessions point the same way; profile the static-file path before calling it noise.
+- `public/` files got slower on 5.75.0: moved to its own entry, T-331.
 - Acceptance: the request-cost bench rows touched by each item drop; existing specs stay green.
 - Status: open; candidates for the next speed release.
+
+## From the 2026-12-18 Shoof T-041 and Zawagel 5.75 pages
+
+Sources: Shoof's "Warlock.js findings · Shoof T-041" (https://shoof.mentoor.io/artifacts/01a28997-756c-7165-a5ea-27c1d01eefe4,
+its U-1, filed unconfirmed) and Zawagel's "Warlock 5.75 Benchmark"
+(https://shoof.mentoor.io/artifacts/01a289be-b0eb-71a7-a0f5-edc12128f590). Checked by the framework session on
+2026-12-18 against `main` (5.75.0).
+
+### T-330 [bug] e2e: an out-of-process iframe stays pending and `mockRequests()` never reaches it
+
+- Source: Shoof T-041 page, U-1 (first seen in Shoof's T-025 on 5.74.0; Shoof works around it with
+  `allowPendingRequests`). Reproduced here; the page's wording is corrected below.
+- What: `BrowserPage` listens to the page target's CDP session only (`packages/core/src/e2e/page.ts:137-164`,
+  `Network.*`; `mockRequests()` at `:625` enables `Fetch` on the same session). Chrome runs a sandboxed iframe
+  (`IsolateSandboxedIframes`, on by default) and a cross-site iframe (site isolation) in its own process. The parent
+  session sees the frame's document request start (`Network.requestWillBeSent`) but its `loadingFinished` goes to the
+  frame's own target, which nothing attaches to (no `Target.setAutoAttach` in `packages/core/src/e2e/`). So:
+  1. the frame's document URL stays in `pendingRequests` and `waitForNetworkIdle()` (`page.ts:603-615`) times out,
+     with or without mocks. `runE2E` calls it after every run (`run-e2e.ts`), so any page with a sandboxed or
+     cross-site iframe (payment forms, video embeds, a sandboxed preview like Shoof's) fails its e2e run;
+  2. requests made inside the frame bypass `mockRequests()` and reach the real network.
+- Correction to Shoof's page: it says the mocked requests stay pending; in fact the frame's document stays pending and
+  the mocks are never applied.
+- Repro: `findings/v5.75-repro/e2e-oopif-pending.mts` (git-ignored, on this server; a 30-line static server plus `OwnedBrowser` and `BrowserPage`
+  from source; run from `packages/core` with `TMPDIR=/tmp node --import tsx ../../findings/v5.75-repro/e2e-oopif-pending.mts`).
+  Observed on 5.75.0 with Chrome 159.0.8154.112: sandboxed iframe with the stylesheet mocked -> `Network idle timed
+  out after 4000ms: Pending requests: http://127.0.0.1:<port>/frame.html`, and the server still served `/frame.css`;
+  the same without mocks -> same timeout; a plain same-origin iframe -> idle, mock applied; the sandboxed case with
+  `--disable-features=IsolateSandboxedIframes` -> idle, mock applied; a cross-site iframe (`localhost` inside a
+  `127.0.0.1` page) -> same timeout, mock not applied.
+- Fix: attach to child targets with `Target.setAutoAttach({ autoAttach: true, waitForDebuggerOnStart: true,
+  flatten: true })`; for each attached `iframe` target enable `Network` (and `Fetch` with the active patterns),
+  then `Runtime.runIfWaitingForDebugger`; route events by `sessionId` into the same pending map, console and
+  network-failure evidence; complete a parent-seen navigation request when the child session finishes it (same
+  `requestId`) or the target detaches. `CdpConnection` (`packages/core/src/e2e/cdp.ts`) has no `sessionId` support
+  yet, so that comes first. Turning `IsolateSandboxedIframes` off is not a fix: it leaves cross-site frames broken.
+- Workaround for apps until then: list the frame URL in `allowPendingRequests`, and do not rely on `mockRequests()`
+  inside such a frame.
+- Acceptance: the repro's five cases all end idle with the mock applied; a `page.spec.ts` case with a fake CDP child
+  session covers attach, routing and completion; docs (e2e page) and the e2e skill mention iframes; CHANGELOG entry.
+- Status: open, confirmed. Candidate for 5.76.0.
+
+### T-331 [bug] `public/` files cost about 10-20 us more per request on 5.75.0 than on 5.74.0
+
+- Source: Zawagel's 5.75 bench (`/home/zawagel/zawagel-warlock/docs/bench/server-cost-wjs575-2026-12-18.json`,
+  `public-image` = `/images/logo.webp`) and the framework's npm-vs-npm bench of the same day
+  (`~/.cache/warlock-5.75.0-release/npm-vs-npm/`, `public-file` = 58 KB `public/bench/chunk.js`).
+- Evidence: Zawagel, two rounds, 5.74.0 -> 5.75.0: 224 -> 244 and 223 -> 242 us (+9%; the rounds agree within
+  2 us, so it is not their bench's round-to-round noise, which their page cites). Framework bench, two alternating
+  sessions: 222 -> 228 and 211 -> 225 us (+3%, +7%) while bare Fastify's `public-file` row moved -1% and -3%. The
+  earlier local-build bench read 231 -> 227 us (-2%), so one of three runs disagrees. Every other request type got
+  faster, and `raw-fastify` (global hooks only) dropped 17%, so the extra cost is on the static-file path.
+- Not found by reading: the 5.75.0 diff of `packages/core/src/http/compression.ts` (callback-style `onSend`,
+  `payloadByteLength`) returns a stream payload before any new work; `lazy-static.ts` and `plugins.ts` did not
+  change. Candidates: the request-id release on response close (T-323) on the stream path, the callback `onSend`
+  hook with a stream payload.
+- Next step: a short CPU profile of the `public-file` row on both versions (`tools/bench/request-cost/profile.mjs
+  --only public-file --seconds 5`); profiling needs the owner's go-ahead (asked 2026-12-18).
+- Acceptance: the cause named with `file:line`; `public-file` at or below 5.74.0 in two alternating sessions.
+- Status: open, measured (not yet profiled).
 
 ## From the 2026-12-18 Zawagel field report (5.74.0)
 
