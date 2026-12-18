@@ -20,8 +20,6 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
-- T-336 (`@mongez/http` `patch`, 2026-12-19): a major with `patch(path, data, options)`, or a minor that also accepts a
-  body with a deprecation warning (recommended)?
 - T-328 (Zawagel 5.74 report, 2026-12-18): per-site fonts are planned in the single 5.76.0 release (2026-12-19); the
   owner has not said yes or no to fonts explicitly.
 - Next-major items (T-007, T-009, T-033, and the 6.0 halves of T-042 and T-047) wait for 6.0.
@@ -49,7 +47,6 @@ hit 100-120 us) was not fully reached.
   - Then one QA agent: typecheck, lint, format, all tests, workspace gates, docs build, the request-cost bench
     against 5.75.0 from npm (two alternating sessions; `public-file` must be at or below 5.74.0, no
     `MaxListenersExceededWarning` in the server log), release notes with the table, gate run, publish run.
-  - Outside this repo: T-336 `@mongez/http` `patch` signature, for a Mongez session.
 - **Separate, later:** T-309 client-rendered mode (design page first).
 - **Dropped:** replacing Fastify (owner, 2026-12-18; see T-310); T-306, T-307 and T-308 (closed 2026-12-18).
 
@@ -231,18 +228,6 @@ its U-1, filed unconfirmed) and Zawagel's "Warlock 5.75 Benchmark"
   second match.
 - Repro: Shoof's scene on the page; not rerun here.
 - Status: open; source confirmed (the local run was dropped: the 5.76.0 implementer reproduces it first).
-
-### T-336 [bug] (Mongez, not this repo) `@mongez/http` `patch(path, body)` sends no body
-
-- Source: Shoof T-041 page, F-1. Recorded here because the framework depends on `@mongez/http`; the fix belongs in
-  the Mongez repository, which is not on this server.
-- What: `post(path, data, options)` and `put(path, data, options)` take the body, `patch(path, options)` and
-  `delete(path, options)` read it from `options.data`. Shoof wrote 3 of 3 new patch calls the post way.
-- Repro (run 2026-12-18 with the installed `@mongez/http` 3.5.2): `POST {"role":"editor"}`, `PATCH (empty body)`,
-  `PATCH {"role":"editor"}` for `post(url, body)`, `patch(url, body)`, `patch(url, { data: body })`.
-- Fix (owner's call): `patch(path, data?, options?)` in a major, or accept a body-shaped second argument with a
-  deprecation warning in a minor; say it in the package skill until then.
-- Status: open, confirmed; needs a Mongez session.
 
 ### T-330 [bug] e2e: an out-of-process iframe stays pending and `mockRequests()` never reaches it
 
