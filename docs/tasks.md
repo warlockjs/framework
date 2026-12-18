@@ -17,8 +17,8 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - T-309, the client-rendered (SPA) mode: three design decisions (per layout/page or app-wide; loaders or API routes
   plus a client store; the shell shipped inside Tauri or served), then a design page in a fresh session.
 - Closed by the owner on 2026-12-18: T-306, T-307, T-308 (see `tasks.completed.md`).
-- T-337 (owner, 2026-12-19): durable use cases that resume after a crash; three decisions in the entry
-  (who resumes, the store, guards on resume) before a design page.
+- T-337 (backlog, owner calls it important, 2026-12-19): durable use cases that resume after a crash; when
+  picked up, three decisions in the entry (who resumes, the store, guards on resume) before a design page.
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
@@ -166,7 +166,8 @@ hit 100-120 us) was not fully reached.
 - Owner decisions before a design page: (1) who resumes: a sweep at boot, a `@warlock.js/queue` job, or only the
   client retrying with the same `Idempotency-Key`; (2) the store: cache driver, database table, or the queue's
   storage; (3) guards on resume: trust the recorded pass (recommended) or re-check.
-- Status: proposal, after 5.76.0. Next step: design page with the three decisions.
+- Status: backlog (owner, 2026-12-19: "keep it in our backlog for now but I guess it's an important feature to have").
+  Not scheduled. Next step when picked up: the three decisions, then a design page in a fresh session.
 
 ## From the 5.75.0 profile (2026-12-18)
 
