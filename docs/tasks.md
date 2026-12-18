@@ -36,7 +36,9 @@ the T-310 bench (`findings/v5.73-repro/t310-bench/`).
   T-304 + T-314 config keys; bugs T-295, T-296, T-297, T-298, T-299, T-300, T-311; T-302, T-303, T-305; T-316 skill
   updates; then one verify pass, the "after" table in the release notes, release. Expected on default settings: about
   35% less CPU on JSON routes, about 28% on cache hits, about 50% on streamed brotli pages (estimates in T-310).
-- **5.75.0, request-path speed:** the rest of the router and handler pipeline (Request/Response objects per
+- **5.75.0, request-path speed (owner's go-ahead 2026-12-18, including one capped CPU profile of the 5.74.0 bench
+  app, about 30 s, as the first step; scope also takes T-321 core/web constants read per request, T-322 and T-289's
+  tooling step):** the rest of the router and handler pipeline (Request/Response objects per
   request, hook chain, config reads; target about 40 us of today's 127); global hooks and per-feature costs; the hydration payload; before/after table.
   Target: JSON routes about 80-100 us and cache hits about 100-120 us, about 3x today's capacity per core.
 - **Separate, later:** T-309 client-rendered mode (design page first).
