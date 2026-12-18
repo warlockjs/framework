@@ -1635,6 +1635,7 @@ Internal `@warlock.js/*` packages read from `config.get("<name>")` the same way 
 - **One `default` export per config file.** Anything else won't be picked up. A named export is invisible to the loader.
 - **`env(key)` returns the env value coerced, not the literal string.** `env("HTTP_LOG")` returns `true`/`false`, not `"true"`. Type the default to match.
 - **Don't mutate `config` at runtime.** It's read-only by convention. For dynamic overrides, fold into the call-site options (e.g. `cache.set(key, val, { driver: "redis" })`).
+- **Per-request settings are kept until config changes.** `http.log`, `http.logPhases`, `app.localeCode`/`localeCodes`, `http.input.*`, `http.cookies.json`, `http.middleware` and `http.requestId` are read together once and re-read only after a write through `setConfig()` (or `set`/`unset`/`remove` on `@mongez/config`). A write into the object `config.list()` returns is not seen until `invalidateConfigReads()` is called. Code that derives values from config can cache them the same way: keep the value with `getConfigVersion()` and recompute when the number changes.
 - **`Application.isProduction` is preferred over `process.env.NODE_ENV` checks** in config files — same source, but it survives `setEnvironment(...)` and reads consistently.
 - **`warlock.config.ts` is the boot config; `src/config/` is the runtime config.** Putting runtime tuning into `warlock.config.ts` doesn't crash but won't be visible via `config.get(...)`.
 - **`warlock add` keeps `agentKit.pick` current.** When `package.json` limits `agent-kit sync` to an allowlist (`agentKit.pick`, written by `create-warlock`), `warlock add` adds the `@warlock.js/*` and `@mongez/*` packages it installs, so their skills reach the coding agent. No allowlist, no change.
@@ -2408,7 +2409,7 @@ schema: {
 }
 ```
 
-The framework tracks visited identities and caps recursion at depth 10 so cyclic data (`A.parent → B`, `B.parent → A`) doesn't infinite-loop.
+The framework tracks visited identities and caps recursion at depth 10 (`maxSelfDepth: n` in `defineResource`, or `static maxSelfDepth` on a subclass; positive integer, else a `TypeError`) so cyclic data (`A.parent → B`, `B.parent → A`) doesn't infinite-loop. The default is `DEFAULT_MAX_SELF_DEPTH`; `resolveMaxSelfDepth(ResourceClass)` reads and validates a class's limit.
 
 ## Localized fields
 
@@ -4602,6 +4603,9 @@ export default {
       include: { body: false, response: false }, // production defaults; headers are allowlisted
       maxBodyBytes: 16384,
       retention: { maxDays: 14, maxSizeMb: 256 }, // default file channel
+      // Caps per request, positive integers (a bad one throws a TypeError naming the key):
+      // limits: { maxScopes: 5000, maxLogs: 200, maxPhases: 100, maxContextBytes: 2048,
+      //           maxMessageLength: 2000, maxDepth: 8, nPlusOneThreshold: 5 },
       // channels: ["sentry", myChannel] // default: daily JSON-lines file
     },
   },
@@ -4609,7 +4613,11 @@ export default {
 ```
 
 Resolved once and cached for the process. Disabled means one boolean check per
-request, nothing else.
+request, nothing else. The resolved caps come from `getRequestLogLimits()` (type
+`RequestLogLimits`); their defaults are exported as `DEFAULT_REQUEST_LOG_MAX_SCOPES`,
+`DEFAULT_REQUEST_LOG_MAX_LOGS`, `DEFAULT_REQUEST_LOG_MAX_PHASES`,
+`DEFAULT_REQUEST_LOG_MAX_CONTEXT_BYTES`, `DEFAULT_REQUEST_LOG_MAX_MESSAGE_LENGTH`,
+`DEFAULT_REQUEST_LOG_MAX_DEPTH` and `DEFAULT_REQUEST_LOG_N_PLUS_ONE_THRESHOLD`.
 
 ## What a record has
 
@@ -7346,7 +7354,7 @@ Give derivatives a dedicated cache folder, even when it sits beneath a storage r
 
 ### Bound the cache and render remote disks
 
-Set `uploads.images.maxCacheBytes` (default `512 * 1024 * 1024`) and `maxCacheAge` (seconds, default seven days). Hits older than the age render again. A write schedules a coalesced background check, at most once per minute; hits never walk the cache. The check walks the cache only on the first check after boot, when the byte estimate is over budget, when the oldest retained derivative has expired, or once per `maxCacheAge`. The sweep removes expired derivatives and evicts oldest files to meet the byte budget, retaining the file being returned even when it alone exceeds that budget. It also removes writer temporaries older than an hour (left by a crashed write), and a generation directory left without derivatives loses its `source.json` and then the empty directory once it is older than five minutes, which reclaims old object-storage generations after ETag changes. The byte budget can be exceeded until the next sweep; idle caches are cleaned after the next generated derivative. Use `Number.MAX_SAFE_INTEGER` for a practically unbounded budget. Keep the cache on a local, writable filesystem outside `public/`; it must not equal or contain any configured local storage root, including runtime-registered disks. Generation and purge use the same guard and compare realpaths, including symlinked directories and existing ancestors of paths not yet created. An overlapping setting throws `ImageVariantsConfigError` before cache removal, as does a cache or root that cannot be resolved (`ENOTDIR`, `EACCES`, `ELOOP`; the original error is its `cause`). The guard result is remembered per cache, disk root and configured local roots; a newly registered disk is checked again.
+Set `uploads.images.maxCacheBytes` (default `512 * 1024 * 1024`) and `maxCacheAge` (seconds, default seven days). Hits older than the age render again. A write schedules a coalesced background check, at most once per `sweepInterval` seconds (positive integer, default `60`); `maxVariantDimension` (px, default 8192), `orphanTempAge` (seconds, default 3600), `emptyGenerationGrace` (seconds, default 300) and `overlapChecksLimit` (default 64) are positive integers too; a bad value throws `ImageVariantsConfigError` (a `TypeError`) naming the key; hits never walk the cache. The check walks the cache only on the first check after boot, when the byte estimate is over budget, when the oldest retained derivative has expired, or once per `maxCacheAge`. The sweep removes expired derivatives and evicts oldest files to meet the byte budget, retaining the file being returned even when it alone exceeds that budget. It also removes writer temporaries older than an hour (left by a crashed write), and a generation directory left without derivatives loses its `source.json` and then the empty directory once it is older than five minutes, which reclaims old object-storage generations after ETag changes. The byte budget can be exceeded until the next sweep; idle caches are cleaned after the next generated derivative. Use `Number.MAX_SAFE_INTEGER` for a practically unbounded budget. Keep the cache on a local, writable filesystem outside `public/`; it must not equal or contain any configured local storage root, including runtime-registered disks. Generation and purge use the same guard and compare realpaths, including symlinked directories and existing ancestors of paths not yet created. An overlapping setting throws `ImageVariantsConfigError` before cache removal, as does a cache or root that cannot be resolved (`ENOTDIR`, `EACCES`, `ELOOP`; the original error is its `cause`). The guard result is remembered per cache, disk root and configured local roots; a newly registered disk is checked again.
 
 ```ts
 import { createUploadedFileController, generateImageVariants, router } from "@warlock.js/core";
@@ -11533,7 +11541,7 @@ Each is documented inline (JSDoc + `@example`) — read the file under `@warlock
 - **Rate limit** caps **requests per time window** — 5 logins/minute per IP. Use for abuse prevention, cost-control on cheap-but-spammable endpoints.
 - **Concurrency limit** caps **in-flight requests at any instant** — 3 simultaneous report generations. Use for expensive endpoints where parallel calls would overload the worker (CPU-bound, large memory, slow third-party).
 
-Both counters are **process-local** by default. With N replicas the effective cap is N × value. `rateLimit` can count in `@warlock.js/cache` instead: `store: "cache"` on the limiter, or `http.rateLimit.store: "cache"` for every limiter (give conditionally created limiters a `name`). It needs a counting driver (`redis`, `pg`, or memory for one process): `null` and `file` are refused, and a cache outage fails open with the error logged at most once a minute. The concurrency cap has no shared mode. The cache-backed limiter passes its window TTL into every atomic increment, so counters recreated after a seed expires still expire even with no driver default TTL.
+Both counters are **process-local** by default. With N replicas the effective cap is N × value. `rateLimit` can count in `@warlock.js/cache` instead: `store: "cache"` on the limiter, or `http.rateLimit.store: "cache"` for every limiter (give conditionally created limiters a `name`). It needs a counting driver (`redis`, `pg`, or memory for one process): `null` and `file` are refused, and a cache outage fails open with the error logged at most once a minute (`http.rateLimit.errorLogInterval`, milliseconds, default `60000`). The concurrency cap has no shared mode. The cache-backed limiter passes its window TTL into every atomic increment, so counters recreated after a seed expires still expire even with no driver default TTL.
 
 ```ts
 import { middleware } from "@warlock.js/core";
@@ -11563,7 +11571,7 @@ Lifecycle:
 
 1. **Method not eligible** (GET / HEAD) → pass through.
 2. **No `Idempotency-Key` header** → pass through (the primitive is opt-in by the client).
-3. **Key already in flight** (concurrent duplicate) → 409 with `Retry-After`. The key is reserved create-only before the handler runs (`reservationTtl`, default 60s, or `http.idempotency.reservationTtl`). A 5xx frees the reservation; if the cache is down it fails open. The final response is written after it is sent (a crash in between leaves only the reservation until it expires); every status below 500 is replayed. Records live in the app cache, which is per process with the default memory driver: use a shared cache across servers, or pass `store` (`{ get, reserve, set, remove }`, `reserve` atomic) for a durable one. `scope: (request) => string` narrows the key beyond user + route (for example a tenant).
+3. **Key already in flight** (concurrent duplicate) → 409 with `Retry-After`. The key is reserved create-only before the handler runs (`reservationTtl`, default 60s, or `http.idempotency.reservationTtl`). A 5xx frees the reservation; if the cache is down it fails open. The final response is written after it is sent (a crash in between leaves only the reservation until it expires); every status below 500 is replayed. Records live in the app cache, which is per process with the default memory driver: use a shared cache across servers, or pass `store` (`{ get, reserve, set, remove }`, `reserve` atomic) for a durable one. `maxKeyLength` (option or `http.idempotency.maxKeyLength`, positive integer, default 255 characters; invalid throws a `TypeError`) caps the key length. The default is exported as `DEFAULT_IDEMPOTENCY_MAX_KEY_LENGTH`; `resolveIdempotencyMaxKeyLength(value)` validates a value the same way and `isValidIdempotencyKey(key, maxKeyLength?)` checks one key. `scope: (request) => string` narrows the key beyond user + route (for example a tenant).
    3b. **Key + same body within TTL** (default 24h) → replays the cached response with `Idempotent-Replay: true`. Handler does NOT re-run.
 4. **Key + different body** → 422 `IdempotencyKeyConflict`. Client bug — same key must mean same intent.
 5. **Cache miss** → runs handler; on response sent, caches `{ status, body, bodyHash }` for TTL.
@@ -12207,7 +12215,8 @@ await repo.create(data); // → created model
 await repo.update(id, data); // → updated model
 await repo.delete(id); // → void
 
-await repo.updateMany(filter, data); // → number affected
+await repo.updateMany(filter, data); // → number affected, in batches of 500
+await repo.updateMany(filter, data, { batchSize: 100 }); // positive integer, else TypeError (default DEFAULT_UPDATE_MANY_BATCH_SIZE, 500)
 await repo.deleteMany(filter); // → number affected
 
 await repo.findOrCreate(where, data);
@@ -22221,7 +22230,7 @@ The 10 things that are true in every cache use:
 3. **Consumers never `await connect()` directly.** `cache.init()` does that once at startup after `cache.setCacheConfigurations(...)`. For drivers needing runtime-built options (e.g. `pg`'s `client: pg.Pool`), skip `init()` and call `cache.use("pg", { client: pool })`.
 4. **TTL accepts three shapes at the call site**: `number` (seconds), `string` (`"1h"`, `"30m"`, `"7d"` — parsed via `ms`), or a full `CacheSetOptions` object. See the `configure-set-options` topic.
 5. **`update` and `merge` throw `CacheUnsupportedError` on the file driver.** Use memory or redis for atomic mutation. See the `use-cache-update-merge` topic.
-6. **The value you read is a deep clone.** `structuredClone` protects the cache from accidental mutation of returned objects. A read-only caller on a hot path may pass `cache.get(key, { clone: false })` to get the stored object itself on the in-memory drivers (memory, memoryExtended, lru) and skip the clone; it must never change that object. File, redis and pg ignore the option.
+6. **The value you read is a deep clone.** `structuredClone` protects the cache from accidental mutation of returned objects. A read-only caller on a hot path may pass `cache.get(key, { clone: false })` to get the stored object itself on the in-memory drivers (memory, memoryExtended, lru) and skip the clone; it must never change that object. File, redis and pg ignore the option. Code that already holds a `MemoryCacheDriver` instance can read with `driver.getSync(key, { clone: false })`: it answers without a promise (`null` on a miss), or `undefined` when the read needs `get()` (a `hit`/`miss` listener, an object without `clone: false`, a subclass that changes reads), so await `get()` then.
 7. **`remember()` is stampede-safe within a single process.** Cross-process safety requires `onConflict: "create"` plus TTL (Redis-native). For slow upstreams where slightly-stale data is acceptable, prefer `cache.swr(...)` — see the `use-swr` topic.
 8. **`cache.metrics()` returns a running snapshot** — counters, hit rate, latency percentiles, per-driver breakdowns. Lazy: collector attaches on first call so apps that never read metrics pay zero cost.
 9. **`cache.namespace(prefix, options?)` returns a scoped handle** — every key auto-prefixed, scope-level `ttl` / `tags` defaults. See the `use-cache-namespace` topic.
@@ -33989,7 +33998,7 @@ changes the page evicts them. A model `saved`/`updated` listener can call
 or `.delete()` runs one query against the driver and fires no model events, so
 no listener runs. Call `invalidatePageCache` explicitly after a bulk write, with
 the tags of every page that shows those rows. A concurrent cold burst on one key
-shares one render; `pageCache.renderWaitTimeout` in `src/config/pageCache.ts` (milliseconds, default 30000) is how long the other requests wait for it before rendering on their own.
+shares one render; `pageCache.renderWaitTimeout` in `src/config/pageCache.ts` (milliseconds, default 30000) is how long the other requests wait for it before rendering on their own. `pageCache.maxBackgroundRefreshes` (default 16, read once per process) caps how many stale-page refreshes run at once; `pageCache.failureLogInterval` (milliseconds, default 60000) is the shortest gap between two logged cache-backend failures.
 
 **`@warlock.js/cache` is an optional peer.** It is only loaded (via a lazy
 `await import(...)`) the first time some route with `serverCache: true`
@@ -34466,6 +34475,7 @@ Concurrent servers can duplicate generation work; publication order remains
 defined by their claims. Claims are retained so numbers cannot be reused.
 Other instances refresh manifest metadata at most every `manifestPollMs`
 (default 30,000). A manual caller awaits its own server's post-request pass.
+The `web.sitemap` limits `supplierConcurrency` (4), `notGeneratedRetryAfter` (30 s), `unknownGenerationRelistMs` (1000), `retentionCount` (2), `retentionGraceMs` (3,600,000) and `maxFenceClaimAttempts` (32) are positive integers read once per process; a bad value throws a `TypeError` naming the key.
 
 ## Locales, shards and HTTP caching
 
@@ -35241,7 +35251,7 @@ Loaders run **sequentially, root to leaf, each one awaited before the next start
 
 A loader that **throws** is also terminal: it stops lower loaders, discards its own level's buffer, and commits only the levels above it. A thrown `@warlock.js/core` `HttpError` (`ResourceNotFoundError`, `ForbiddenError`, `BadRequestError`, `ConflictError`, …) keeps its own status: a 404 renders your `404.page.tsx` exactly like `response.notFound()`, a 401 or 403 renders your `forbidden.page.tsx` (falling back to `error.page.tsx`, then the framework default), and any other 4xx renders `error.page.tsx` with that status and its own message, without reaching `web.errors.report()`; a plain throw (or a resolved 5xx) still renders `error.page.tsx` with the generic 500.
 
-**Server error hook.** `web.errors.report` in `src/config/web.ts` receives every reported server failure, but a config file loads before the app boots (and in every test worker), so it must not import `src/app` code, even lazily; `warlock doctor` warns (`config-app-imports`) when it does. Register the hook at runtime instead, from a module's `main.ts`: `onPageError((error, info) => { ... })`, imported from `@warlock.js/web/connector`. It gets the same `(error, context)`, runs through the same fire-and-forget queue, adds to `web.errors.report`, and returns a function that unregisters it. At most `web.errors.maxQueuedReports` reports (default 100, read once per process) wait in that queue behind the calls in flight; when it is full the oldest waiting report is dropped and a line is written to stderr, so a slow sink never holds memory without bound.
+**Server error hook.** `web.errors.report` in `src/config/web.ts` receives every reported server failure, but a config file loads before the app boots (and in every test worker), so it must not import `src/app` code, even lazily; `warlock doctor` warns (`config-app-imports`) when it does. Register the hook at runtime instead, from a module's `main.ts`: `onPageError((error, info) => { ... })`, imported from `@warlock.js/web/connector`. It gets the same `(error, context)`, runs through the same fire-and-forget queue, adds to `web.errors.report`, and returns a function that unregisters it. At most `web.errors.maxQueuedReports` reports (default 100, read once per process) wait in that queue behind the calls in flight (`web.errors.reportConcurrency` run at once, default 10, read once per process); when it is full the oldest waiting report is dropped and a line is written to stderr, so a slow sink never holds memory without bound.
 
 **Core-level refusals.** A request core refuses before routing (a dot-segment path such as `/public/../x` is a 403, a malformed URL a 400) renders `forbidden.page.tsx` (401/403) or `error.page.tsx`, then the framework default, with the refused status, when the request is a `GET` or `HEAD` that names `text/html` in `Accept`. Other requests keep core's JSON.
 
@@ -35632,7 +35642,7 @@ cluster never names a table another process lacks. A key a page registers later
 travels inline in that page's payload when the page uses it.
 
 A browser asks for the hashed table first. On a 404 it fetches the unhashed
-`/__warlock/translations/<locale>.json`, and only then retries the hashed one.
+`/__warlock/translations/<locale>.json`, and only then retries the hashed one. The server keeps the newest `web.translations.recentTables` tables per locale (default 8, read once per process).
 
 Use `useTrans()` under any local name. Do not pass the translator as a prop or
 store it: a translator passed on as a value is treated as computed, so the page
