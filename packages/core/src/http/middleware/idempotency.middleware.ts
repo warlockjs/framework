@@ -6,7 +6,12 @@ import type { Middleware } from "../../router";
 import { HttpErrorCodes } from "../error-codes";
 import type { Response } from "../response";
 import { t } from "./inject-request-context";
-import { buildIdempotencyCacheKey, hashBody, isValidIdempotencyKey } from "./utils/idempotency-key";
+import {
+  buildIdempotencyCacheKey,
+  hashBody,
+  isValidIdempotencyKey,
+  resolveIdempotencyMaxKeyLength,
+} from "./utils/idempotency-key";
 
 /**
  * Options for the idempotency middleware.
@@ -32,6 +37,12 @@ export type IdempotencyOptions = {
    * Safe methods (GET/HEAD) are skipped regardless.
    */
   methods?: string[];
+  /**
+   * Longest accepted key, in characters (a positive integer). Falls back to
+   * `http.idempotency.maxKeyLength`, then `255`. An invalid value throws a
+   * `TypeError` naming the key. Read once per middleware.
+   */
+  maxKeyLength?: number;
   /**
    * Cache driver name. Falls back to `http.idempotency.driver`, then the
    * default driver of the cache manager.
@@ -157,6 +168,8 @@ const DEFAULT_METHODS = ["POST", "PUT", "PATCH", "DELETE"];
  * });
  */
 export function idempotencyMiddleware(options: IdempotencyOptions = {}): Middleware {
+  let maxKeyLength: number | undefined;
+
   return async ({ request, response }) => {
     const headerName =
       options.headerName || config.get("http.idempotency.headerName", "Idempotency-Key");
@@ -172,7 +185,11 @@ export function idempotencyMiddleware(options: IdempotencyOptions = {}): Middlew
 
     if (!idempotencyKey) return;
 
-    if (!isValidIdempotencyKey(idempotencyKey)) {
+    maxKeyLength ??= resolveIdempotencyMaxKeyLength(
+      options.maxKeyLength ?? config.get("http.idempotency.maxKeyLength"),
+    );
+
+    if (!isValidIdempotencyKey(idempotencyKey, maxKeyLength)) {
       return response.badRequest({
         error: t("http.idempotencyKeyInvalid"),
         errorCode: HttpErrorCodes.IdempotencyKeyInvalid,

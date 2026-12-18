@@ -13,6 +13,12 @@ export type ResolvedImageVariantsConfig = {
   maxCacheAge: number;
   /** Seconds between background cache checks. */
   sweepInterval: number;
+  /** Largest variant width or height, in pixels. */
+  maxVariantDimension: number;
+  /** Seconds before a writer's temporary file counts as orphaned. */
+  orphanTempAge: number;
+  /** Seconds an empty generation directory is kept. */
+  emptyGenerationGrace: number;
 };
 
 /**

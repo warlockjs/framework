@@ -4,7 +4,11 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { storage } from "../../storage";
-import { pruneStaleVariantGenerations, variantCacheDirectoryFor } from "./image-variant-cache";
+import {
+  pruneStaleVariantGenerations,
+  resetVariantCacheOverlapChecks,
+  variantCacheDirectoryFor,
+} from "./image-variant-cache";
 import { purgeImageVariants } from "./purge-image-variants";
 import { resolveImageVariantsConfig } from "./resolve-image-variants-config";
 import { variantCachePath, variantSourceKey } from "./variant-cache-key";
@@ -307,5 +311,32 @@ describe("image variant cache overlap safety", () => {
     expect(variantCacheDirectoryFor(primary)).toBe(cacheDirectory);
     config.set("uploads.images.cacheDirectory", `${primary}-cache`);
     expect(variantCacheDirectoryFor(primary)).toBe(`${primary}-cache`);
+  });
+});
+
+describe("uploads.images.overlapChecksLimit", () => {
+  afterEach(() => resetVariantCacheOverlapChecks());
+
+  it("throws a TypeError naming the key for an invalid value, once, until reset", () => {
+    resetVariantCacheOverlapChecks();
+
+    expect(() => variantCacheDirectoryFor("/tmp/overlap-limit", { overlapChecksLimit: 0 })).toThrow(
+      /uploads\.images\.overlapChecksLimit must be a positive integer, got 0/,
+    );
+    expect(() => variantCacheDirectoryFor("/tmp/overlap-limit", { overlapChecksLimit: 0 })).toThrow(
+      TypeError,
+    );
+  });
+
+  it("accepts an override and reads it once per process", () => {
+    resetVariantCacheOverlapChecks();
+
+    expect(variantCacheDirectoryFor("/tmp/overlap-limit", { overlapChecksLimit: 2 })).toContain(
+      "image-variants",
+    );
+    // The first value stays in force: a later invalid one is never read.
+    expect(() =>
+      variantCacheDirectoryFor("/tmp/overlap-limit", { overlapChecksLimit: 0 }),
+    ).not.toThrow();
   });
 });

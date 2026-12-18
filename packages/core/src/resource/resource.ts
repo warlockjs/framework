@@ -10,11 +10,39 @@ import {
 } from "./types";
 
 /**
- * Maximum recursion depth for self-referencing fields.
- * Prevents runaway serialization on deep trees or circular data.
+ * Default `static maxSelfDepth`: maximum recursion depth, in levels, for
+ * self-referencing fields. Prevents runaway serialization on deep trees or circular data.
  */
-// fixed: recursion guard against runaway self-referencing serialization
-const MAX_SELF_DEPTH = 10;
+export const DEFAULT_MAX_SELF_DEPTH = 10;
+
+/** `maxSelfDepth` of each resource class, validated the first time the class serializes a self field. */
+const selfDepthLimits = new WeakMap<object, number>();
+
+/**
+ * The validated `static maxSelfDepth` of a resource class, read once per class.
+ *
+ * @throws TypeError naming the class and the value received when it is not a positive integer
+ */
+export function resolveMaxSelfDepth(ctor: { name: string; maxSelfDepth?: unknown }): number {
+  const cached = selfDepthLimits.get(ctor);
+
+  if (cached !== undefined) return cached;
+
+  const value = ctor.maxSelfDepth;
+
+  if (value !== undefined && (typeof value !== "number" || !Number.isInteger(value) || value < 1)) {
+    throw new TypeError(
+      `Invalid ${ctor.name}.maxSelfDepth: expected a positive integer number of levels. ` +
+        `Received ${JSON.stringify(value)}.`,
+    );
+  }
+
+  const depth = (value as number | undefined) ?? DEFAULT_MAX_SELF_DEPTH;
+
+  selfDepthLimits.set(ctor, depth);
+
+  return depth;
+}
 
 /**
  * Whether the given schema entry is an `arrayOf` item schema
@@ -173,6 +201,15 @@ export class Resource implements ResourceContract {
    * Used by doc generators for introspection.
    */
   public static schema: Record<string, ResourceFieldConfig | string> = {};
+
+  /**
+   * Maximum depth, in levels, of `self` fields on this resource (a positive
+   * integer; anything else throws a `TypeError` naming the class). Deeper
+   * levels are left out of the output.
+   *
+   * @default 10
+   */
+  public static maxSelfDepth: number = DEFAULT_MAX_SELF_DEPTH;
 
   /**
    * Normalized schema — all string cast types and tuples converted to
@@ -426,12 +463,13 @@ export class Resource implements ResourceContract {
     // so the set size is the depth.
     const ancestors = this._selfSeen ?? new Set();
 
+    const SelfConstructor = this.constructor as typeof Resource;
+
     // Circular reference or depth limit reached — stop recursion
-    if (ancestors.has(identity) || ancestors.size >= MAX_SELF_DEPTH) {
+    if (ancestors.has(identity) || ancestors.size >= resolveMaxSelfDepth(SelfConstructor)) {
       return undefined;
     }
 
-    const SelfConstructor = this.constructor as typeof Resource;
     const child = new SelfConstructor(value);
     child._selfSeen = new Set(ancestors).add(identity);
 

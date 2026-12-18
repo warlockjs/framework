@@ -3,23 +3,6 @@ import fs from "node:fs/promises";
 import type { ResolvedImageVariantsConfig } from "./image-variant-types";
 import { variantCacheGenerations } from "./image-variant-cache-entries";
 
-/**
- * A writer's temporary file older than this is an orphan left by a crashed
- * write and is removed by the sweep. Younger ones are never touched: a writer
- * may still be renaming them into place.
- */
-// fixed: race guard so a writer's temporary file is never removed while in use
-export const ORPHAN_TEMP_AGE_MS = 60 * 60_000;
-
-/**
- * A generation directory left without derivatives is removed only when it
- * was last changed longer ago than this, so a directory a writer has just
- * created for its first derivative survives. The writers also retry once when
- * their directory vanishes between `mkdir` and the rename.
- */
-// fixed: race guard so a writer's new directory survives the sweep
-export const EMPTY_GENERATION_GRACE_MS = 5 * 60_000;
-
 type CacheState = {
   sweep?: Promise<void>;
   timer?: ReturnType<typeof setTimeout>;
@@ -130,11 +113,11 @@ type Generation = {
   manifest?: string;
 };
 
-/** Remove a temporary only when it is a regular file older than {@link ORPHAN_TEMP_AGE_MS}. */
-async function removeOrphanTemporary(target: string): Promise<void> {
+/** Remove a temporary only when it is a regular file older than `orphanTempAge`. */
+async function removeOrphanTemporary(target: string, orphanTempAgeMs: number): Promise<void> {
   try {
     const stats = await fs.lstat(target);
-    if (stats.isFile() && Date.now() - stats.mtimeMs > ORPHAN_TEMP_AGE_MS) {
+    if (stats.isFile() && Date.now() - stats.mtimeMs > orphanTempAgeMs) {
       await fs.rm(target, { force: true });
     }
   } catch (error) {
@@ -147,9 +130,9 @@ async function removeOrphanTemporary(target: string): Promise<void> {
  * directory itself with a non-recursive `rmdir`, so anything a writer has put
  * there since the walk keeps the directory in place.
  */
-async function removeEmptyGeneration(generation: Generation): Promise<void> {
+async function removeEmptyGeneration(generation: Generation, graceMs: number): Promise<void> {
   if (generation.derivatives > 0) return;
-  if (Date.now() - generation.mtimeMs <= EMPTY_GENERATION_GRACE_MS) return;
+  if (Date.now() - generation.mtimeMs <= graceMs) return;
   if (generation.manifest) await fs.rm(generation.manifest, { force: true });
   try {
     if (!(await fs.lstat(generation.directory)).isDirectory()) return;
@@ -165,9 +148,9 @@ async function removeEmptyGeneration(generation: Generation): Promise<void> {
  * about to be served, even if it alone exceeds the byte budget. Only paths in
  * the generated cache layout are touched and symlinks are never followed:
  * expired and oldest derivatives are evicted, writer temporaries older than
- * {@link ORPHAN_TEMP_AGE_MS} are removed, and a generation directory left
+ * `orphanTempAge` are removed, and a generation directory left
  * without derivatives loses its manifest and the directory itself once it is
- * older than {@link EMPTY_GENERATION_GRACE_MS}. The cache root, shard and
+ * older than `emptyGenerationGrace`. The cache root, shard and
  * source directories, user folders and unrelated files stay in place.
  */
 export async function trimImageVariantCache(
@@ -196,7 +179,7 @@ export async function trimImageVariantCache(
         if (entry.type === "manifest") {
           generation.manifest = entry.target;
         } else if (entry.type === "temporary") {
-          await removeOrphanTemporary(entry.target);
+          await removeOrphanTemporary(entry.target, images.orphanTempAge * 1000);
         } else {
           try {
             const stats = await fs.stat(entry.target);
@@ -230,7 +213,8 @@ export async function trimImageVariantCache(
       }
       oldestMtimeMs = Math.min(oldestMtimeMs ?? file.mtimeMs, file.mtimeMs);
     }
-    for (const generation of generations) await removeEmptyGeneration(generation);
+    for (const generation of generations)
+      await removeEmptyGeneration(generation, images.emptyGenerationGrace * 1000);
     state.oldestMtimeMs = oldestMtimeMs;
     state.reconciled = true;
   })();

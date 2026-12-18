@@ -86,3 +86,59 @@ describe("defineResource arrayOf item schema casts", () => {
     expect(second.options).toEqual([]);
   });
 });
+
+describe("defineResource maxSelfDepth", () => {
+  function chain(length: number) {
+    const root: Record<string, unknown> = { id: 0 };
+    let node = root;
+
+    for (let index = 1; index < length; index++) {
+      const next: Record<string, unknown> = { id: index };
+
+      node.parent = next;
+      node = next;
+    }
+
+    return root;
+  }
+
+  function depthOf(json: Record<string, any>): number {
+    let depth = 0;
+    let node = json;
+
+    while (node.parent) {
+      depth++;
+      node = node.parent;
+    }
+
+    return depth;
+  }
+
+  it("stops at 10 levels by default", () => {
+    const NodeResource = defineResource({ schema: { id: "number", parent: "self" } });
+
+    expect(depthOf(new NodeResource(chain(30)).toJSON() as any)).toBe(10);
+  });
+
+  it("takes a per-resource override", () => {
+    const NodeResource = defineResource({
+      schema: { id: "number", parent: "self" },
+      maxSelfDepth: 3,
+    });
+
+    expect(depthOf(new NodeResource(chain(30)).toJSON() as any)).toBe(3);
+  });
+
+  it("throws a TypeError naming the resource and the value for an invalid depth", () => {
+    const NodeResource = defineResource({
+      schema: { id: "number", parent: "self" },
+      maxSelfDepth: 0,
+    });
+
+    expect(() => new NodeResource(chain(3)).toJSON()).toThrow(
+      new TypeError(
+        "Invalid AnonymousResource.maxSelfDepth: expected a positive integer number of levels. Received 0.",
+      ),
+    );
+  });
+});

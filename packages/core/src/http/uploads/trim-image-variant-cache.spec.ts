@@ -2,15 +2,20 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  DEFAULT_EMPTY_GENERATION_GRACE_SECONDS,
+  DEFAULT_ORPHAN_TEMP_AGE_SECONDS,
+} from "./image-variant-limits";
 import { resolveImageVariantsConfig } from "./resolve-image-variants-config";
 import {
-  EMPTY_GENERATION_GRACE_MS,
-  ORPHAN_TEMP_AGE_MS,
   freshImageVariant,
   scheduleImageVariantCacheTrim,
   trimImageVariantCache,
 } from "./trim-image-variant-cache";
 import { variantCachePath } from "./variant-cache-key";
+
+const EMPTY_GENERATION_GRACE_MS = DEFAULT_EMPTY_GENERATION_GRACE_SECONDS * 1000;
+const ORPHAN_TEMP_AGE_MS = DEFAULT_ORPHAN_TEMP_AGE_SECONDS * 1000;
 
 let root: string;
 beforeEach(async () => {

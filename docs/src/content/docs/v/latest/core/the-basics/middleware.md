@@ -238,6 +238,7 @@ Idempotency reserves the key before your handler runs, so a concurrent duplicate
 
 - **Storage.** Records live in the app cache (the cache manager's default driver, or `driver`). With the default in-memory driver they are per process: lost on restart and not shared between servers. Use a shared cache such as Redis, or plug a durable store with `store`.
 - **Claim before the handler.** The key is reserved create-only before the handler runs and held for `reservationTtl` (default 60 seconds).
+- **Key length.** A key is printable ASCII up to `maxKeyLength` characters (option, or `http.idempotency.maxKeyLength`; a positive integer, default `255`). A longer key is rejected; an invalid setting throws a `TypeError` naming the key.
 - **Write timing.** The final response is stored after it is sent. A crash between the send and that write leaves only the reservation, so a retry after `reservationTtl` runs the handler again.
 - **Cache down.** The middleware fails open: the handler runs and the error is logged. For writes that move money, also claim the key inside the transaction.
 - **Statuses.** Every status below 500 is stored and replayed, 4xx included: a replay returns the answer the first request got, even if the data changed since. A 5xx frees the key so a retry can run.

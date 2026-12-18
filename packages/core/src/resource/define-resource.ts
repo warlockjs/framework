@@ -13,6 +13,15 @@ export type DefineResourceOptions<S extends ResourceSchema = ResourceSchema> = {
   schema: S;
 
   /**
+   * Optional: maximum depth, in levels, of `"self"` / `"self[]"` fields (a
+   * positive integer; anything else throws a `TypeError` the first time the
+   * resource serializes a self field).
+   *
+   * @default 10
+   */
+  maxSelfDepth?: number;
+
+  /**
    * Optional: Boot hook - called before transformation
    */
   boot?: (resource?: ResourceContract) => void;
@@ -104,6 +113,7 @@ export function defineResource<Out extends object, const S extends ResourceSchem
 export function defineResource(options: DefineResourceOptions): ResourceConstructor<unknown> {
   const resource = class AnonymousResource extends Resource {
     static schema = options.schema;
+    static maxSelfDepth = options.maxSelfDepth as number;
 
     protected boot() {
       if (options.boot) {

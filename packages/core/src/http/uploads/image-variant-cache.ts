@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import fsSync from "node:fs";
 import { configuredLocalDiskRoots } from "../../storage/local-disk-roots";
 import type { UploadsImagesConfigurations } from "../uploads-types";
+import { DEFAULT_OVERLAP_CHECKS_LIMIT, resolveImageLimit } from "./image-variant-limits";
 import { ImageVariantsConfigError } from "./image-variants-config-error";
 import { purgeVariantCacheEntries, variantSourceCacheEntries } from "./image-variant-cache-entries";
 import path from "node:path";
@@ -52,9 +53,11 @@ function canonicalDirectory(target: string): string {
   }
 }
 
-/** Most distinct cache/disk-root combinations whose overlap check is remembered. */
-// fixed: bound on an internal memo, not observable behaviour
-const OVERLAP_CHECKS_LIMIT = 64;
+/**
+ * Most distinct cache/disk-root combinations whose overlap check is remembered:
+ * `uploads.images.overlapChecksLimit`, validated and read once per process.
+ */
+let overlapChecksLimit: number | undefined;
 
 /**
  * Overlap check outcomes, keyed by the cache directory, the disk root and
@@ -87,7 +90,7 @@ function checkCacheOverlap(directory: string, diskRoot: string): void {
     if (!(error instanceof ImageVariantsConfigError)) throw error;
     failure = error;
   }
-  if (overlapChecks.size >= OVERLAP_CHECKS_LIMIT) {
+  if (overlapChecks.size >= (overlapChecksLimit ?? DEFAULT_OVERLAP_CHECKS_LIMIT)) {
     const oldest = overlapChecks.keys().next();
     if (!oldest.done) overlapChecks.delete(oldest.value);
   }
@@ -102,6 +105,7 @@ function checkCacheOverlap(directory: string, diskRoot: string): void {
  */
 export function resetVariantCacheOverlapChecks(): void {
   overlapChecks.clear();
+  overlapChecksLimit = undefined;
 }
 
 /**
@@ -119,8 +123,15 @@ export function resetVariantCacheOverlapChecks(): void {
  */
 export function variantCacheDirectoryFor(
   diskRoot: string,
-  images: Pick<UploadsImagesConfigurations, "cacheDirectory"> | undefined = uploadsConfig("images"),
+  images:
+    | Pick<UploadsImagesConfigurations, "cacheDirectory" | "overlapChecksLimit">
+    | undefined = uploadsConfig("images"),
 ): string {
+  overlapChecksLimit ??= resolveImageLimit(
+    "overlapChecksLimit",
+    images?.overlapChecksLimit,
+    DEFAULT_OVERLAP_CHECKS_LIMIT,
+  );
   const configured = images?.cacheDirectory;
   const directory = configured
     ? path.resolve(configured)

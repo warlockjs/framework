@@ -5,14 +5,14 @@ import type {
   UploadsImagesConfigurations,
 } from "../uploads-types";
 import { variantCacheDirectoryFor } from "./image-variant-cache";
+import {
+  DEFAULT_EMPTY_GENERATION_GRACE_SECONDS,
+  DEFAULT_MAX_VARIANT_DIMENSION,
+  DEFAULT_ORPHAN_TEMP_AGE_SECONDS,
+  resolveImageLimit,
+} from "./image-variant-limits";
 import { ImageVariantsConfigError } from "./image-variants-config-error";
 import type { ResolvedImageVariantsConfig } from "./image-variant-types";
-
-/**
- * Largest width or height a variant may declare
- */
-// fixed: hard ceiling that config values are validated against, a safety limit
-export const MAX_VARIANT_DIMENSION = 8192;
 
 /**
  * Default `maxSourceBytes`: 25 MB
@@ -39,7 +39,7 @@ function isPositiveInteger(value: unknown, max = Number.MAX_SAFE_INTEGER): value
   return typeof value === "number" && Number.isInteger(value) && value >= 1 && value <= max;
 }
 
-function resolveVariant(name: string, raw: unknown): ImageVariantDefinition {
+function resolveVariant(name: string, raw: unknown, maxDimension: number): ImageVariantDefinition {
   const key = `uploads.images.variants.${name}`;
 
   if (!VARIANT_NAME.test(name)) {
@@ -54,18 +54,18 @@ function resolveVariant(name: string, raw: unknown): ImageVariantDefinition {
 
   const { width, height, fit, quality, enlarge } = raw as Record<string, unknown>;
 
-  if (!isPositiveInteger(width, MAX_VARIANT_DIMENSION)) {
+  if (!isPositiveInteger(width, maxDimension)) {
     throw new ImageVariantsConfigError(
-      `${key}.width must be an integer from 1 to ${MAX_VARIANT_DIMENSION}, got ${JSON.stringify(width)}.`,
+      `${key}.width must be an integer from 1 to ${maxDimension}, got ${JSON.stringify(width)}.`,
     );
   }
 
   const variant: ImageVariantDefinition = { width };
 
   if (height !== undefined) {
-    if (!isPositiveInteger(height, MAX_VARIANT_DIMENSION)) {
+    if (!isPositiveInteger(height, maxDimension)) {
       throw new ImageVariantsConfigError(
-        `${key}.height must be an integer from 1 to ${MAX_VARIANT_DIMENSION}, got ${JSON.stringify(height)}.`,
+        `${key}.height must be an integer from 1 to ${maxDimension}, got ${JSON.stringify(height)}.`,
       );
     }
 
@@ -123,18 +123,6 @@ function resolveFormats(raw: unknown): readonly ImageVariantOutputFormat[] {
   return [...new Set(raw as ImageVariantOutputFormat[])];
 }
 
-function resolveLimit(name: string, raw: unknown, fallback: number): number {
-  if (raw === undefined) return fallback;
-
-  if (!isPositiveInteger(raw)) {
-    throw new ImageVariantsConfigError(
-      `uploads.images.${name} must be a positive integer, got ${JSON.stringify(raw)}.`,
-    );
-  }
-
-  return raw;
-}
-
 /**
  * Validate the `uploads.images` config and apply its defaults.
  *
@@ -166,8 +154,14 @@ export function resolveImageVariantsConfig(
 
   const variants: Record<string, ImageVariantDefinition> = {};
 
+  const maxVariantDimension = resolveImageLimit(
+    "maxVariantDimension",
+    images.maxVariantDimension,
+    DEFAULT_MAX_VARIANT_DIMENSION,
+  );
+
   for (const [name, raw] of Object.entries(rawVariants)) {
-    variants[name] = resolveVariant(name, raw);
+    variants[name] = resolveVariant(name, raw, maxVariantDimension);
   }
 
   const cacheDirectory = variantCacheDirectoryFor(storageRoot, images);
@@ -175,16 +169,31 @@ export function resolveImageVariantsConfig(
   return {
     variants,
     formats: resolveFormats(images.formats),
-    maxSourceBytes: resolveLimit("maxSourceBytes", images.maxSourceBytes, DEFAULT_MAX_SOURCE_BYTES),
-    maxSourcePixels: resolveLimit(
+    maxSourceBytes: resolveImageLimit(
+      "maxSourceBytes",
+      images.maxSourceBytes,
+      DEFAULT_MAX_SOURCE_BYTES,
+    ),
+    maxSourcePixels: resolveImageLimit(
       "maxSourcePixels",
       images.maxSourcePixels,
       DEFAULT_MAX_SOURCE_PIXELS,
     ),
     cacheDirectory,
-    maxCacheBytes: resolveLimit("maxCacheBytes", images.maxCacheBytes, 512 * 1024 * 1024),
-    maxCacheAge: resolveLimit("maxCacheAge", images.maxCacheAge, 7 * 24 * 60 * 60),
-    sweepInterval: resolveLimit(
+    maxCacheBytes: resolveImageLimit("maxCacheBytes", images.maxCacheBytes, 512 * 1024 * 1024),
+    maxCacheAge: resolveImageLimit("maxCacheAge", images.maxCacheAge, 7 * 24 * 60 * 60),
+    maxVariantDimension,
+    orphanTempAge: resolveImageLimit(
+      "orphanTempAge",
+      images.orphanTempAge,
+      DEFAULT_ORPHAN_TEMP_AGE_SECONDS,
+    ),
+    emptyGenerationGrace: resolveImageLimit(
+      "emptyGenerationGrace",
+      images.emptyGenerationGrace,
+      DEFAULT_EMPTY_GENERATION_GRACE_SECONDS,
+    ),
+    sweepInterval: resolveImageLimit(
       "sweepInterval",
       images.sweepInterval,
       DEFAULT_SWEEP_INTERVAL_SECONDS,

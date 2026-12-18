@@ -5,19 +5,42 @@ import type { Request } from "../../request";
  * Idempotency-key validation rules.
  *
  * RFC draft-ietf-httpapi-idempotency-key suggests UUIDs or ULIDs but doesn't
- * mandate a format. We accept any printable ASCII string up to 255 chars —
+ * mandate a format. We accept any printable ASCII string up to `maxKeyLength` chars (255 by default) —
  * tight enough to reject log-injection (no control characters / newlines),
  * loose enough to accept whatever ID scheme the client picks.
  */
-// fixed: bound on a key used in cache keys and log lines, an input-safety limit
-const MAX_KEY_LENGTH = 255;
 const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
 
-export function isValidIdempotencyKey(value: unknown): value is string {
+/** Default `http.idempotency.maxKeyLength`: longest accepted key, in characters. */
+export const DEFAULT_IDEMPOTENCY_MAX_KEY_LENGTH = 255;
+
+/**
+ * Validate a `maxKeyLength` value (the option or `http.idempotency.maxKeyLength`).
+ * `undefined` or `null` gives the default.
+ *
+ * @throws TypeError naming the key and the value received when it is not a positive integer
+ */
+export function resolveIdempotencyMaxKeyLength(raw: unknown): number {
+  if (raw === undefined || raw === null) return DEFAULT_IDEMPOTENCY_MAX_KEY_LENGTH;
+
+  if (typeof raw !== "number" || !Number.isInteger(raw) || raw < 1) {
+    throw new TypeError(
+      `Invalid http.idempotency.maxKeyLength: expected a positive integer number of characters. ` +
+        `Received ${JSON.stringify(raw)}.`,
+    );
+  }
+
+  return raw;
+}
+
+export function isValidIdempotencyKey(
+  value: unknown,
+  maxKeyLength: number = DEFAULT_IDEMPOTENCY_MAX_KEY_LENGTH,
+): value is string {
   return (
     typeof value === "string" &&
     value.length > 0 &&
-    value.length <= MAX_KEY_LENGTH &&
+    value.length <= maxKeyLength &&
     PRINTABLE_ASCII.test(value)
   );
 }

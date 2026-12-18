@@ -51,6 +51,9 @@ describe("resolveImageVariantsConfig", () => {
       maxCacheBytes: 512 * 1024 * 1024,
       maxCacheAge: 7 * 24 * 60 * 60,
       sweepInterval: 60,
+      maxVariantDimension: 8192,
+      orphanTempAge: 3600,
+      emptyGenerationGrace: 300,
       cacheDirectory: path.join(root, ".cache", "image-variants"),
     });
   });
@@ -73,6 +76,26 @@ describe("resolveImageVariantsConfig", () => {
     });
     expect(resolved?.formats).toEqual(["webp", "avif"]);
     expect(resolved?.cacheDirectory).toBe(path.resolve("/tmp/variants"));
+  });
+
+  it.each(["maxVariantDimension", "orphanTempAge", "emptyGenerationGrace"] as const)(
+    "overrides %s and throws a TypeError naming the key when it is invalid",
+    (key) => {
+      const base = { variants: { a: { width: 10 } } };
+
+      expect(resolve({ ...base, [key]: 9000 })?.[key]).toBe(9000);
+      expect(() => resolve({ ...base, [key]: 0 })).toThrow(TypeError);
+      expect(() => resolve({ ...base, [key]: "x" })).toThrow(
+        new RegExp(`uploads\\.images\\.${key} must be a positive integer, got "x"`),
+      );
+    },
+  );
+
+  it("lets maxVariantDimension raise or lower the variant size ceiling", () => {
+    expect(resolve({ variants: { a: { width: 9000 } }, maxVariantDimension: 10000 })).toBeDefined();
+    expect(() => resolve({ variants: { a: { width: 101 } }, maxVariantDimension: 100 })).toThrow(
+      /width must be an integer from 1 to 100/,
+    );
   });
 
   it("overrides the sweep interval and names the key when it is invalid", () => {

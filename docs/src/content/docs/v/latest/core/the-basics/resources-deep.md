@@ -315,7 +315,7 @@ export const ChatResource = defineResource({
 });
 ```
 
-The chat's `parent` is another chat — `"self"` says "use this same resource class to render it." Built-in cycle detection (max depth 10, identity tracking) prevents an infinite loop on `A.parent → B, B.parent → A`.
+The chat's `parent` is another chat — `"self"` says "use this same resource class to render it." Built-in cycle detection (max depth 10, set per resource with `maxSelfDepth`; identity tracking) prevents an infinite loop on `A.parent → B, B.parent → A`.
 
 ## Lazy circular references
 
@@ -589,7 +589,7 @@ Keep them pure. The hooks (`boot`, `extend`, `transform`) are for **shaping** th
 - **Empty objects evaluate to absent.** A field typed `"object"` with `{}` produces `undefined` and is omitted. Use `"object?"` if you need an explicit `null`.
 - **Empty arrays of nested resources are dropped.** A `posts: PostResource` field with `[]` is omitted. Use a resolver function that returns `[]` if you need an empty array in the output.
 - **Dates produce an envelope, not a string, by default.** If the client wants `"2026-05-23T10:30:00Z"`, use `.dateOptions("iso")` on the builder.
-- **Self-references have a max depth of 10** plus identity-based cycle detection on `id` / `_id`. Beyond that, the recursion stops and the field is omitted.
+- **Self-references have a max depth of 10** (`maxSelfDepth: n` in `defineResource`, or `static maxSelfDepth = n` on a `Resource` subclass; a positive integer, else a `TypeError` naming the class) plus identity-based cycle detection on `id` / `_id`. Beyond that, the recursion stops and the field is omitted.
 - **Renaming with a tuple takes both** — `["full_name", "string"]` means "read from `full_name`, cast as string, output under whatever the schema key is." The schema key is the wire field; the tuple's first element is the model column.
 - **The cast types are exhaustive.** No `"json"`, no `"binary"` — use `"object"` or `"string"` and let the value pass through.
 - **`@RegisterResource()` is recommended for class-form resources.** Without it, the schema is normalized lazily on first use — slower, especially for huge response lists.

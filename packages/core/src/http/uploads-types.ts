@@ -354,6 +354,33 @@ export type UploadsImagesConfigurations = {
    * naming `uploads.images.sweepInterval`. Default 60.
    */
   sweepInterval?: number;
+
+  /**
+   * Largest width or height a variant may declare, in pixels. A positive
+   * integer; anything else throws an `ImageVariantsConfigError` (a `TypeError`)
+   * naming the key. Default 8192.
+   */
+  maxVariantDimension?: number;
+
+  /**
+   * Seconds after which a writer's temporary file left by a crashed write is
+   * removed by the sweep; younger ones may still be renamed into place.
+   * Positive integer. Default 3600 (1 hour).
+   */
+  orphanTempAge?: number;
+
+  /**
+   * Seconds an emptied generation directory is kept, so a directory a writer
+   * has just created for its first derivative survives. Positive integer.
+   * Default 300 (5 minutes).
+   */
+  emptyGenerationGrace?: number;
+
+  /**
+   * How many cache/disk-root overlap check results are remembered before the
+   * oldest is dropped. Positive integer. Default 64.
+   */
+  overlapChecksLimit?: number;
 };
 
 /**
