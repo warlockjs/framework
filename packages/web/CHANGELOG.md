@@ -2,7 +2,7 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
-## 5.75.0
+## 5.75.0 - 2026-12-18
 
 ### Added
 
