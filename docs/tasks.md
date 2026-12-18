@@ -294,7 +294,15 @@ its U-1, filed unconfirmed) and Zawagel's "Warlock 5.75 Benchmark"
   would hit the same warning there (not reproduced).
 - Acceptance: the bench's `public-file` row at or below 5.74.0 in two alternating sessions, no warning in the server
   log during a bench run, specs and CHANGELOG.
-- Status: open, cause confirmed. Recommended as a 5.75.1 patch.
+- Second app (Crafted, "Warlock.js findings · Crafted 5.75.0",
+  https://shoof.mentoor.io/artifacts/01a28b4a-ab3d-7159-8edb-77a33f106ef0, 2026-12-19): same cause, no new bug. One
+  warning per `.woff2`, `.webp` and `favicon.ico` from `public/` with `Accept-Encoding: br, gzip` (15 per home page
+  view, about 3.3 MB of log a day at 1,000 views); hashed assets, cached pages and API routes +0. Its trace names
+  `Reply.then` (fastify `lib/reply.js:537`, via `eos`) as the listener that crosses 10. Asks: the spec covers all three
+  file types; no `setMaxListeners`. Its own check after upgrading:
+  `/home/crafted/public_html/apps/crafted-v2-wjs/scripts/bench/v2-compare/t331-repro.sh`, every row +0 (app task
+  T-018; the app ships no workaround).
+- Status: open, cause confirmed. In 5.76.0 (owner, 2026-12-19: one release, no 5.75.1).
 
 ## From the 2026-12-18 Zawagel field report (5.74.0)
 
