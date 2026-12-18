@@ -21,7 +21,7 @@ Open work for the framework repository. Finished entries move to `tasks.complete
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
 - Next-major items (T-007, T-009, T-033, and the 6.0 halves of T-042 and T-047) wait for 6.0.
-- Parked until an app asks: T-171, T-196, the streaming half of T-183. Windows-only items (T-100, T-180, T-120) need a
+- Parked until an app asks: T-171 (item 7 now T-328, asked by a second app), T-196, the streaming half of T-183. Windows-only items (T-100, T-180, T-120) need a
   Windows machine or Windows CI runs.
 
 ## Next release
@@ -220,6 +220,41 @@ microseconds and the release takes them all. Line numbers are 5.74.0 `esm/*.mjs`
   `getConfigVersion()`.
 - Acceptance: the request-cost bench rows touched by each item drop; existing specs stay green.
 - Status: open; candidates for the next speed release.
+
+## From the 2026-12-18 Zawagel field report (5.74.0)
+
+Source for T-328 and T-329: https://claude.ai/artifact/7foJghEoChj3gpH3EFTKB2 ("Warlock 5.74 on Zawagel"), written by
+the Zawagel app session (a two-site app: Arabic children's library + admin, PostgreSQL, about 30 pages). Checked by
+the framework session on 2026-12-18: citations match `main`, and the font repro was run on 5.74.0 with the output
+quoted below. The report's other finding is information: on pages that query a database and render React (3-15 ms
+of CPU each) the 5.74.0 saving of about 0.1 ms per request is within noise; it shows on `public/` files (329 -> 235
+us, -29%) and 404s. Release notes should say where the per-request gains show (API routes, cached pages, static
+files) and where they do not.
+
+### T-328 [feature] Per-site fonts: `fonts` on a site config, one stylesheet and preload list per site
+
+- Source: Zawagel report finding 2 (confirmed on 5.74.0); second app asking after Mentor Me (T-171 item 7).
+- What: `web.fonts` is one app-wide list (`packages/web/src/configurations.ts:56`); `FixedSiteConfig` has no
+  `fonts` (`packages/web/src/sites/site-config.types.ts:49-62`); `prepareFonts()`
+  (`packages/web/src/fonts/prepare-fonts.ts:100`) loops over every font (`:108`) and returns one `stylesheetUrl`
+  (`:214`) and one preload list (`:186`). A multi-site app whose sites use different families links one stylesheet
+  with every family on every site, so the 5.74.0 inlining (`web.fontStylesheet.inlineMaxBytes`, 4096) never applies.
+- Repro (Zawagel, `/home/zawagel/zawagel-warlock`): `node docs/findings/repro/font-stylesheet-multi-site.mjs` printed
+  on 5.74.0: both families 8400 B linked; Vazirmatn only (public site) 1563 B inlined; Cairo only (admin) 6836 B linked.
+- Fix: a per-site `fonts` key on `FixedSiteConfig` / `DynamicSiteConfig`, replacing `web.fonts` for that site the
+  way `robots` is merged over `web.robots`; the build calls `prepareFonts()` once per distinct font list and records
+  a stylesheet and preload list per site; the document head picks the request's site. Sites without `fonts` keep
+  the app-wide list. Spec: two sites with different families each get only their own faces, the smaller inlined.
+  Closes T-171 item 7.
+- Status: open; proposed for the minor after 5.75.0.
+
+### T-329 [chore] Request-cost bench: an uncached page whose loader queries a database
+
+- Source: Zawagel report finding 1 suggestion.
+- What: the bench's uncached page costs 0.6 ms; real pages with database loaders cost 3-15 ms, so readers cannot tell
+  what share of their page the framework's per-request cost is. Add a request type with a loader that runs a few
+  queries (SQLite or an in-process store, so the bench keeps no service dependency) and show it in release tables.
+- Status: open.
 
 ## From the 5.74.0 release (2026-12-18)
 
