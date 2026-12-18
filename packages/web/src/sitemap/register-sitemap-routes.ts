@@ -21,10 +21,9 @@ import {
   type BuiltSiteSitemap,
 } from "./site-sitemap";
 import { resolveSitemapConfig } from "./resolve-sitemap-config";
+import { readSitemapLimits } from "./sitemap-limits-config";
 import type { SitemapPageSource } from "./sitemap-page-source";
 
-// fixed: a short Retry-After hint for a sitemap that has not been generated yet
-const NOT_GENERATED_RETRY_AFTER_SECONDS = 30;
 const IMMUTABLE_GENERATION_CACHE_CONTROL = "public, max-age=31536000, immutable";
 const SAFE_GENERATION_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 const SAFE_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/;
@@ -67,7 +66,7 @@ function serveNotGeneratedYet(
   );
 
   return response
-    .header("Retry-After", String(NOT_GENERATED_RETRY_AFTER_SECONDS))
+    .header("Retry-After", String(readSitemapLimits().notGeneratedRetryAfter))
     .serviceUnavailable({ error: "sitemap has not been generated yet" }) as ReturnedResponse;
 }
 

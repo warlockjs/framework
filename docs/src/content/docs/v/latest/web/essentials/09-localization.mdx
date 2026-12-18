@@ -423,7 +423,10 @@ The server answers under `/__warlock/translations/`:
 - `<locale>.json` answers the newest table the process holds for the locale,
   marked `no-cache`, because it changes when the table does.
 - A name the server does not hold answers **404** with `no-store`. It never
-  answers different bytes under the same name.
+  answers different bytes under the same name. Each locale keeps its newest
+  `web.translations.recentTables` tables servable (a positive integer, default
+  `8`, read once per process; a bad value fails with a `TypeError` naming the
+  key), so a page loaded before the table changed can still fetch its own.
 
 A payload names the hashed table and the unhashed latest one. The browser loads
 the first table that answers, in this order:

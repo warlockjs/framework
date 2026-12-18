@@ -14,7 +14,9 @@
  * ```
  *
  * `pageCache.maxBackgroundRefreshes` sits beside it: how many stale-page refreshes may run at
- * once in one process (default 16, a positive integer). Both are validated, and read once per
+ * once in one process (default 16, a positive integer), and `pageCache.failureLogInterval`
+ * (milliseconds, default 60000) is the shortest gap between two logged cache backend failures.
+ * All three are validated, and read once per
  * process, the first time they are used.
  *
  * ```ts
@@ -61,7 +63,25 @@ export function resolvePageCacheMaxBackgroundRefreshes(value: unknown): number {
   });
 }
 
+/** Milliseconds between two logged page-cache backend failures. */
+export const DEFAULT_PAGE_CACHE_FAILURE_LOG_INTERVAL_MS = 60_000;
+
+/**
+ * Validate a `pageCache.failureLogInterval` value (milliseconds, a positive integer) and fall back
+ * to {@link DEFAULT_PAGE_CACHE_FAILURE_LOG_INTERVAL_MS}.
+ *
+ * @throws TypeError naming the key and the value received.
+ */
+export function resolvePageCacheFailureLogInterval(value: unknown): number {
+  return resolveConfigInteger("pageCache.failureLogInterval", value, {
+    min: 1,
+    unit: "milliseconds",
+    fallback: DEFAULT_PAGE_CACHE_FAILURE_LOG_INTERVAL_MS,
+  });
+}
+
 let cached: number | undefined;
+let cachedFailureLogInterval: number | undefined;
 let cachedMaxBackgroundRefreshes: number | undefined;
 
 /** Read `pageCache.renderWaitTimeout` once per process; later calls return the first result. */
@@ -80,8 +100,18 @@ export function readPageCacheMaxBackgroundRefreshes(): number {
   return cachedMaxBackgroundRefreshes;
 }
 
+/** Read `pageCache.failureLogInterval` once per process; later calls return the first result. */
+export function readPageCacheFailureLogInterval(): number {
+  cachedFailureLogInterval ??= resolvePageCacheFailureLogInterval(
+    config.get("pageCache.failureLogInterval"),
+  );
+
+  return cachedFailureLogInterval;
+}
+
 /** Test-only: forget the cached value so the next read parses the config again. */
 export function resetPageCacheConfigForTests(): void {
   cached = undefined;
   cachedMaxBackgroundRefreshes = undefined;
+  cachedFailureLogInterval = undefined;
 }

@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it } from "vitest";
+import { DEFAULT_RECENT_TRANSLATION_TABLES } from "./translation-tables-config";
 import { contentHash } from "../translations/delivery";
 import { registerTranslationTableRoute } from "./translation-route";
 import {
   latestTranslationTableFor,
   pinTranslationTable,
   publishTranslationTable,
-  RECENT_TRANSLATION_TABLES,
   resetTranslationTablesForTests,
   translationTableFor,
   translationTableUrl,
@@ -70,7 +70,7 @@ describe("publishTranslationTable", () => {
   it("keeps only the most recent tables per locale", () => {
     const hashes: string[] = [];
 
-    for (let version = 0; version <= RECENT_TRANSLATION_TABLES; version += 1) {
+    for (let version = 0; version <= DEFAULT_RECENT_TRANSLATION_TABLES; version += 1) {
       hashes.push(publishTranslationTable("en", `{"v":${version}}`, false));
     }
 
@@ -106,7 +106,7 @@ describe("the translation table route", () => {
 
   it("answers a stale or unknown hash with 404 and no-store, never a different body under the same name", () => {
     const stale = publishTranslationTable("en", '{"a":1}', false);
-    for (let version = 0; version < RECENT_TRANSLATION_TABLES; version += 1) {
+    for (let version = 0; version < DEFAULT_RECENT_TRANSLATION_TABLES; version += 1) {
       publishTranslationTable("en", `{"v":${version}}`, false);
     }
 
@@ -120,7 +120,7 @@ describe("the translation table route", () => {
   it("never ages out a pinned table, however many tables are published after it", () => {
     const pinned = pinTranslationTable("en", '{"app":{"title":"Pinned"}}');
 
-    for (let version = 0; version < RECENT_TRANSLATION_TABLES * 2; version += 1) {
+    for (let version = 0; version < DEFAULT_RECENT_TRANSLATION_TABLES * 2; version += 1) {
       publishTranslationTable("en", `{"v":${version}}`, true);
     }
 

@@ -10,14 +10,9 @@ import {
   type SitemapGenerationManifest,
   type SitemapManifestKey,
 } from "@warlock.js/sitemap";
+import { readSitemapLimits } from "./sitemap-limits-config";
 
 const DEFAULT_DIRECTORY = "sitemap";
-// fixed: storage layout invariant: the live generation plus the previous one for in-flight readers
-const RETENTION_COUNT = 2;
-// fixed: storage layout invariant: how long a superseded generation stays readable for in-flight readers
-const RETENTION_GRACE_MS = 60 * 60 * 1000;
-// fixed: internal retry bound for claiming a fence file; hitting it means a bug, not load
-const MAX_FENCE_CLAIM_ATTEMPTS = 32;
 const FENCE_CLAIM_FILE = /^(\d{16})\.json$/;
 const SAFE_DIRECTORY_SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const SAFE_FILE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]{0,255}$/;
@@ -50,7 +45,7 @@ export class SitemapSharedClaimsUnsupportedError extends Error {
 export class SitemapFenceClaimContentionError extends Error {
   public constructor() {
     super(
-      `Could not claim a sitemap generation fence after ${MAX_FENCE_CLAIM_ATTEMPTS} collisions.`,
+      `Could not claim a sitemap generation fence after ${readSitemapLimits().maxFenceClaimAttempts} collisions.`,
     );
     this.name = "SitemapFenceClaimContentionError";
   }
@@ -150,7 +145,7 @@ export class SitemapArtifactStore {
     const safeId = safeGenerationId(generationId);
     if (!this.supportsSharedClaims()) throw new SitemapSharedClaimsUnsupportedError();
 
-    for (let attempt = 0; attempt < MAX_FENCE_CLAIM_ATTEMPTS; attempt++) {
+    for (let attempt = 0; attempt < readSitemapLimits().maxFenceClaimAttempts; attempt++) {
       const fence = (await this.highestKnownFence()) + 1;
       const fileName = `${String(fence).padStart(16, "0")}.json`;
       const claimed = await this.files.putIfAbsent!(
@@ -244,12 +239,12 @@ export class SitemapArtifactStore {
     let artifacts = 0;
 
     for (const [index, candidate] of candidates.entries()) {
-      if (index < RETENTION_COUNT) continue;
+      if (index < readSitemapLimits().retentionCount) continue;
       const manifest = await this.readManifestCandidate(candidate);
       if (
         !manifest ||
         !isLower(manifest, caller) ||
-        Date.parse(manifest.generatedAt) > now - RETENTION_GRACE_MS
+        Date.parse(manifest.generatedAt) > now - readSitemapLimits().retentionGraceMs
       )
         continue;
 

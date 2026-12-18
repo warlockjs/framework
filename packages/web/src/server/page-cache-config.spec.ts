@@ -2,7 +2,10 @@ import config from "@mongez/config";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   DEFAULT_PAGE_CACHE_RENDER_WAIT_TIMEOUT_MS,
+  DEFAULT_PAGE_CACHE_FAILURE_LOG_INTERVAL_MS,
   DEFAULT_PAGE_CACHE_MAX_BACKGROUND_REFRESHES,
+  readPageCacheFailureLogInterval,
+  resolvePageCacheFailureLogInterval,
   readPageCacheMaxBackgroundRefreshes,
   readPageCacheRenderWaitTimeout,
   resolvePageCacheMaxBackgroundRefreshes,
@@ -70,5 +73,32 @@ describe("pageCache.maxBackgroundRefreshes", () => {
 
     config.set("pageCache", { maxBackgroundRefreshes: 9 });
     expect(readPageCacheMaxBackgroundRefreshes()).toBe(3);
+  });
+});
+
+describe("pageCache.failureLogInterval", () => {
+  it("defaults to 60000 ms", () => {
+    expect(DEFAULT_PAGE_CACHE_FAILURE_LOG_INTERVAL_MS).toBe(60_000);
+    expect(resolvePageCacheFailureLogInterval(undefined)).toBe(60_000);
+    expect(readPageCacheFailureLogInterval()).toBe(60_000);
+  });
+
+  it("takes an override", () => {
+    expect(resolvePageCacheFailureLogInterval(1000)).toBe(1000);
+  });
+
+  it.each([0, -1, 1.5, "60s"])("throws a TypeError naming the key for %j", (value) => {
+    expect(() => resolvePageCacheFailureLogInterval(value)).toThrow(TypeError);
+    expect(() => resolvePageCacheFailureLogInterval(value)).toThrow(
+      /pageCache\.failureLogInterval/,
+    );
+  });
+
+  it("reads the config key once per process", () => {
+    config.set("pageCache", { failureLogInterval: 5 });
+    expect(readPageCacheFailureLogInterval()).toBe(5);
+
+    config.set("pageCache", { failureLogInterval: 9 });
+    expect(readPageCacheFailureLogInterval()).toBe(5);
   });
 });

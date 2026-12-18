@@ -121,7 +121,7 @@ cluster never names a table another process lacks. A key a page registers later
 travels inline in that page's payload when the page uses it.
 
 A browser asks for the hashed table first. On a 404 it fetches the unhashed
-`/__warlock/translations/<locale>.json`, and only then retries the hashed one.
+`/__warlock/translations/<locale>.json`, and only then retries the hashed one. The server keeps the newest `web.translations.recentTables` tables per locale (default 8, read once per process).
 
 Use `useTrans()` under any local name. Do not pass the translator as a prop or
 store it: a translator passed on as a value is treated as computed, so the page

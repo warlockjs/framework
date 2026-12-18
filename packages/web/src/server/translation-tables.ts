@@ -6,17 +6,14 @@
  * hash always names the same bytes, which is what makes the response safe to
  * cache forever in production.
  *
- * Each locale keeps its most recent {@link RECENT_TRANSLATION_TABLES} tables.
+ * Each locale keeps its most recent `web.translations.recentTables` tables (default 8).
  * That covers the payloads a client already holds when the table changes
  * underneath it (a registration that landed after the page loaded, or a
  * development edit). A hash older than that answers 404 with `no-store`.
  */
+import { readRecentTranslationTables } from "./translation-tables-config";
 import { contentHash } from "../translations/delivery";
 import { TRANSLATION_TABLE_ROUTE_PREFIX } from "../translations/types";
-
-/** Tables per locale that stay servable, newest last. */
-// fixed: the retention window must cover the table versions a client can still hold; specs and the client protocol rely on it
-export const RECENT_TRANSLATION_TABLES = 8;
 
 /** One stored table: its serialized body, and whether it came from development. */
 export type StoredTranslationTable = {
@@ -109,8 +106,10 @@ export function publishTranslationTable(
   recent.set(hash, { body, development });
   latestByLocale.set(locale, hash);
 
+  const limit = readRecentTranslationTables();
+
   for (const oldest of recent.keys()) {
-    if (recent.size <= RECENT_TRANSLATION_TABLES) break;
+    if (recent.size <= limit) break;
     recent.delete(oldest);
   }
 

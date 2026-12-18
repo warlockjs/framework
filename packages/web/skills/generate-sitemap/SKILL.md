@@ -155,6 +155,7 @@ Concurrent servers can duplicate generation work; publication order remains
 defined by their claims. Claims are retained so numbers cannot be reused.
 Other instances refresh manifest metadata at most every `manifestPollMs`
 (default 30,000). A manual caller awaits its own server's post-request pass.
+The `web.sitemap` limits `supplierConcurrency` (4), `notGeneratedRetryAfter` (30 s), `unknownGenerationRelistMs` (1000), `retentionCount` (2), `retentionGraceMs` (3,600,000) and `maxFenceClaimAttempts` (32) are positive integers read once per process; a bad value throws a `TypeError` naming the key.
 
 ## Locales, shards and HTTP caching
 

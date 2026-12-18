@@ -1,6 +1,7 @@
 import type { Request } from "@warlock.js/core";
 import type { LocaleRoutingStrategy } from "./routing/locale-routing";
 import type { RobotsConfig } from "./sitemap/robots-config-types";
+import type { WebTranslationsConfig } from "./server/translation-tables-config";
 import type { WebSitemapConfig } from "./sitemap/sitemap-config-types";
 import type { WebErrorReportingConfigurations } from "./server/error-reporting-config";
 import type { SessionResolver } from "./session/session.types";
@@ -84,6 +85,8 @@ export type WebConfigurations = {
    */
   loaders?: "serial" | "parallel";
   sitemap?: WebSitemapConfig;
+  /** Translation table delivery: `recentTables` kept servable per locale (default 8). */
+  translations?: WebTranslationsConfig;
   robots?: RobotsConfig;
   localeRouting?: { strategy?: LocaleRoutingStrategy };
   /** Server error reporting: the `report()` hook and `maxQueuedReports` (default 100) and `reportConcurrency` (default 10). */

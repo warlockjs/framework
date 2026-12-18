@@ -388,7 +388,7 @@ changes the page evicts them. A model `saved`/`updated` listener can call
 or `.delete()` runs one query against the driver and fires no model events, so
 no listener runs. Call `invalidatePageCache` explicitly after a bulk write, with
 the tags of every page that shows those rows. A concurrent cold burst on one key
-shares one render; `pageCache.renderWaitTimeout` in `src/config/pageCache.ts` (milliseconds, default 30000) is how long the other requests wait for it before rendering on their own. `pageCache.maxBackgroundRefreshes` (default 16, read once per process) caps how many stale-page refreshes run at once.
+shares one render; `pageCache.renderWaitTimeout` in `src/config/pageCache.ts` (milliseconds, default 30000) is how long the other requests wait for it before rendering on their own. `pageCache.maxBackgroundRefreshes` (default 16, read once per process) caps how many stale-page refreshes run at once; `pageCache.failureLogInterval` (milliseconds, default 60000) is the shortest gap between two logged cache-backend failures.
 
 **`@warlock.js/cache` is an optional peer.** It is only loaded (via a lazy
 `await import(...)`) the first time some route with `serverCache: true`

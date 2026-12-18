@@ -78,6 +78,18 @@ export type WebSitemapConfig = {
    */
   readonly localeUrl?: (path: string, localeCode: string) => string;
   readonly regenerate?: RegeneratePolicy;
+  /** Page sitemap suppliers that run at the same time while a sitemap is built. A positive integer, default 4; read once per process. */
+  readonly supplierConcurrency?: number;
+  /** Seconds in the `Retry-After` header of the 503 served before the first generation completes. A positive integer, default 30. */
+  readonly notGeneratedRetryAfter?: number;
+  /** Milliseconds between storage listings that an unknown generation id may trigger. A positive integer, default 1000. */
+  readonly unknownGenerationRelistMs?: number;
+  /** Newest generations kept in storage whatever their age. A positive integer, default 2. */
+  readonly retentionCount?: number;
+  /** Milliseconds an older generation stays in storage before cleanup may delete it. A non-negative integer, default 3600000 (one hour). */
+  readonly retentionGraceMs?: number;
+  /** Tries to claim a shared generation fence before giving up. A positive integer, default 32. */
+  readonly maxFenceClaimAttempts?: number;
 };
 
 /**

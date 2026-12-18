@@ -9,6 +9,7 @@ import { type GenerateSitemapOptions } from "./generate-sitemap";
 import { resolveSitemapConfig } from "./resolve-sitemap-config";
 import { createSitemapLocalRuntime, type SitemapLocalRuntime } from "./sitemap-local-runtime";
 import { createSitemapArtifactStore } from "./sitemap-artifact-store";
+import { readSitemapLimits } from "./sitemap-limits-config";
 import { SitemapRefreshScheduler } from "./sitemap-refresh-scheduler";
 import type { SitemapServingState } from "./sitemap-serving-state";
 import {
@@ -42,10 +43,6 @@ function reportFailure(error: unknown): void {
   lastFailure = { error, at: Date.now() };
   console.error("[warlock:web] sitemap regeneration failed:", error);
 }
-
-/** How often an unknown generation id may trigger a fresh storage listing. */
-// fixed: rate limit on storage listings for ids that do not exist, so probing cannot hammer storage
-const UNKNOWN_GENERATION_RELIST_MS = 1_000;
 
 export function createServingState(
   active: Pick<SitemapLocalRuntime, "store" | "currentManifest">,
@@ -86,11 +83,11 @@ export function createServingState(
           : retained.keys;
 
       // A generation another instance published since the last listing is
-      // found within a second; random ids cost at most one listing a second.
+      // found within `web.sitemap.unknownGenerationRelistMs` (default one second); random ids cost at most one listing a second.
       if (
         !keys.has(generationId) &&
         retained !== undefined &&
-        now() - retained.listedAt >= UNKNOWN_GENERATION_RELIST_MS
+        now() - retained.listedAt >= readSitemapLimits().unknownGenerationRelistMs
       ) {
         keys = await relist();
       }

@@ -16,6 +16,7 @@ import {
 } from "../page-cache-entry-limit";
 import { setPageCacheEntry, type StoredPageCacheEntry } from "../page-cache-store";
 import type { PageCacheRefresh } from "../page-cache-flight";
+import { readPageCacheFailureLogInterval } from "../page-cache-config";
 import { admitPageCacheEntry } from "../page-cache-route-cap";
 import type { PageCacheOptIn } from "../../routing/route-identity";
 import type { SharedContext } from "../../index";
@@ -67,18 +68,16 @@ function replayableHeaders(
   return Object.keys(kept).length > 0 ? kept : undefined;
 }
 
-// fixed: log rate limit that keeps a failing cache from flooding stderr, not a behaviour setting
-const CACHE_FAILURE_LOG_INTERVAL_MS = 60_000;
 let lastCacheFailureLoggedAt = 0;
 
-/** Reports a cache-backend failure at most once a minute, so an outage is not one log line per request. */
+/** Reports a cache-backend failure at most once per `pageCache.failureLogInterval` (default one minute), so an outage is not one log line per request. */
 export function reportPageCacheFailure(
   operation: "lookup" | "store" | "invalidate",
   error: unknown,
 ): void {
   const now = Date.now();
 
-  if (now - lastCacheFailureLoggedAt < CACHE_FAILURE_LOG_INTERVAL_MS) return;
+  if (now - lastCacheFailureLoggedAt < readPageCacheFailureLogInterval()) return;
 
   lastCacheFailureLoggedAt = now;
   if (operation === "invalidate") {

@@ -1,4 +1,5 @@
 import type { Keywords } from "@mongez/localization";
+import { DEFAULT_RECENT_TRANSLATION_TABLES } from "./translation-tables-config";
 import { beforeEach, describe, expect, it } from "vitest";
 import { groupedTranslations, usageOf } from "@warlock.js/core";
 import { contentHash } from "../translations/delivery";
@@ -10,11 +11,7 @@ import {
   resetRouteSourceFiles,
   type GlobalTranslationDeliveryInput,
 } from "./global-translations";
-import {
-  RECENT_TRANSLATION_TABLES,
-  resetTranslationTablesForTests,
-  translationTableFor,
-} from "./translation-tables";
+import { resetTranslationTablesForTests, translationTableFor } from "./translation-tables";
 
 type Registry = Record<string, Keywords>;
 
@@ -265,7 +262,7 @@ describe("live delivery (development)", () => {
     const delivery = createLiveGlobalTranslationDelivery(input(source));
     const first = delivery.deliver("orders", "en").assets?.hash ?? "";
 
-    for (let version = 0; version < RECENT_TRANSLATION_TABLES; version += 1) {
+    for (let version = 0; version < DEFAULT_RECENT_TRANSLATION_TABLES; version += 1) {
       source.state.lists.en = { ...BOOT.en, app: { title: `v${version}` } };
       delivery.deliver("orders", "en");
     }

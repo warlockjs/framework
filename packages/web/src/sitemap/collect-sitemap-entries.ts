@@ -29,6 +29,7 @@ import {
   type SitemapSupplierContext,
 } from "./sitemap-page-export";
 import type { SitemapPageSource } from "./sitemap-page-source";
+import { readSitemapLimits } from "./sitemap-limits-config";
 
 export type CollectSitemapEntriesOptions = DiscoverPagesOptions & {
   readonly locales: LocaleMatrix;
@@ -63,10 +64,6 @@ type SupplierStep = {
   routePath: string | undefined;
   pageOptions: SitemapPageOptions | undefined;
 };
-
-/** Suppliers run at most this many at a time; their URLs are still added in page order. */
-// fixed: bounds concurrent user sitemap suppliers during a build; background work, not on the request path
-const SUPPLIER_CONCURRENCY = 4;
 
 const warnedTenantSuppliers = new WeakSet<SitemapPageSupplier>();
 
@@ -297,7 +294,8 @@ export async function collectSitemapEntries(
   const supplierSteps = steps.filter((step): step is SupplierStep => step.type === "supplier");
   const supplied = runWithConcurrency(
     supplierSteps.map((step) => () => resolveSupplier(step.supplier, supplierContext)),
-    SUPPLIER_CONCURRENCY,
+    // Suppliers run at most `web.sitemap.supplierConcurrency` at a time; URLs are still added in page order.
+    readSitemapLimits().supplierConcurrency,
   );
   let suppliedIndex = 0;
 

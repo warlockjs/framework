@@ -31,7 +31,7 @@ export type MixedSegmentParse =
   | { readonly type: "invalid"; readonly reason: string };
 
 /** The longest value one mixed-segment param captures, the same cap a whole-segment param has. */
-// fixed: the same capture cap a whole-segment parameter has; it keeps route matching linear
+// fixed: mirrors the router's own 100-character cap on a whole-segment parameter, so both kinds of segment match the same inputs
 const MIXED_PARAMETER_MAX_LENGTH = 100;
 
 const PARAMETER_NAME_CHARACTER = /[A-Za-z0-9_]/;
