@@ -159,3 +159,31 @@ describe("assertResolvedSite", () => {
     expect(() => assertResolvedSite({ site: "ghost", key: "1" }, realEstate)).toThrow(/ghost/);
   });
 });
+
+describe("validateSitesConfig: site fonts", () => {
+  it("SITE_FONTS_INVALID: fonts must be an array", () => {
+    const errors = validateSitesConfig({
+      sites: { shop: { hosts: ["shop.test"], fonts: "Cairo" as never } },
+    });
+
+    expect(errors.map((error) => error.code)).toEqual(["SITE_FONTS_INVALID"]);
+    expect(errors[0]!.message).toContain('Site "shop"');
+  });
+
+  it("accepts a font list and an empty list", () => {
+    const font = {
+      family: "Cairo",
+      variable: "--font-cairo",
+      files: [{ path: "src/fonts/cairo.woff2" }],
+    } as const;
+
+    expect(
+      validateSitesConfig({
+        sites: {
+          shop: { hosts: ["shop.test"], fonts: [font] },
+          admin: { hosts: ["a.test"], fonts: [] },
+        },
+      }),
+    ).toEqual([]);
+  });
+});

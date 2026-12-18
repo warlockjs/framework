@@ -228,7 +228,11 @@ function devFontCache(): FontCache {
   return (holder[FONT_CACHE_SLOT] ??= new Map());
 }
 
-/** Cache the first request's parsing, invalidating on config or font-file changes. */
+/**
+ * Cache the first request's parsing, invalidating on config or font-file changes.
+ * Each distinct font list (the app-wide one and every site's own) has its own
+ * entry, so sites alternating requests never re-parse one another's files.
+ */
 export function prepareDevFonts(root: string, fonts: readonly WebFont[]): PreparedFonts {
   const cache = devFontCache();
   const files = fonts.flatMap((font) =>
@@ -242,10 +246,11 @@ export function prepareDevFonts(root: string, fonts: readonly WebFont[]): Prepar
       return [resolved, stat.mtimeMs, stat.ctimeMs, stat.size];
     }),
   ]);
-  const previous = cache.get(root);
+  const slot = `${root}\0${createHash("sha256").update(JSON.stringify(fonts)).digest("hex").slice(0, 16)}`;
+  const previous = cache.get(slot);
   if (previous?.key === key) return previous.prepared;
   const prepared = prepareFonts(root, fonts);
-  cache.set(root, { key, prepared });
+  cache.set(slot, { key, prepared });
   for (const diagnostic of prepared.diagnostics)
     console.warn(`[warlock:web:fonts:${diagnostic.type}] ${diagnostic.message}`);
   return prepared;

@@ -85,6 +85,15 @@ The `Host` header is chosen by the client, so the cache is bounded: `resolveCach
 
 A site can carry its own `/robots.txt` policy: `robots` on a site (and on a `resolveHost` result, for a tenant host) is merged over `web.robots`. Each key set there replaces the global one, and `groups` and `extra` are replaced whole, not concatenated. A site without `robots` gets the global policy. See [Sitemap and robots.txt](/v/latest/web/guides/sitemap-and-robots).
 
+A site can carry its own `fonts`, the same list shape as `web.fonts`. It replaces `web.fonts` for that site, the way a site's `robots` is merged over `web.robots` but without merging: the lists are not concatenated, and `fonts: []` gives the site no fonts. A site without `fonts` keeps `web.fonts`. Each site's pages then link and preload only that site's faces, and the generated stylesheet is inlined when it fits `web.fontStylesheet.inlineMaxBytes`, so a small public site gets an inline `<style>` even when the admin site's families make a larger stylesheet that stays linked. Sites that declare the same list share one stylesheet, and a font file two sites use is emitted once. See [Fonts](/v/latest/web/essentials/fonts#fonts-per-site).
+
+```ts title="src/config/web.ts"
+sites: {
+  public: { hosts: ["zawagel.example"], fonts: [vazirmatn] },
+  admin: { hosts: ["admin.zawagel.example"], fonts: [cairo] },
+},
+```
+
 `localeRouting` on a site replaces the global `web.localeRouting` for that site. Omit it to inherit the global setting; use `{}` to disable locale routing for that site. The global locale codes and default locale still come from `app.localeCodes` and `app.localeCode`.
 
 ### A site's own locales
@@ -251,7 +260,8 @@ Multi-site boot checks fail early and name the offending configuration or file. 
 - two fixed sites use the same host and `basePath`;
 - a page route shadows an `src/app` route for the same method;
 - a dynamic site has no `web.resolveHost`, or a resolver exists without a dynamic site;
-- `unknownHost` names a site key that is not configured.
+- `unknownHost` names a site key that is not configured;
+- a site's `fonts` is not an array (`SITE_FONTS_INVALID`).
 
 An exact listed host always wins over the resolver, even if the resolver could claim it. This keeps the platform dashboard from becoming a tenant site.
 

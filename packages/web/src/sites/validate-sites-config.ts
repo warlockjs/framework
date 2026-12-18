@@ -14,6 +14,7 @@ export type SiteConfigErrorCode =
   | "SITE_HOST_OVERLAP"
   | "SITE_BASEPATH_INVALID"
   | "SITE_LOCALES_INVALID"
+  | "SITE_FONTS_INVALID"
   | "DYNAMIC_SITE_WITHOUT_RESOLVER"
   | "RESOLVER_WITHOUT_DYNAMIC_SITE"
   | "UNKNOWN_HOST_SITE_MISSING";
@@ -148,6 +149,15 @@ export function validateSitesConfig({
         code: "SITE_BASEPATH_INVALID",
         site: key,
         message: `Site "${key}" has invalid basePath "${String(basePath)}"; it must start with "/", must not end with "/", and must not be "/".`,
+      });
+    }
+
+    const siteFonts = (site as { fonts?: unknown }).fonts;
+    if (siteFonts !== undefined && !Array.isArray(siteFonts)) {
+      errors.push({
+        code: "SITE_FONTS_INVALID",
+        site: key,
+        message: `Site "${key}" has invalid fonts "${String(siteFonts)}"; it must be an array of font declarations (the same shape as web.fonts), or [] for no fonts.`,
       });
     }
 

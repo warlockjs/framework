@@ -1,6 +1,7 @@
 import type { Request } from "@warlock.js/core";
 import type { SharedContext } from "../index";
 import type { LocaleRoutingStrategy } from "../routing/locale-routing";
+import type { WebFont } from "../fonts/types";
 import type { RobotsConfig } from "../sitemap/robots-config-types";
 
 /** What the host resolver receives: the normalised host and the full request. */
@@ -59,6 +60,15 @@ export type FixedSiteConfig = {
    * not concatenated), and a site without `robots` gets the global policy.
    */
   robots?: Partial<RobotsConfig>;
+  /**
+   * This site's fonts. Declared, they replace `web.fonts` for this site (the
+   * lists are not concatenated): the site's pages link and preload only these
+   * faces, and the generated stylesheet is inlined when it fits
+   * `web.fontStylesheet.inlineMaxBytes`. `[]` gives the site no fonts. Omitted:
+   * the site uses `web.fonts`. Sites that declare the same list share one
+   * stylesheet and one set of files.
+   */
+  fonts?: readonly WebFont[];
 };
 
 /** A site whose hosts are claimed at runtime by `web.resolveHost`. */
@@ -74,6 +84,15 @@ export type DynamicSiteConfig = {
    * not concatenated), and a site without `robots` gets the global policy.
    */
   robots?: Partial<RobotsConfig>;
+  /**
+   * This site's fonts. Declared, they replace `web.fonts` for this site (the
+   * lists are not concatenated): the site's pages link and preload only these
+   * faces, and the generated stylesheet is inlined when it fits
+   * `web.fontStylesheet.inlineMaxBytes`. `[]` gives the site no fonts. Omitted:
+   * the site uses `web.fonts`. Sites that declare the same list share one
+   * stylesheet and one set of files.
+   */
+  fonts?: readonly WebFont[];
 };
 
 export type SiteConfig = FixedSiteConfig | DynamicSiteConfig;

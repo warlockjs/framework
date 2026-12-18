@@ -1416,7 +1416,7 @@ async function finishRender(
   const hasExplicitAlternates =
     bundle.metadata?.alternates !== undefined && Object.keys(bundle.metadata.alternates).length > 0;
 
-  const fonts = documentFonts(streamOptions.appRoot);
+  const fonts = documentFonts(streamOptions.appRoot, request.site?.key);
   const headConfig = readDocumentHeadConfig();
   // Small generated @font-face sets ride in the document as a nonced <style>
   // instead of a second render-blocking request (`web.fontStylesheet`).

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import { distinctFontLists } from "../fonts/site-fonts";
 import { webFontsPlugin } from "./fonts-plugin";
 import { hostRefusalPlugin } from "./host-refusal-plugin";
 import path from "node:path";
@@ -304,8 +305,8 @@ export async function createWebConnectorViteConfig(
       // `vite.middlewares.use(...)` after this call returns.
       ...options.leadingPlugins,
       hostRefusalPlugin(),
-      ...(options.fonts?.length
-        ? [webFontsPlugin({ appRoot: options.appRoot, fonts: options.fonts })]
+      ...(distinctFontLists(options.fonts, options.sites).length
+        ? [webFontsPlugin({ appRoot: options.appRoot, fonts: options.fonts, sites: options.sites })]
         : []),
       ...warlockClientBoundary({
         appRoot: options.appRoot,

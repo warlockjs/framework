@@ -107,6 +107,43 @@ same `<style>` the server sent, and navigating between pages never touches it.
 Builds made before this setting existed have no stylesheet text in their font
 manifest and keep linking the file until they are rebuilt.
 
+## Fonts per site
+
+In a [multi-site app](/v/latest/web/guides/multiple-sites-in-one-app) whose
+sites use different families, give each site its own `fonts`. A site's list
+replaces `web.fonts` for that site: it is not concatenated with it, and
+`fonts: []` gives the site no fonts. A site without `fonts` keeps `web.fonts`.
+
+```ts title="src/config/web.ts"
+export default {
+  fonts: [displayFont], // sites without their own `fonts`
+  sites: {
+    public: { hosts: ["example.com"], fonts: [vazirmatn] },
+    admin: { hosts: ["admin.example.com"], fonts: [cairo] },
+    docs: { hosts: ["docs.example.com"] }, // uses `web.fonts`
+  },
+} satisfies WebConfigurations;
+```
+
+The build prepares each distinct list once and records a stylesheet and a
+preload list for each site that declares `fonts`. Sites that declare the same
+list share one stylesheet, and a font file used by more than one list is
+emitted once. A request gets the stylesheet and preloads of the site that
+serves it, for a fixed site and for a `resolveHost` site alike, and a cached
+page carries its own site's links because the page cache is already partitioned
+by site.
+
+`web.fontStylesheet.inlineMaxBytes` applies to each site's own stylesheet, so a
+site whose families fit it gets an inline `<style>` while another site with
+larger families keeps its linked file. Development behaves the same as
+production, except that a site's stylesheet is served from
+`/@warlock/fonts-<id>.css` instead of a hashed file. `fontPreload: false` on a
+root, layout or page works as before. A site's `fonts` that is not an array
+fails boot with `SITE_FONTS_INVALID`. A production build made before this
+setting existed has no per-site entries: rebuild so the server finds the entry
+it expects (a missing entry fails the first render with
+`Malformed web font manifest; rebuild the application`).
+
 ## Declaration options
 
 Each family requires `family`, `variable` (a unique CSS custom property

@@ -5,6 +5,7 @@
  */
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { distinctFontLists } from "../fonts/site-fonts";
 import { webFontsPlugin } from "./fonts-plugin";
 import type { Plugin } from "vite";
 import { ISLANDS_CLIENT_SOURCE } from "./hydration-entries";
@@ -262,8 +263,8 @@ export async function buildWarlockHydrationClient(
         moduleBoundary: options.moduleBoundary,
         sites: options.sites,
       }),
-      ...(options.fonts?.length
-        ? [webFontsPlugin({ appRoot: options.appRoot, fonts: options.fonts })]
+      ...(distinctFontLists(options.fonts, options.sites).length
+        ? [webFontsPlugin({ appRoot: options.appRoot, fonts: options.fonts, sites: options.sites })]
         : []),
       ...(options.plugins ?? []),
     ],

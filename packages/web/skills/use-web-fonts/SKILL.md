@@ -134,6 +134,17 @@ export default function AboutPage() {
   the file stays linked unless `style-src` (or `style-src-elem`) allows
   `'unsafe-inline'` without a nonce or hash, since the policy would block the
   inline `<style>`.
+- Per-site fonts (5.76.0): in a multi-site app, `web.sites.<key>.fonts` (same
+  list shape as `web.fonts`) replaces `web.fonts` for that site, never
+  concatenated; `[]` gives the site no fonts and a site without `fonts` keeps
+  `web.fonts`. The build calls `prepareFonts()` once per distinct list, so sites
+  with identical lists share one stylesheet and a font file used by two lists is
+  emitted once. Each request links and preloads only its own site's faces (fixed
+  and dynamic sites; the page cache is keyed by site), and
+  `web.fontStylesheet.inlineMaxBytes` applies to each site's stylesheet. In
+  development a site's stylesheet is `/@warlock/fonts-<id>.css`. A non-array
+  `fonts` fails boot with `SITE_FONTS_INVALID`; rebuild after adding it, since
+  an older build has no per-site manifest entry.
 - `display` defaults to `swap`. `fallback` accepts Arial, Helvetica, Times New
   Roman, Segoe UI, Roboto, Liberation Sans, or an array. An Arial fallback also lists local("Liberation Sans") so the same adjusted face applies on Linux. Use names from this recorded set; any other value (for example one read from JSON) fails before any font is processed with an error that names the family, the value and the supported list.
 - Use the CSS variable; naming only the real family bypasses the adjusted stack.

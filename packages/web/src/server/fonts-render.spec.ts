@@ -10,9 +10,11 @@ import DefaultApp from "../components/default-app";
 import { connectPageContext, type PageRouteEntry } from "./execute-page-request";
 import { normalizePageModule } from "./normalize-page-module";
 import { composeLayoutModules } from "./compose-layout-modules";
+import { documentFonts } from "./document-fonts";
 import { renderPageRequest } from "./render-page";
 import { resetDocumentHeadConfigForTests } from "./document-head-config";
 import { FONT_MANIFEST, prepareFonts } from "../fonts/prepare-fonts";
+import { prepareFontManifest } from "../fonts/site-fonts";
 import type { WebFont } from "../fonts/types";
 
 const manifest = vi.hoisted(() => ({ value: undefined as { clientDir: string } | undefined }));
@@ -60,7 +62,13 @@ function entry(): PageRouteEntry {
     },
   };
 }
-async function render(route = entry(), dataRequest = false, appRoot?: string, nonce?: string) {
+async function render(
+  route = entry(),
+  dataRequest = false,
+  appRoot?: string,
+  nonce?: string,
+  siteKey?: string,
+) {
   const rendered = await renderPageRequest("/", {
     routes: [route],
     appRoot,
@@ -71,7 +79,15 @@ async function render(route = entry(), dataRequest = false, appRoot?: string, no
       // attached in this renderer harness.
       vi.spyOn(response, "header").mockReturnValue(response);
       return {
-        request: { locale: "en", path: "/", method: "GET", nonce } as unknown as Request,
+        request: {
+          locale: "en",
+          path: "/",
+          method: "GET",
+          nonce,
+          ...(siteKey === undefined
+            ? {}
+            : { site: { key: siteKey, host: `${siteKey}.test`, basePath: "" } }),
+        } as unknown as Request,
         response,
       };
     },
@@ -254,5 +270,146 @@ describe("fonts in rendered documents", () => {
       document.bundle?.document?.stylesheetUrls,
     );
     expect(document.html).toContain('as="font"');
+  });
+  describe("per-site fonts", () => {
+    const face = { path: "src/fonts/fixtures/web-font-fixture.woff2" };
+    const family = (name: string, files: WebFont["files"], preload = false): WebFont => ({
+      family: name,
+      variable: `--font-${name.toLowerCase()}`,
+      fallback: "Arial",
+      files: files.map((file) => ({ ...file, preload })),
+    });
+    const appWide = [family("Everyone", [face])];
+    const publicFonts = [family("Reader", [face], true)];
+    const adminFonts = [
+      family("Console", [
+        { ...face, weight: 400 },
+        { ...face, weight: 600 },
+        { ...face, weight: 700 },
+      ]),
+    ];
+    const sites = {
+      public: { hosts: ["public.test"], fonts: publicFonts },
+      admin: { hosts: ["admin.test"], fonts: adminFonts },
+      plain: { hosts: ["plain.test"] },
+      bare: { hosts: ["bare.test"], fonts: [] },
+    };
+    // Between the two sizes: the small set is inlined, the larger one stays linked.
+    const inlineMaxBytes = Buffer.byteLength(prepareFonts(process.cwd(), publicFonts).css);
+    const sizes = [publicFonts, adminFonts].map((list) =>
+      Buffer.byteLength(prepareFonts(process.cwd(), list).css),
+    );
+
+    function production() {
+      const clientDir = mkdtempSync(path.join(os.tmpdir(), "warlock-font-manifest-"));
+      directories.push(clientDir);
+      mkdirSync(path.join(clientDir, ".vite"));
+      writeFileSync(
+        path.join(clientDir, FONT_MANIFEST),
+        JSON.stringify(prepareFontManifest(process.cwd(), appWide, sites).manifest),
+      );
+      manifest.value = { clientDir };
+      // The server must read the build's manifest, never the (now missing) files.
+      const missing = (list: WebFont[]) =>
+        list.map((font) => ({ ...font, files: [{ path: "missing-in-production.woff2" }] }));
+      config.set("web", {
+        fonts: missing(appWide),
+        fontStylesheet: { inlineMaxBytes },
+        sites: {
+          ...sites,
+          public: { ...sites.public, fonts: missing(publicFonts) },
+          admin: { ...sites.admin, fonts: missing(adminFonts) },
+        },
+      });
+    }
+
+    beforeEach(() => {
+      expect(sizes[0]!).toBeLessThan(sizes[1]!);
+      config.set("web", { fonts: appWide, sites, fontStylesheet: { inlineMaxBytes } });
+    });
+
+    it.each(["development", "production"])(
+      "gives each site only its own faces, the smaller one inlined, in %s",
+      async (mode) => {
+        if (mode === "production") production();
+        const reader = await render(entry(), false, undefined, undefined, "public");
+        const console_ = await render(entry(), false, undefined, undefined, "admin");
+
+        for (const html of [reader.html, reader.streamed]) {
+          expect(html).toContain('data-wl="font-css"');
+          expect(html).toContain('font-family:"Reader"');
+          expect(html).not.toContain('"Console"');
+          expect(html).not.toContain('"Everyone"');
+          expect(html.match(/rel="preload" as="font"/g)).toHaveLength(1);
+          expect(html).not.toContain('rel="stylesheet"');
+        }
+        for (const html of [console_.html, console_.streamed]) {
+          expect(html).not.toContain('data-wl="font-css"');
+          expect(html).not.toContain('"Reader"');
+          expect(html).not.toContain('"Everyone"');
+          expect(html).not.toContain('as="font"');
+          expect(html).toContain(
+            mode === "production"
+              ? `rel="stylesheet" href="${prepareFonts(process.cwd(), adminFonts).document.stylesheetUrl}"`
+              : 'rel="stylesheet" href="/@warlock/fonts-',
+          );
+        }
+        // The data response for client navigation carries the same site's slots.
+        const data = await render(entry(), true, undefined, undefined, "admin");
+        expect(data.bundle?.document?.fontPreloads).toEqual(
+          console_.bundle?.document?.fontPreloads,
+        );
+        expect(data.bundle?.document?.stylesheetUrls).toEqual(
+          console_.bundle?.document?.stylesheetUrls,
+        );
+      },
+    );
+
+    it.each(["development", "production"])(
+      "keeps the app-wide list for a site without fonts and for a request outside any site in %s",
+      async (mode) => {
+        if (mode === "production") production();
+        for (const siteKey of ["plain", undefined, "unknown"]) {
+          const rendered = await render(entry(), false, undefined, undefined, siteKey);
+          expect(rendered.streamed).toContain('font-family:"Everyone"');
+          expect(rendered.streamed).not.toContain('"Reader"');
+          expect(rendered.streamed).not.toContain('"Console"');
+        }
+      },
+    );
+
+    it.each(["development", "production"])(
+      "gives a site with `fonts: []` no font links in %s",
+      async (mode) => {
+        if (mode === "production") production();
+        const rendered = await render(entry(), false, undefined, undefined, "bare");
+        expect(rendered.streamed).not.toContain("@font-face");
+        expect(rendered.streamed).not.toContain('as="font"');
+        expect(rendered.streamed).not.toContain("/@warlock/fonts");
+        expect(rendered.streamed).not.toContain("/assets/font-");
+      },
+    );
+
+    it("applies web.fontStylesheet.inlineMaxBytes to each site's own set", async () => {
+      config.set("web", { fonts: appWide, sites, fontStylesheet: { inlineMaxBytes: sizes[1]! } });
+      const rendered = await render(entry(), false, undefined, undefined, "admin");
+      expect(rendered.streamed).toContain('data-wl="font-css"');
+      // The limit is read once per process; read it again for the second value.
+      resetDocumentHeadConfigForTests();
+      config.set("web", { fonts: appWide, sites, fontStylesheet: { inlineMaxBytes: 0 } });
+      expect((await render(entry(), false, undefined, undefined, "public")).streamed).toContain(
+        'rel="stylesheet" href="/@warlock/fonts-',
+      );
+    });
+
+    it("names a stale production build instead of serving another site's fonts", async () => {
+      production();
+      const { manifest: written } = prepareFontManifest(process.cwd(), appWide, {
+        public: sites.public,
+      });
+      writeFileSync(path.join(manifest.value!.clientDir, FONT_MANIFEST), JSON.stringify(written));
+      expect(() => documentFonts(process.cwd(), "admin")).toThrow("rebuild the application");
+      expect(documentFonts(process.cwd(), "public")?.css).toContain("Reader");
+    });
   });
 });

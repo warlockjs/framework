@@ -59,6 +59,16 @@ export type FontDocument = {
 };
 
 /**
+ * The production font manifest (`.vite/warlock-fonts.json`). The top-level
+ * fields are the app-wide document (`web.fonts`), absent when `web.fonts` is
+ * empty. `sites` holds one document per site that declares its own `fonts`,
+ * keyed by site key; `null` is a site declared with `fonts: []`.
+ */
+export type FontManifest = Partial<FontDocument> & {
+  sites?: Readonly<Record<string, FontDocument | null>>;
+};
+
+/**
  * `web.fontStylesheet`: how the generated `@font-face` stylesheet reaches the
  * document.
  */

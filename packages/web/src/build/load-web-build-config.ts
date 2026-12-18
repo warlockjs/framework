@@ -30,6 +30,7 @@ function staticSites(sites: SitesConfig | undefined): SitesConfig | undefined {
         ...("hosts" in site ? { hosts: [...site.hosts] } : { dynamic: true as const }),
         ...(site.basePath === undefined ? {} : { basePath: site.basePath }),
         ...(site.localeRouting === undefined ? {} : { localeRouting: { ...site.localeRouting } }),
+        ...(site.fonts === undefined ? {} : { fonts: site.fonts }),
       },
     ]),
   );

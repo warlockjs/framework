@@ -15,7 +15,8 @@ import { afterEach, describe, expect, it } from "vitest";
 import { webFontsPlugin } from "./fonts-plugin";
 import { loadWebBuildConfig } from "../build/load-web-build-config";
 import { DEV_FONT_CSS, FONT_MANIFEST } from "../fonts/prepare-fonts";
-import type { FontDocument, WebFont } from "../fonts/types";
+import type { FontDocument, FontManifest, WebFont } from "../fonts/types";
+import { devFontStylesheetUrl } from "../fonts/site-fonts";
 
 const roots: string[] = [];
 afterEach(() => {
@@ -124,5 +125,94 @@ describe("declared fonts in Vite", () => {
       );
       await vite.close();
     }
+  });
+  it("emits one stylesheet per distinct site list and the shared file once, and serves them in development", async () => {
+    const { root, fonts } = fixture();
+    const adminFonts: WebFont[] = [
+      {
+        family: "Console",
+        variable: "--font-console",
+        fallback: "Arial",
+        files: [
+          { path: "src/fonts/display.woff2" },
+          { path: "src/fonts/display.woff2", weight: 700 },
+        ],
+      },
+    ];
+    const sites = {
+      public: { hosts: ["public.test"], fonts: structuredClone(fonts) },
+      admin: { hosts: ["admin.test"], fonts: adminFonts },
+      plain: { hosts: ["plain.test"] },
+    };
+    await build({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      publicDir: false,
+      plugins: [webFontsPlugin({ appRoot: root, fonts, sites })],
+      build: { outDir: "dist/client", rollupOptions: { input: path.join(root, "entry.js") } },
+    });
+    const client = path.join(root, "dist/client");
+    const manifest = JSON.parse(
+      readFileSync(path.join(client, FONT_MANIFEST), "utf8"),
+    ) as FontManifest;
+    // `public` repeats `web.fonts`, so it is the app-wide document; `admin` has its own.
+    expect(manifest.sites?.public).toEqual({
+      stylesheetUrl: manifest.stylesheetUrl,
+      preloads: manifest.preloads,
+      css: manifest.css,
+    });
+    expect(manifest.sites?.admin?.stylesheetUrl).not.toBe(manifest.stylesheetUrl);
+    expect(manifest.sites?.admin?.css).not.toContain('"Display"');
+    expect(manifest.sites).not.toHaveProperty("plain");
+    const emitted = readdirSync(path.join(client, "assets"));
+    expect(
+      emitted.filter((name) => name.endsWith(".css") && name.startsWith("font-")),
+    ).toHaveLength(2);
+    // Both lists read the same source bytes: one emitted font file.
+    expect(emitted.filter((name) => name.endsWith(".woff2"))).toHaveLength(1);
+
+    const vite = await createServer({
+      root,
+      configFile: false,
+      logLevel: "silent",
+      server: { middlewareMode: true, hmr: false, watch: null },
+      plugins: [webFontsPlugin({ appRoot: root, fonts, sites })],
+    });
+    const server = createHttpServer((request, response) =>
+      vite.middlewares(request, response, () => {
+        response.statusCode = 404;
+        response.end();
+      }),
+    );
+    try {
+      await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("missing ephemeral address");
+      const origin = `http://127.0.0.1:${address.port}`;
+      const app = await (await fetch(origin + DEV_FONT_CSS)).text();
+      const site = await fetch(origin + devFontStylesheetUrl(adminFonts, fonts));
+      expect(site.headers.get("content-type")).toContain("text/css");
+      const siteCss = await site.text();
+      expect(app).toContain('"Display"');
+      expect(siteCss).toContain('"Console"');
+      expect(siteCss).not.toContain('"Display"');
+      expect((await fetch(`${origin}/@warlock/fonts-000000000000.css`)).status).toBe(404);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close((error) => (error ? reject(error) : resolve())),
+      );
+      await vite.close();
+    }
+  });
+  it("keeps a site's own fonts in the build-safe sites shape", async () => {
+    const { root, fonts } = fixture();
+    writeFileSync(
+      path.join(root, "src/config/web.ts"),
+      `export default { fonts: ${JSON.stringify(fonts)}, sites: { shop: { hosts: ["shop.test"], fonts: ${JSON.stringify(fonts)} }, plain: { hosts: ["plain.test"] } } };`,
+    );
+    const { sites } = await loadWebBuildConfig(root);
+    expect(sites?.shop).toEqual({ hosts: ["shop.test"], fonts });
+    expect(sites?.plain).toEqual({ hosts: ["plain.test"] });
   });
 });
