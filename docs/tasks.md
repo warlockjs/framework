@@ -20,7 +20,8 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
-- T-331 (2026-12-18): ship the fix as a 5.75.1 patch now (recommended), or with 5.76.0?
+- Next releases (2026-12-19, see "Next release"): 5.75.1 now with T-331, T-332, T-333, T-335 (recommended), then 5.76.0;
+  and T-336 (`@mongez/http` `patch`): a major with `patch(path, data, options)`, or a minor that also accepts a body.
 - T-328 (Zawagel 5.74 report, 2026-12-18): per-site fonts in 5.76.0? Recommended: yes (two apps asked). Asked again
   in the 5.75.0 release mail.
 - Next-major items (T-007, T-009, T-033, and the 6.0 halves of T-042 and T-047) wait for 6.0.
@@ -35,12 +36,15 @@ measured before/after table from the request-cost bench (`tools/bench/request-co
 JSON route 206 -> 138 us, 404 176 -> 109 us, cache hit `br` 247 -> 165 us. The plan's target (JSON 80-100 us, cache
 hit 100-120 us) was not fully reached.
 
-- **Next (proposed for 5.76.0):** T-328 per-site fonts (owner decision waiting; recommended for 5.76.0, asked by two
-  apps); T-327 request-path leftovers (a few microseconds each; also check the raw-Fastify row, which read +5-7 us at
-  `warn` in two 5.75.0 A/B rounds, within the bench's ~10 us noise); T-329 the bench row for a page whose loader
-  queries a database; T-330 (e2e: out-of-process iframes stay pending, mocks miss them) and T-331 (`public/` files
-  10-20 us slower on 5.75.0: an 11th `close` listener makes Node warn per request; 5.75.1 patch recommended). T-321 stays open for the constants that do not run
-  while serving a request.
+- **Proposed 2026-12-19, waiting for the owner's go-ahead:**
+  - **5.75.1 patch (bugs apps hit on 5.75.0, about 1.5-2 h end to end):** T-331 (`public/` files: the 11th `close`
+    listener and the per-request Node warning), T-332 (WL9021 false positive that fails `warlock check`), T-333
+    (WL1010 once per file), T-335 (e2e `waitFor` any match). Each fix reproduces its finding first, ships its spec,
+    docs and CHANGELOG entry; one QA pass and the bench's `public-file` row (two alternating sessions) before release.
+  - **5.76.0 minor:** T-328 per-site fonts (owner decision waiting), T-330 e2e out-of-process iframes (CDP sessions in
+    `cdp.ts`, then auto-attach), T-334 `responseSchema` for any status (410/502/504 enum members), T-327 request-path
+    leftovers, T-329 the database-page bench row.
+  - **Outside this repo:** T-336 `@mongez/http` `patch` signature, for a Mongez session.
 - **Separate, later:** T-309 client-rendered mode (design page first).
 - **Dropped:** replacing Fastify (owner, 2026-12-18; see T-310); T-306, T-307 and T-308 (closed 2026-12-18).
 
@@ -165,12 +169,76 @@ microseconds and the release takes them all. Line numbers are 5.74.0 `esm/*.mjs`
 - Acceptance: the request-cost bench rows touched by each item drop; existing specs stay green.
 - Status: open; candidates for the next speed release.
 
-## From the 2026-12-18 Shoof T-041 and Zawagel 5.75 pages
+## From the 2026-12-18 Shoof T-041, Shoof 0.2.0 and Zawagel 5.75 pages
 
-Sources: Shoof's "Warlock.js findings · Shoof T-041" (https://shoof.mentoor.io/artifacts/01a28997-756c-7165-a5ea-27c1d01eefe4,
+Sources: Shoof's "Warlock.js findings · Shoof 0.2.0" (https://shoof.mentoor.io/artifacts/01a28a10-2fa6-7604-b8ff-44dab9300682),
+"Warlock.js findings · Shoof T-041" (https://shoof.mentoor.io/artifacts/01a28997-756c-7165-a5ea-27c1d01eefe4,
 its U-1, filed unconfirmed) and Zawagel's "Warlock 5.75 Benchmark"
 (https://shoof.mentoor.io/artifacts/01a289be-b0eb-71a7-a0f5-edc12128f590). Checked by the framework session on
 2026-12-18 against `main` (5.75.0).
+
+### T-332 [bug] `warlock check` WL9021: a plain type named like a model is read as the model
+
+- Source: Shoof T-041 page, F-2 (https://shoof.mentoor.io/artifacts/01a28997-756c-7165-a5ea-27c1d01eefe4).
+- What: `annotatedModel()` (`packages/core/src/tooling/check/model-property-reads.ts:348-353`) returns the annotation's
+  identifier, and every annotated parameter is declared as that model (`:423-426`). `comment: Comment` where
+  `Comment` is a plain wire type imported from a non-model file is checked as the `Comment` model: false WL9021
+  errors fail `warlock check`, and the advice (`comment.get("author")`) or `--fix` would crash at runtime.
+- Fix: treat an annotation as a model only when its identifier resolves to the model class (imported from a model
+  file, or the class declared in the same file); skip type-only imports from other files.
+- Repro: Shoof's code on the page. Here: a `Post` wire type next to the scaffold's `Post` model, queued in
+  `warlock check` on the 5.75.0 scaffold (2026-12-18). Source lines match `main` (5.75.0).
+- Acceptance: a spec where the plain type gives no WL9021 and the model still does; CHANGELOG.
+- Status: open; source confirmed, local run queued.
+
+### T-333 [bug] WL1010 is printed once per key, not once per file
+
+- Source: Shoof T-041 page, F-3.
+- What: `parseLocaleDictionary` pushes one warning per (key, locale) (`packages/core/src/localization/parse-locale-dictionary.ts:218-221`)
+  and `registerLocaleDictionary` emits each (`register-locale-dictionary.ts:63-66`) although its comment says "once
+  per file". Shoof saw 97 lines before every command and in production logs.
+- Repro (run 2026-12-18 on `main` 5.75.0, `node --import tsx` on `parseLocaleDictionary` with three keys carrying
+  `ar` and `localeCodes: ["en"]`): `keys: 3, warnings: 3`, one "Ignored locale" line per key.
+- Not confirmed: the page says 5.74.0 printed none for the same file. This code is unchanged since 5.51.0, so
+  something else changed what loads; check on a 5.74.0 copy before writing a release note about it.
+- Fix: one WL1010 per file naming the ignored locales and the entry count.
+- Acceptance: spec for one warning per file; CHANGELOG.
+- Status: open, confirmed.
+
+### T-334 [feature] `responseSchema` cannot declare 410, 502 or 504
+
+- Source: Shoof 0.2.0 page, F-1 (https://shoof.mentoor.io/artifacts/01a28a10-2fa6-7604-b8ff-44dab9300682) and Shoof
+  T-041 page, F-4.
+- What: `ResponseSchema` (`packages/core/src/resource/types.ts:123-127`) is keyed by the `ResponseStatus` enum
+  (`packages/core/src/http/response.ts:71-93`), which has no 410, 502 or 504, so declaring them is TS2353 and the
+  OpenAPI document cannot list them. Shoof has 4 routes answering 410 and one answering 502.
+- Fix: add `GONE = 410`, `BAD_GATEWAY = 502`, `GATEWAY_TIMEOUT = 504` (and check 415) to `ResponseStatus`; key
+  `ResponseSchema` by any standard status code (a numeric union) so a missing enum member never blocks a contract.
+- Repro: Shoof's `tsc` output on the page; here a 410/502/504 schema in the 5.75.0 scaffold, typecheck queued.
+- Acceptance: a type spec that accepts 410/502/504; OpenAPI output lists them; docs page; CHANGELOG.
+- Status: open; source confirmed, local typecheck queued.
+
+### T-335 [bug] e2e `waitFor({ selector, text })` checks only the first element matching the selector
+
+- Source: Shoof T-041 page, F-5.
+- What: `packages/core/src/e2e/page.ts:259` uses `document.querySelector(selector)`; with text on a later match the
+  wait times out although the element is visible. Two of Shoof's new scenes failed on it.
+- Fix: `querySelectorAll` and pass when any visible match contains the text; regression spec with the text on the
+  second match.
+- Repro: Shoof's scene on the page; here a two-element page through `BrowserPage`, queued (2026-12-18).
+- Status: open; source confirmed, local run queued.
+
+### T-336 [bug] (Mongez, not this repo) `@mongez/http` `patch(path, body)` sends no body
+
+- Source: Shoof T-041 page, F-1. Recorded here because the framework depends on `@mongez/http`; the fix belongs in
+  the Mongez repository, which is not on this server.
+- What: `post(path, data, options)` and `put(path, data, options)` take the body, `patch(path, options)` and
+  `delete(path, options)` read it from `options.data`. Shoof wrote 3 of 3 new patch calls the post way.
+- Repro (run 2026-12-18 with the installed `@mongez/http` 3.5.2): `POST {"role":"editor"}`, `PATCH (empty body)`,
+  `PATCH {"role":"editor"}` for `post(url, body)`, `patch(url, body)`, `patch(url, { data: body })`.
+- Fix (owner's call): `patch(path, data?, options?)` in a major, or accept a body-shaped second argument with a
+  deprecation warning in a minor; say it in the package skill until then.
+- Status: open, confirmed; needs a Mongez session.
 
 ### T-330 [bug] e2e: an out-of-process iframe stays pending and `mockRequests()` never reaches it
 
