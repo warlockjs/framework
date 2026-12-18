@@ -42,6 +42,22 @@ describe("native WebSocket CDP transport", () => {
     expect(count).toBe(1);
   });
 
+  it("addresses a child session and tags its events with the session id", async () => {
+    const { endpoint, cdp } = await connect();
+    const seen: (string | undefined)[] = [];
+    cdp.on("Page.loadEventFired", (_params, sessionId) => {
+      seen.push(sessionId);
+    });
+    await cdp.command("Network.enable", {});
+    await cdp.command("Network.enable", {}, 1000, "child-1");
+    expect(endpoint.commands[0]).not.toHaveProperty("sessionId");
+    expect(endpoint.commands[1]).toMatchObject({ method: "Network.enable", sessionId: "child-1" });
+    endpoint.event("Page.loadEventFired", { timestamp: 1 });
+    endpoint.event("Page.loadEventFired", { timestamp: 2 }, "child-1");
+    await delay(20);
+    expect(seen).toEqual([undefined, "child-1"]);
+  });
+
   it("reports protocol errors and bounded command timeouts", async () => {
     const { cdp } = await connect(({ method }) =>
       method === "Runtime.enable" ? { error: { message: "Unsupported domain" } } : undefined,

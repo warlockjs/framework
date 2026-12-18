@@ -2,7 +2,13 @@ import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import type { Duplex } from "node:stream";
 
-export type FakeCommand = { id: number; method: string; params: Record<string, unknown> };
+export type FakeCommand = {
+  id: number;
+  method: string;
+  params: Record<string, unknown>;
+  /** Set when the command addresses a child target attached in flat mode. */
+  sessionId?: string;
+};
 type Reply = { result?: unknown; error?: { message: string } };
 
 /** A dependency-free WebSocket endpoint for exercising the native Node client.
@@ -97,8 +103,10 @@ export async function fakeCdp(
   return {
     url: `ws://127.0.0.1:${address.port}/devtools/page/fake`,
     commands,
-    event: (method: string, params: unknown) => {
-      for (const socket of sockets) send(socket, { method, params });
+    /** Pass `sessionId` to emit the event as coming from an attached child target. */
+    event: (method: string, params: unknown, sessionId?: string) => {
+      for (const socket of sockets)
+        send(socket, sessionId === undefined ? { method, params } : { method, params, sessionId });
     },
     disconnect: () => {
       for (const socket of sockets) socket.destroy();

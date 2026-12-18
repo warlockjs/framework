@@ -225,6 +225,49 @@ describe("browser page over a fake CDP endpoint", () => {
     await expect(never.page.waitFor({ text: "missing", timeoutMs: 60 })).rejects.toThrow("waitFor");
   });
 
+  describe("waitFor with several elements matching the selector", () => {
+    type FakeElement = { text: string; width?: number; visibility?: string };
+    // Runs the browser-side expression against a minimal document.
+    const withElements = (elements: FakeElement[], href = "http://127.0.0.1:12345/") => {
+      const wrapped = elements.map((element) => ({
+        innerText: element.text,
+        getBoundingClientRect: () => ({ width: element.width ?? 10, height: 10 }),
+        visibility: element.visibility ?? "visible",
+      }));
+      return (expression: string) =>
+        new Function("document", "location", "getComputedStyle", `return ${expression};`)(
+          { querySelectorAll: () => wrapped, body: wrapped[0] },
+          { href },
+          (element: { visibility: string }) => ({ visibility: element.visibility }),
+        );
+    };
+
+    it("passes when the text is on a later match, not only the first", async () => {
+      const { page } = await setup(withElements([{ text: "first" }, { text: "second needle" }]));
+      await page.waitFor({ selector: ".row", text: "needle", timeoutMs: 300 });
+    });
+
+    it("still fails when no visible match holds the text", async () => {
+      const { page } = await setup(
+        withElements([
+          { text: "first" },
+          { text: "hidden needle", visibility: "hidden" },
+          { text: "collapsed needle", width: 0 },
+        ]),
+      );
+      await expect(
+        page.waitFor({ selector: ".row", text: "needle", timeoutMs: 100 }),
+      ).rejects.toThrow("waitFor");
+    });
+
+    it("passes on the first visible match when no text is asked", async () => {
+      const { page } = await setup(
+        withElements([{ text: "hidden", visibility: "hidden" }, { text: "shown" }]),
+      );
+      await page.waitFor({ selector: ".row", timeoutMs: 300 });
+    });
+  });
+
   it("arms navigation before invoking the action, including reloads", async () => {
     const before = { href: "http://127.0.0.1:12345/", timeOrigin: 1 };
     const { page, endpoint } = await setup((expression) =>
@@ -451,6 +494,280 @@ describe("mocked requests and extra headers", () => {
     await page.setExtraHeaders({ locale: "ar" });
 
     expect(commandsOf(endpoint, "Network.setExtraHTTPHeaders")[0]!.params).toEqual({
+      headers: { locale: "ar" },
+    });
+  });
+});
+
+describe("out-of-process iframes", () => {
+  const attached = (sessionId: string, type = "iframe", waitingForDebugger = true) => ({
+    sessionId,
+    targetInfo: { targetId: `target-${sessionId}`, type, url: "http://frame.test/" },
+    waitingForDebugger,
+  });
+  const commandsOf = (endpoint: { commands: FakeCommand[] }, method: string, sessionId?: string) =>
+    endpoint.commands.filter(
+      (command) => command.method === method && command.sessionId === sessionId,
+    );
+  const methodsOn = (endpoint: { commands: FakeCommand[] }, sessionId: string) =>
+    endpoint.commands
+      .filter((command) => command.sessionId === sessionId)
+      .map(({ method }) => method);
+
+  it("asks the page to attach child targets paused at start, in flat mode", async () => {
+    const { page, endpoint } = await setup();
+    await page.initialize();
+    expect(commandsOf(endpoint, "Target.setAutoAttach")[0]!.params).toEqual({
+      autoAttach: true,
+      waitForDebuggerOnStart: true,
+      flatten: true,
+    });
+  });
+
+  it("observes an attached iframe, then resumes it", async () => {
+    const { page, endpoint } = await setup();
+    await page.initialize();
+    endpoint.event("Target.attachedToTarget", attached("frame-1"));
+
+    await vi.waitFor(() =>
+      expect(commandsOf(endpoint, "Runtime.runIfWaitingForDebugger", "frame-1")).toHaveLength(1),
+    );
+    // Observation and nested auto-attach come first; resuming is last. No mocks yet: no Fetch.
+    expect(methodsOn(endpoint, "frame-1")).toEqual([
+      "Network.enable",
+      "Runtime.enable",
+      "Log.enable",
+      "Target.setAutoAttach",
+      "Runtime.runIfWaitingForDebugger",
+    ]);
+  });
+
+  it("only resumes a target that is not an iframe, and nothing that is not waiting", async () => {
+    const { endpoint } = await setup();
+    endpoint.event("Target.attachedToTarget", attached("worker-1", "worker"));
+    endpoint.event("Target.attachedToTarget", attached("frame-2", "iframe", false));
+
+    await vi.waitFor(() =>
+      expect(methodsOn(endpoint, "frame-2")).toContain("Target.setAutoAttach"),
+    );
+    expect(methodsOn(endpoint, "worker-1")).toEqual(["Runtime.runIfWaitingForDebugger"]);
+    expect(methodsOn(endpoint, "frame-2")).not.toContain("Runtime.runIfWaitingForDebugger");
+  });
+
+  it("resumes the iframe even when setting it up fails", async () => {
+    const endpoint = await fakeCdp((command) =>
+      command.method === "Network.enable" && command.sessionId === "frame-3"
+        ? { error: { message: "Target closed" } }
+        : { result: {} },
+    );
+    cleanups.push(endpoint.close);
+    const cdp = await CdpConnection.connect(endpoint.url);
+    cleanups.push(() => cdp.close());
+    new BrowserPage(cdp, "http://127.0.0.1:12345", tmpdir(), makeEvidence(), {
+      app: {},
+      run: async () => {},
+    });
+
+    endpoint.event("Target.attachedToTarget", attached("frame-3"));
+    await vi.waitFor(() =>
+      expect(commandsOf(endpoint, "Runtime.runIfWaitingForDebugger", "frame-3")).toHaveLength(1),
+    );
+  });
+
+  it("routes child console output into the run evidence", async () => {
+    const { endpoint, evidence } = await setup();
+    endpoint.event(
+      "Runtime.consoleAPICalled",
+      { type: "error", args: [{ value: "from the frame" }] },
+      "frame-1",
+    );
+    await vi.waitFor(() => expect(evidence.console).toHaveLength(1));
+    expect(evidence.console[0]).toMatchObject({ level: "error", text: "from the frame" });
+  });
+
+  it("finishes the parent-seen frame document request when the child session ends it", async () => {
+    const { page, endpoint } = await setup();
+    endpoint.event("Network.requestWillBeSent", {
+      requestId: "DOC1",
+      request: { url: "http://127.0.0.1:12345/frame.html" },
+    });
+    endpoint.event("Target.attachedToTarget", attached("frame-1"));
+    endpoint.event(
+      "Network.requestWillBeSent",
+      { requestId: "DOC1", request: { url: "http://127.0.0.1:12345/frame.html" } },
+      "frame-1",
+    );
+    endpoint.event(
+      "Network.requestWillBeSent",
+      { requestId: "7.2", request: { url: "http://127.0.0.1:12345/frame.css" } },
+      "frame-1",
+    );
+    await delay(50);
+    await expect(page.waitForNetworkIdle(100)).rejects.toThrow("frame.html");
+
+    endpoint.event("Network.loadingFinished", { requestId: "DOC1" }, "frame-1");
+    await delay(50);
+    // The frame's stylesheet is still loading.
+    const message = String(
+      await page.waitForNetworkIdle(100).catch((error: Error) => error.message),
+    );
+    expect(message).toContain("frame.css");
+    expect(message).not.toContain("frame.html");
+
+    endpoint.event("Network.loadingFinished", { requestId: "7.2" }, "frame-1");
+    await page.waitForNetworkIdle(2000);
+  });
+
+  it("keeps request ids of different sessions apart", async () => {
+    const { page, endpoint } = await setup();
+    endpoint.event("Network.requestWillBeSent", {
+      requestId: "9.1",
+      request: { url: "http://127.0.0.1:12345/page-api" },
+    });
+    endpoint.event(
+      "Network.requestWillBeSent",
+      { requestId: "9.1", request: { url: "http://127.0.0.1:12345/frame-api" } },
+      "frame-1",
+    );
+    endpoint.event("Network.loadingFinished", { requestId: "9.1" }, "frame-1");
+    await delay(50);
+    await expect(page.waitForNetworkIdle(100)).rejects.toThrow(/page-api/);
+  });
+
+  it("records a failed frame request against the frame's URL", async () => {
+    const { endpoint, evidence } = await setup();
+    endpoint.event(
+      "Network.requestWillBeSent",
+      { requestId: "3.1", request: { url: "http://127.0.0.1:12345/frame-api" } },
+      "frame-1",
+    );
+    endpoint.event(
+      "Network.loadingFailed",
+      { requestId: "3.1", errorText: "net::ERR_FAILED" },
+      "frame-1",
+    );
+    await vi.waitFor(() => expect(evidence.networkFailures).toHaveLength(1));
+    expect(evidence.networkFailures[0]).toMatchObject({
+      url: "http://127.0.0.1:12345/frame-api",
+      errorText: "net::ERR_FAILED",
+    });
+  });
+
+  it("clears what a frame left pending when its target detaches", async () => {
+    const { page, endpoint } = await setup();
+    endpoint.event("Network.requestWillBeSent", {
+      requestId: "DOC2",
+      request: { url: "http://127.0.0.1:12345/frame.html" },
+    });
+    endpoint.event("Target.attachedToTarget", attached("frame-1"));
+    endpoint.event(
+      "Network.requestWillBeSent",
+      { requestId: "DOC2", request: { url: "http://127.0.0.1:12345/frame.html" } },
+      "frame-1",
+    );
+    endpoint.event(
+      "Network.requestWillBeSent",
+      { requestId: "5.5", request: { url: "http://127.0.0.1:12345/slow" } },
+      "frame-1",
+    );
+    await delay(50);
+    await expect(page.waitForNetworkIdle(100)).rejects.toThrow("Pending requests");
+
+    endpoint.event("Target.detachedFromTarget", { sessionId: "frame-1" });
+    await delay(50);
+    await page.waitForNetworkIdle(2000);
+  });
+
+  it("enables request mocks on iframes that attach after mockRequests()", async () => {
+    const { page, endpoint } = await setup();
+    await page.mockRequests([{ url: "/frame.css", body: "p{color:blue}" }]);
+
+    endpoint.event("Target.attachedToTarget", attached("frame-1"));
+    await vi.waitFor(() =>
+      expect(commandsOf(endpoint, "Runtime.runIfWaitingForDebugger", "frame-1")).toHaveLength(1),
+    );
+    const methods = methodsOn(endpoint, "frame-1");
+    expect(commandsOf(endpoint, "Fetch.enable", "frame-1")[0]!.params).toEqual({
+      patterns: [{ urlPattern: "*" }],
+    });
+    // Mocks are active before the frame runs.
+    expect(methods.indexOf("Fetch.enable")).toBeLessThan(
+      methods.indexOf("Runtime.runIfWaitingForDebugger"),
+    );
+  });
+
+  it("enables request mocks added later on iframes already attached, and clears them", async () => {
+    const { page, endpoint } = await setup();
+    endpoint.event("Target.attachedToTarget", attached("frame-1"));
+    await vi.waitFor(() =>
+      expect(commandsOf(endpoint, "Runtime.runIfWaitingForDebugger", "frame-1")).toHaveLength(1),
+    );
+    expect(commandsOf(endpoint, "Fetch.enable", "frame-1")).toHaveLength(0);
+
+    await page.mockRequests([{ url: "/frame.css", body: "p{color:blue}" }]);
+    expect(commandsOf(endpoint, "Fetch.enable", "frame-1")).toHaveLength(1);
+    expect(commandsOf(endpoint, "Fetch.enable")).toHaveLength(1);
+
+    await page.clearMocks();
+    expect(commandsOf(endpoint, "Fetch.disable", "frame-1")).toHaveLength(1);
+
+    // A detached frame is no longer addressed.
+    await page.mockRequests([{ url: "/x", body: "" }]);
+    endpoint.event("Target.detachedFromTarget", { sessionId: "frame-1" });
+    await delay(20);
+    await page.clearMocks();
+    expect(commandsOf(endpoint, "Fetch.disable", "frame-1")).toHaveLength(1);
+  });
+
+  it("answers a request paused inside a frame on the frame's session", async () => {
+    const { page, endpoint } = await setup();
+    await page.mockRequests([{ url: "/frame.css", body: "p{color:blue}", status: 200 }]);
+
+    endpoint.event(
+      "Fetch.requestPaused",
+      { requestId: "F1", request: { url: "http://127.0.0.1:12345/frame.css" } },
+      "frame-1",
+    );
+    endpoint.event(
+      "Fetch.requestPaused",
+      { requestId: "F2", request: { url: "http://127.0.0.1:12345/other" } },
+      "frame-1",
+    );
+    endpoint.event("Fetch.requestPaused", {
+      requestId: "P1",
+      request: { url: "http://127.0.0.1:12345/other" },
+    });
+
+    await vi.waitFor(() => {
+      expect(commandsOf(endpoint, "Fetch.fulfillRequest", "frame-1")).toHaveLength(1);
+      expect(commandsOf(endpoint, "Fetch.continueRequest", "frame-1")).toHaveLength(1);
+      expect(commandsOf(endpoint, "Fetch.continueRequest")).toHaveLength(1);
+    });
+    expect(commandsOf(endpoint, "Fetch.fulfillRequest", "frame-1")[0]!.params).toMatchObject({
+      requestId: "F1",
+      responseCode: 200,
+    });
+    expect(commandsOf(endpoint, "Fetch.continueRequest", "frame-1")[0]!.params).toEqual({
+      requestId: "F2",
+    });
+  });
+
+  it("sends extra headers to iframes, including ones that attach later", async () => {
+    const { page, endpoint } = await setup();
+    endpoint.event("Target.attachedToTarget", attached("frame-1"));
+    await vi.waitFor(() =>
+      expect(commandsOf(endpoint, "Runtime.runIfWaitingForDebugger", "frame-1")).toHaveLength(1),
+    );
+    await page.setExtraHeaders({ locale: "ar" });
+    expect(commandsOf(endpoint, "Network.setExtraHTTPHeaders", "frame-1")[0]!.params).toEqual({
+      headers: { locale: "ar" },
+    });
+
+    endpoint.event("Target.attachedToTarget", attached("frame-2"));
+    await vi.waitFor(() =>
+      expect(commandsOf(endpoint, "Runtime.runIfWaitingForDebugger", "frame-2")).toHaveLength(1),
+    );
+    expect(commandsOf(endpoint, "Network.setExtraHTTPHeaders", "frame-2")[0]!.params).toEqual({
       headers: { locale: "ar" },
     });
   });

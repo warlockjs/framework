@@ -2,7 +2,7 @@ import { createRequire } from "node:module";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
-import { CdpConnection, CdpTimeoutError } from "./cdp";
+import { type CdpEvents, type CdpMethods, CdpConnection, CdpTimeoutError } from "./cdp";
 import { pageConnections } from "./page-connection";
 import {
   type AccessibilityOptions,
@@ -97,6 +97,25 @@ function probeReason(error: unknown, observed: string | undefined): string {
   return errorMessage(error);
 }
 
+/** Budget for the commands that set up or reach a child target; a target that detaches never replies. */
+// fixed: internal budget so a detaching target cannot hold the page back; not a user-facing setting
+const CHILD_COMMAND_TIMEOUT_MS = 5_000;
+/** Pause new child targets (sandboxed or cross-site iframes run in their own process) until they are observed. */
+const AUTO_ATTACH = { autoAttach: true, waitForDebuggerOnStart: true, flatten: true } as const;
+
+/**
+ * A navigation request's id is its loader id, unique across the browser, so the page session and the frame's
+ * own session report the same one. Other request ids are per-process counters (`1234.5`) that can repeat across sessions.
+ */
+function isNavigationId(requestId: string): boolean {
+  return !/^\d+\.\d+$/.test(requestId);
+}
+
+/** Request ids are only unique within one session, so a child session's ids carry its session id. */
+function requestKey(requestId: string, sessionId?: string): string {
+  return sessionId === undefined ? requestId : `${sessionId}:${requestId}`;
+}
+
 export class BrowserPage {
   private viewport: Viewport = { ...defaultViewports[0]! };
   private loads = 0;
@@ -105,6 +124,12 @@ export class BrowserPage {
   private lastNetworkActivity = Date.now();
   private mockRules: MockRequestRule[] = [];
   private mockListening = false;
+  private mocking = false;
+  private extraHeaders: Record<string, string> | undefined;
+  /** Out-of-process iframes (sandboxed or cross-site) attached as child CDP sessions. */
+  private frameSessions = new Set<string>();
+  /** Request ids each child session reported, to settle the parent's matching navigation request on detach. */
+  private sessionRequests = new Map<string, Set<string>>();
 
   constructor(
     private cdp: CdpConnection,
@@ -114,8 +139,8 @@ export class BrowserPage {
     private spec: E2ESpec,
   ) {
     pageConnections.set(this, cdp);
-    cdp.on("Page.loadEventFired", () => {
-      this.loads++;
+    cdp.on("Page.loadEventFired", (_params, sessionId) => {
+      if (sessionId === undefined) this.loads++;
     });
     cdp.on("Runtime.consoleAPICalled", ({ type, args }) =>
       evidence.console.push({
@@ -134,13 +159,15 @@ export class BrowserPage {
     cdp.on("Log.entryAdded", ({ entry }) =>
       evidence.console.push({ at: new Date().toISOString(), level: entry.level, text: entry.text }),
     );
-    cdp.on("Network.requestWillBeSent", ({ requestId, request }) => {
-      this.pendingRequests.set(requestId, request.url);
-      this.requestUrls.set(requestId, request.url);
+    cdp.on("Network.requestWillBeSent", ({ requestId, request }, sessionId) => {
+      if (sessionId !== undefined) this.sessionRequests.get(sessionId)?.add(requestId);
+      const key = requestKey(requestId, sessionId);
+      this.pendingRequests.set(key, request.url);
+      this.requestUrls.set(key, request.url);
       this.lastNetworkActivity = Date.now();
     });
-    cdp.on("Network.responseReceived", ({ requestId, response }) => {
-      this.requestUrls.set(requestId, response.url);
+    cdp.on("Network.responseReceived", ({ requestId, response }, sessionId) => {
+      this.requestUrls.set(requestKey(requestId, sessionId), response.url);
       if (response.status >= 400)
         evidence.networkFailures.push({
           at: new Date().toISOString(),
@@ -148,22 +175,96 @@ export class BrowserPage {
           status: response.status,
         });
     });
-    cdp.on("Network.loadingFailed", ({ requestId, errorText, canceled }) => {
+    cdp.on("Network.loadingFailed", ({ requestId, errorText, canceled }, sessionId) => {
       evidence.networkFailures.push({
         at: new Date().toISOString(),
-        url: this.requestUrls.get(requestId) ?? `unknown request ${requestId}`,
+        url:
+          this.requestUrls.get(requestKey(requestId, sessionId)) ?? `unknown request ${requestId}`,
         errorText,
         canceled,
       });
-      this.completeRequest(requestId);
+      this.completeRequest(requestId, sessionId);
     });
-    cdp.on("Network.loadingFinished", ({ requestId }) => this.completeRequest(requestId));
+    cdp.on("Network.loadingFinished", ({ requestId }, sessionId) =>
+      this.completeRequest(requestId, sessionId),
+    );
+    cdp.on("Target.attachedToTarget", (params) => {
+      void this.attachTarget(params);
+    });
+    cdp.on("Target.detachedFromTarget", ({ sessionId }) => this.detachTarget(sessionId));
   }
 
-  private completeRequest(requestId: string): void {
-    this.pendingRequests.delete(requestId);
-    this.requestUrls.delete(requestId);
+  private completeRequest(requestId: string, sessionId?: string): void {
+    const key = requestKey(requestId, sessionId);
+    this.pendingRequests.delete(key);
+    this.requestUrls.delete(key);
+    // The parent session sees a frame document's request start, but the frame's own session reports its end, under the same id.
+    if (sessionId !== undefined && isNavigationId(requestId)) {
+      this.pendingRequests.delete(requestId);
+      this.requestUrls.delete(requestId);
+    }
     this.lastNetworkActivity = Date.now();
+  }
+
+  /**
+   * A child target paused at start (`waitForDebuggerOnStart`). An iframe gets the
+   * same observation as the page (network, console) and the active request mocks
+   * before it runs; any other target (a worker, say) is only resumed.
+   * Resuming always happens, so a failed setup never leaves a target frozen.
+   */
+  private async attachTarget({
+    sessionId,
+    targetInfo,
+    waitingForDebugger,
+  }: CdpEvents["Target.attachedToTarget"]): Promise<void> {
+    const send = <K extends keyof CdpMethods>(method: K, params: CdpMethods[K]["params"]) =>
+      this.cdp.command(method, params, CHILD_COMMAND_TIMEOUT_MS, sessionId);
+    try {
+      if (targetInfo.type === "iframe") {
+        this.frameSessions.add(sessionId);
+        this.sessionRequests.set(sessionId, new Set());
+        await send("Network.enable", {});
+        await send("Runtime.enable", {});
+        await send("Log.enable", {});
+        if (this.extraHeaders)
+          await send("Network.setExtraHTTPHeaders", { headers: this.extraHeaders });
+        if (this.mocking) await send("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
+        // Frames nested in this frame attach to its session, not to the page's.
+        await send("Target.setAutoAttach", AUTO_ATTACH);
+      }
+    } catch {
+      // The target went away while it was being set up.
+    } finally {
+      if (waitingForDebugger) await send("Runtime.runIfWaitingForDebugger", {}).catch(() => {});
+    }
+  }
+
+  private detachTarget(sessionId: string): void {
+    this.frameSessions.delete(sessionId);
+    for (const requestId of this.sessionRequests.get(sessionId) ?? [])
+      if (isNavigationId(requestId)) {
+        this.pendingRequests.delete(requestId);
+        this.requestUrls.delete(requestId);
+      }
+    this.sessionRequests.delete(sessionId);
+    for (const key of [...this.pendingRequests.keys()])
+      if (key.startsWith(`${sessionId}:`)) {
+        this.pendingRequests.delete(key);
+        this.requestUrls.delete(key);
+      }
+    this.lastNetworkActivity = Date.now();
+  }
+
+  /** Runs a command on every attached iframe session, ignoring one that already went away. */
+  private async eachFrame<K extends keyof CdpMethods>(
+    method: K,
+    params: CdpMethods[K]["params"],
+  ): Promise<void> {
+    await Promise.all(
+      [...this.frameSessions].map((sessionId) =>
+        this.cdp.command(method, params, CHILD_COMMAND_TIMEOUT_MS, sessionId).catch(() => {}),
+      ),
+    );
   }
 
   async initialize(): Promise<void> {
@@ -171,6 +272,7 @@ export class BrowserPage {
     await this.cdp.command("Runtime.enable", {});
     await this.cdp.command("Network.enable", {});
     await this.cdp.command("Log.enable", {});
+    await this.cdp.command("Target.setAutoAttach", AUTO_ATTACH);
     await this.setViewport(this.spec.viewports?.[0] ?? defaultViewports[0]!);
   }
 
@@ -256,11 +358,15 @@ export class BrowserPage {
           this.evaluate<boolean>(
             `(() => {
       const options = ${JSON.stringify(options)};
-      const element = options.selector ? document.querySelector(options.selector) : document.body;
-      if (!element) return false;
-      if (options.selector) { const box=element.getBoundingClientRect(); const css=getComputedStyle(element); if (!box.width || !box.height || css.visibility !== 'visible') return false; }
-      return (options.text === undefined || (element.innerText ?? element.textContent ?? '').includes(options.text)) &&
-        (options.url === undefined || location.href === new URL(options.url, ${JSON.stringify(this.origin)}).href);
+      if (options.url !== undefined && location.href !== new URL(options.url, ${JSON.stringify(this.origin)}).href) return false;
+      const hasText = (element) => options.text === undefined || (element.innerText ?? element.textContent ?? '').includes(options.text);
+      if (!options.selector) return !!document.body && hasText(document.body);
+      // Any visible match may hold the text, not only the first one.
+      return [...document.querySelectorAll(options.selector)].some((element) => {
+        const box = element.getBoundingClientRect();
+        const css = getComputedStyle(element);
+        return !!box.width && !!box.height && css.visibility === 'visible' && hasText(element);
+      });
     })()`,
             remaining,
           ),
@@ -628,12 +734,15 @@ export class BrowserPage {
 
       if (!this.mockListening) {
         this.mockListening = true;
-        this.cdp.on("Fetch.requestPaused", ({ requestId, request }) => {
-          void this.answerPaused(requestId, request.url);
+        this.cdp.on("Fetch.requestPaused", ({ requestId, request }, sessionId) => {
+          void this.answerPaused(requestId, request.url, sessionId);
         });
       }
 
-      await this.cdp.command("Fetch.enable", { patterns: [{ urlPattern: "*" }] });
+      this.mocking = true;
+      const patterns = [{ urlPattern: "*" }];
+      await this.cdp.command("Fetch.enable", { patterns });
+      await this.eachFrame("Fetch.enable", { patterns });
     });
   }
 
@@ -641,28 +750,34 @@ export class BrowserPage {
   async clearMocks(): Promise<void> {
     await this.step("clearMocks", async () => {
       this.mockRules = [];
+      this.mocking = false;
       await this.cdp.command("Fetch.disable", {});
+      await this.eachFrame("Fetch.disable", {});
     });
   }
 
   /** Send these headers with every request of the page (an empty object clears them). */
   async setExtraHeaders(headers: Record<string, string>): Promise<void> {
     await this.step(`setExtraHeaders ${Object.keys(headers).join(",")}`, async () => {
+      this.extraHeaders = headers;
       await this.cdp.command("Network.setExtraHTTPHeaders", { headers });
+      await this.eachFrame("Network.setExtraHTTPHeaders", { headers });
     });
   }
 
-  private async answerPaused(requestId: string, url: string): Promise<void> {
+  private async answerPaused(requestId: string, url: string, sessionId?: string): Promise<void> {
     const rule = this.mockRules.find((candidate) => matches(candidate.url, url));
 
     try {
       if (!rule) {
-        await this.cdp.command("Fetch.continueRequest", { requestId });
+        await this.cdp.command("Fetch.continueRequest", { requestId }, undefined, sessionId);
       } else if (rule.fail) {
-        await this.cdp.command("Fetch.failRequest", {
-          requestId,
-          errorReason: "ConnectionRefused",
-        });
+        await this.cdp.command(
+          "Fetch.failRequest",
+          { requestId, errorReason: "ConnectionRefused" },
+          undefined,
+          sessionId,
+        );
       } else {
         const text =
           typeof rule.body === "string"
@@ -677,12 +792,17 @@ export class BrowserPage {
           ...rule.headers,
         };
 
-        await this.cdp.command("Fetch.fulfillRequest", {
-          requestId,
-          responseCode: rule.status ?? 200,
-          responseHeaders: Object.entries(headers).map(([name, value]) => ({ name, value })),
-          body: Buffer.from(text).toString("base64"),
-        });
+        await this.cdp.command(
+          "Fetch.fulfillRequest",
+          {
+            requestId,
+            responseCode: rule.status ?? 200,
+            responseHeaders: Object.entries(headers).map(([name, value]) => ({ name, value })),
+            body: Buffer.from(text).toString("base64"),
+          },
+          undefined,
+          sessionId,
+        );
       }
     } catch {
       // The page navigated away or closed: the paused request no longer exists.

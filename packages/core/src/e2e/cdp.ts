@@ -13,6 +13,16 @@ export type CdpMethods = {
     params: { expression: string; returnByValue: boolean; awaitPromise: boolean; silent: boolean };
     result: { result: RemoteObject; exceptionDetails?: ExceptionDetails };
   };
+  // https://chromedevtools.github.io/devtools-protocol/tot/Runtime/#method-runIfWaitingForDebugger
+  "Runtime.runIfWaitingForDebugger": {
+    params: Record<string, never>;
+    result: Record<string, never>;
+  };
+  // https://chromedevtools.github.io/devtools-protocol/tot/Target/#method-setAutoAttach
+  "Target.setAutoAttach": {
+    params: { autoAttach: boolean; waitForDebuggerOnStart: boolean; flatten?: boolean };
+    result: Record<string, never>;
+  };
   // https://chromedevtools.github.io/devtools-protocol/tot/Page/#method-enable
   "Page.enable": { params: Record<string, never>; result: Record<string, never> };
   // https://chromedevtools.github.io/devtools-protocol/tot/Page/#method-navigate
@@ -123,6 +133,14 @@ export type CdpEvents = {
   "Runtime.exceptionThrown": { exceptionDetails: ExceptionDetails };
   // https://chromedevtools.github.io/devtools-protocol/tot/Log/#event-entryAdded
   "Log.entryAdded": { entry: { level: string; text: string } };
+  // https://chromedevtools.github.io/devtools-protocol/tot/Target/#event-attachedToTarget
+  "Target.attachedToTarget": {
+    sessionId: string;
+    targetInfo: { targetId: string; type: string; url: string };
+    waitingForDebugger: boolean;
+  };
+  // https://chromedevtools.github.io/devtools-protocol/tot/Target/#event-detachedFromTarget
+  "Target.detachedFromTarget": { sessionId: string };
   // https://chromedevtools.github.io/devtools-protocol/tot/Fetch/#event-requestPaused
   "Fetch.requestPaused": { requestId: string; request: { url: string } };
   // https://chromedevtools.github.io/devtools-protocol/tot/Network/#event-requestWillBeSent
@@ -151,7 +169,7 @@ export class CdpTimeoutError extends Error {
 export class CdpConnection {
   private sequence = 0;
   private pending = new Map<number, Pending>();
-  private listeners = new Map<string, Set<(params: unknown) => void>>();
+  private listeners = new Map<string, Set<(params: unknown, sessionId?: string) => void>>();
   private closed = false;
 
   private constructor(private socket: WebSocket) {
@@ -161,6 +179,7 @@ export class CdpConnection {
           id?: number;
           method?: string;
           params?: unknown;
+          sessionId?: string;
           result?: unknown;
           error?: { message: string };
         };
@@ -172,7 +191,8 @@ export class CdpConnection {
           if (message.error) pending.reject(new Error(`CDP: ${message.error.message}`));
           else pending.resolve(message.result);
         } else if (message.method) {
-          for (const listener of this.listeners.get(message.method) ?? []) listener(message.params);
+          for (const listener of this.listeners.get(message.method) ?? [])
+            listener(message.params, message.sessionId);
         }
       } catch (error) {
         this.fail(new Error(`Invalid CDP message: ${String(error)}`));
@@ -215,10 +235,12 @@ export class CdpConnection {
     return connection;
   }
 
+  /** Pass `sessionId` to address a child target attached in flat mode instead of the connection's own target. */
   command<K extends keyof CdpMethods>(
     method: K,
     params: CdpMethods[K]["params"],
     timeoutMs = 10_000,
+    sessionId?: string,
   ): Promise<CdpMethods[K]["result"]> {
     if (this.closed) return Promise.reject(new Error(`CDP closed before ${method}`));
     return new Promise<CdpMethods[K]["result"]>((resolve, reject) => {
@@ -236,7 +258,11 @@ export class CdpConnection {
         timer,
       });
       try {
-        this.socket.send(JSON.stringify({ id, method, params }));
+        this.socket.send(
+          JSON.stringify(
+            sessionId === undefined ? { id, method, params } : { id, method, params, sessionId },
+          ),
+        );
       } catch (error) {
         clearTimeout(timer);
         this.pending.delete(id);
@@ -245,8 +271,13 @@ export class CdpConnection {
     });
   }
 
-  on<K extends keyof CdpEvents>(method: K, listener: (params: CdpEvents[K]) => void): () => void {
-    const wrapped = (params: unknown) => listener(params as CdpEvents[K]);
+  /** `sessionId` is set when the event comes from a child target attached with `Target.setAutoAttach` (flat mode), and undefined for the connection's own target. */
+  on<K extends keyof CdpEvents>(
+    method: K,
+    listener: (params: CdpEvents[K], sessionId?: string) => void,
+  ): () => void {
+    const wrapped = (params: unknown, sessionId?: string) =>
+      listener(params as CdpEvents[K], sessionId);
     const listeners = this.listeners.get(method) ?? new Set();
     listeners.add(wrapped);
     this.listeners.set(method, listeners);

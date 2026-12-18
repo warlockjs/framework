@@ -164,7 +164,7 @@ instead of passing `.cmd` wrappers as executables.
 | `page.click(selector, timeoutMs?)`                     | Scroll only if the target is not already fully visible (`block: "nearest"`, so a sticky-header target never moves the page), wait two paints, compare successive boxes, hit-test the center, move the mouse, recheck after hover, then press/release. Retries missing, moving, hidden, disabled or covered targets until timeout; reports the last reason.                                      |
 | `page.fill(selector, value)`                           | Clear an editable input/textarea/contenteditable with native input semantics, then insert Unicode text through CDP.                                                                                                                                                                                                                                                                             |
 | `page.type(selector, text)`                            | Focus an editable target and append Unicode text through CDP. This is text insertion, not a physical-keyboard shortcut API.                                                                                                                                                                                                                                                                     |
-| `page.waitFor({ selector?, text?, url?, timeoutMs? })` | Wait for a visible selector, contained text and/or an exact resolved URL. At least one condition is required.                                                                                                                                                                                                                                                                                   |
+| `page.waitFor({ selector?, text?, url?, timeoutMs? })` | Wait for a visible selector, contained text and/or an exact resolved URL. At least one condition is required. With a selector and text, any visible element matching the selector may hold the text, not only the first.                                                                                                                                                                                                                                                                                   |
 | `page.waitForNavigation(action, { url?, timeoutMs? })` | Arm before `action`, then wait for a changed document or URL; works with reloads, hashes and client-side routing.                                                                                                                                                                                                                                                                               |
 | `page.setViewport({ name, width, height, mobile? })`   | Apply named CSS-pixel dimensions and wait two paints.                                                                                                                                                                                                                                                                                                                                           |
 | `page.assertViewport()`                                | Require `innerWidth` to equal the requested width and document/body scrollWidth not to exceed it. Failures report the ten widest offending elements, including IDs, classes and boxes.                                                                                                                                                                                                          |
@@ -221,6 +221,18 @@ mode), the browser can still be on an empty `about:blank`. The runner skips
 automatic final screenshots and viewport checks on that empty document.
 Spec errors, network and console checks, cleanup and evidence still apply.
 Once the browser has a page, final captures run even if a step failed.
+
+### Iframes
+
+The page also observes iframes that Chrome runs in their own process: a sandboxed
+iframe (`sandbox` attribute) and a cross-site iframe (a different site from the page,
+such as a payment form or a video embed). Their requests count toward
+`waitForNetworkIdle()`, their console output and failed requests reach the evidence, and
+`mockRequests()` answers requests made inside them, including rules set after the
+frame loaded. `setExtraHeaders()` reaches them as well. Iframes nested in these
+frames are covered the same way. Selector helpers (`click`, `fill`, `waitFor`) and
+`page.evaluate` still act on the main document only; to drive a frame's content, load
+the frame's URL as its own page.
 
 The runner waits for network idle before final captures and again before checking
 health. Choose specific allowlists: `status` and `errorText` further restrict a URL

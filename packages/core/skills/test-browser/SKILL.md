@@ -93,7 +93,8 @@ port-file handshake above when the app supports binding `0` itself.
   control leaves the document scroll where it was and a criterion about scroll position holds.
 - `fill` clears editable content, then sends CDP text input; `type` appends Unicode
   text. Values do not appear in step names. `type` does not simulate shortcuts.
-- `waitFor({ selector, text, url, timeoutMs })` combines conditions. Arm navigation
+- `waitFor({ selector, text, url, timeoutMs })` combines conditions. With a selector and
+  text, any visible match of the selector may hold the text, not only the first. Arm navigation
   **before** clicking with `waitForNavigation(() => page.click(...))`.
 - `setViewport({ name, width, height, mobile })`, `assertViewport()` and
   `screenshot(name)` are available independently. `captureViewports(name)` checks
@@ -119,6 +120,11 @@ port-file handshake above when the app supports binding `0` itself.
   headers? }` or `{ url, fail: "unreachable" }`, the first matching rule wins and other requests go
   through; `page.clearMocks()` stops it. A faked failure still counts in the evidence, so list the URL
   under `allowNetworkFailures`. `page.setExtraHeaders({ locale: "ar" })` sends headers with every request.
+- Sandboxed and cross-site iframes run in their own browser process; the page attaches to them,
+  so their requests count toward network idle, their console output and failed requests reach the
+  evidence, and `mockRequests()` / `setExtraHeaders()` apply inside them (also when set after the
+  frame loaded). Selector helpers still act on the main document only. Do not list a frame's URL
+  in `allowPendingRequests` to work around a stuck network idle; that is no longer needed.
 - `page.evaluate<T>(expression)` is an escape hatch for assertions in the main
   document. Selector helpers do not enter frames or closed shadow roots.
 
