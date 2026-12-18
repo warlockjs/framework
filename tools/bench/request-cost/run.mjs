@@ -12,6 +12,7 @@
 import http from "node:http";
 import { existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { measureLoader } from "./db-loader.mjs";
 import {
   TICK_US,
   appName,
@@ -146,6 +147,21 @@ const types = [
     bare: true,
   },
   {
+    id: "data-db",
+    name: "page data request, database loader",
+    path: "/bench/db",
+    headers: DATA,
+    expect: 200,
+    contains: '"products"',
+  },
+  {
+    id: "page-db",
+    name: "hydrated uncached page, database loader (5 queries)",
+    path: "/bench/db",
+    expect: 200,
+    contains: "Bench database page",
+  },
+  {
     id: "store-identity",
     name: "74 KB store page, identity",
     path: "/bench/store",
@@ -265,6 +281,12 @@ try {
     const response = await send(agent, warlockPort, target);
     check[type.id] =
       `${response.status} ${response.body.length}B ${response.headers["content-encoding"] ?? "identity"} cache=${response.headers["x-warlock-cache"] ?? "-"}`;
+    if (type.contains && !response.body.toString().includes(type.contains)) {
+      invalid = true;
+      console.error(
+        `PREFLIGHT FAILED ${type.id}: the response lacks ${JSON.stringify(type.contains)} (the loader's data did not render)`,
+      );
+    }
     if (response.status !== type.expect) {
       invalid = true;
       console.error(
@@ -306,6 +328,11 @@ try {
   agent.destroy();
 }
 
+// Loader-only cost of the database page (the same five queries, no framework), measured once the servers are stopped.
+const loaderOnly = selected.some((type) => type.id === "page-db")
+  ? await measureLoader(workDir)
+  : undefined;
+
 // Lower CPU of the rounds per server and type, latency from that round (rounds agree within about 10%).
 const results = [];
 for (const type of selected) {
@@ -329,6 +356,7 @@ writeFileSync(
       node: process.version,
       app: appInfo,
       settings: { rounds, warmMs, measureMs, connections, storeConnections },
+      loaderOnly,
       results,
     },
     null,
@@ -353,6 +381,15 @@ for (const type of selected) {
   );
 }
 console.log(table.join("\n"));
+if (loaderOnly) {
+  const pageDb = results.find((row) => row.type === "page-db" && row.server === "warlock");
+  console.log(
+    `\nDatabase loader alone (the page's 5 queries, no framework): ${loaderOnly.cpuUsPerCall} us per call` +
+      (pageDb
+        ? `; framework share of the page-db row: ${pageDb.cpuUsPerReq - loaderOnly.cpuUsPerCall} us (${pageDb.cpuUsPerReq} - ${loaderOnly.cpuUsPerCall}).`
+        : "."),
+  );
+}
 const suspect = results.filter((row) => row.unexpected > 0);
 if (suspect.length) {
   console.log(

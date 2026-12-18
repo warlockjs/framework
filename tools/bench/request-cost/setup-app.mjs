@@ -29,6 +29,7 @@ import {
 import { execFileSync } from "node:child_process";
 import path from "node:path";
 import { appName, benchRoot, defaultWorkDir, findPnpmWorkspace, parseArguments } from "./lib.mjs";
+import { seedDatabase } from "./seed-db.mjs";
 
 const options = parseArguments(process.argv.slice(2), {
   booleans: ["local", "force", "skip-build", "help"],
@@ -150,11 +151,13 @@ if (options.local) {
   run("pnpm", ["install", "--no-frozen-lockfile"], appDir);
 }
 
-// 3. The bench routes, pages and the 58 KB public file.
+// 3. The bench routes, pages, the 58 KB public file and the seeded database.
 cpSync(path.join(benchRoot, "app-files/app"), path.join(appDir, "src/app"), { recursive: true });
 cpSync(path.join(benchRoot, "app-files/web"), path.join(appDir, "src/web"), { recursive: true });
 mkdirSync(path.join(appDir, "public/bench"), { recursive: true });
 writeFileSync(path.join(appDir, "public/bench/chunk.js"), publicChunk(59_448));
+// The SQLite file the /bench/db page reads (node:sqlite, Node 22.5+); seeded here, opened read-only at run time.
+seedDatabase(path.join(appDir, "bench-data/bench.sqlite"));
 
 // 4. Configuration: the console log level, and a rate limit high enough that it never answers 429 (it still runs).
 patch(

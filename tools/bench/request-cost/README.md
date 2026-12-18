@@ -41,10 +41,36 @@ requests per second and latency also depend on the load generator, and bare Fast
 | `data-uncached`                            | page data request, uncached page                                                           |                     |
 | `html-only`                                | page with `hydrate: false`                                                                 |                     |
 | `page-uncached`                            | hydrated uncached page (bare column renders a smaller page with `renderToString`)          | yes                 |
+| `page-db`                                  | hydrated uncached page whose loader runs 5 SQLite queries (see "The database page")        |                     |
+| `data-db`                                  | page data request of the same page                                                         |                     |
 | `store-identity`, `store-gzip`, `store-br` | 74 KB server-rendered store page (260 product cards), 16 connections, identity / gzip / br |                     |
 
 The difference `raw-fastify` minus bare is Warlock's global hooks and plugins; `json` minus `raw-fastify` is its
 router and handler pipeline.
+
+## The database page
+
+`page-uncached` costs about 0.6 ms because its page has no loader. Real pages query a database and cost 3-15 ms
+(Zawagel field report, T-329), so the framework's per-request cost is a small share of them. `page-db` and `data-db`
+(`/bench/db`) show that share: no other type runs a loader (`plain.setup.ts` and the other setup files hold only
+`config`).
+
+- The page's loader (`app-files/web/bench/db.setup.ts`, queries in `bench-db.server.mjs`) runs **five reads** on a
+  seeded SQLite file: a count, a list of 20 products with `ORDER BY ... LIMIT`, the 12 categories, 4 featured
+  products and review aggregates (`COUNT`/`AVG`, `GROUP BY`) for the 20, then maps the rows. The page renders them
+  (about 40 list items, 3.6 KB of loader data in the hydration payload).
+- The store is **`node:sqlite`**, built into Node 22.5+, so the bench app gets no dependency and needs no service.
+  `setup-app.mjs` seeds `<app>/bench-data/bench.sqlite` (12 categories, 2,000 products, 6,000 reviews, fixed seed);
+  the loader opens it read-only on first use (`BENCH_DB` overrides the path). Setup fails on a Node without
+  `node:sqlite`. Its ExperimentalWarning is filtered in the bench module so it stays out of the server log.
+- It is CPU of query plus row mapping, not of a remote database: SQLite runs in-process and synchronously, each
+  query sits behind an `async` function and an `await` as a driver's would, and there is no network wait. A real
+  database adds I/O wait (not CPU) and the driver's own CPU, so treat the loader share as a floor.
+- **Reading it:** `run.mjs` also times the loader alone (`db-loader.mjs`: the same five queries 20,000 times in
+  one process, after the servers stop) and prints `framework share = page-db CPU - loader CPU` under the table; the
+  value is stored as `loaderOnly` in the result file. The share is what a framework change can move; the rest is
+  the application's own work. `node db-loader.mjs --dir <work dir>` runs the loader timing alone.
+- There is no bare Fastify column for these rows.
 
 ## Run it
 
@@ -71,12 +97,12 @@ versions can sit side by side (`--dir /tmp/bench-5.73`). `--force` replaces an a
 
 `setup-app.mjs` does this: `npx create-warlock@<version> wlbench --stack=web --no-db --yes`, copies the bench routes
 and pages in (`app-files/`: `/api/bench/json`, `/api/bench/raw-json`, and the pages `/bench/cached`, `/bench/plain`,
-`/bench/htmlonly`, `/bench/store`), writes the 58 KB `public/bench/chunk.js`, sets the console log level
+`/bench/htmlonly`, `/bench/store`, `/bench/db`), seeds the SQLite file the `/bench/db` page reads, writes the 58 KB `public/bench/chunk.js`, sets the console log level
 (`--log info|warn`, the production channel in `src/config/log.ts`) and raises the rate limit to 100 million requests
 (it still runs, it just never answers 429), then runs `warlock build`. `bench-app.json` records what was built; its
 fields go into every result file, and `compare.mjs` warns when two runs differ in log level or settings.
 
-Useful `run.mjs` flags: `--only json,cache-hit` (ids from the table above), `--rounds`, `--warm-ms`, `--measure-ms`,
+Useful `run.mjs` flags: `--only page-db,data-db` or `--only json,cache-hit` (ids from the table above), `--rounds`, `--warm-ms`, `--measure-ms`,
 `--connections` (default 64), `--store-connections` (default 16), `--no-bare`, `--port` / `--bare-port`
 (default 47321 / 47391). Measure at `--log warn` to see the framework, at `--log info` to see what a default scaffold
 pays for its request log.
@@ -181,5 +207,7 @@ to back (`--dir` keeps two apps side by side) and check the bare column before r
 | `bare-server.mjs`     | the bare Fastify reference server (started by `run.mjs`)                                |
 | `profile.mjs`         | one `--cpu-prof` run per request type of the bench app                                  |
 | `analyze-profile.mjs` | summarises a `.cpuprofile` per request                                                  |
+| `seed-db.mjs`         | seeds the SQLite file of the database page (called by `setup-app.mjs`)                  |
+| `db-loader.mjs`       | CPU of the database page's queries alone, without the framework                         |
 | `lib.mjs`             | load generator, `/proc` CPU reader, process-group helpers                               |
 | `app-files/`          | the bench routes and pages copied into the app                                          |

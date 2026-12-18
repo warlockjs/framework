@@ -49,6 +49,16 @@ for (const [type, b] of afterRows)
   if (!beforeRows.has(type)) missing.push(`${b.name} (only in ${afterFile})`);
 console.log(lines.join("\n"));
 if (missing.length) console.log(`\nNot compared: ${missing.join("; ")}`);
+if (before.loaderOnly && after.loaderOnly) {
+  const share = (run) => {
+    const row = run.results.find((r) => r.type === "page-db" && r.server === "warlock");
+    return row ? `${row.cpuUsPerReq - run.loaderOnly.cpuUsPerCall} us` : "-";
+  };
+  console.log(
+    `\nDatabase page: loader alone ${before.loaderOnly.cpuUsPerCall} -> ${after.loaderOnly.cpuUsPerCall} us per call; ` +
+      `framework share (page-db minus loader) ${share(before)} -> ${share(after)}.`,
+  );
+}
 const warnings = [];
 if (
   before.settings &&
