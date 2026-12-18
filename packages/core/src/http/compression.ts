@@ -375,7 +375,8 @@ function applyEncodingHeaders(target: HeaderTarget, encoding: CompressionEncodin
 export function brotliWindowFor(window: number, sizeHint?: number): number {
   if (sizeHint === undefined || !Number.isFinite(sizeHint) || sizeHint <= 0) return window;
 
-  return Math.min(window, Math.max(BROTLI_MIN_WINDOW, Math.ceil(Math.log2(sizeHint))));
+  // A window of `lgwin` bits holds `2^lgwin - 16` bytes.
+  return Math.min(window, Math.max(BROTLI_MIN_WINDOW, Math.ceil(Math.log2(sizeHint + 16))));
 }
 
 function brotliOptions(params: BrotliParams, sizeHint?: number) {

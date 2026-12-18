@@ -120,17 +120,31 @@ describe("request logging builds nothing no channel keeps", () => {
 
   it("builds the lifecycle context once for both entries", async () => {
     const context = vi.fn(() => ({ request: { id: "r1" } }));
-    const info = vi.fn();
+    const debug = vi.fn();
 
-    await logRequestLifecycle(
-      { info, warn: vi.fn(), error: vi.fn(), now: () => 0, isEnabled: () => true },
-      { module: "route", action: "GET /", requestId: "r1", statusCode: () => 200, context },
-      async () => "ok",
-    );
+    // The start and completion lines are debug progress lines, written while `http.log` is on.
+    config.set("http.log", true);
+
+    try {
+      await logRequestLifecycle(
+        {
+          debug,
+          info: vi.fn(),
+          warn: vi.fn(),
+          error: vi.fn(),
+          now: () => 0,
+          isEnabled: () => true,
+        },
+        { module: "route", action: "GET /", requestId: "r1", statusCode: () => 200, context },
+        async () => "ok",
+      );
+    } finally {
+      config.set("http.log", undefined);
+    }
 
     expect(context).toHaveBeenCalledTimes(1);
-    expect(info).toHaveBeenCalledTimes(2);
-    expect(info.mock.calls[0]?.[0].context).toBe(info.mock.calls[1]?.[0].context);
+    expect(debug).toHaveBeenCalledTimes(2);
+    expect(debug.mock.calls[0]?.[0].context).toBe(debug.mock.calls[1]?.[0].context);
   });
 });
 

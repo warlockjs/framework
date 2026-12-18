@@ -692,6 +692,15 @@ describe("the identifier t", () => {
     expect(typed.usage.dynamic).toBe(true);
   });
 
+  it("keeps a t copied from trans", () => {
+    const { usage } = scanTranslationSource(
+      "src/web/a.ts",
+      `import { trans } from "@warlock.js/core"; const t = trans; export const n = t("members.title");`,
+    );
+
+    expect(usage.keys).toEqual(["members.title"]);
+  });
+
   it("lets a callback parameter shadow a useTrans() binding", () => {
     const { usage } = scanTranslationSource(
       "src/web/a.tsx",

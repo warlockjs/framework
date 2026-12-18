@@ -690,12 +690,12 @@ export default {
 } satisfies HttpConfigurations;
 ```
 
-| Option           | Type                   | Default | Effect                                                                 |
-| ---------------- | ---------------------- | ------- | ---------------------------------------------------------------------- |
-| `threshold`      | `number`               | `1024`  | smallest body, in bytes, that is compressed                            |
-| `brotli`         | `boolean` or an object | `true`  | offer `br`; `false` offers only `gzip`; an object tunes the encoder    |
-| `brotli.quality` | `number` (0-11)        | `4`     | brotli quality of responses compressed on the fly; higher is slower    |
-| `brotli.window`  | `number` (10-24)       | `18`    | brotli window as a power of two (`18` is 256 KB); see below            |
+| Option           | Type                   | Default | Effect                                                              |
+| ---------------- | ---------------------- | ------- | ------------------------------------------------------------------- |
+| `threshold`      | `number`               | `1024`  | smallest body, in bytes, that is compressed                         |
+| `brotli`         | `boolean` or an object | `true`  | offer `br`; `false` offers only `gzip`; an object tunes the encoder |
+| `brotli.quality` | `number` (0-11)        | `4`     | brotli quality of responses compressed on the fly; higher is slower |
+| `brotli.window`  | `number` (10-24)       | `18`    | brotli window as a power of two (`18` is 256 KB); see below         |
 
 `brotli.window` is brotli's `lgwin`. Node's own default is 22, which allocates a 4 MB window for every response; on a 74 KB server-rendered page that cost about 7.8 ms of CPU per response against 3.8 ms with a window of 18, for the same output size (5,182 bytes). The framework therefore always sets the window, for buffered and streamed responses, and uses a smaller one when the body size is known and a smaller window still covers it. Raise it only for large bodies on a fast CPU; windows above 22 are rarely worth the memory. A `quality` or `window` outside its range throws a `TypeError` at boot that names `http.compression.brotli.quality` or `http.compression.brotli.window` and the value received.
 

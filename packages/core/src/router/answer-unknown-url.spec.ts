@@ -1,4 +1,5 @@
 import rateLimit from "@fastify/rate-limit";
+import config from "@mongez/config";
 import { log } from "@warlock.js/logger";
 import Fastify, { type FastifyInstance } from "fastify";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -175,10 +176,16 @@ describe("answerUnknownUrl", () => {
 
     vi.spyOn(log, "isEnabled").mockReturnValue(true);
 
+    // Lifecycle lines are debug progress lines, written while `http.log` is on.
+    config.set("http.log", true);
+
+    const debug = vi.spyOn(log, "debug").mockImplementation(() => log);
     const info = vi.spyOn(log, "info").mockImplementation(() => log);
     const warn = vi.spyOn(log, "warn").mockImplementation(() => log);
     const lines = () =>
-      [...info.mock.calls, ...warn.mock.calls].map((call) => JSON.stringify(call[0]));
+      [...debug.mock.calls, ...info.mock.calls, ...warn.mock.calls].map((call) =>
+        JSON.stringify(call[0]),
+      );
     const stop = excludeFromRequestLog("/closed");
 
     try {
@@ -197,6 +204,7 @@ describe("answerUnknownUrl", () => {
       expect(lines().some((line) => line.includes("visible-place"))).toBe(true);
     } finally {
       stop();
+      config.set("http.log", undefined);
     }
   });
 });

@@ -556,6 +556,8 @@ export interface HttpConfigurations {
    * The framework generates a `request.id` for every incoming request and
    * echoes it back as a response header so clients, logs, and traces can
    * correlate by a single value. Set `enabled: false` to disable echo + inherit.
+   *
+   * Read once per process, on the first request: restart the server to change it.
    */
   requestId?: {
     /**
@@ -565,7 +567,7 @@ export interface HttpConfigurations {
      */
     header?: string;
     /**
-     * Generator override. Defaults to a 32-char random string.
+     * Generator override. Defaults to 32 random lowercase hex characters.
      */
     generator?: () => string;
     /**

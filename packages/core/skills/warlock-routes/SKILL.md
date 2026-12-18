@@ -130,7 +130,7 @@ that route's params, rate limit (same headers, same bucket, same 429), hooks and
 unknown-URL answer (a web site's `route_not_found` JSON or its document 404). An error that route throws goes to
 Fastify's error handling (`reply.send(error)`); a plugin with its own `setErrorHandler` rethrows the errors of these
 requests so the app's handler answers. It resolves `false` when no app route matches; then call `reply.callNotFound()`.
-A path registered with `excludeFromRequestLog` gets no `Starting Request`/`Completed Request` log lines.
+A path registered with `excludeFromRequestLog` writes no request log lines: no request summary line (`GET /x 200 12ms [id]`) and no `debug` progress lines.
 
 ## Gotchas
 

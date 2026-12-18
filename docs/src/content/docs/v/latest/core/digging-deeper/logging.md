@@ -264,12 +264,12 @@ log.setRedact({
 
 With `http.log: true`, core writes exactly one summary line per request when its response closes (`GET /orders 200 12ms [request id]`). Its level follows the status, so a log scan or an alert rule reads it directly:
 
-| Status                      | Level   | Why                                                            |
-| --------------------------- | ------- | -------------------------------------------------------------- |
-| 2xx, 3xx                    | `info`  | the normal line                                                |
-| 404 and 422                 | `debug` | a client mistake that happens all day (a bot probing, a typo)  |
-| other 4xx (400, 401, 403…)  | `info`  | the client's request was refused                               |
-| 5xx                         | `error` | the server failed: alert on this                               |
+| Status                     | Level   | Why                                                           |
+| -------------------------- | ------- | ------------------------------------------------------------- |
+| 2xx, 3xx                   | `info`  | the normal line                                               |
+| 404 and 422                | `debug` | a client mistake that happens all day (a bot probing, a typo) |
+| other 4xx (400, 401, 403…) | `info`  | the client's request was refused                              |
+| 5xx                        | `error` | the server failed: alert on this                              |
 
 A 5xx also keeps its own error record (message and stack). The per-phase lines (start, completion, middleware, validation, handler, response) are written at `debug`, and a failed validation writes no `warn` or `error` line of its own: the 422 is in the summary. Set `http.logPhases: "info"` to bring the per-phase lines back at `info`.
 

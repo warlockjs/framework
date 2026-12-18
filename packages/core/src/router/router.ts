@@ -17,7 +17,7 @@ import {
   trackRequestLog,
 } from "../http/request-log";
 import { buildRequestLogSnapshot } from "../http/request-log-snapshot";
-import { Response } from "../http/response";
+import { Response, type SendFileOptions } from "../http/response";
 import { type FastifyInstance } from "../http/server";
 import { buildTracingContext, dispatchPhase, isTracingEnabled } from "../http/tracing";
 import { describeRouteForLog } from "./describe-route-for-log";
@@ -201,6 +201,7 @@ function describeRouteClaimant(route: Route) {
  * lifecycle skip building an entry no log channel would keep.
  */
 const requestLifecycleLogPorts: RequestLogPorts = {
+  debug: (entry) => log.debug(entry),
   info: (entry) => log.info(entry),
   warn: (entry) => log.warn(entry),
   error: (entry) => log.error(entry),
@@ -397,7 +398,7 @@ export class Router {
   public file(
     path: string,
     location: string,
-    cacheTime?: number,
+    cacheTime?: number | SendFileOptions,
     mountOptions: StaticMountOptions = {},
   ) {
     return this.addStaticFileRoute(
@@ -432,7 +433,7 @@ export class Router {
    */
   public files(
     files: Record<string, string>,
-    cacheTime?: number,
+    cacheTime?: number | SendFileOptions,
     mountOptions: StaticMountOptions = {},
   ) {
     for (const [path, location] of Object.entries(files)) {

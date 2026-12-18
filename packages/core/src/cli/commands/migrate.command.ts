@@ -66,7 +66,8 @@ export const migrateCommand = command({
     },
     {
       text: "--sql, -s",
-      description: "Export all migrations as phase-ordered SQL files instead of executing them",
+      description:
+        "Export all migrations as SQL files, in migration order, instead of executing them",
       type: "boolean",
     },
     {

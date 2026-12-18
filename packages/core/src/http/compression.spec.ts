@@ -112,6 +112,9 @@ describe("http.compression.brotli quality and window", () => {
     // Never below brotli's own minimum.
     expect(brotliWindowFor(18, 100)).toBe(10);
     expect(brotliWindowFor(12, 1_000_000)).toBe(12);
+    // A window holds 16 bytes less than its power of two.
+    expect(brotliWindowFor(18, 65_536)).toBe(17);
+    expect(brotliWindowFor(18, 65_520)).toBe(16);
   });
 
   describe("params handed to the encoder", () => {
@@ -129,7 +132,7 @@ describe("http.compression.brotli quality and window", () => {
 
       stream.destroy();
 
-      const params = (spy.mock.calls[0]?.[0] as zlib.BrotliOptions).params ?? {};
+      const params = (spy.mock.calls[0]?.[0] as zlib.BrotliOptions | undefined)?.params ?? {};
 
       expect(params[lgwin]).toBe(18);
       expect(params[quality]).toBe(4);
@@ -145,7 +148,7 @@ describe("http.compression.brotli quality and window", () => {
 
       stream.destroy();
 
-      const params = (spy.mock.calls[0]?.[0] as zlib.BrotliOptions).params ?? {};
+      const params = (spy.mock.calls[0]?.[0] as zlib.BrotliOptions | undefined)?.params ?? {};
 
       expect(params[lgwin]).toBe(20);
       expect(params[quality]).toBe(7);
@@ -156,7 +159,7 @@ describe("http.compression.brotli quality and window", () => {
 
       createCompressionStream("br", 70_000).destroy();
 
-      const params = (spy.mock.calls[0]?.[0] as zlib.BrotliOptions).params ?? {};
+      const params = (spy.mock.calls[0]?.[0] as zlib.BrotliOptions | undefined)?.params ?? {};
 
       expect(params[lgwin]).toBe(17);
       expect(params[zlib.constants.BROTLI_PARAM_SIZE_HINT]).toBe(70_000);
@@ -168,7 +171,7 @@ describe("http.compression.brotli quality and window", () => {
 
       const compressed = await compressBuffer(body, "br", { brotliQuality: 5, brotliWindow: 16 });
 
-      const params = (spy.mock.calls[0]?.[1] as zlib.BrotliOptions).params ?? {};
+      const params = (spy.mock.calls[0]?.[1] as zlib.BrotliOptions | undefined)?.params ?? {};
 
       expect(params[lgwin]).toBe(16);
       expect(params[quality]).toBe(5);

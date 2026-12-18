@@ -464,6 +464,15 @@ function declaratorBinding(
       return "translator";
     }
 
+    // `const t = trans`: a copy of a translator that is one by name.
+    if (
+      init?.type === "Identifier" &&
+      !BINDING_ONLY_TRANSLATORS.has(init.name) &&
+      Object.hasOwn(TRANSLATOR_KEY_ARGUMENT, init.name)
+    ) {
+      return "translator";
+    }
+
     if (isTranslatorType(declarator.id.typeAnnotation)) return "translator";
   }
 

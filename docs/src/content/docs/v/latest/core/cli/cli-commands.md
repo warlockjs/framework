@@ -292,7 +292,7 @@ warlock migrate --path src/app/orders/models/order/migrations
 | `--list, -l`      | boolean | Migration state: executed migrations, then what will run next.                                                                     |
 | `--pending`       | boolean | Only what will run next, in execution order. Sets an exit code — see below.                                                        |
 | `--all, -a`       | boolean | List _every_ migration file in the app, executed or not.                                                                           |
-| `--sql, -s`       | boolean | Export migrations as phase-ordered SQL files instead of executing them.                                                            |
+| `--sql, -s`       | boolean | Export migrations as SQL files, in migration order, instead of executing them.                                                     |
 | `--pending-only`  | boolean | With `--sql`, export only pending migrations. Otherwise exports all.                                                               |
 | `--compact, -c`   | boolean | With `--sql`, strips generated comments and blank lines.                                                                           |
 
