@@ -678,11 +678,16 @@ that gate passes, and do not run this work in parallel with publication.
    origin; its unreachable-registry escape is not permission to deploy a
    version the registry gate did not accept.
 
-3. Inspect the exact docs diff, commit it (only `docs/` paths) and push `main`,
-   then verify that the rendered warlockjs.dev changelog serves
-   `<exact-version>`. This is a GitHub Pages deploy, not a pkgist release, so a
-   hand commit of `docs/` is intended; the never-commit-by-hand rule below
+3. Inspect the exact docs diff, commit it (only `docs/` paths) and push `main`.
+   A hand commit of `docs/` is intended; the never-commit-by-hand rule below
    applies to the release edits (package manifests).
+4. Deploy the site from this server: since 5.68 warlockjs.dev is served from our
+   own web root, not GitHub Pages, so a green Docs workflow does not publish it.
+   Run `pnpm docs:build`, then `bash docs/scripts/deploy-public-html.sh`. The
+   script rsyncs `docs/dist` into the web root and crawls every live page; it
+   exits 1 while any page answers non-200 (pages the host's firewall refuses
+   are tracked in `docs/tasks.md`, T-263). Then verify that
+   `https://warlockjs.dev/changelog/<exact-version>/` answers 200.
 
 If this docs step fails after all packages passed the npm-origin gate, **the
 package release remains released**. Do not fail or roll back that immutable
