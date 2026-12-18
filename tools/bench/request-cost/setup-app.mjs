@@ -143,7 +143,9 @@ if (options.local) {
   const overrides = Object.entries(localBuilds).map(([name, dir]) => `  "${name}": "file:${dir}"`);
   writeFileSync(
     workspaceFile,
-    `${existing.replace(/\s*$/, "\n")}\n# Added by tools/bench/request-cost/setup-app.mjs --local\noverrides:\n${overrides.join("\n")}\n`,
+    // The scaffold's lockfile pins the release it came from; on the day of a release that version is younger than
+    // pnpm's minimumReleaseAge and the reinstall is refused. This app only installs our own packages.
+    `${existing.replace(/\s*$/, "\n")}\n# Added by tools/bench/request-cost/setup-app.mjs --local\nminimumReleaseAge: 0\noverrides:\n${overrides.join("\n")}\n`,
   );
   run("pnpm", ["install", "--no-frozen-lockfile"], appDir);
 }

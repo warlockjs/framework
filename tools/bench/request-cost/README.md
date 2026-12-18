@@ -152,6 +152,24 @@ code built with `--local`; CPU microseconds per request, lower round of two):
 | hydrated uncached page               |       662 |       613 |         -7% |
 | 74 KB store page, `br`               |     7,891 |     3,898 |        -51% |
 
+5.75.0 (2026-12-18, `--log info`, 5.74.0 from npm and the 5.75.0 code built with `--local`, installed side by side
+with `--dir` and run back to back on the same machine; bare Fastify stayed within 3 us between the two runs):
+
+| Request                              |        5.74.0 |        5.75.0 |      Change |
+| ------------------------------------ | ------------: | ------------: | ----------: |
+| `public/` file (58 KB)               |           231 |           227 |         -2% |
+| JSON route                           |           206 |           138 |        -33% |
+| 404                                  |           176 |           109 |        -38% |
+| POST + validation / failing (422)    |     283 / 293 |     222 / 233 | -22% / -20% |
+| page-cache hit / with `br`           |     252 / 247 |     199 / 165 | -21% / -33% |
+| page data request, cached / uncached |     248 / 357 |     162 / 234 | -35% / -34% |
+| HTML-only page                       |           510 |           406 |        -20% |
+| hydrated uncached page               |           628 |           459 |        -27% |
+| 74 KB store page, identity / `br`    | 3,054 / 4,059 | 2,791 / 3,947 |   -9% / -3% |
+
+Day-to-day load on a shared machine moves every row, bare Fastify included, by about 10%: compare runs taken back
+to back (`--dir` keeps two apps side by side) and check the bare column before reading a small change.
+
 ## Files
 
 | File                  | Role                                                                                    |
