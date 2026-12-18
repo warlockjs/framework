@@ -303,9 +303,11 @@ export function checkFileConventions(
         apiRouteReferenceFindings(sourceFile, apiRouteFacts),
       ),
       ...timed(RULES.modelReads, noFindings, () =>
-        modelPropertyReadFindings(sourceFile, modelFacts),
+        modelPropertyReadFindings(sourceFile, modelFacts, cwd),
       ),
-      ...timed(RULES.modelMerge, noFindings, () => modelMergeFindings(sourceFile, modelFacts)),
+      ...timed(RULES.modelMerge, noFindings, () =>
+        modelMergeFindings(sourceFile, modelFacts, cwd),
+      ),
       // Opt-in: a barrel is a finding only once `rules.WL9023` names a severity.
       ...(["warning", "error"].includes(options.rules?.WL9023 ?? "")
         ? timed(RULES.barrels, noFindings, () => barrelFindings(sourceFile))

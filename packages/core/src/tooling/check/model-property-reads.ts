@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import * as ast from "../syntax/ast";
+import { resolveLocal } from "./client-boundary-conventions";
 import {
   calleeName,
   isMemberAccess,
@@ -344,6 +345,181 @@ function resolveModel(name: string, facts: ModelFacts): Resolved | undefined {
   return undefined;
 }
 
+/** How deep re-exports (`export * from`, `export { X } from`) are followed to find a declaration. */
+// fixed: a guard against import cycles, not a tunable limit
+const MAX_RESOLVE_DEPTH = 5;
+
+/** What an annotation's name stands for: a class (`true`), a plain type (`false`), or unknown. */
+type NameKind = boolean | undefined;
+
+type ParsedFiles = Map<string, ast.SourceFile | undefined>;
+
+function identifierOrLiteralName(node: ast.Node | undefined): string | undefined {
+  if (!node) return undefined;
+  if (node.type === "Identifier") return node.name;
+
+  const value: unknown = Reflect.get(node, "value");
+
+  return typeof value === "string" ? value : undefined;
+}
+
+/** `true` when any is a class, else `false` when any is a plain type, else unknown. */
+function combineKinds(kinds: NameKind[]): NameKind {
+  if (kinds.includes(true)) return true;
+
+  return kinds.includes(false) ? false : undefined;
+}
+
+function parsedFile(file: string, cwd: string, parsed: ParsedFiles): ast.SourceFile | undefined {
+  if (parsed.has(file)) return parsed.get(file);
+
+  let sourceFile: ast.SourceFile | undefined;
+
+  try {
+    sourceFile = ast.parseSourceFile(file, readFileSync(path.join(cwd, file), "utf8"));
+  } catch {
+    sourceFile = undefined;
+  }
+
+  parsed.set(file, sourceFile);
+
+  return sourceFile;
+}
+
+/** The statement a top-level export wraps, or the statement itself. */
+function declarationOf(statement: ast.Node): ast.Node {
+  if (statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration") {
+    return child(statement, "declaration") ?? statement;
+  }
+
+  return statement;
+}
+
+/**
+ * What `name` stands for inside one file: the class or plain type it declares
+ * at the top level, or what the module it is imported from exports under that
+ * name. Unknown (`undefined`) when nothing can be resolved, so the caller keeps
+ * treating the name as a model.
+ */
+function localNameKind(
+  sourceFile: ast.SourceFile,
+  name: string,
+  cwd: string | undefined,
+  parsed: ParsedFiles,
+  depth: number,
+): NameKind {
+  const kinds: NameKind[] = [];
+
+  for (const statement of children(sourceFile, "body")) {
+    const declaration = declarationOf(statement);
+
+    if (declaration.type === "ImportDeclaration") {
+      for (const specifier of children(declaration, "specifiers")) {
+        if (identifierOrLiteralName(child(specifier, "local")) !== name) continue;
+
+        const imported =
+          specifier.type === "ImportSpecifier"
+            ? identifierOrLiteralName(child(specifier, "imported"))
+            : specifier.type === "ImportDefaultSpecifier"
+              ? "default"
+              : undefined;
+        const source = identifierOrLiteralName(child(declaration, "source"));
+
+        if (!imported || !source || !cwd) {
+          kinds.push(undefined);
+          continue;
+        }
+
+        const resolved = resolveLocal(source, sourceFile.fileName, cwd);
+
+        kinds.push(
+          resolved ? exportedNameKind(resolved, imported, cwd, parsed, depth + 1) : undefined,
+        );
+      }
+
+      continue;
+    }
+
+    if (ast.declarationName(declaration) !== name) continue;
+
+    if (ast.isClassDeclaration(declaration)) kinds.push(true);
+    else if (
+      declaration.type === "TSTypeAliasDeclaration" ||
+      declaration.type === "TSInterfaceDeclaration" ||
+      declaration.type === "TSEnumDeclaration"
+    ) {
+      kinds.push(false);
+    }
+  }
+
+  return combineKinds(kinds);
+}
+
+/** What the module `file` exports under `exportedName`, following re-exports. */
+function exportedNameKind(
+  file: string,
+  exportedName: string,
+  cwd: string,
+  parsed: ParsedFiles,
+  depth: number,
+): NameKind {
+  if (depth > MAX_RESOLVE_DEPTH) return undefined;
+
+  const sourceFile = parsedFile(file, cwd, parsed);
+
+  if (!sourceFile) return undefined;
+
+  const kinds: NameKind[] = [];
+
+  for (const statement of children(sourceFile, "body")) {
+    if (statement.type === "ExportNamedDeclaration") {
+      const declaration = child(statement, "declaration");
+
+      if (declaration) {
+        if (ast.declarationName(declaration) === exportedName) {
+          kinds.push(
+            ast.isClassDeclaration(declaration)
+              ? true
+              : declaration.type === "TSTypeAliasDeclaration" ||
+                  declaration.type === "TSInterfaceDeclaration" ||
+                  declaration.type === "TSEnumDeclaration"
+                ? false
+                : undefined,
+          );
+        }
+
+        continue;
+      }
+
+      const source = identifierOrLiteralName(child(statement, "source"));
+
+      for (const specifier of children(statement, "specifiers")) {
+        if (identifierOrLiteralName(child(specifier, "exported")) !== exportedName) continue;
+
+        const local = identifierOrLiteralName(child(specifier, "local"));
+
+        if (!local) continue;
+
+        if (!source) {
+          kinds.push(localNameKind(sourceFile, local, cwd, parsed, depth + 1));
+          continue;
+        }
+
+        const resolved = resolveLocal(source, file, cwd);
+
+        kinds.push(resolved ? exportedNameKind(resolved, local, cwd, parsed, depth + 1) : undefined);
+      }
+    } else if (statement.type === "ExportAllDeclaration" && !child(statement, "exported")) {
+      const source = identifierOrLiteralName(child(statement, "source"));
+      const resolved = source ? resolveLocal(source, file, cwd) : undefined;
+
+      if (resolved) kinds.push(exportedNameKind(resolved, exportedName, cwd, parsed, depth + 1));
+    }
+  }
+
+  return combineKinds(kinds);
+}
+
 /** `User`, `User | null`, `User | undefined`, as the model name. */
 function annotatedModel(type: ast.Node | undefined): string | undefined {
   if (!type) return undefined;
@@ -395,9 +571,27 @@ function producedModel(expression: ast.Node | undefined, facts: ModelFacts): str
 }
 
 /** Variables and parameters of one file that hold a model instance. */
-function instanceVariables(sourceFile: ast.SourceFile, facts: ModelFacts): Map<string, string> {
+function instanceVariables(
+  sourceFile: ast.SourceFile,
+  facts: ModelFacts,
+  cwd: string | undefined,
+): Map<string, string> {
   const declared = new Map<string, number>();
   const models = new Map<string, string>();
+  const parsed: ParsedFiles = new Map();
+  const kinds = new Map<string, NameKind>();
+
+  // An annotation names a model only when its identifier resolves to a class: a
+  // plain type or interface of the same name (declared here or imported) is not one.
+  const annotated = (type: ast.Node | undefined): string | undefined => {
+    const name = annotatedModel(type);
+
+    if (!name) return undefined;
+
+    if (!kinds.has(name)) kinds.set(name, localNameKind(sourceFile, name, cwd, parsed, 0));
+
+    return kinds.get(name) === false ? undefined : name;
+  };
 
   const declare = (name: string, model: string | undefined): void => {
     declared.set(name, (declared.get(name) ?? 0) + 1);
@@ -412,7 +606,7 @@ function instanceVariables(sourceFile: ast.SourceFile, facts: ModelFacts): Map<s
 
       declare(
         id.name,
-        annotatedModel(id.typeAnnotation?.typeAnnotation) ??
+        annotated(id.typeAnnotation?.typeAnnotation) ??
           producedModel(node.init ?? undefined, facts),
       );
     } else if (
@@ -423,7 +617,7 @@ function instanceVariables(sourceFile: ast.SourceFile, facts: ModelFacts): Map<s
       for (const parameter of children(node, "params")) {
         if (parameter.type !== "Identifier") continue;
 
-        declare(parameter.name, annotatedModel(parameter.typeAnnotation?.typeAnnotation));
+        declare(parameter.name, annotated(parameter.typeAnnotation?.typeAnnotation));
       }
     }
   });
@@ -602,6 +796,7 @@ function checkMerge(
 export function modelMergeFindings(
   sourceFile: ast.SourceFile,
   facts: ModelFacts = EMPTY_MODEL_FACTS,
+  cwd?: string,
 ): SourceFinding[] {
   if (TEST_FILE.test(sourceFile.fileName)) return [];
 
@@ -611,7 +806,7 @@ export function modelMergeFindings(
 
   if (known.size === 0) return [];
 
-  const receivers = instanceVariables(sourceFile, known);
+  const receivers = instanceVariables(sourceFile, known, cwd);
   const findings: SourceFinding[] = [];
 
   visitAll(sourceFile, (node) => checkMerge(node, receivers, known, findings));
@@ -626,7 +821,12 @@ export function modelMergeFindings(
  *
  * Instances are recognised from `new User()`, `await User.find()` (and the
  * other single-record finders), a `User` / `User | null` annotation, and
- * `this` inside a model class. A name is compared with the model's
+ * `this` inside a model class. An annotation counts only when its name
+ * resolves to the model class: a `type` or `interface` of the same name, declared
+ * in the file or imported from a module that exports one (`cwd` lets the
+ * import be followed through relative, `app/` and `web/` paths and their
+ * re-exports), is a plain type and is never checked. A name that cannot be
+ * resolved is still read as the model. A name is compared with the model's
  * `static schema` keys when they can be read statically (an inline
  * `v.object({...})` or a constant of the same file); a model whose schema
  * cannot be resolved is not checked, because a loaded relation is also a
@@ -638,6 +838,7 @@ export function modelMergeFindings(
 export function modelPropertyReadFindings(
   sourceFile: ast.SourceFile,
   facts: ModelFacts = EMPTY_MODEL_FACTS,
+  cwd?: string,
 ): SourceFinding[] {
   if (TEST_FILE.test(sourceFile.fileName)) return [];
 
@@ -648,7 +849,7 @@ export function modelPropertyReadFindings(
 
   if (known.size === 0) return [];
 
-  const receivers = instanceVariables(sourceFile, known);
+  const receivers = instanceVariables(sourceFile, known, cwd);
   const findings: SourceFinding[] = [];
 
   visitAll(sourceFile, (node) => checkMember(node, receivers, known, sourceFile, findings));

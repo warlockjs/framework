@@ -1,5 +1,8 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import * as ast from "../syntax/ast";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { checkFileConventions } from "./conventions-step";
 import { applyFixes } from "./fixes";
 import {
@@ -351,5 +354,148 @@ describe("WL9025 merge() on an object column", () => {
     );
 
     expect(problems.map((problem) => problem.code)).toContain("WL9025");
+  });
+});
+
+describe("WL9021 a plain type named like a model", () => {
+  const POST_MODEL = `
+    import { Model } from "@warlock.js/cascade";
+    import { v } from "@warlock.js/seal";
+
+    export class Post extends Model {
+      public static schema = v.object({ title: v.string().required() });
+    }
+  `;
+  const root = mkdtempSync(path.join(tmpdir(), "warlock-wl9021-"));
+  const write = (file: string, source: string): void => {
+    mkdirSync(path.dirname(path.join(root, file)), { recursive: true });
+    writeFileSync(path.join(root, file), source);
+  };
+
+  write("src/app/posts/models/post.model.ts", POST_MODEL);
+  write("src/app/posts/models/index.ts", `export * from "./post.model";`);
+  write("src/app/posts/post.types.ts", `export type Post = { title: string };`);
+  write("src/app/posts/post.interface.ts", `export interface Post { title: string }`);
+  write("src/app/posts/reexport.ts", `export type { Post } from "./post.types";`);
+
+  const facts = collectModelFacts(root, [
+    "src/app/posts/models/post.model.ts",
+    "src/app/posts/models/index.ts",
+    "src/app/posts/post.types.ts",
+  ]);
+
+  afterAll(() => rmSync(root, { recursive: true, force: true }));
+
+  function problems(source: string): string[] {
+    return checkFileConventions("src/app/posts/services/a.ts", source, root, {}, undefined, facts)
+      .filter((problem) => problem.code === "WL9021")
+      .map((problem) => problem.message);
+  }
+
+  it("skips a type imported from a non-model file, still flags the model", () => {
+    expect(
+      problems(`import type { Post } from "../post.types";
+        export const titleOf = (post: Post) => post.title;`),
+    ).toEqual([]);
+    expect(
+      problems(`import { Post } from "../post.types";
+        export const titleOf = (post: Post | null) => post?.title;`),
+    ).toEqual([]);
+    expect(
+      problems(`import type { Post } from "../post.interface";
+        export const titleOf = (post: Post) => post.title;`),
+    ).toEqual([]);
+    expect(
+      problems(`import type { Post } from "app/posts/post.types";
+        export const titleOf = (post: Post) => post.title;`),
+    ).toEqual([]);
+
+    expect(
+      problems(`import type { Post } from "../models/post.model";
+        export const titleOf = (post: Post) => post.title;`),
+    ).toHaveLength(1);
+    expect(
+      problems(`import { type Post } from "../models/post.model";
+        export const titleOf = (post: Post) => post.title;`),
+    ).toHaveLength(1);
+  });
+
+  it("follows barrels and re-exports", () => {
+    expect(
+      problems(`import { Post } from "../models";
+        export const titleOf = (post: Post) => post.title;`),
+    ).toHaveLength(1);
+    expect(
+      problems(`import type { Post } from "../reexport";
+        export const titleOf = (post: Post) => post.title;`),
+    ).toEqual([]);
+  });
+
+  it("does not rewrite the reads of a plain type with --fix", () => {
+    const source = `import type { Post } from "../post.types";
+      export const titleOf = (post: Post) => post.title;`;
+    const fixes = checkFileConventions(
+      "src/app/posts/services/a.ts",
+      source,
+      root,
+      {},
+      undefined,
+      facts,
+    ).flatMap((problem) => (problem.code === "WL9021" && problem.fix ? [problem.fix] : []));
+
+    expect(fixes).toEqual([]);
+  });
+
+  it("skips a type or interface declared in the same file, and keeps a class declared there", () => {
+    expect(
+      check(
+        `type Post = { title: string };
+         export const titleOf = (post: Post) => post.title;`,
+        facts,
+      ),
+    ).toEqual([]);
+    expect(
+      check(
+        `interface Post { title: string }
+         export const titleOf = (post: Post) => post.title;`,
+        facts,
+      ),
+    ).toEqual([]);
+    expect(
+      check(`${POST_MODEL}
+        export const titleOf = (post: Post) => post.title;`),
+    ).toHaveLength(1);
+  });
+
+  it("keeps reading a name it cannot resolve as the model", () => {
+    expect(
+      check(
+        `import type { Post } from "some-package";
+         export const titleOf = (post: Post) => post.title;`,
+        facts,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it("applies to WL9025 receivers too", () => {
+    const filtered = modelFactsOf(
+      ast.parseSourceFile(
+        "src/app/posts/models/post.model.ts",
+        POST_MODEL.replace("title: v.string().required()", "filters: v.object({ a: v.string() })"),
+      ),
+    );
+    const merge = (importFrom: string) =>
+      modelMergeFindings(
+        ast.parseSourceFile(
+          "src/app/posts/services/a.ts",
+          `import type { Post } from "${importFrom}";
+           export const update = (post: Post) => post.merge({ filters: {} });`,
+        ),
+        filtered,
+        root,
+      );
+
+    expect(merge("../post.types")).toEqual([]);
+    expect(merge("../models/post.model")).toHaveLength(1);
   });
 });
