@@ -17,6 +17,8 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - T-309, the client-rendered (SPA) mode: three design decisions (per layout/page or app-wide; loaders or API routes
   plus a client store; the shell shipped inside Tauri or served), then a design page in a fresh session.
 - Closed by the owner on 2026-12-18: T-306, T-307, T-308 (see `tasks.completed.md`).
+- T-337 (owner, 2026-12-19): durable use cases that resume after a crash; three decisions in the entry
+  (who resumes, the store, guards on resume) before a design page.
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
@@ -139,6 +141,32 @@ hit 100-120 us) was not fully reached.
   is still unknown. Next step: when a run reproduces it, capture the final document (a JSON response or
   `about:blank` is the suspected trigger) and decide between re-navigating after the switch and documenting that a
   spec must navigate itself. Do not claim it fixes their eleven failures.
+
+## Owner proposals (2026-12-19)
+
+### T-337 [feature] Durable use cases: resume a run after a crash or restart
+
+- Source: the owner, 2026-12-19, in the 5.76.0 session: "a `continue` thing for use cases, since it's a pipeline,
+  what if the server went down or restarted, it would fail in a certain phase".
+- Today: `useCase()` (`packages/core/src/use-cases/use-case.ts`) runs onExecuting -> guards -> validation -> before
+  -> handler (retry wraps it) -> after -> onCompleted -> broadcast in memory; the run id is
+  `uc-<name>-<random>` or `options.id`; history is best-effort in the cache. A process that dies mid-run leaves no
+  record to continue from. A planned restart already drains in-flight requests (`packages/core/src/http/server.ts`
+  drain tracking), so the gap is crashes, OOM kills and drains that hit their time limit.
+- Main session's view: resuming at a framework phase gives little (guards, validation and `before` are cheap and
+  re-runnable; `after` and broadcast run only after success). The risk is inside the handler: it is one opaque
+  function, so after a crash nobody knows which of its side effects happened. Proposal: opt-in `durable` on a use
+  case with a step helper in the handler (`await step("charge", () => ...)`): each settled step's JSON result is
+  stored under the run id; a resumed run replays the handler, returns stored results for settled steps and continues
+  at the first unsettled one; `after` middleware and broadcast are marked per item so they are not repeated. Same
+  model as the AI package's durable agents and planners (`ai.snapshot.*` stores, `runId`, `resume()`,
+  `signature` to refuse a resume after the code changed). At-least-once for the step in flight at the crash, so
+  steps that call outside services take an idempotency key (`<runId>:<step>`). Input and step results must be
+  JSON-serialisable; the request context is not stored.
+- Owner decisions before a design page: (1) who resumes: a sweep at boot, a `@warlock.js/queue` job, or only the
+  client retrying with the same `Idempotency-Key`; (2) the store: cache driver, database table, or the queue's
+  storage; (3) guards on resume: trust the recorded pass (recommended) or re-check.
+- Status: proposal, after 5.76.0. Next step: design page with the three decisions.
 
 ## From the 5.75.0 profile (2026-12-18)
 
