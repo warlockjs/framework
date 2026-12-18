@@ -4,6 +4,7 @@ import {
   DEFAULT_PAYLOAD_BUDGET_BYTES,
   largestPayloadKeys,
   measureDocumentPayload,
+  measureDocumentPayloadTotal,
   parsePayloadSize,
   payloadBudgetFor,
   payloadPatternMatches,
@@ -246,5 +247,60 @@ describe("measureDocumentPayload slot omission", () => {
 
     expect(second.sections.routes).toBe(first.sections.routes);
     expect(first.sections.routes).toBeGreaterThan(0);
+  });
+});
+
+describe("measureDocumentPayloadTotal", () => {
+  const payload = payloadOf({
+    pageData: { products: "p".repeat(300) },
+    layoutData: { menu: "l".repeat(100) },
+    appData: { brand: "a".repeat(50) },
+    translations: { "orders.title": "Orders", "orders.empty": "Nothing here" },
+    session: { user: { id: "u1", name: "Sam" } } as never,
+  });
+
+  it("stays within a few bytes of the section split's sum", () => {
+    const total = measureDocumentPayloadTotal(payload, ROUTES);
+    const split = measureDocumentPayload(payload, ROUTES);
+
+    expect(Math.abs(total - split.total)).toBeLessThan(64);
+    expect(total).toBeGreaterThan(450);
+  });
+
+  it("counts the known data-section text instead of serializing the data again", () => {
+    const known = { page: "x".repeat(1000) };
+
+    expect(measureDocumentPayloadTotal(payload, ROUTES, known)).toBe(
+      measureDocumentPayloadTotal(payload, ROUTES) -
+        measureDocumentPayload(payload, undefined).sections.page +
+        1000,
+    );
+  });
+
+  it("reads the payload's remainder once, not once per section", () => {
+    const counted = vi.fn();
+    const withGetter = payloadOf();
+    Object.defineProperty(withGetter, "translations", {
+      enumerable: true,
+      get() {
+        counted();
+        return {};
+      },
+    });
+
+    measureDocumentPayloadTotal(withGetter, undefined);
+
+    expect(counted).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves the omitted document slots out, like the split", () => {
+    const base = { lang: "en", dir: "ltr" } as never;
+    const withOmitted = payloadOf({
+      document: { lang: "en", dir: "ltr", clientConfig: { a: 1 }, siteKey: "x" } as never,
+    });
+
+    expect(measureDocumentPayloadTotal(withOmitted, undefined)).toBe(
+      measureDocumentPayloadTotal(payloadOf({ document: base }), undefined),
+    );
   });
 });

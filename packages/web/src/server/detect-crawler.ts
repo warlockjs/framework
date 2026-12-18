@@ -12,7 +12,7 @@
  * `__WARLOCK_DEFER__` settlement scripts, so a JS-capable crawler hydrates
  * the same as a browser would.
  */
-import type { Request } from "@warlock.js/core";
+import { getConfigVersion, type Request } from "@warlock.js/core";
 import { resolveCrawlersConfig } from "./streaming-config";
 
 /**
@@ -39,6 +39,24 @@ export const DEFAULT_CRAWLER_USER_AGENTS: readonly RegExp[] = [
   /pinterest/i,
 ];
 
+// fixed: an internal memory bound on the per-User-Agent memo, not a tunable; real traffic repeats a handful of agents
+const MAX_MEMOIZED_USER_AGENTS = 512;
+
+/**
+ * The crawler config and the per-User-Agent answers, kept until the config
+ * changes (`getConfigVersion()`): a page request then costs one version
+ * compare and one map lookup instead of a config walk and a regex scan.
+ */
+let memoVersion = -1;
+let memoCrawlers: ReturnType<typeof resolveCrawlersConfig>;
+const userAgentAnswers = new Map<string, boolean>();
+
+/** Test-only: forget the memoized crawler config and answers. */
+export function resetCrawlerDetectionForTests(): void {
+  memoVersion = -1;
+  userAgentAnswers.clear();
+}
+
 /**
  * True when `request` should receive every deferred value already resolved
  * and inlined into the document before the first byte, rather than streamed
@@ -51,17 +69,36 @@ export const DEFAULT_CRAWLER_USER_AGENTS: readonly RegExp[] = [
  * matched against the request's `User-Agent` header.
  */
 export function isCrawlerRequest(request: Request): boolean {
-  const crawlers = resolveCrawlersConfig();
+  const version = getConfigVersion();
+
+  if (version !== memoVersion) {
+    memoCrawlers = resolveCrawlersConfig();
+    memoVersion = version;
+    userAgentAnswers.clear();
+  }
+
+  const crawlers = memoCrawlers;
 
   if (crawlers === false) return false;
 
+  // A configured `detect` reads the whole request: never memoized.
   if (crawlers?.detect) return crawlers.detect(request);
 
   const userAgent = String(request.header("user-agent", "") ?? "");
 
   if (!userAgent) return false;
 
-  const patterns = crawlers?.userAgents ?? DEFAULT_CRAWLER_USER_AGENTS;
+  let answer = userAgentAnswers.get(userAgent);
 
-  return patterns.some((pattern) => pattern.test(userAgent));
+  if (answer === undefined) {
+    const patterns = crawlers?.userAgents ?? DEFAULT_CRAWLER_USER_AGENTS;
+
+    answer = patterns.some((pattern) => pattern.test(userAgent));
+
+    if (userAgentAnswers.size >= MAX_MEMOIZED_USER_AGENTS) userAgentAnswers.clear();
+
+    userAgentAnswers.set(userAgent, answer);
+  }
+
+  return answer;
 }

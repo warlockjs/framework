@@ -1,5 +1,5 @@
 import config from "@mongez/config";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { resolveClientIp } from "./trusted-proxy";
 
 describe("resolveClientIp", () => {
@@ -36,5 +36,47 @@ describe("resolveClientIp", () => {
         socket: { remoteAddress: "10.0.0.1" },
       }),
     ).toBe("203.0.113.9");
+  });
+
+  it("follows a config change: the real-IP header, then trust, then nothing", () => {
+    const source = {
+      ip: "10.9.9.9",
+      headers: { "cf-connecting-ip": "203.0.113.9", "x-real-ip": "203.0.113.50" },
+      socket: { remoteAddress: "10.0.0.1" },
+    };
+
+    expect(resolveClientIp(source)).toBe("10.9.9.9");
+
+    config.set("http", { trustProxy: true, realIpHeader: "CF-Connecting-IP" });
+    expect(resolveClientIp(source)).toBe("203.0.113.9");
+
+    config.set("http", { trustProxy: true, realIpHeader: "x-real-ip" });
+    expect(resolveClientIp(source)).toBe("203.0.113.50");
+
+    config.set("http", { trustProxy: ["192.168.0.0/16"], realIpHeader: "x-real-ip" });
+    expect(resolveClientIp(source)).toBe("10.9.9.9");
+
+    config.set("http", undefined);
+    expect(resolveClientIp(source)).toBe("10.9.9.9");
+  });
+
+  it("reads the config tree once until the config changes", () => {
+    const source = { ip: "203.0.113.1", headers: {} };
+
+    config.set("http", { trustProxy: false });
+    resolveClientIp(source);
+
+    const list = vi.spyOn(config, "list");
+
+    for (let call = 0; call < 5; call += 1) resolveClientIp(source);
+
+    expect(list).not.toHaveBeenCalled();
+
+    config.set("http", { trustProxy: true });
+    resolveClientIp(source);
+
+    expect(list).toHaveBeenCalledTimes(1);
+
+    list.mockRestore();
   });
 });

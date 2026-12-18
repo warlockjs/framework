@@ -359,6 +359,26 @@ describe("createPageRouteHandler — universal registration", () => {
     expect(renderPageRequest).toHaveBeenCalledTimes(3);
   });
 
+  it("registers from a layout list a loader returns directly, without a promise", async () => {
+    const calls: string[] = [];
+    const layout = { register: () => calls.push("layout") };
+    const page = { default: MockPage, register: () => calls.push("page") };
+    const loadRegistrationLayouts = vi.fn(() => [layout]);
+
+    const handler = createPageRouteHandler(
+      handlerOptions(
+        { "app.tsx": {}, "composed-layout.tsx": {}, "account.page.tsx": page },
+        { loadRegistrationLayouts, loadComposedLayout: () => ({}) as never },
+      ),
+    );
+
+    await handler(context() as never);
+    await handler(context() as never);
+
+    expect(calls).toEqual(["layout", "page"]);
+    expect(renderPageRequest).toHaveBeenCalledTimes(2);
+  });
+
   it("lets a register throw escape to the existing router error path before render", async () => {
     const failure = new Error("register failed");
     const handler = createPageRouteHandler(

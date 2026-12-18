@@ -12,7 +12,7 @@ import { registerLazyStatic } from "../http/lazy-static";
 import { buildCorsOptions } from "../http/build-cors-options";
 import { Request } from "../http/request";
 import {
-  isExcludedFromRequestLog,
+  createRequestLogExclusionCheck,
   isRequestLogEnabled,
   trackRequestLog,
 } from "../http/request-log";
@@ -1758,6 +1758,8 @@ export class Router {
     // The route's log label, built on the first request and reused: the route
     // is fixed once it serves traffic, so the string is the same every time.
     let routeLogAction: string | undefined;
+    // The same for the request-log exclusion answer: the route's URL repeats.
+    const isRequestLogExcluded = createRequestLogExclusionCheck();
 
     return async (fastifyRequest: FastifyRequest, fastifyResponse: FastifyReply) => {
       const request = new Request();
@@ -1798,11 +1800,8 @@ export class Router {
       */
       routeLogAction ??= describeRouteForLog(route.method, route.path);
 
-      const url = fastifyRequest.url ?? "";
-      const queryStart = url.indexOf("?");
-
       const result = await logRequestLifecycle(
-        isExcludedFromRequestLog(queryStart === -1 ? url : url.slice(0, queryStart))
+        isRequestLogExcluded(fastifyRequest.url ?? "")
           ? excludedRequestLifecycleLogPorts
           : requestLifecycleLogPorts,
         {

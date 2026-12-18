@@ -3,7 +3,7 @@
  * `web.streaming.crawlers`, tested against a real core `Request` so
  * `request.header()`'s lowercasing is exercised for real, not assumed.
  */
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { setConfig } from "@warlock.js/core";
 import { createCoreHttp } from "./__fixtures__/core-http";
 import { DEFAULT_CRAWLER_USER_AGENTS, isCrawlerRequest } from "./detect-crawler";
@@ -103,5 +103,64 @@ describe("isCrawlerRequest — web.streaming.crawlers.detect", () => {
     isCrawlerRequest(request);
 
     expect(seen).toBe(request);
+  });
+});
+
+describe("isCrawlerRequest — the per-User-Agent memo", () => {
+  it("answers the same user agent the same way on every call", () => {
+    const googlebot = "Mozilla/5.0 (compatible; Googlebot/2.1)";
+    const chrome = "Mozilla/5.0 Chrome/120.0.0.0 Safari/537.36";
+
+    for (let call = 0; call < 3; call += 1) {
+      expect(isCrawlerRequest(requestWithUserAgent(googlebot))).toBe(true);
+      expect(isCrawlerRequest(requestWithUserAgent(chrome))).toBe(false);
+    }
+  });
+
+  it("matches a configured pattern once per user agent, not once per request", () => {
+    const test = vi.fn((value: string) => value.includes("mycrawler"));
+
+    setConfig("web", { streaming: { crawlers: { userAgents: [{ test } as unknown as RegExp] } } });
+
+    for (let call = 0; call < 5; call += 1) {
+      expect(isCrawlerRequest(requestWithUserAgent("mycrawler/1.0"))).toBe(true);
+    }
+
+    expect(test).toHaveBeenCalledTimes(1);
+  });
+
+  it("forgets its answers when the crawler config changes", () => {
+    const agent = "MyCrawler/1.0";
+
+    expect(isCrawlerRequest(requestWithUserAgent(agent))).toBe(false);
+
+    setConfig("web", { streaming: { crawlers: { userAgents: [/mycrawler/i] } } });
+    expect(isCrawlerRequest(requestWithUserAgent(agent))).toBe(true);
+
+    setConfig("web", { streaming: { crawlers: false } });
+    expect(isCrawlerRequest(requestWithUserAgent(agent))).toBe(false);
+
+    setConfig("web", {});
+    expect(isCrawlerRequest(requestWithUserAgent(agent))).toBe(false);
+  });
+
+  it("never memoizes a configured detect function", () => {
+    const detect = vi.fn(() => true);
+
+    setConfig("web", { streaming: { crawlers: { detect } } });
+
+    isCrawlerRequest(requestWithUserAgent("same agent"));
+    isCrawlerRequest(requestWithUserAgent("same agent"));
+
+    expect(detect).toHaveBeenCalledTimes(2);
+  });
+
+  it("stays correct past its bound", () => {
+    for (let index = 0; index < 600; index += 1) {
+      expect(isCrawlerRequest(requestWithUserAgent(`agent-${index}`))).toBe(false);
+    }
+
+    expect(isCrawlerRequest(requestWithUserAgent("Googlebot/2.1"))).toBe(true);
+    expect(isCrawlerRequest(requestWithUserAgent("agent-0"))).toBe(false);
   });
 });

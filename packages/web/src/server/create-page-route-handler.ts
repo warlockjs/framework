@@ -179,8 +179,11 @@ export type PageRouteHandlerOptions = {
    * The already-normalized layout pipeline view. Installers supply this only
    * when several raw layout namespaces were composed into one slot; it must
    * not be normalized again because it is not an application module namespace.
+   * A production installer returns the composed module itself (it never
+   * changes, so a request has nothing to wait for); a development one returns
+   * a promise, re-run per request.
    */
-  loadComposedLayout?: () => Promise<PageTripleModule>;
+  loadComposedLayout?: () => PageTripleModule | Promise<PageTripleModule>;
   /** Optional lazy application `error.page.tsx` loader. Never called on success. */
   loadErrorPage?: ErrorPageModuleLoader;
   /**
@@ -189,8 +192,12 @@ export type PageRouteHandlerOptions = {
    * dev may answer that id with a synthetic wrapper whose middleware is the
    * composition of several layouts. That wrapper is a render-pipeline detail,
    * not a module identity, and must never enter `registerModules`' WeakSet.
+   * Like `loadComposedLayout`, a production installer returns the array itself
+   * and a development one a promise.
    */
-  loadRegistrationLayouts?: () => Promise<readonly RegisterableModuleNamespace[]>;
+  loadRegistrationLayouts?: () =>
+    | readonly RegisterableModuleNamespace[]
+    | Promise<readonly RegisterableModuleNamespace[]>;
   /** Serve an HTML-only page with native document navigation. */
   hydrate?: false;
   /** Browser module appended after the server-rendered document. */
@@ -496,7 +503,9 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
     if (loadComposedLayout !== undefined) {
       const composed = loadComposedLayout();
 
-      return peekModule === undefined
+      // A loader that already holds the module answers without a promise.
+      // Only a production loader that answers with one is remembered.
+      return peekModule === undefined || !(composed instanceof Promise)
         ? composed
         : composed.then((module) => (settledLayout = module));
     }
@@ -520,7 +529,7 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
 
     const layouts = loadRegistrationLayouts();
 
-    return peekModule === undefined
+    return peekModule === undefined || !(layouts instanceof Promise)
       ? layouts
       : layouts.then((resolved) => (settledRegistrationLayouts = resolved));
   };

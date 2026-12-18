@@ -125,6 +125,40 @@ function routesBytes(routes: NamedApiRouteMetadata | undefined): number {
 }
 
 /**
+ * The document's inline payload size as one number, without the per-section
+ * split: the data sections come from the text the caller already produced,
+ * and everything else the payload carries (translations, session and the
+ * other slots) is serialized once as a single remainder instead of three
+ * times. This is what runs for every rendered document; the split below runs
+ * only for a document found over its limit, where the diagnostic needs it.
+ *
+ * The remainder is one devalue text, so it is a few bytes off the sum of the
+ * three sections measured apart (a value shared between them is written once,
+ * and the wrapper is counted once).
+ */
+export function measureDocumentPayloadTotal(
+  payload: HydrationDocumentPayloadSource,
+  routes: NamedApiRouteMetadata | undefined,
+  known: KnownPayloadSectionText = {},
+): number {
+  const rest: Record<string, unknown> = {};
+
+  for (const [key, value] of Object.entries(payload)) {
+    if (key !== "pageData" && key !== "layoutData" && key !== "appData") rest[key] = value;
+  }
+
+  if (isPlainRecord(rest.document)) rest.document = withoutOmittedSlots(rest.document);
+
+  return (
+    sectionBytes(payload.pageData, known.page) +
+    sectionBytes(payload.layoutData, known.layout) +
+    sectionBytes(payload.appData, known.app) +
+    routesBytes(routes) +
+    serializedBytes(rest)
+  );
+}
+
+/**
  * Splits the document's inline payload into its sections. `routes` is the
  * named API route table, which the document carries beside the payload.
  */
@@ -354,14 +388,17 @@ export function reportPayloadBudget(input: {
 
   try {
     const { bytes, mode } = cachedPayloadBudgetFor(input.budget, input.route.path);
+    // One number first; the per-section split is only for the report.
+    const total = measureDocumentPayloadTotal(input.payload, input.routes, input.serialized);
+    if (total <= bytes) return;
+
     const measurement = measureDocumentPayload(input.payload, input.routes, input.serialized);
-    if (measurement.total <= bytes) return;
 
     reportedRoutes.add(input.route.name);
     const message = formatPayloadBudgetReport({
       route: input.route.name,
       path: input.route.path,
-      total: measurement.total,
+      total,
       limit: bytes,
       measurement,
       keys: largestPayloadKeys(input.payload),

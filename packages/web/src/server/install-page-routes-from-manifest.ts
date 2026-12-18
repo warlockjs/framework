@@ -764,6 +764,7 @@ export function installPageRoutesFromManifest(
         ? undefined
         : routePreloadUrls?.filter((url) => !entryPreloads.has(url));
 
+    const registrationLayouts = page.layouts.map((layout) => manifestModule(layout));
     const handlerOptions: PageRouteHandlerOptions = {
       path: effectivePath,
       name,
@@ -771,10 +772,11 @@ export function installPageRoutesFromManifest(
       pageFile: page.sourceFile,
       layoutFile: layout?.sourceFile,
       loadModule: loadModule,
-      loadComposedLayout:
-        composedLayout === undefined ? undefined : () => Promise.resolve(composedLayout),
-      loadRegistrationLayouts: () =>
-        Promise.resolve(page.layouts.map((layout) => manifestModule(layout))),
+      // Both are known now and never change in production: hand the handler
+      // the resolved values, so a request neither waits on a promise nor
+      // memoizes the first answer.
+      loadComposedLayout: composedLayout === undefined ? undefined : () => composedLayout,
+      loadRegistrationLayouts: () => registrationLayouts,
       ...(pageModule.hydrate === false ? { hydrate: false as const } : {}),
       hydrationClientModuleUrl,
       hydrationClientModulePreloadUrls: routePreloadUrls,

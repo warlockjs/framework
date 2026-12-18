@@ -1,5 +1,6 @@
 import config from "@mongez/config";
 import { log } from "@warlock.js/logger";
+import { getConfigVersion } from "../config/config-getter";
 import { environment } from "../utils/environment";
 import { compileIpMatcher, type IpMatcher } from "./middleware/utils/ip-matcher";
 
@@ -85,6 +86,38 @@ export function isTrustedProxyPeer(address: string | undefined, trustProxy: unkn
   return matcher !== null && matcher(address);
 }
 
+/** The two `http` settings {@link resolveClientIp} needs, kept until the config changes. */
+let proxySettings: { trustProxy: unknown; realIpHeader: string | undefined } | undefined;
+let proxySettingsVersion = -1;
+
+function readProxySettings() {
+  const version = getConfigVersion();
+
+  if (proxySettings === undefined || version !== proxySettingsVersion) {
+    // `unknown`: trustProxy accepts a boolean, a CIDR list or a predicate.
+    // Read straight off the config tree: `config.get` splits and walks a
+    // dotted path per call.
+    const http = (config.list() as { http?: Record<string, unknown> | null }).http;
+    const realIpHeader: unknown = http?.realIpHeader;
+
+    proxySettings = {
+      trustProxy: http?.trustProxy ?? false,
+      realIpHeader:
+        typeof realIpHeader === "string" && realIpHeader.trim().length > 0
+          ? realIpHeader.trim().toLowerCase()
+          : undefined,
+    };
+    proxySettingsVersion = version;
+  }
+
+  return proxySettings;
+}
+
+/** Test-only: forget the cached proxy settings. */
+export function resetClientIpSettingsForTests(): void {
+  proxySettings = undefined;
+}
+
 /** What {@link resolveClientIp} reads from a Fastify request. */
 export type ClientIpSource = {
   /** Undefined once the client's socket is gone (a dropped stream, a reset connection). */
@@ -109,21 +142,16 @@ export type ClientIpSource = {
  * bucket, the idempotency scope falls back to `"unknown"`).
  */
 export function resolveClientIp(request: ClientIpSource): string {
-  // `unknown`: trustProxy accepts a boolean, a CIDR list or a predicate.
-  // Read straight off the config tree: `config.get` splits and walks a dotted
-  // path per call, and this runs for every request.
-  const http = (config.list() as { http?: Record<string, unknown> | null }).http;
-  const trustProxy: unknown = http?.trustProxy ?? false;
-  const realIpHeader: unknown = http?.realIpHeader;
+  // Read once and kept until the config changes: this runs for every request.
+  const { trustProxy, realIpHeader } = readProxySettings();
 
   // the header is only as trustworthy as the peer that sent it: a client
   // that reaches the process directly could set it to anything
   if (
-    typeof realIpHeader === "string" &&
-    realIpHeader.trim().length > 0 &&
+    realIpHeader !== undefined &&
     isTrustedProxyPeer(request.socket?.remoteAddress, trustProxy)
   ) {
-    const realIp = request.headers[realIpHeader.trim().toLowerCase()];
+    const realIp = request.headers[realIpHeader];
 
     if (realIp) {
       // The first address of the header; a blank value falls through to

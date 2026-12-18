@@ -614,6 +614,26 @@ describe("installPageRoutesFromManifest — the layout middleware chain", () => 
     await expect(built[0].loadComposedLayout?.()).resolves.not.toBe(outerModule);
   });
 
+  it("hands the handler the resolved layouts, the same objects on every call, not promises", () => {
+    const outerModule = { default: () => null };
+    const page: PageManifestPageEntry = {
+      module: { default: () => null, config: { route: "/settings" } },
+      sourceFile: "src/app/users/web/account/settings.page.tsx",
+      layouts: [{ module: outerModule, sourceFile: "src/app/users/web/layout.tsx" }],
+    };
+    const { run, built } = install(manifestOf([page]));
+
+    run();
+
+    const registration = built[0].loadRegistrationLayouts?.();
+    const composed = built[0].loadComposedLayout?.();
+
+    expect(registration).not.toBeInstanceOf(Promise);
+    expect(composed).not.toBeInstanceOf(Promise);
+    expect(built[0].loadRegistrationLayouts?.()).toBe(registration);
+    expect(built[0].loadComposedLayout?.()).toBe(composed);
+  });
+
   it("stops a composed layout loader chain when an outer loader redirects", async () => {
     const innerLoader = vi.fn(() => ({ mustNotRun: true }));
     const page: PageManifestPageEntry = {
