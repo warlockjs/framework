@@ -479,6 +479,102 @@ function declaratorBinding(
   return "other";
 }
 
+/** The loose shape of the type nodes read below: only the fields this scanner looks at. */
+type TypeNode = {
+  type: string;
+  [field: string]: any; // eslint-disable-line @typescript-eslint/no-explicit-any
+};
+
+/** Whether the members of an object type declare `key` with a translator type. */
+function membersTypeKey(members: readonly TypeNode[], key: string): boolean {
+  return members.some(
+    (member) =>
+      member.type === "TSPropertySignature" &&
+      ((member.key.type === "Identifier" && member.key.name === key) ||
+        (member.key.type === "Literal" && member.key.value === key)) &&
+      isTranslatorType(member.typeAnnotation),
+  );
+}
+
+/**
+ * Whether an object type, written inline or named by a type or interface
+ * declared in the same file, gives `key` a translator type. A type imported
+ * from another file cannot be read here, so its `t` is not counted.
+ */
+function objectTypeHasTranslator(
+  type: TypeNode | null | undefined,
+  key: string,
+  program: ast.Node,
+  seen: Set<string> = new Set(),
+): boolean {
+  if (type === null || type === undefined) return false;
+
+  if (type.type === "TSTypeAnnotation") {
+    return objectTypeHasTranslator(type.typeAnnotation, key, program, seen);
+  }
+
+  if (type.type === "TSTypeLiteral") return membersTypeKey(type.members, key);
+
+  if (type.type === "TSIntersectionType") {
+    return type.types.some((part: TypeNode) => objectTypeHasTranslator(part, key, program, seen));
+  }
+
+  if (type.type === "TSTypeReference" && type.typeName.type === "Identifier") {
+    const name: string = type.typeName.name;
+
+    if (seen.has(name)) return false;
+    seen.add(name);
+
+    for (const statement of (program as unknown as { body: TypeNode[] }).body) {
+      const declaration =
+        statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
+          ? statement.declaration
+          : statement;
+
+      if (declaration?.id?.name !== name) continue;
+
+      if (declaration.type === "TSInterfaceDeclaration") {
+        if (membersTypeKey(declaration.body.body, key)) return true;
+
+        return (declaration.extends ?? []).some(
+          (parent: TypeNode) =>
+            parent.expression?.type === "Identifier" &&
+            objectTypeHasTranslator(
+              { type: "TSTypeReference", typeName: parent.expression },
+              key,
+              program,
+              seen,
+            ),
+        );
+      }
+
+      if (declaration.type === "TSTypeAliasDeclaration") {
+        return objectTypeHasTranslator(declaration.typeAnnotation, key, program, seen);
+      }
+    }
+  }
+
+  return false;
+}
+
+/** The key a destructured parameter reads `name` from: `t` for `{ t }`, `t` for `{ t: renamed }`. */
+function destructuredKey(pattern: TypeNode, name: string): string | undefined {
+  if (pattern.type !== "ObjectPattern") return undefined;
+
+  for (const property of pattern.properties as TypeNode[]) {
+    if (property.type !== "Property") continue;
+
+    const value =
+      property.value.type === "AssignmentPattern" ? property.value.left : property.value;
+
+    if (value.type === "Identifier" && value.name === name && property.key.type === "Identifier") {
+      return property.key.name;
+    }
+  }
+
+  return undefined;
+}
+
 /** What `name` is when `scope` declares it directly, or `undefined` when `scope` does not declare it. */
 function declaredIn(
   scope: ast.Node,
@@ -496,9 +592,24 @@ function declaredIn(
 
         const typed = parameter.type === "AssignmentPattern" ? parameter.left : parameter;
 
-        return typed.type === "Identifier" && isTranslatorType(typed.typeAnnotation)
-          ? "translator"
-          : "other";
+        if (typed.type === "Identifier" && isTranslatorType(typed.typeAnnotation)) {
+          return "translator";
+        }
+
+        // `({ t }: { t: Translate })` and `({ t }: Props)`: the type gives `t` its translator type.
+        const key = destructuredKey(typed as unknown as TypeNode, name);
+
+        if (key !== undefined && typed.type === "ObjectPattern") {
+          let root: ast.Node = scope;
+
+          for (let up = ast.parentOf(root); up !== undefined; up = ast.parentOf(up)) root = up;
+
+          if (objectTypeHasTranslator((typed as unknown as TypeNode).typeAnnotation, key, root)) {
+            return "translator";
+          }
+        }
+
+        return "other";
       }
       return undefined;
     case "CatchClause":

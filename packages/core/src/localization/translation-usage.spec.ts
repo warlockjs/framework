@@ -692,6 +692,35 @@ describe("the identifier t", () => {
     expect(typed.usage.dynamic).toBe(true);
   });
 
+  it("counts a t destructured from props typed with an inline type, a named type or an interface", () => {
+    const sources = [
+      `export function Card({ t }: { t: Translate }) { return t("card.title"); }`,
+      `type Props = { t: Translate }; export const Card = ({ t }: Props) => t("card.title");`,
+      `interface Props { t: Translate } export const Card = ({ t }: Props) => t("card.title");`,
+    ];
+
+    for (const source of sources) {
+      const { usage } = scanTranslationSource("src/web/card.tsx", source);
+
+      expect(usage.keys).toContain("card.title");
+    }
+  });
+
+  it("does not count a destructured t whose type is not a translator", () => {
+    const sources = [
+      `export const Card = ({ t }: { t: number }) => t("card.title");`,
+      `type Props = { label: string }; export const Card = ({ t }: Props) => t("card.title");`,
+      `export const Card = ({ t }) => t("card.title");`,
+      `export const Card = ({ name }: { name: Translate }) => name.length;`,
+    ];
+
+    for (const source of sources) {
+      const { usage } = scanTranslationSource("src/web/card.tsx", source);
+
+      expect(usage.keys).not.toContain("card.title");
+    }
+  });
+
   it("keeps a t copied from trans", () => {
     const { usage } = scanTranslationSource(
       "src/web/a.ts",
