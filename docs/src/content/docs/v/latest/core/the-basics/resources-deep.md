@@ -516,7 +516,7 @@ The rules mirror the serializer, in the same order:
 4. Anything with `toJSON()` becomes the awaited, serialized result. This is how a `Date` becomes a `string` on `"json"`.
 5. Arrays map item by item. Functions are dropped from objects.
 6. On `"json"`, a key whose value can be `undefined` becomes optional, because `JSON.stringify` leaves it out.
-7. A class with private or protected members and no `toJSON()` maps to its public data on `"json"` and to `never` on `"devalue"`, where devalue throws at render. `Error` is `{}` on `"json"`.
+7. A class with private or protected members and no `toJSON()` maps to its public data on `"json"` and to `never` on `"devalue"`, where devalue throws at render. `Error` is `{}` on `"json"` (and `never` on `"devalue"`); it is recognised by its `stack` member, so a row such as `{ id: number; name: string; message: string }` stays a plain object.
 8. Nesting is walked to a fixed depth (8); below that the type is `unknown`.
 
 ### Mapping a model to its resource

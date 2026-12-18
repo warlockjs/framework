@@ -115,6 +115,27 @@ describe("Serialized, json wire", () => {
 
   it("maps Error to an empty object", () => {
     expectTypeOf<Serialized<Error>>().toEqualTypeOf<{}>();
+    expectTypeOf<Serialized<TypeError>>().toEqualTypeOf<{}>();
+  });
+
+  it("keeps a row with string name and message as a plain object", () => {
+    type ContactRow = { id: number; name: string; message: string; deletedAt: Date | null };
+
+    expectTypeOf<Serialized<ContactRow>>().toEqualTypeOf<{
+      id: number;
+      name: string;
+      message: string;
+      deletedAt: string | null;
+    }>();
+    expectTypeOf<Serialized<ContactRow, "devalue">>().toEqualTypeOf<{
+      id: number;
+      name: string;
+      message: string;
+      deletedAt: Date | null;
+    }>();
+    expectTypeOf<
+      Serialized<ContactRow[], "devalue">[number]["deletedAt"]
+    >().toEqualTypeOf<Date | null>();
   });
 
   it("stops at the depth cap instead of recursing forever", () => {
@@ -165,6 +186,7 @@ describe("Serialized, devalue wire", () => {
   it("is never for a class without toJSON, because devalue throws on it", () => {
     expectTypeOf<Serialized<SpecCounter, "devalue">>().toBeNever();
     expectTypeOf<Serialized<Error, "devalue">>().toBeNever();
+    expectTypeOf<Serialized<TypeError, "devalue">>().toBeNever();
     expectTypeOf<Serialized<{ counter: SpecCounter }, "devalue">>().toEqualTypeOf<{
       counter: never;
     }>();

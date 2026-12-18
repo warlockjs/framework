@@ -49,7 +49,20 @@ type DevalueNative = Date | RegExp | URL | Map<any, any> | Set<any>;
  * Built-in classes that are not plain objects and have no `toJSON`. JSON emits
  * `{}` for them (their state is not enumerable); devalue cannot encode them.
  */
-type OpaqueBuiltin = Error | WeakMap<any, any> | WeakSet<any> | WeakRef<any>;
+type OpaqueBuiltin = WeakMap<any, any> | WeakSet<any> | WeakRef<any>;
+
+/** What an opaque built-in becomes: `{}` on json, `never` on devalue. */
+type OpaqueOnWire<W extends SerializedWire> = W extends "json" ? {} : never;
+
+/**
+ * Whether `T` is an `Error` instance (or subclass) rather than a plain object
+ * that happens to have string `name` and `message` members, such as a contact
+ * row. `Error` is declared with an optional `stack`, so a real error type always
+ * has a `stack` key; a data row almost never does. Without this guard the
+ * structural `T extends Error` test turned every `{ name: string; message: string }`
+ * row into the opaque branch (`never` on devalue).
+ */
+type IsErrorInstance<T> = T extends Error ? ("stack" extends keyof T ? true : false) : false;
 
 type IsFunctionValued<V> =
   IsAny<V> extends true
@@ -163,7 +176,9 @@ type SerializedObject<T, W extends SerializedWire, D extends unknown[]> = W exte
  * Plain object vs class instance cannot be decided by the type system in
  * general. The rule used: only a class with non-public (private, protected or
  * `#private`) members, or a built-in such as `Error`, is treated as a class
- * instance without `toJSON`. It maps to its public data properties on json
+ * instance without `toJSON`. An `Error` is recognised by its `stack` key, so a
+ * row such as `{ id: number; name: string; message: string }` stays a plain
+ * object. It maps to its public data properties on json
  * (`Error` to `{}`) and to `never` on devalue, where devalue throws at render
  * time. Any other object type is treated as plain.
  *
@@ -208,11 +223,11 @@ type SerializedStructure<T, W extends SerializedWire, D extends unknown[]> =
           : T extends (...args: any[]) => any
             ? never
             : T extends OpaqueBuiltin
-              ? W extends "json"
-                ? {}
-                : never
-              : HasNonPublicMembers<T> extends true
-                ? W extends "json"
-                  ? SerializedObject<T, W, D>
-                  : never
-                : SerializedObject<T, W, D>;
+              ? OpaqueOnWire<W>
+              : IsErrorInstance<T> extends true
+                ? OpaqueOnWire<W>
+                : HasNonPublicMembers<T> extends true
+                  ? W extends "json"
+                    ? SerializedObject<T, W, D>
+                    : never
+                  : SerializedObject<T, W, D>;
