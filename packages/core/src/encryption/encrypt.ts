@@ -10,6 +10,7 @@ const DEFAULT_ALGORITHM = "aes-256-gcm";
 /**
  * GCM auth tag length `encrypt()` produces and `decrypt()` requires.
  */
+// fixed: AES-GCM tag length of the stored format
 const AUTH_TAG_BYTES = 16;
 
 /**

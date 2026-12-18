@@ -51,6 +51,19 @@ The value is read once and cached for the process, like `http.tracing`. A disabl
 | `include`      | everything; see below                        | Which parts of a request are recorded.                                                              |
 | `maxBodyBytes` | `16384`                                      | Cap on each recorded body. A larger one is cut and ends with `…[truncated, N bytes]`.               |
 | `retention`    | `{ maxDays: 14, maxSizeMb: 256 }`            | Pruning of the default file channel.                                                                |
+| `limits`       | see below                                    | Caps on what one request collects and records.                                                      |
+
+`limits` takes positive integers, checked once when the config is first read (a bad value throws a `TypeError` naming the key and the value received):
+
+| Key                 | Default | Unit       | What it caps                                                                                     |
+| ------------------- | ------- | ---------- | ------------------------------------------------------------------------------------------------ |
+| `maxScopes`         | `5000`  | requests   | Requests collected at the same time; the oldest is dropped past it.                              |
+| `maxLogs`           | `200`   | entries    | Log entries kept per request; later ones are counted in `droppedLogs`.                           |
+| `maxPhases`         | `100`   | phases     | Timed phases kept per request.                                                                   |
+| `maxContextBytes`   | `2048`  | characters | Largest log entry context kept; a larger one is left out of the entry.                           |
+| `maxMessageLength`  | `2000`  | characters | Longest log entry message; a longer one is cut and ends with `…`.                                |
+| `maxDepth`          | `8`     | levels     | Nesting depth of a recorded body, params or query; deeper values become `[Truncated: too deep]`. |
+| `nPlusOneThreshold` | `5`     | queries    | The same query shape this many times in one request is reported as an N+1.                       |
 
 `include` takes `headers`, `body`, `query`, `params`, `session`, `response`, `stack`, `logs`, `queries` and `phases`, each a boolean. Everything is on in development. Outside development `body` and `response` (the response body and headers) default to `false`, and request headers pass an allowlist (`accept`, `content-type`, `user-agent`, `host`, `origin`, `referer`, `x-request-id`, `x-forwarded-*`, `traceparent`, `accept-language`, `accept-encoding`, `content-length`), so cookies and credentials are never written, whatever their names.
 

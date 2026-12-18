@@ -78,6 +78,29 @@ describe("image derivative cache limits", () => {
       expect(readdir.mock.calls.filter(([directory]) => directory === root)).toHaveLength(1),
     );
   });
+  it("throttles sweeps by uploads.images.sweepInterval", async () => {
+    const keep = await derivative("a", 10);
+    const images = resolveImageVariantsConfig(
+      {
+        variants: { thumb: { width: 10 } },
+        cacheDirectory: root,
+        maxCacheBytes: 5,
+        sweepInterval: 5,
+      },
+      `${root}-sources`,
+    )!;
+    await trimImageVariantCache(images, keep);
+    const readdir = vi.spyOn(fs, "readdir");
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    scheduleImageVariantCacheTrim(images, keep);
+    await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
+    await vi.advanceTimersByTimeAsync(4_000);
+    expect(readdir).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(1_001);
+    await vi.waitFor(() =>
+      expect(readdir.mock.calls.filter(([directory]) => directory === root)).toHaveLength(1),
+    );
+  });
   it("removes expired files even below the byte budget and expires hits", async () => {
     const old = await derivative("a", 10, 100);
     const keep = await derivative("b", 10);

@@ -11,6 +11,7 @@ const DEFAULT_SALT_ROUNDS = 12;
 /**
  * bcrypt uses only the first 72 bytes (UTF-8) of a password.
  */
+// fixed: bcrypt ignores bytes past 72, an algorithm limit
 const BCRYPT_MAX_BYTES = 72;
 
 /**
@@ -30,7 +31,9 @@ const SCRYPT_HASH_PATTERN =
 /** A complete bcrypt hash of any supported version. */
 const BCRYPT_HASH_PATTERN = /^\$2[aby]\$\d{2}\$[./A-Za-z0-9]{53}$/;
 
+// fixed: salt length of the stored hash format; a change would break existing hashes
 const SCRYPT_SALT_BYTES = 16;
+// fixed: derived key length of the stored hash format; a change would break existing hashes
 const SCRYPT_KEY_BYTES = 64;
 const SCRYPT_DEFAULTS = { cost: 32768, blockSize: 8, parallelization: 1 };
 

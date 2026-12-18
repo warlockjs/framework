@@ -18,6 +18,7 @@ export type RequestLogFile = {
 /** The names of request log files: `YYYY-MM-DD.jsonl`, plus size-rotated `YYYY-MM-DD-…-<epoch>.jsonl`. */
 export const REQUEST_LOG_FILE_PATTERN = /^(\d{4}-\d{2}-\d{2})(?:-.+)?\.jsonl$/;
 
+// fixed: milliseconds in a day, a unit
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**

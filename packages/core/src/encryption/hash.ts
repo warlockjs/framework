@@ -2,6 +2,7 @@ import crypto from "crypto";
 import { config } from "../config";
 import { type EncryptionConfigurations } from "./types";
 
+// fixed: security floor for an HMAC key, not a tuning value
 const MIN_HMAC_KEY_BYTES = 16;
 
 /**

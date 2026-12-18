@@ -11,6 +11,7 @@ import type { ResolvedImageVariantsConfig } from "./image-variant-types";
 /**
  * Largest width or height a variant may declare
  */
+// fixed: hard ceiling that config values are validated against, a safety limit
 export const MAX_VARIANT_DIMENSION = 8192;
 
 /**
@@ -22,6 +23,11 @@ export const DEFAULT_MAX_SOURCE_BYTES = 25 * 1024 * 1024;
  * Default `maxSourcePixels`
  */
 export const DEFAULT_MAX_SOURCE_PIXELS = 40_000_000;
+
+/**
+ * Default `sweepInterval`: at most one background cache check per minute
+ */
+export const DEFAULT_SWEEP_INTERVAL_SECONDS = 60;
 
 const FITS: readonly ImageVariantFit[] = ["cover", "contain", "inside"];
 
@@ -178,5 +184,10 @@ export function resolveImageVariantsConfig(
     cacheDirectory,
     maxCacheBytes: resolveLimit("maxCacheBytes", images.maxCacheBytes, 512 * 1024 * 1024),
     maxCacheAge: resolveLimit("maxCacheAge", images.maxCacheAge, 7 * 24 * 60 * 60),
+    sweepInterval: resolveLimit(
+      "sweepInterval",
+      images.sweepInterval,
+      DEFAULT_SWEEP_INTERVAL_SECONDS,
+    ),
   };
 }

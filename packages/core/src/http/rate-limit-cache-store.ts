@@ -1,4 +1,5 @@
 import type { FastifyRateLimitOptions, FastifyRateLimitStore } from "@fastify/rate-limit";
+import config from "@mongez/config";
 import { cache } from "@warlock.js/cache";
 import { log } from "@warlock.js/logger";
 import { createHash } from "node:crypto";
@@ -148,28 +149,56 @@ export async function readSharedRateLimit(
 }
 
 /**
- * How often a failing shared store is reported. A cache outage fails every
- * request, so logging each one would flood the log.
+ * Default `http.rateLimit.errorLogInterval` (milliseconds): how often a failing
+ * shared store is reported. A cache outage fails every request, so logging
+ * each one would flood the log.
  */
-const ERROR_LOG_INTERVAL_MS = 60_000;
+export const DEFAULT_RATE_LIMIT_ERROR_LOG_INTERVAL_MS = 60_000;
 
 let lastErrorLogAt = 0;
+let errorLogIntervalMs: number | undefined;
 
 /**
- * Log a shared rate-limit store failure, at most once per minute.
+ * `http.rateLimit.errorLogInterval`, validated and read once per process.
+ *
+ * @throws TypeError when the value is not a non-negative integer of milliseconds
+ */
+function getErrorLogIntervalMs(): number {
+  if (errorLogIntervalMs !== undefined) return errorLogIntervalMs;
+
+  const value = config.get("http.rateLimit.errorLogInterval");
+
+  if (value === undefined || value === null) {
+    errorLogIntervalMs = DEFAULT_RATE_LIMIT_ERROR_LOG_INTERVAL_MS;
+  } else if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new TypeError(
+      `Invalid http.rateLimit.errorLogInterval: expected an integer number of milliseconds (0 or more). ` +
+        `Received ${JSON.stringify(value)}.`,
+    );
+  } else {
+    errorLogIntervalMs = value;
+  }
+
+  return errorLogIntervalMs;
+}
+
+/**
+ * Log a shared rate-limit store failure, at most once per
+ * `http.rateLimit.errorLogInterval` (a minute by default).
  */
 export function logSharedRateLimitError(error: unknown, now: number = Date.now()): void {
-  if (now - lastErrorLogAt < ERROR_LOG_INTERVAL_MS) return;
+  if (now - lastErrorLogAt < getErrorLogIntervalMs()) return;
 
   lastErrorLogAt = now;
   log.error("http", "rate-limit", error);
 }
 
 /**
- * Forget when the last store error was logged (tests).
+ * Forget when the last store error was logged and the cached interval (tests).
  */
 export function resetSharedRateLimitErrorLog(): void {
   lastErrorLogAt = 0;
+  errorLogIntervalMs = undefined;
 }
 
 /**

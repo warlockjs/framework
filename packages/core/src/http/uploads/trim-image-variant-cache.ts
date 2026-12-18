@@ -3,13 +3,12 @@ import fs from "node:fs/promises";
 import type { ResolvedImageVariantsConfig } from "./image-variant-types";
 import { variantCacheGenerations } from "./image-variant-cache-entries";
 
-const SWEEP_INTERVAL_MS = 60_000;
-
 /**
  * A writer's temporary file older than this is an orphan left by a crashed
  * write and is removed by the sweep. Younger ones are never touched: a writer
  * may still be renaming them into place.
  */
+// fixed: race guard so a writer's temporary file is never removed while in use
 export const ORPHAN_TEMP_AGE_MS = 60 * 60_000;
 
 /**
@@ -18,6 +17,7 @@ export const ORPHAN_TEMP_AGE_MS = 60 * 60_000;
  * created for its first derivative survives. The writers also retry once when
  * their directory vanishes between `mkdir` and the rename.
  */
+// fixed: race guard so a writer's new directory survives the sweep
 export const EMPTY_GENERATION_GRACE_MS = 5 * 60_000;
 
 type CacheState = {
@@ -103,7 +103,7 @@ export function scheduleImageVariantCacheTrim(
       state.sizes.set(target, stats.size);
       state.oldestMtimeMs = Math.min(state.oldestMtimeMs ?? stats.mtimeMs, stats.mtimeMs);
       if (state.timer) return;
-      const delay = Math.max(0, state.lastSweep + SWEEP_INTERVAL_MS - Date.now());
+      const delay = Math.max(0, state.lastSweep + images.sweepInterval * 1000 - Date.now());
       state.timer = setTimeout(() => {
         state.timer = undefined;
         if (!sweepIsDue(state, images)) {

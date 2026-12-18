@@ -33,7 +33,7 @@ export default {
 
 Shared windows are fixed and aligned to the clock (a 60-second window resets on the minute). Each route with its own `rateLimit` counts separately. A per-route limiter can choose for itself with `middleware.rateLimit({ ..., store: "cache" | "memory" })`; give it a `name` when limiters are created conditionally, so every server keys it the same way.
 
-When the cache is down, both limiters fail open: the request goes through, and the error is logged at most once a minute. For the global limiter that means `skipOnError` defaults to `true` with this store; set `skipOnError: false` to reject requests instead (they get a 500 while the cache is down).
+When the cache is down, both limiters fail open: the request goes through, and the error is logged at most once a minute (`http.rateLimit.errorLogInterval`, in milliseconds, default `60000`, `0` logs every failure; an invalid value throws a `TypeError` naming the key). For the global limiter that means `skipOnError` defaults to `true` with this store; set `skipOnError: false` to reject requests instead (they get a 500 while the cache is down).
 
 Two cache drivers are refused for `store: "cache"`, with `UnsupportedRateLimitDriverError` (requests then pass, and the refusal is logged the same way):
 

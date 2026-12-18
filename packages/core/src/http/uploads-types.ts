@@ -347,6 +347,13 @@ export type UploadsImagesConfigurations = {
 
   /** Maximum derivative age in seconds, measured from generation. Default 7 days. */
   maxCacheAge?: number;
+
+  /**
+   * Minimum seconds between background cache checks after derivative writes.
+   * A positive integer; anything else throws `ImageVariantsConfigError`
+   * naming `uploads.images.sweepInterval`. Default 60.
+   */
+  sweepInterval?: number;
 };
 
 /**

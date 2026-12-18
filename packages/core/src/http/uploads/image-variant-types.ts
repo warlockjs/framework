@@ -11,6 +11,8 @@ export type ResolvedImageVariantsConfig = {
   cacheDirectory: string;
   maxCacheBytes: number;
   maxCacheAge: number;
+  /** Seconds between background cache checks. */
+  sweepInterval: number;
 };
 
 /**

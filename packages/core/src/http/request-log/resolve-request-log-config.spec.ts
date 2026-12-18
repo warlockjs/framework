@@ -2,6 +2,7 @@ import config from "@mongez/config";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   getRequestLogConfig,
+  getRequestLogLimits,
   isRequestLogEnabled,
   resetRequestLogConfigForTests,
   resolveRequestLogConfig,
@@ -97,5 +98,58 @@ describe("getRequestLogConfig", () => {
 
   it("is disabled under the test environment by default", () => {
     expect(isRequestLogEnabled()).toBe(false);
+  });
+});
+
+describe("http.logging.requests.limits", () => {
+  it("defaults every cap", () => {
+    expect(resolveRequestLogConfig(undefined, "development").limits).toEqual({
+      maxScopes: 5000,
+      maxLogs: 200,
+      maxPhases: 100,
+      maxContextBytes: 2048,
+      maxMessageLength: 2000,
+      maxDepth: 8,
+      nPlusOneThreshold: 5,
+    });
+  });
+
+  it("lets the app override a cap and keeps the others", () => {
+    const { limits } = resolveRequestLogConfig(
+      { limits: { maxLogs: 20, nPlusOneThreshold: 3 } },
+      "development",
+    );
+
+    expect(limits.maxLogs).toBe(20);
+    expect(limits.nPlusOneThreshold).toBe(3);
+    expect(limits.maxScopes).toBe(5000);
+  });
+
+  it("throws a TypeError naming the key and the value for an invalid cap", () => {
+    expect(() => resolveRequestLogConfig({ limits: { maxDepth: 0 } }, "development")).toThrow(
+      new TypeError(
+        "Invalid http.logging.requests.limits.maxDepth: expected a positive integer. Received 0.",
+      ),
+    );
+    expect(() =>
+      resolveRequestLogConfig({ limits: { maxLogs: "many" as unknown as number } }, "development"),
+    ).toThrow(/http\.logging\.requests\.limits\.maxLogs.*"many"/);
+    expect(() => resolveRequestLogConfig({ limits: { maxPhases: 1.5 } }, "development")).toThrow(
+      TypeError,
+    );
+  });
+
+  it("is read once per process through getRequestLogLimits", () => {
+    config.set("http.logging", { requests: { limits: { maxPhases: 7 } } });
+
+    expect(getRequestLogLimits().maxPhases).toBe(7);
+
+    config.set("http.logging", { requests: { limits: { maxPhases: 9 } } });
+
+    expect(getRequestLogLimits().maxPhases).toBe(7);
+
+    resetRequestLogConfigForTests();
+
+    expect(getRequestLogLimits().maxPhases).toBe(9);
   });
 });

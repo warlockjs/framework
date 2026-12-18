@@ -24,6 +24,7 @@ import { resolveUploadPath } from "./resolve-upload-path";
 /**
  * One year, in seconds: originals and derivatives are both long-lived
  */
+// fixed: one year in seconds, the longest lifetime an immutable response may declare
 const ONE_YEAR = 31_536_000;
 
 const CONTENT_TYPES: Record<VariantOutputFormat, string> = {

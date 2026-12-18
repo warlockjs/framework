@@ -8,6 +8,7 @@ import { rateLimitMiddleware } from "./middleware/rate-limit.middleware";
 import {
   CacheRateLimitStore,
   incrementSharedRateLimit,
+  logSharedRateLimitError,
   readSharedRateLimit,
   resetSharedRateLimitErrorLog,
   UnsupportedRateLimitDriverError,
@@ -290,5 +291,43 @@ describe('rateLimitMiddleware with store: "cache"', () => {
     await expect(result.promise).resolves.toBeUndefined();
     expect(result.response.tooManyRequests).not.toHaveBeenCalled();
     expect(log.error).toHaveBeenCalled();
+  });
+});
+
+describe("logSharedRateLimitError interval", () => {
+  it("logs at most once a minute by default", () => {
+    const error = vi.spyOn(log, "error").mockImplementation(() => undefined as never);
+
+    logSharedRateLimitError(new Error("down"), 1_000_000);
+    logSharedRateLimitError(new Error("down"), 1_000_000 + 59_000);
+    logSharedRateLimitError(new Error("down"), 1_000_000 + 60_000);
+
+    expect(error).toHaveBeenCalledTimes(2);
+  });
+
+  it("follows http.rateLimit.errorLogInterval, read once per process", () => {
+    const error = vi.spyOn(log, "error").mockImplementation(() => undefined as never);
+
+    config.set("http", { rateLimit: { errorLogInterval: 10 } });
+    logSharedRateLimitError(new Error("down"), 1_000_000);
+    logSharedRateLimitError(new Error("down"), 1_000_005);
+    logSharedRateLimitError(new Error("down"), 1_000_010);
+
+    expect(error).toHaveBeenCalledTimes(2);
+
+    config.set("http", { rateLimit: { errorLogInterval: 1_000_000 } });
+    logSharedRateLimitError(new Error("down"), 1_000_020);
+
+    expect(error).toHaveBeenCalledTimes(3);
+  });
+
+  it("throws a TypeError naming the key for an invalid interval", () => {
+    config.set("http", { rateLimit: { errorLogInterval: "soon" } });
+
+    expect(() => logSharedRateLimitError(new Error("down"), 1_000_000)).toThrow(
+      new TypeError(
+        'Invalid http.rateLimit.errorLogInterval: expected an integer number of milliseconds (0 or more). Received "soon".',
+      ),
+    );
   });
 });

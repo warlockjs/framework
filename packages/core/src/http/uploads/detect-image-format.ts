@@ -3,6 +3,7 @@ import type { DetectedImageFormat, VariantSourceFormat } from "./image-variant-t
 /**
  * Bytes `detectImageFormat` needs to see
  */
+// fixed: bytes the supported image signatures need, a format fact
 export const IMAGE_SIGNATURE_BYTES = 512;
 
 function startsWith(buffer: Buffer, signature: number[], offset = 0): boolean {

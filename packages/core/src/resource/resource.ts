@@ -13,6 +13,7 @@ import {
  * Maximum recursion depth for self-referencing fields.
  * Prevents runaway serialization on deep trees or circular data.
  */
+// fixed: recursion guard against runaway self-referencing serialization
 const MAX_SELF_DEPTH = 10;
 
 /**

@@ -3,6 +3,7 @@ import { environment } from "../../utils/environment";
 import type {
   HttpRequestLogConfig,
   RequestLogInclude,
+  RequestLogLimits,
   ResolvedRequestLogConfig,
 } from "./request-log.types";
 
@@ -10,6 +11,53 @@ export const DEFAULT_REQUEST_LOG_SLOW_MS = 1000;
 export const DEFAULT_REQUEST_LOG_MAX_BODY_BYTES = 16 * 1024;
 export const DEFAULT_REQUEST_LOG_MAX_DAYS = 14;
 export const DEFAULT_REQUEST_LOG_MAX_SIZE_MB = 256;
+export const DEFAULT_REQUEST_LOG_MAX_SCOPES = 5000;
+export const DEFAULT_REQUEST_LOG_MAX_LOGS = 200;
+export const DEFAULT_REQUEST_LOG_MAX_PHASES = 100;
+export const DEFAULT_REQUEST_LOG_MAX_CONTEXT_BYTES = 2048;
+export const DEFAULT_REQUEST_LOG_MAX_MESSAGE_LENGTH = 2000;
+export const DEFAULT_REQUEST_LOG_MAX_DEPTH = 8;
+export const DEFAULT_REQUEST_LOG_N_PLUS_ONE_THRESHOLD = 5;
+
+const LIMIT_DEFAULTS: Required<RequestLogLimits> = {
+  maxScopes: DEFAULT_REQUEST_LOG_MAX_SCOPES,
+  maxLogs: DEFAULT_REQUEST_LOG_MAX_LOGS,
+  maxPhases: DEFAULT_REQUEST_LOG_MAX_PHASES,
+  maxContextBytes: DEFAULT_REQUEST_LOG_MAX_CONTEXT_BYTES,
+  maxMessageLength: DEFAULT_REQUEST_LOG_MAX_MESSAGE_LENGTH,
+  maxDepth: DEFAULT_REQUEST_LOG_MAX_DEPTH,
+  nPlusOneThreshold: DEFAULT_REQUEST_LOG_N_PLUS_ONE_THRESHOLD,
+};
+
+/** Apply the defaults of `http.logging.requests.limits`, throwing a `TypeError` that names a bad key. */
+function resolveRequestLogLimits(raw: RequestLogLimits | undefined): Required<RequestLogLimits> {
+  if (raw === undefined || raw === null) return { ...LIMIT_DEFAULTS };
+
+  if (typeof raw !== "object" || Array.isArray(raw)) {
+    throw new TypeError(
+      `Invalid http.logging.requests.limits: expected an object. Received ${JSON.stringify(raw)}.`,
+    );
+  }
+
+  const limits = { ...LIMIT_DEFAULTS };
+
+  for (const name of Object.keys(LIMIT_DEFAULTS) as Array<keyof RequestLogLimits>) {
+    const value = raw[name];
+
+    if (value === undefined || value === null) continue;
+
+    if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+      throw new TypeError(
+        `Invalid http.logging.requests.limits.${name}: expected a positive integer. ` +
+          `Received ${JSON.stringify(value)}.`,
+      );
+    }
+
+    limits[name] = value;
+  }
+
+  return limits;
+}
 
 /**
  * Resolve `http.logging.requests` for the given environment. Pure: pass the
@@ -59,6 +107,7 @@ export function resolveRequestLogConfig(
       maxSizeMb:
         maxSizeMb !== undefined && maxSizeMb > 0 ? maxSizeMb : DEFAULT_REQUEST_LOG_MAX_SIZE_MB,
     },
+    limits: resolveRequestLogLimits(raw?.limits),
     strictHeaders: !development,
   };
 }
@@ -75,6 +124,11 @@ export function getRequestLogConfig(): ResolvedRequestLogConfig {
   );
 
   return resolved;
+}
+
+/** The request log's collector and record caps, read once per process with the rest of the config. */
+export function getRequestLogLimits(): Required<RequestLogLimits> {
+  return getRequestLogConfig().limits;
 }
 
 /** The single check every request makes: is the request log on? */

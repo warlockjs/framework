@@ -96,6 +96,60 @@ export type HttpRequestLogConfig = {
      */
     maxSizeMb?: number;
   };
+  /**
+   * Caps that keep one request's record, and the collector behind it, small.
+   * Each is a positive integer; any other value throws a `TypeError` naming
+   * the key when the request log config is first read.
+   */
+  limits?: RequestLogLimits;
+};
+
+/** `http.logging.requests.limits`. */
+export type RequestLogLimits = {
+  /**
+   * Requests collected at the same time. When a request whose `close` never
+   * fired would push the collector past this, the oldest one is dropped.
+   *
+   * @default 5000
+   */
+  maxScopes?: number;
+  /**
+   * Log entries kept per request; later ones are only counted.
+   *
+   * @default 200
+   */
+  maxLogs?: number;
+  /**
+   * Timed phases kept per request.
+   *
+   * @default 100
+   */
+  maxPhases?: number;
+  /**
+   * Largest log entry context kept, in characters of its JSON text. A larger
+   * context is left out of the entry.
+   *
+   * @default 2048
+   */
+  maxContextBytes?: number;
+  /**
+   * Longest log entry message kept, in characters. A longer one is cut and ends with `…`.
+   *
+   * @default 2000
+   */
+  maxMessageLength?: number;
+  /**
+   * Nesting depth of a recorded body, params or query. Deeper values become `[Truncated: too deep]`.
+   *
+   * @default 8
+   */
+  maxDepth?: number;
+  /**
+   * The same query shape this many times in one request is reported as an N+1.
+   *
+   * @default 5
+   */
+  nPlusOneThreshold?: number;
 };
 
 /** `http.logging.requests` with every default applied. */
@@ -108,6 +162,8 @@ export type ResolvedRequestLogConfig = {
   include: Required<RequestLogInclude>;
   maxBodyBytes: number;
   retention: { maxDays: number; maxSizeMb: number };
+  /** `limits` with every default applied. */
+  limits: Required<RequestLogLimits>;
   /** Whether the resolved environment was production-like (stricter header allowlist). */
   strictHeaders: boolean;
 };

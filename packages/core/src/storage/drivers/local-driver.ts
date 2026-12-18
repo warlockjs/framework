@@ -38,6 +38,7 @@ import { getMimeType } from "../utils/mime";
  * Format version of local temporary-URL tokens. Version 2 signs the path
  * with the storage prefix it was issued under.
  */
+// fixed: format version of issued tokens, not a setting
 const TEMPORARY_TOKEN_VERSION = 3;
 
 /**

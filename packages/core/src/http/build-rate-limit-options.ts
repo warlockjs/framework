@@ -34,6 +34,10 @@ function clientKeyGenerator(globalIpv6Subnet: unknown) {
     // with a 500 once the client has disconnected.
     if (typeof address !== "string" || address.length === 0) return NO_CLIENT_ADDRESS_KEY;
 
+    // An IPv6 address always has a colon; `normalizeIP` returns anything else
+    // lower-cased, so skip its parse for the common IPv4 client.
+    if (!address.includes(":")) return address.toLowerCase();
+
     return normalizeIP(address, subnetOf(routeSubnet ?? globalIpv6Subnet));
   };
 }
@@ -96,6 +100,14 @@ export type HttpRateLimitConfig = Omit<
    * @default false
    */
   staticFiles?: boolean;
+  /**
+   * How often a failing shared store (`store: "cache"`) is logged, in
+   * milliseconds: at most one error line per interval. `0` logs every failure.
+   * An invalid value throws a `TypeError` naming this key.
+   *
+   * @default 60000
+   */
+  errorLogInterval?: number;
   /**
    * Max requests per time window.
    *

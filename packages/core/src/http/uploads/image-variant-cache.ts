@@ -53,6 +53,7 @@ function canonicalDirectory(target: string): string {
 }
 
 /** Most distinct cache/disk-root combinations whose overlap check is remembered. */
+// fixed: bound on an internal memo, not observable behaviour
 const OVERLAP_CHECKS_LIMIT = 64;
 
 /**

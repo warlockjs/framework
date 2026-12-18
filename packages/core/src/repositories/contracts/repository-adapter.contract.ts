@@ -129,12 +129,14 @@ export interface RepositoryAdapterContract<T> {
    *
    * @param filter - Filter criteria
    * @param data - Updated data
+   * @param options - `batchSize`: records loaded and written per batch (a positive integer; the
+   * adapter's default when omitted). An adapter that does not batch ignores it.
    * @returns Promise resolving to number of updated records
    *
    * @example
    * const count = await adapter.updateMany({ isActive: false }, { deletedAt: new Date() });
    */
-  updateMany(filter: any, data: any): Promise<number>;
+  updateMany(filter: any, data: any, options?: { batchSize?: number }): Promise<number>;
 
   /**
    * Delete multiple records matching filter

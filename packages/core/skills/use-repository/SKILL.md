@@ -176,7 +176,8 @@ await repo.create(data); // → created model
 await repo.update(id, data); // → updated model
 await repo.delete(id); // → void
 
-await repo.updateMany(filter, data); // → number affected
+await repo.updateMany(filter, data); // → number affected, in batches of 500
+await repo.updateMany(filter, data, { batchSize: 100 }); // positive integer, else TypeError
 await repo.deleteMany(filter); // → number affected
 
 await repo.findOrCreate(where, data);

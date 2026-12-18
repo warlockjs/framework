@@ -1345,11 +1345,16 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
    * Update multiple records matching filter
    * @param filter - Filter criteria
    * @param data - Updated data
+   * @param options - `batchSize`: records loaded and written per batch (default 500 with the Cascade adapter)
    * @returns Promise resolving to number of updated records
    * @public
    */
-  public async updateMany(filter: any, data: any): Promise<number> {
-    return this.adapter.updateMany(filter, data);
+  public async updateMany(
+    filter: any,
+    data: any,
+    options?: { batchSize?: number },
+  ): Promise<number> {
+    return this.adapter.updateMany(filter, data, options);
   }
 
   /**

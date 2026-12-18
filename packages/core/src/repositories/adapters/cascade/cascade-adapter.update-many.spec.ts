@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { CascadeAdapter, UPDATE_MANY_BATCH_SIZE } from "./cascade-adapter";
+import { CascadeAdapter, DEFAULT_UPDATE_MANY_BATCH_SIZE } from "./cascade-adapter";
 
 function fakeRecords(count: number) {
   return Array.from({ length: count }, () => ({ save: vi.fn(async () => undefined) }));
@@ -34,7 +34,7 @@ function fakeModel(records: ReturnType<typeof fakeRecords>) {
 
 describe("CascadeAdapter.updateMany", () => {
   it("writes in batches of 500, one transaction per batch", async () => {
-    const records = fakeRecords(UPDATE_MANY_BATCH_SIZE + 1);
+    const records = fakeRecords(DEFAULT_UPDATE_MANY_BATCH_SIZE + 1);
     const { model, log, chunkSizes } = fakeModel(records);
 
     const count = await new CascadeAdapter(model as any).updateMany({ a: 1 }, { b: 2 });
@@ -43,6 +43,26 @@ describe("CascadeAdapter.updateMany", () => {
     expect(chunkSizes).toEqual([500]);
     expect(log).toEqual(["begin", "commit", "begin", "commit"]);
     expect(records[0]!.save).toHaveBeenCalledWith({ merge: { b: 2 } });
+  });
+
+  it("takes a per-call batchSize", async () => {
+    const { model, chunkSizes } = fakeModel(fakeRecords(5));
+
+    expect(await new CascadeAdapter(model as any).updateMany({}, { b: 2 }, { batchSize: 2 })).toBe(
+      5,
+    );
+    expect(chunkSizes).toEqual([2]);
+  });
+
+  it("throws a TypeError naming batchSize when it is not a positive integer", async () => {
+    const { model } = fakeModel(fakeRecords(1));
+    const adapter = new CascadeAdapter(model as any);
+
+    await expect(adapter.updateMany({}, {}, { batchSize: 0 })).rejects.toThrow(
+      new TypeError(
+        "Invalid updateMany option batchSize: expected a positive integer number of records. Received 0.",
+      ),
+    );
   });
 
   it("still updates when the model has no transaction support", async () => {

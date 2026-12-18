@@ -50,6 +50,7 @@ describe("resolveImageVariantsConfig", () => {
       maxSourcePixels: 40_000_000,
       maxCacheBytes: 512 * 1024 * 1024,
       maxCacheAge: 7 * 24 * 60 * 60,
+      sweepInterval: 60,
       cacheDirectory: path.join(root, ".cache", "image-variants"),
     });
   });
@@ -74,6 +75,13 @@ describe("resolveImageVariantsConfig", () => {
     expect(resolved?.cacheDirectory).toBe(path.resolve("/tmp/variants"));
   });
 
+  it("overrides the sweep interval and names the key when it is invalid", () => {
+    expect(resolve({ variants: { a: { width: 10 } }, sweepInterval: 5 })?.sweepInterval).toBe(5);
+    expect(() => resolve({ variants: { a: { width: 10 } }, sweepInterval: 0 })).toThrow(
+      /uploads\.images\.sweepInterval must be a positive integer, got 0/,
+    );
+  });
+
   it("defaults enlarge to false when omitted", () => {
     const resolved = resolve({ variants: { thumb: { width: 320 } } });
 
@@ -85,6 +93,8 @@ describe("resolveImageVariantsConfig", () => {
   it.each([
     ["cache bytes zero", { variants: { a: { width: 10 } }, maxCacheBytes: 0 }],
     ["cache age negative", { variants: { a: { width: 10 } }, maxCacheAge: -1 }],
+    ["sweep interval zero", { variants: { a: { width: 10 } }, sweepInterval: 0 }],
+    ["sweep interval a string", { variants: { a: { width: 10 } }, sweepInterval: "soon" }],
     ["variants missing", {}],
     ["no variants", { variants: {} }],
     ["width 0", { variants: { a: { width: 0 } } }],

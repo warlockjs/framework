@@ -14,8 +14,8 @@ import type {
 } from "../../contracts";
 import { CascadeQueryBuilder } from "./cascade-query-builder";
 
-/** Records loaded and written per `updateMany` batch. */
-export const UPDATE_MANY_BATCH_SIZE = 500;
+/** Records loaded and written per `updateMany` batch, unless the call passes `batchSize`. */
+export const DEFAULT_UPDATE_MANY_BATCH_SIZE = 500;
 
 /**
  * Cascade adapter for Cascade-Next ORM
@@ -148,7 +148,20 @@ export class CascadeAdapter<T extends Model<any>> implements RepositoryAdapterCo
   /**
    * {@inheritDoc RepositoryAdapterContract.updateMany}
    */
-  public async updateMany(filter: any, data: any): Promise<number> {
+  public async updateMany(
+    filter: any,
+    data: any,
+    options?: { batchSize?: number },
+  ): Promise<number> {
+    const batchSize = options?.batchSize ?? DEFAULT_UPDATE_MANY_BATCH_SIZE;
+
+    if (!Number.isInteger(batchSize) || batchSize < 1) {
+      throw new TypeError(
+        `Invalid updateMany option batchSize: expected a positive integer number of records. ` +
+          `Received ${JSON.stringify(batchSize)}.`,
+      );
+    }
+
     const query = this.query();
 
     // Apply filter
@@ -160,7 +173,7 @@ export class CascadeAdapter<T extends Model<any>> implements RepositoryAdapterCo
 
     // Process in batches instead of loading the whole result set; each batch
     // is written inside a transaction when the model's driver offers one.
-    await query.chunk(UPDATE_MANY_BATCH_SIZE, async (records) => {
+    await query.chunk(batchSize, async (records) => {
       const writeBatch = async () => {
         for (const record of records) {
           await record.save({ merge: data });

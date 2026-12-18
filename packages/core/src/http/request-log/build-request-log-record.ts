@@ -5,6 +5,7 @@ import {
   type RequestLoggingOptions,
 } from "../request-log-snapshot";
 import { UploadedFile } from "../uploaded-file";
+import { getRequestLogLimits } from "./resolve-request-log-config";
 import type {
   RequestLogError,
   RequestLogLogEntry,
@@ -47,7 +48,6 @@ export const RESPONSE_LOG_HEADER_ALLOWLIST: readonly string[] = [
 
 const REQUEST_HEADER_SET: ReadonlySet<string> = new Set(REQUEST_LOG_HEADER_ALLOWLIST);
 const RESPONSE_HEADER_SET: ReadonlySet<string> = new Set(RESPONSE_LOG_HEADER_ALLOWLIST);
-const MAX_DEPTH = 8;
 
 /** The facts about one finished request, gathered by the caller. */
 export type RequestLogInput = {
@@ -239,7 +239,7 @@ export function sanitizeRequestLogValue(value: unknown, depth = 0): unknown {
 
   if (typeof (value as { pipe?: unknown }).pipe === "function") return "[Stream]";
 
-  if (depth >= MAX_DEPTH) return "[Truncated: too deep]";
+  if (depth >= getRequestLogLimits().maxDepth) return "[Truncated: too deep]";
 
   if (Array.isArray(value)) return value.map((item) => sanitizeRequestLogValue(item, depth + 1));
 

@@ -24,6 +24,9 @@ export default {
       include: { body: false, response: false }, // production defaults; headers are allowlisted
       maxBodyBytes: 16384,
       retention: { maxDays: 14, maxSizeMb: 256 }, // default file channel
+      // Caps per request, positive integers (a bad one throws a TypeError naming the key):
+      // limits: { maxScopes: 5000, maxLogs: 200, maxPhases: 100, maxContextBytes: 2048,
+      //           maxMessageLength: 2000, maxDepth: 8, nPlusOneThreshold: 5 },
       // channels: ["sentry", myChannel] // default: daily JSON-lines file
     },
   },

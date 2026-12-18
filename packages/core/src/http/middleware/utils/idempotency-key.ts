@@ -9,6 +9,7 @@ import type { Request } from "../../request";
  * tight enough to reject log-injection (no control characters / newlines),
  * loose enough to accept whatever ID scheme the client picks.
  */
+// fixed: bound on a key used in cache keys and log lines, an input-safety limit
 const MAX_KEY_LENGTH = 255;
 const PRINTABLE_ASCII = /^[\x21-\x7e]+$/;
 

@@ -1,4 +1,5 @@
 import type { LoggingData } from "@warlock.js/logger";
+import { getRequestLogLimits } from "./resolve-request-log-config";
 import { requestLogQueryShape, type RequestLogQueryEvent } from "./query-shape";
 import type {
   RequestLogError,
@@ -6,14 +7,6 @@ import type {
   RequestLogPhase,
   RequestLogQueries,
 } from "./request-log.types";
-
-const MAX_SCOPES = 5000;
-const MAX_LOGS = 200;
-const MAX_PHASES = 100;
-const MAX_CONTEXT_BYTES = 2048;
-const MAX_MESSAGE_LENGTH = 2000;
-/** The same query shape this many times in one request is reported as an N+1. */
-export const REQUEST_LOG_N_PLUS_ONE_THRESHOLD = 5;
 
 /** What is collected for one request while it runs. */
 export type RequestLogScope = {
@@ -33,7 +26,7 @@ const scopes = new Map<string, RequestLogScope>();
 
 /** Start collecting for a request. The scope is dropped by {@link endRequestLogScope}. */
 export function beginRequestLogScope(id: string): void {
-  if (scopes.size >= MAX_SCOPES) {
+  if (scopes.size >= getRequestLogLimits().maxScopes) {
     // A request whose `close` never fired must not grow the map without bound.
     const oldest = scopes.keys().next().value;
 
@@ -70,7 +63,7 @@ export function recordRequestLogEntry(id: string, entry: RequestLogLogEntry): vo
 
   if (!scope) return;
 
-  if (scope.logs.length >= MAX_LOGS) {
+  if (scope.logs.length >= getRequestLogLimits().maxLogs) {
     scope.droppedLogs += 1;
     return;
   }
@@ -82,7 +75,7 @@ export function recordRequestLogEntry(id: string, entry: RequestLogLogEntry): vo
 export function recordRequestLogPhase(id: string, phase: RequestLogPhase): void {
   const scope = scopes.get(id);
 
-  if (scope && scope.phases.length < MAX_PHASES) scope.phases.push(phase);
+  if (scope && scope.phases.length < getRequestLogLimits().maxPhases) scope.phases.push(phase);
 }
 
 /** Count a database query of the request. */
@@ -128,8 +121,9 @@ export function resolveScopeError(scope: RequestLogScope): RequestLogError | und
 export function summarizeScopeQueries(scope: RequestLogScope): RequestLogQueries | undefined {
   if (scope.queryCount === 0) return undefined;
 
+  const { nPlusOneThreshold } = getRequestLogLimits();
   const nPlusOne = [...scope.queryShapes]
-    .filter(([, count]) => count >= REQUEST_LOG_N_PLUS_ONE_THRESHOLD)
+    .filter(([, count]) => count >= nPlusOneThreshold)
     .map(([query, count]) => ({ query, count }))
     .sort((first, second) => second.count - first.count);
 
@@ -172,12 +166,12 @@ export function toRequestLogError(error: unknown): RequestLogError {
 export function toRequestLogEntry(data: LoggingData, now = Date.now()): RequestLogLogEntry {
   const message =
     data.message instanceof Error ? data.message.message : stringifyMessage(data.message);
+  const { maxMessageLength } = getRequestLogLimits();
   const entry: RequestLogLogEntry = {
     level: data.type,
     module: data.module,
     action: data.action,
-    message:
-      message.length > MAX_MESSAGE_LENGTH ? `${message.slice(0, MAX_MESSAGE_LENGTH)}…` : message,
+    message: message.length > maxMessageLength ? `${message.slice(0, maxMessageLength)}…` : message,
     at: now,
   };
   const context = compactContext(data.context);
@@ -233,7 +227,7 @@ function compactContext(
   try {
     const text = JSON.stringify(rest);
 
-    if (text.length > MAX_CONTEXT_BYTES) return undefined;
+    if (text.length > getRequestLogLimits().maxContextBytes) return undefined;
 
     return JSON.parse(text) as Record<string, unknown>;
   } catch {
