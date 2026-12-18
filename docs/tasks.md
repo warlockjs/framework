@@ -20,10 +20,10 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
-- Next releases (2026-12-19, see "Next release"): 5.75.1 now with T-331, T-332, T-333, T-335 (recommended), then 5.76.0;
-  and T-336 (`@mongez/http` `patch`): a major with `patch(path, data, options)`, or a minor that also accepts a body.
-- T-328 (Zawagel 5.74 report, 2026-12-18): per-site fonts in 5.76.0? Recommended: yes (two apps asked). Asked again
-  in the 5.75.0 release mail.
+- T-336 (`@mongez/http` `patch`, 2026-12-19): a major with `patch(path, data, options)`, or a minor that also accepts a
+  body with a deprecation warning (recommended)?
+- T-328 (Zawagel 5.74 report, 2026-12-18): per-site fonts are planned in the single 5.76.0 release (2026-12-19); the
+  owner has not said yes or no to fonts explicitly.
 - Next-major items (T-007, T-009, T-033, and the 6.0 halves of T-042 and T-047) wait for 6.0.
 - Parked until an app asks: T-171 (item 7 now T-328, asked by a second app), T-196, the streaming half of T-183. Windows-only items (T-100, T-180, T-120) need a
   Windows machine or Windows CI runs.
@@ -36,15 +36,20 @@ measured before/after table from the request-cost bench (`tools/bench/request-co
 JSON route 206 -> 138 us, 404 176 -> 109 us, cache hit `br` 247 -> 165 us. The plan's target (JSON 80-100 us, cache
 hit 100-120 us) was not fully reached.
 
-- **Proposed 2026-12-19, waiting for the owner's go-ahead:**
-  - **5.75.1 patch (bugs apps hit on 5.75.0, about 1.5-2 h end to end):** T-331 (`public/` files: the 11th `close`
-    listener and the per-request Node warning), T-332 (WL9021 false positive that fails `warlock check`), T-333
-    (WL1010 once per file), T-335 (e2e `waitFor` any match). Each fix reproduces its finding first, ships its spec,
-    docs and CHANGELOG entry; one QA pass and the bench's `public-file` row (two alternating sessions) before release.
-  - **5.76.0 minor:** T-328 per-site fonts (owner decision waiting), T-330 e2e out-of-process iframes (CDP sessions in
-    `cdp.ts`, then auto-attach), T-334 `responseSchema` for any status (410/502/504 enum members), T-327 request-path
-    leftovers, T-329 the database-page bench row.
-  - **Outside this repo:** T-336 `@mongez/http` `patch` signature, for a Mongez session.
+- **5.76.0, one release (owner, 2026-12-19: "It will be a single release"; no separate 5.75.1).** Scope: the 5.75.0
+  regressions and bugs T-331 (`public/` files: the 11th `close` listener and the per-request Node warning), T-332
+  (WL9021 false positive), T-333 (WL1010 once per file), T-335 (e2e `waitFor` any match); T-330 (e2e out-of-process
+  iframes: CDP sessions in `cdp.ts`, then auto-attach); T-334 (`responseSchema` for any status, 410/502/504);
+  T-328 per-site fonts (taken as in scope with the single release; drop it here if the owner says otherwise);
+  T-327 request-path leftovers; T-329 the database-page bench row.
+  - Order: each implementer reproduces its finding first (the repro becomes the spec), then fixes it with docs, skill
+    and CHANGELOG. Implementer areas that do not share files: core HTTP (T-331), core check tooling (T-332), core
+    localization (T-333), core e2e (T-335 and T-330: both in `page.ts`), core response types and OpenAPI (T-334),
+    web fonts (T-328), request-path leftovers in core and web (T-327, avoiding the T-331 files), bench (T-329).
+  - Then one QA agent: typecheck, lint, format, all tests, workspace gates, docs build, the request-cost bench
+    against 5.75.0 from npm (two alternating sessions; `public-file` must be at or below 5.74.0, no
+    `MaxListenersExceededWarning` in the server log), release notes with the table, gate run, publish run.
+  - Outside this repo: T-336 `@mongez/http` `patch` signature, for a Mongez session.
 - **Separate, later:** T-309 client-rendered mode (design page first).
 - **Dropped:** replacing Fastify (owner, 2026-12-18; see T-310); T-306, T-307 and T-308 (closed 2026-12-18).
 
@@ -186,10 +191,9 @@ its U-1, filed unconfirmed) and Zawagel's "Warlock 5.75 Benchmark"
   errors fail `warlock check`, and the advice (`comment.get("author")`) or `--fix` would crash at runtime.
 - Fix: treat an annotation as a model only when its identifier resolves to the model class (imported from a model
   file, or the class declared in the same file); skip type-only imports from other files.
-- Repro: Shoof's code on the page. Here: a `Post` wire type next to the scaffold's `Post` model, queued in
-  `warlock check` on the 5.75.0 scaffold (2026-12-18). Source lines match `main` (5.75.0).
+- Repro: Shoof's code on the page. Here: a `Post` wire type next to the scaffold's `Post` model, not run here yet. Source lines match `main` (5.75.0).
 - Acceptance: a spec where the plain type gives no WL9021 and the model still does; CHANGELOG.
-- Status: open; source confirmed, local run queued.
+- Status: open; source confirmed (the local run was dropped: the 5.76.0 implementer reproduces it first).
 
 ### T-333 [bug] WL1010 is printed once per key, not once per file
 
@@ -214,9 +218,9 @@ its U-1, filed unconfirmed) and Zawagel's "Warlock 5.75 Benchmark"
   OpenAPI document cannot list them. Shoof has 4 routes answering 410 and one answering 502.
 - Fix: add `GONE = 410`, `BAD_GATEWAY = 502`, `GATEWAY_TIMEOUT = 504` (and check 415) to `ResponseStatus`; key
   `ResponseSchema` by any standard status code (a numeric union) so a missing enum member never blocks a contract.
-- Repro: Shoof's `tsc` output on the page; here a 410/502/504 schema in the 5.75.0 scaffold, typecheck queued.
+- Repro: Shoof's `tsc` output on the page; not rerun here.
 - Acceptance: a type spec that accepts 410/502/504; OpenAPI output lists them; docs page; CHANGELOG.
-- Status: open; source confirmed, local typecheck queued.
+- Status: open; source confirmed (the 5.76.0 implementer reproduces it first).
 
 ### T-335 [bug] e2e `waitFor({ selector, text })` checks only the first element matching the selector
 
@@ -225,8 +229,8 @@ its U-1, filed unconfirmed) and Zawagel's "Warlock 5.75 Benchmark"
   wait times out although the element is visible. Two of Shoof's new scenes failed on it.
 - Fix: `querySelectorAll` and pass when any visible match contains the text; regression spec with the text on the
   second match.
-- Repro: Shoof's scene on the page; here a two-element page through `BrowserPage`, queued (2026-12-18).
-- Status: open; source confirmed, local run queued.
+- Repro: Shoof's scene on the page; not rerun here.
+- Status: open; source confirmed (the local run was dropped: the 5.76.0 implementer reproduces it first).
 
 ### T-336 [bug] (Mongez, not this repo) `@mongez/http` `patch(path, body)` sends no body
 
