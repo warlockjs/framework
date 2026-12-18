@@ -41,6 +41,10 @@ the T-310 bench (`findings/v5.73-repro/t310-bench/`).
   tooling step):** the rest of the router and handler pipeline (Request/Response objects per
   request, hook chain, config reads; target about 40 us of today's 127); global hooks and per-feature costs; the hydration payload; before/after table.
   Target: JSON routes about 80-100 us and cache hits about 100-120 us, about 3x today's capacity per core.
+  Started 2026-12-18: profile done (T-323..T-326 below); "before" bench of 5.74.0 from npm at `warn` and `info`;
+  implementers by area: A core request/router (T-323, T-322 `http.log` and 5xx lines), B core response and global
+  hooks (T-324), C web page render (T-325), D web page-cache hit (T-326), E T-289 tooling and T-322 scanner,
+  F T-321 for the core and web constants that run while serving a request (the rest of T-321 stays open).
 - **Separate, later:** T-309 client-rendered mode (design page first).
 - **Dropped:** replacing Fastify (owner, 2026-12-18; see T-310); T-306, T-307 and T-308 (closed 2026-12-18).
 
@@ -132,6 +136,61 @@ the T-310 bench (`findings/v5.73-repro/t310-bench/`).
   is still unknown. Next step: when a run reproduces it, capture the final document (a JSON response or
   `about:blank` is the suspected trigger) and decide between re-navigating after the switch and documenting that a
   spec must navigate itself. Do not claim it fixes their eleven failures.
+
+## From the 5.75.0 profile (2026-12-18)
+
+Source for T-323..T-326: one capped `--cpu-prof` run of a fresh `create-warlock@5.74.0` bench app at `--log warn`
+(owner's go-ahead 2026-12-18), 16 connections, 30 s of load over five request types
+(`tools/bench/request-cost/profile.mjs`, `analyze-profile.mjs`; profiles in
+`~/.cache/warlock-request-cost-bench/profiles/5.74.0-warn/`). Main-thread busy time per request under the profiler:
+JSON 146 us, 404 157 us, cache hit 222 us, POST + validation 228 us, hydrated uncached page 647 us. Of the JSON
+route, about 21 us is the socket write (`writev`) and 8 us GC; the rest is spread thinly, so each fix below is a few
+microseconds and the release takes them all. Line numbers are 5.74.0 `esm/*.mjs` unless a `src` path is given.
+
+### T-323 [feature] Request lifecycle: per-request work in core's request and router
+
+- Request id in-flight tracking: `claimRequestId` (`packages/core/src/http/request.ts:506`) keeps a `WeakRef` per
+  request in a FIFO map of up to 10,000 entries that are never removed when the response finishes; with
+  `resolveRequestId` and `generateRequestId` about 10-12 us per request plus GC. Track in-flight ids in a map that the
+  response's finish removes, with no `WeakRef`.
+- `config.key` dot-path reads per request (about 6 us on a cache hit): `resolveLocale`, `cacheLocale`,
+  `phaseLogLevel`, `armRequestSummary`, `collectMiddlewares`, `Request.log`, `maxInputDepth`, `maxInputArrayIndex`,
+  `logRequestLifecycle` (T-322's `http.log`). Read once per process like `getRequestIdConfig()`.
+- `request.nonce` draws `randomBytes(16)` per page render (15 us on an uncached page); draw from a pooled buffer.
+- The route handler and middleware runner create promises per step; on Node 22 each costs `AsyncLocalStorage`
+  propagation through async hooks (5-17 us per request). Skip awaits for synchronous steps.
+- Acceptance: the bench's JSON and 404 rows drop; specs for in-flight id reuse after finish, config read once, nonce
+  format (24 base64 characters, unique per request).
+
+### T-324 [feature] Response and global hooks: per-request work in core's response, headers and plugins
+
+- `applySecurityHeadersToRaw` / `securityHeaderEntries` (`packages/core/src/http/security-headers.ts`) read config
+  and call `environment()` (a `process.env` read) on every response, about 7 us; `resolveClientIp`
+  (`trusted-proxy.ts`) and `stampRequestIdHeader` read config per request too.
+- `response.send` about 7 us self, `parseNode`, `getHeaders` (7 us on a page), `toBuffer` and
+  `isCompressibleType` in `compression.ts`; the 404 path (`error-response.ts`, about 6 us); `@fastify/multipart`'s
+  `onResponse` hook runs on every route.
+- Acceptance: the `raw-fastify` row (global hooks only) and every row drop; existing header, compression and 404
+  specs stay green.
+
+### T-325 [feature] Page render: per-render work in web's renderer and document components
+
+- The payload budget serializes the whole hydration payload a second time with devalue only to measure it
+  (`measureDocumentPayload`, `serializedBytes`, `withoutKey` in `packages/web/src/server/payload-budget.ts`), about
+  40 us per uncached page. Measure the text the document already emits.
+- `localeDirection` (`packages/web/src/text-direction.ts:75`) builds an `Intl.Locale` per render (16 us); memoize by
+  locale. `loadStreamingReactDomServer` (`load-react-dom-server.ts`) runs a dynamic `import()` per render (12.5 us);
+  memoize the promise. `Scripts` (21 us), `Head` (7 us), `assertPageDataSerializable` (3.7 us),
+  `render-page.ts:400` (19.5 us) are the next largest owners.
+- Acceptance: the `page-uncached`, `html-only` and `data-uncached` rows drop; the rendered HTML is byte-identical
+  for the bench pages.
+
+### T-326 [feature] Page-cache hit: per-hit work in web's page route handler
+
+- On a hit: `handlePageRequest` (3.9 us self), `resolvePageCacheHitOrMiss` (3 us), the handler closure at
+  `create-page-route-handler.mjs:232` (2.6 us), `parseCacheKey` (1.8 us), `getPageCacheEntry`, `normalizePageModule`
+  (1.4 us, per hit), `loadPageCacheDriver` awaited per request, plus their promises (see T-323 on async hooks).
+- Acceptance: the `cache-hit`, `cache-hit-br` and `data-cached` rows drop; page-cache specs stay green.
 
 ## From the 5.74.0 release (2026-12-18)
 

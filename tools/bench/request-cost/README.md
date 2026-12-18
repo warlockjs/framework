@@ -99,6 +99,23 @@ node node_modules/@mongez/pkgist/esm/cli.mjs build @warlock.js/<package> --bump 
 The set is whatever the scaffold installed (its `@warlock.js/*` dependencies and theirs); the error message lists exactly what is missing. After
 rebuilding a package, run `setup-app.mjs --local --force` again (pnpm copies `file:` packages at install time).
 
+## Profile it
+
+A CPU profile names where the microseconds go. Profilers are heavy on a shared server: get the owner's go-ahead
+and run it through your resource wrapper with a small cap.
+
+```sh
+node profile.mjs --label 5.74.0-warn                       # json, cache-hit, post-valid, not-found, page-uncached
+node profile.mjs --label 5.74.0-warn --only json --seconds 5
+WINDOW_MS=7000 node analyze-profile.mjs <work dir>/profiles/5.74.0-warn/json/<worker>.cpuprofile <requests>
+```
+
+`profile.mjs` starts `warlock start` once per scenario with `NODE_OPTIONS=--cpu-prof` (200 us sampling), warms up
+for 2 s, then loads it for about 30 s in all (16 connections). Each scenario's folder holds two profiles, the
+supervisor's and the worker's (the larger file), and `requests.json` holds the request counts. `analyze-profile.mjs`
+keeps the last `WINDOW_MS` of load and prints self time by package and function and inclusive time of the
+framework's frames, per request when given the request count.
+
 ## Reading the table
 
 ```
@@ -137,11 +154,13 @@ code built with `--local`; CPU microseconds per request, lower round of two):
 
 ## Files
 
-| File              | Role                                                                                    |
-| ----------------- | --------------------------------------------------------------------------------------- |
-| `setup-app.mjs`   | scaffolds, configures and builds the bench app                                          |
-| `run.mjs`         | starts the servers, runs every request type, prints the Markdown table, writes the JSON |
-| `compare.mjs`     | two result files into a before/after table                                              |
-| `bare-server.mjs` | the bare Fastify reference server (started by `run.mjs`)                                |
-| `lib.mjs`         | load generator, `/proc` CPU reader, process-group helpers                               |
-| `app-files/`      | the bench routes and pages copied into the app                                          |
+| File                  | Role                                                                                    |
+| --------------------- | --------------------------------------------------------------------------------------- |
+| `setup-app.mjs`       | scaffolds, configures and builds the bench app                                          |
+| `run.mjs`             | starts the servers, runs every request type, prints the Markdown table, writes the JSON |
+| `compare.mjs`         | two result files into a before/after table                                              |
+| `bare-server.mjs`     | the bare Fastify reference server (started by `run.mjs`)                                |
+| `profile.mjs`         | one `--cpu-prof` run per request type of the bench app                                  |
+| `analyze-profile.mjs` | summarises a `.cpuprofile` per request                                                  |
+| `lib.mjs`             | load generator, `/proc` CPU reader, process-group helpers                               |
+| `app-files/`          | the bench routes and pages copied into the app                                          |
