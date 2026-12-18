@@ -218,8 +218,7 @@ bandwidth with the real LCP candidate) for every other one. Every image is
 blanket `loading="eager"` override. The descriptor shape, `sizes`, the default loader and CDN loaders are in the `render-images` topic.
 
 **Fonts.** Preload the page's above-the-fold webfont with a `<link
-rel="preload" as="font">` in `root.tsx`'s `<head>` (beside `<Head />`, which
-does not manage this), and set `font-display: swap` (or `optional`, if a
+rel="preload" as="font">` in `root.tsx`'s `<head>` (beside `<Head />`) when the font is not declared in `web.fonts`; a declared face gets its preload from `preload: true` (the `use-web-fonts` topic). Set `font-display: swap` (or `optional`, if a
 layout jump on late font-swap matters more than showing text immediately) in
 the `@font-face` rule. Both aim at LCP text and CLS from font-swap reflow,
 not at INP.
@@ -253,6 +252,34 @@ listener that inserts the script tag), or defer it to a page's own
 `<ClientOnly>` widget so it never ships in the initial hydration bundle at
 all.
 
+## Compare builds and sites with load tests
+
+A load test is a lab measurement of the server, not field data. Run it so the
+numbers mean something:
+
+- **Never load-test production.** Start a separate instance of the build on its
+  own port (`npx warlock start`) with the production config and the same data
+  size, and point the test at it.
+- **Send a browser's `Accept-Encoding`** (`gzip, deflate, br`) on every request.
+  A tool that sends none measures uncompressed responses, which no browser
+  receives, and hides the compression cost that streamed pages pay.
+- **Raise the rate limit or turn it off on the load-test instance.** The global
+  limiter (`http.rateLimit`, `max` 60 per minute by default per client address)
+  answers 429 once a single test client exceeds it, and a run of 429 responses
+  looks fast. Set a high `max` or `enabled: false` there, never on production.
+  Spreading the test across `X-Forwarded-For` addresses only changes the limiter
+  key when `http.trustProxy` trusts the address the test connects from (for
+  example `trustProxy: ["127.0.0.1"]` for a client on the same host). Otherwise
+  the header is ignored and every request counts against one address.
+- **Check the answers, not only the speed.** Count non-200 statuses and compare
+  response bytes per run; a faster run that returns smaller or error bodies is
+  not faster.
+- **Alternate sites or builds each round** (A, B, A, B, ...) instead of running
+  all of A and then all of B, so machine noise and warm-up hit both equally. Run
+  at least three rounds and report the **median** with the spread, never the best
+  run. Discard the first warm-up round, and keep the same concurrency, data and
+  cache state (cold or warm) on both sides.
+
 ## Gotchas
 
 - **Warlock ships no reporter and no collection endpoint.** `web-vitals`,
@@ -269,6 +296,9 @@ all.
   device class before comparing to the 2.5s / 200ms / 0.1 thresholds.
 - **Lab tools cannot measure INP.** Treat a lab TBT number as a proxy signal
   before deploy, and the field p75 as the number that actually matters.
+- **One load-test run is not a verdict either.** Alternate the sides, use the
+  median of three or more rounds, and keep rate limiting from turning errors into
+  "fast" results.
 
 ## See also
 

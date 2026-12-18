@@ -368,6 +368,28 @@ stale entry until `ttl`/`maxAge` expires. Enabling `serverCache` with an
 in-process driver in a clustered process logs a one-time startup warning;
 cross-process pub/sub invalidation is out of scope for this release.
 
+**Check a cached page before shipping it.** Request it as a guest, twice, and
+read the headers of the second answer:
+
+```bash
+curl -s -D - -o /dev/null -H "Accept-Encoding: gzip, br" https://example.com/products
+```
+
+The second answer must carry `x-warlock-cache: hit` and no `Set-Cookie`. A
+`miss` on every request means the page is not stored: look for a cookie written
+by middleware or a loader (a session, a CSRF or visitor cookie on a guest
+request), a non-200 status, or a request parameter outside `query`. A
+`bypass` means the request carried credentials. Fix the cause in the page, not
+by hiding the header.
+
+**Invalidate on every write path.** The tags only help when each write that
+changes the page evicts them. A model `saved`/`updated` listener can call
+`invalidatePageCache(["products"])`, but a bulk `Model.query().where(...).update(...)`
+or `.delete()` runs one query against the driver and fires no model events, so
+no listener runs. Call `invalidatePageCache` explicitly after a bulk write, with
+the tags of every page that shows those rows. A concurrent cold burst on one key
+shares one render; `web.pageCache.renderWaitTimeout` (milliseconds, default 30000) is how long the other requests wait for it before rendering on their own.
+
 **`@warlock.js/cache` is an optional peer.** It is only loaded (via a lazy
 `await import(...)`) the first time some route with `serverCache: true`
 actually needs the store — an application that never opts in is never

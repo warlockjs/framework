@@ -274,8 +274,9 @@ A loader receives `{ src, variant, width, format? }` and returns a string. It mu
 ## Gotchas
 
 - **`alt` is required.** Use `alt=""` for decoration, never omit it.
-- **`priority` is for one image per page.** It competes for bandwidth with the real LCP candidate if you set it on several. Everything else stays lazy. See the `measure-web-vitals` topic.
-- **Own `sizes`.** The `"100vw"` default is right only for a full-width image.
+- **`priority` is for one image per page: the main image.** Set it on the single image that is the page's LCP candidate (the hero, the product photo), not on a list of cards or on images below the fold. It competes for bandwidth with the real LCP candidate if you set it on several. Everything else stays lazy. See the `measure-web-vitals` topic.
+- **Own `sizes`, exact.** The `"100vw"` default is right only for a full-width image. Write the width the image really takes at each breakpoint (`"(min-width: 1024px) 320px, 50vw"` for a card that is 320 px wide on desktop and half the screen on a phone). A `sizes` wider than the layout makes the browser download a larger variant than it shows. Declare variant widths that bracket those sizes (about 1x and 2x of each rendered width) and no others.
+- **Pre-generate the variants.** An unrequested variant renders on its first request and is cached on disk, so the first visitor, or a crawler or load test hitting a new URL, pays the resize inside a page request. Call `generateImageVariants` right after saving the upload (and in a script for existing files) so every `?variant=` URL in a page is already cached.
 - **Variant names must exist in `uploads.images.variants`** when you use the default loader and local uploads, or the variant URL answers 400.
 - **gif and svg sources are not resized** (core answers 415 for a variant of one). Use a plain `<img>` pointing at the file in `public/` or its upload URL.
 - **The `width`/`height` attributes are the original's.** Style the image with CSS (`max-width: 100%; height: auto`); do not rely on the attributes to size it.

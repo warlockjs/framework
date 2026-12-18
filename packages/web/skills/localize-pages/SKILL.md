@@ -86,6 +86,22 @@ export const config = {
 };
 ```
 
+A site or page that has no translations at all (a single-language marketing site,
+a landing page with its copy in the markup) declares an empty exhaustive list, so
+the page is not treated as dynamic: an app-wide fallback (a translator passed on
+as a value, a computed lookup the analysis cannot resolve) no longer makes it ship
+every shared group, and the build log stops listing its lookups:
+
+```ts title="src/web/landing/index.setup.ts"
+export const config = {
+  translations: { keys: [], exhaustive: true },
+};
+```
+
+Put it in the root or layout setup file to cover every page under it. Declare it
+only where no page under it calls `useTrans()` or `trans()`: a key it does not
+list and the code does not show would be rendered as the key itself.
+
 Matching is by name: the result of `useTrans()` under any local name, and the
 names `t`, `trans`, `transX` and `transFrom` (key in the second argument). A name
 imported from something that is not a translator (`import { translateCopy as t }`,

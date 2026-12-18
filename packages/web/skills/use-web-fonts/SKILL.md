@@ -108,10 +108,23 @@ export default function AboutPage() {
 
 ## Options and verification
 
+- Preload every face the first screen paints (`preload: true`, plus
+  `aboveFold: true` so development flags a missing fallback), usually the body
+  and heading weights only. A preload for a face the page does not use at load
+  wastes bandwidth that the LCP image needs, and a face that is not preloaded
+  starts downloading only once the browser finds text that uses it. Check the initial HTML
+  for one preload per critical URL.
 - Paths are relative to the app root (`src/fonts/…` or `public/…`), not URLs.
 - Families require unique `family` and `variable`. Each file supports `weight`
   (400 by default, or a range such as `"100 900"`), `style`, `unicodeRange`,
   `preload`, `aboveFold`, and optional equivalent TTF/OTF `metricsPath`.
+- A face of a width-axis font declares `stretch` (5.74.0): a single value such
+  as `"125%"` or a range such as `"75% 125%"`. The fallback's size adjustments
+  are measured at that width, so a condensed or expanded face is matched against
+  the fallback at its own width instead of the normal one.
+- `web.fontStylesheet.inlineMaxBytes` (5.74.0, bytes, default `4096`; `0` never
+  inlines) inlines a small generated `@font-face` set in a `<style>` in the head,
+  carrying the page's nonce, and saves one stylesheet request. A larger set stays a hashed, immutable stylesheet.
 - `display` defaults to `swap`. `fallback` accepts Arial, Helvetica, Times New
   Roman, Segoe UI, Roboto, Liberation Sans, or an array. An Arial fallback also lists local("Liberation Sans") so the same adjusted face applies on Linux. Use names from this recorded set; any other value (for example one read from JSON) fails before any font is processed with an error that names the family, the value and the supported list.
 - Use the CSS variable; naming only the real family bypasses the adjusted stack.

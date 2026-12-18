@@ -610,6 +610,7 @@ Keep `route` as a literal object inside `config`; `warlock generate.typings` ref
 ## Gotchas
 
 - **Let the loader's return type be inferred.** Use `satisfies PageLoader<...>` on an arrow function or a typed named function; never `: PageLoader`, which erases the return type that `PageProps` needs.
+- **Return only what is rendered.** Unused fields still travel in `#__WARLOCK_DATA__` on every document and every `x-warlock-data` answer; check the payload budget log after widening a loader.
 - **Return client-safe data.** Components render again in the browser; models and server handles do not survive the wire. `Date`/`Map`/`Set`/`BigInt` DO survive now (devalue is the wire format — see [What survives the wire](#what-survives-the-wire)); a class instance, function, or symbol still does not, and fails the build loudly instead of silently.
 - **Write `shared` in middleware only.** Loaders run after the seal.
 - **Required shared keys need unconditional writers.** The type is a promise for every request.
@@ -644,8 +645,19 @@ export async function getProduct() {
 
 See the `optimize-client-performance` topic for the full checklist and verification steps.
 
-Unless the developer requests a different approach, return only the fields displayed.
-Page, filter and sort at the data source. Window large lists when profiling shows
+Return only what the components render. Everything a loader returns is
+serialized into the document's `#__WARLOCK_DATA__` script and downloaded with
+the HTML, whether or not a component reads it. Select the displayed columns,
+shape rows to the fields the markup uses (a `resource` or a small mapper, not the
+whole record), and drop derived or duplicated copies of the same list. Keep a
+budget for the inline payload: `build.budgets.payload` in `warlock.config.ts`
+(`page` default `"64kb"`, `pages` globs per route, `mode` `"warn"` or `"error"`)
+logs the route, each section's size and the largest keys of an over-budget
+document. Read that log after adding a field to a loader, and treat a growing
+`page` section as a bug in the loader, not a limit to raise. See
+`observe-page-requests`.
+
+Unless the developer requests a different approach, page, filter and sort at the data source. Window large lists when profiling shows
 the DOM is expensive, preserving focus, keyboard navigation and meaningful row counts.
 Use `defer()` for independent, noncritical page data in hydrated views. Consider
 `web.loaders = "parallel"` only after checking independence across every affected
