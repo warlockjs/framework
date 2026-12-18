@@ -140,6 +140,254 @@
   ],
   "releases": [
     {
+      "version": "5.74.0",
+      "id": "v5-74-0",
+      "date": "December 18, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "Warlock.js now uses about a third less server CPU per request, and its fixed tuning values become config keys.",
+      "highlights": [
+        "Measured on the same app and machine at the default <code>info</code> log level: a JSON route went from 281 to 184 us of CPU, a page-cache hit from 362 to 240 us, a 404 from 277 to 163 us, and a 74 KB streamed page with brotli from 7.9 to 3.9 ms. One process serves about 40% more requests per second.",
+        "A request writes one summary line when it completes, files from <code>public/</code> write none, and failed validation no longer writes <code>warn</code> and <code>error</code> lines. On-the-fly brotli uses a 256 KB window instead of Node's 4 MB default.",
+        "New keys with the old values as defaults: <code>http.compression.brotli</code> (<code>quality</code>, <code>window</code>), <code>web.publicFiles</code> (glob cache rules), <code>web.assets</code>, <code>pageCache.renderWaitTimeout</code>, <code>web.errors.maxQueuedReports</code>, <code>web.prefetch</code>, <code>web.localePreference.maxAge</code>, <code>web.fontStylesheet.inlineMaxBytes</code> and <code>web.scripts.preloadPriority</code>. Font faces accept <code>stretch</code>.",
+        "Fixes: integration tests load app modules through Vite and the request helpers take <code>host</code>; only a bound <code>t</code> counts as a translator; error-shaped loader rows are no longer typed <code>never</code>; sitemaps resolve root-relative image URLs; page routes no longer trigger the v4 handler warning."
+      ],
+      "upgradeNotes": [
+        "Log lines changed: update alerts or scrapers that matched <code>Starting Request</code>, <code>Completed Request</code> or the validation <code>warn</code> line. The summary line reads <code>GET /orders 200 12ms [id]</code>.",
+        "Request ids are now 32 lowercase hex characters. Code that checks the format of <code>request.id</code> or <code>X-Request-Id</code> must accept them.",
+        "Small font stylesheets are inlined as a nonced <code>&lt;style&gt;</code>. Set <code>web.fontStylesheet.inlineMaxBytes: 0</code> to keep the linked file."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.74.0-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 15,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 2
+            },
+            {
+              "type": "Changed",
+              "n": 5
+            },
+            {
+              "type": "Fixed",
+              "n": 8
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>http.compression.brotli</code> takes <code>{ quality, window }</code> besides <code>true</code> / <code>false</code>: the brotli quality (0-11, default 4) and window (<code>lgwin</code>, 10-24, default 18) of responses compressed on the fly. An invalid value fails the boot with a <code>TypeError</code> naming the key."
+            },
+            {
+              "type": "Added",
+              "html": "The test request helpers (<code>testGet</code>, <code>testPost</code>, <code>testPut</code>, <code>testPatch</code>, <code>testDelete</code>, <code>testRequest</code>, <code>createTestRequestClient</code> and <code>actingAs</code>) take a <code>host</code> option, or honour a <code>headers.host</code>, so an integration test can reach a host-routed site. They still return a standard <code>Response</code>."
+            },
+            {
+              "type": "Changed",
+              "html": "<strong>BREAKING (log output)</strong> One summary line per request at a level that follows the status: <code>info</code>, <code>debug</code> for 404 and 422, <code>error</code> for 5xx (a 5xx wrote no summary line before). The per-request <code>Starting Request</code> / <code>Completed Request</code> lines moved to <code>debug</code> and are written only while <code>http.log</code> is on; a handler that throws still writes its <code>Completed Request … threw</code> line at <code>error</code>."
+            },
+            {
+              "type": "Changed",
+              "html": "<strong>BREAKING (log output)</strong> Files served by <code>router.file()</code> and its relatives, including every <code>public/</code> file, write no request log line unless they answer 5xx."
+            },
+            {
+              "type": "Changed",
+              "html": "Failed validation no longer writes <code>warn</code> \"Schema Validation failed\" and <code>error</code> \"Validation failed\"; both are <code>debug</code> progress lines. The request's 422 summary line records the failure."
+            },
+            {
+              "type": "Changed",
+              "html": "Request ids come from Node's pooled random source (<code>crypto.randomUUID()</code> without dashes, 32 lowercase hex characters), which is far cheaper than drawing fresh random bytes per request. <code>http.requestId</code> is read once per process."
+            },
+            {
+              "type": "Changed",
+              "html": "<code>router.file()</code> and <code>router.files()</code> accept the <code>{ cacheTime, immutable, … }</code> options of <code>response.sendFile()</code> as well as a number of seconds."
+            },
+            {
+              "type": "Fixed",
+              "html": "Brotli responses compressed on the fly no longer allocate Node's default 4 MB window each: the window defaults to 256 KB and shrinks further when the body size is known. A 74 KB streamed page went from 7.8 to 3.8 ms of CPU, with the same output size."
+            },
+            {
+              "type": "Fixed",
+              "html": "A route that answers through <code>response.success()</code> (or any other send) no longer makes Fastify build and log an \"already sent\" error on every request."
+            },
+            {
+              "type": "Fixed",
+              "html": "Reading a missing cookie, or a plain-string cookie, no longer throws and catches a <code>SyntaxError</code>; only JSON-looking values are parsed."
+            },
+            {
+              "type": "Fixed",
+              "html": "A <code>t(...)</code> call counts as a translation lookup only where <code>t</code> is bound to a translator (from <code>useTrans()</code>, an import of <code>t</code> or <code>trans</code>, a copy of <code>trans</code>, or a parameter typed <code>Translate</code>, <code>Translator</code>, <code>TFunction</code>, <code>TranslateFunction</code> or <code>typeof trans</code>). A local helper or callback parameter named <code>t</code> no longer marks the page as using dynamic keys, and files under <code>node_modules</code> and minified files are skipped, so such pages stop shipping every translation group."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>Serialized</code> / <code>PageProps</code> keep a loader row with string <code>name</code> and <code>message</code> fields (for example a contact message) as a plain object instead of typing it <code>never</code>; only real <code>Error</code> instances are treated as opaque."
+            },
+            {
+              "type": "Fixed",
+              "html": "The boot warning about v4 positional route handlers no longer lists every web page route."
+            },
+            {
+              "type": "Fixed",
+              "html": "The first <code>testGet()</code> in a Vitest integration test no longer fails when a page setup imports an app service that uses extensionless imports or a TypeScript <code>enum</code>: under the test runtime, Vite evaluates app modules."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>warlock migrate --sql</code> describes its output as SQL files in migration order (it never sorted them by phase)."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/web",
+          "slug": "web",
+          "total": 12,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 8
+            },
+            {
+              "type": "Changed",
+              "n": 3
+            },
+            {
+              "type": "Fixed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>web.publicFiles</code>: the <code>Cache-Control</code> of files served from <code>public/</code> in production. <code>maxAge</code> in seconds (default 300, the previous fixed value) and <code>cache</code> rules by glob (<code>{ match: \"fonts/**\", maxAge: 31536000, immutable: true }</code>), first match wins."
+            },
+            {
+              "type": "Added",
+              "html": "<code>web.assets.hashedMaxAge</code> (seconds, default one year) for the content-hashed bundle under <code>/assets/</code>, and <code>web.assets.precompressMinBytes</code> (default 1024), the smallest file <code>warlock build</code> writes <code>.br</code> / <code>.gz</code> siblings for."
+            },
+            {
+              "type": "Added",
+              "html": "<code>pageCache.renderWaitTimeout</code> in <code>src/config/pageCache.ts</code> (milliseconds, default 30000): how long requests wait for a shared page-cache render, and how long a background refresh may run."
+            },
+            {
+              "type": "Added",
+              "html": "<code>web.errors.maxQueuedReports</code> (default 100): how many error reports may wait for the <code>web.errors.report()</code> / <code>onPageError()</code> hooks before the oldest is dropped."
+            },
+            {
+              "type": "Added",
+              "html": "<code>web.prefetch</code> (<code>cacheLimit</code> 10, <code>ttl</code> 30000 ms, <code>hoverDelay</code> 65 ms, <code>maxInFlight</code> 2) and <code>web.localePreference.maxAge</code> (seconds, default one year). The server validates them on the first render and sends only non-default values to the browser, in a small JSON script beside the page payload."
+            },
+            {
+              "type": "Added",
+              "html": "<code>web.fontStylesheet.inlineMaxBytes</code> (default 4096; <code>0</code> never inlines): small <code>@font-face</code> sets are inlined as a nonced <code>&lt;style&gt;</code>, saving one render-blocking request."
+            },
+            {
+              "type": "Added",
+              "html": "<code>stretch</code> on <code>web.fonts</code> faces (<code>\"125%\"</code> or a range such as <code>\"75% 125%\"</code>): writes <code>font-stretch</code> and measures the metric-matched fallback at that width for variable fonts with a <code>wdth</code> axis."
+            },
+            {
+              "type": "Added",
+              "html": "<code>web.scripts.preloadPriority</code> and <code>&lt;Head preloadPriority&gt;</code> (<code>\"auto\"</code>, <code>\"high\"</code>, <code>\"low\"</code>) set <code>fetchpriority</code> on the hydration <code>modulepreload</code> links. Unset, the output is unchanged."
+            },
+            {
+              "type": "Changed",
+              "html": "Every new key above is validated once per process (at boot or on first use) and an invalid value throws a <code>TypeError</code> naming the key and the value received."
+            },
+            {
+              "type": "Changed",
+              "html": "A page-cache hit reads the stored entry without copying it (one <code>structuredClone</code> of the whole document fewer per hit, about 10 us)."
+            },
+            {
+              "type": "Changed",
+              "html": "Skills refreshed: load-testing and production checklists, page-cache verification and invalidation, payload and image sizes, font preloads and the new config keys."
+            },
+            {
+              "type": "Fixed",
+              "html": "In the test runtime the development module bridge stays off, so app modules are evaluated by Vite (pairs with the core fix for the first <code>testGet()</code>)."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/sitemap",
+          "slug": "sitemap",
+          "total": 3,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 1
+            },
+            {
+              "type": "Changed",
+              "n": 1
+            },
+            {
+              "type": "Fixed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>onImageDropped</code> option on <code>Sitemap</code> and <code>SitemapIndex</code>, called with a <code>SitemapImageDropped</code> (<code>route</code>, <code>path</code>, <code>loc</code>, <code>reason</code>) for each image left out."
+            },
+            {
+              "type": "Changed",
+              "html": "<strong>BREAKING (only for code relying on the throw)</strong> An image whose <code>loc</code> cannot be written as an absolute HTTP(S) URL is dropped and the page is still listed. Without <code>onImageDropped</code>, a warning is written once per route. Before, <code>add()</code> threw and a web app's <code>/sitemap.xml</code> answered 500."
+            },
+            {
+              "type": "Fixed",
+              "html": "A root-relative image <code>loc</code> (<code>/assets/work/a.webp</code>) is resolved against the sitemap's <code>baseUrl</code>, keeping its path prefix, instead of failing the document."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/cache",
+          "slug": "cache",
+          "total": 2,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 1
+            },
+            {
+              "type": "Changed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>get(key, { clone: false })</code> returns the stored value itself on the in-memory drivers (<code>memory</code>, <code>memoryExtended</code>, <code>lru</code>) instead of a deep clone, for read-only callers on hot paths. The default is unchanged: every read returns a private copy. <code>file</code>, <code>redis</code> and <code>pg</code> ignore the option. <code>CacheGetOptions</code> is exported."
+            },
+            {
+              "type": "Changed",
+              "html": "The memory driver clones an object value once per read, set and pull (specs lock the count)."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/cascade",
+          "slug": "cascade",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Fixed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Fixed",
+              "html": "Docs, the <code>write-migration</code> skill and the CLI help described a global phase sort of pending migration SQL that the runner no longer does. Migrations run in file order; a foreign key needs its referenced table created by an earlier migration."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.73.0",
       "id": "v5-73-0",
       "date": "December 16, 2026",

@@ -1,4 +1,21 @@
 {
+  "5.74.0": {
+    "publishedAt": "2026-12-18T02:35:22.077Z",
+    "matrix": "none",
+    "headline": "Warlock.js now uses about a third less server CPU per request, and its fixed tuning values become config keys.",
+    "highlights": [
+      "Measured on the same app and machine at the default `info` log level: a JSON route went from 281 to 184 us of CPU, a page-cache hit from 362 to 240 us, a 404 from 277 to 163 us, and a 74 KB streamed page with brotli from 7.9 to 3.9 ms. One process serves about 40% more requests per second.",
+      "A request writes one summary line when it completes, files from `public/` write none, and failed validation no longer writes `warn` and `error` lines. On-the-fly brotli uses a 256 KB window instead of Node's 4 MB default.",
+      "New keys with the old values as defaults: `http.compression.brotli` (`quality`, `window`), `web.publicFiles` (glob cache rules), `web.assets`, `pageCache.renderWaitTimeout`, `web.errors.maxQueuedReports`, `web.prefetch`, `web.localePreference.maxAge`, `web.fontStylesheet.inlineMaxBytes` and `web.scripts.preloadPriority`. Font faces accept `stretch`.",
+      "Fixes: integration tests load app modules through Vite and the request helpers take `host`; only a bound `t` counts as a translator; error-shaped loader rows are no longer typed `never`; sitemaps resolve root-relative image URLs; page routes no longer trigger the v4 handler warning."
+    ],
+    "upgradeNotes": [
+      "Log lines changed: update alerts or scrapers that matched `Starting Request`, `Completed Request` or the validation `warn` line. The summary line reads `GET /orders 200 12ms [id]`.",
+      "Request ids are now 32 lowercase hex characters. Code that checks the format of `request.id` or `X-Request-Id` must accept them.",
+      "Small font stylesheets are inlined as a nonced `<style>`. Set `web.fontStylesheet.inlineMaxBytes: 0` to keep the linked file."
+    ],
+    "featured": ["@warlock.js/core", "@warlock.js/web"]
+  },
   "5.73.0": {
     "publishedAt": "2026-12-16T10:06:52.274Z",
     "matrix": "none",
