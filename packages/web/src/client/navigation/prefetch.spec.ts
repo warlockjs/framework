@@ -1,10 +1,6 @@
 import { stringify } from "devalue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  PREFETCH_CACHE_LIMIT,
-  PREFETCH_HOVER_DELAY_MS,
-  PREFETCH_MAX_IN_FLIGHT,
-  PREFETCH_TTL_MS,
   cancelScheduledPrefetch,
   clearPrefetchCache,
   invalidatePrefetchTags,
@@ -15,6 +11,12 @@ import {
   takeOrJoinPrefetchedPageData,
   takePrefetchedPageData,
 } from "./prefetch";
+import {
+  DEFAULT_PREFETCH_CACHE_LIMIT,
+  DEFAULT_PREFETCH_HOVER_DELAY_MS,
+  DEFAULT_PREFETCH_MAX_IN_FLIGHT,
+  DEFAULT_PREFETCH_TTL_MS,
+} from "./prefetch-config";
 
 /**
  * The prefetch cache, and specifically the four ways a speculative fetch turns
@@ -232,16 +234,16 @@ describe("takePrefetchedPageData", () => {
 });
 
 describe("the bound", () => {
-  it(`keeps at most ${PREFETCH_CACHE_LIMIT} entries, dropping the oldest first`, async () => {
+  it(`keeps at most ${DEFAULT_PREFETCH_CACHE_LIMIT} entries, dropping the oldest first`, async () => {
     respondWith();
 
-    for (let index = 0; index <= PREFETCH_CACHE_LIMIT; index++) {
+    for (let index = 0; index <= DEFAULT_PREFETCH_CACHE_LIMIT; index++) {
       await prefetchPageData(`/page-${index}`);
     }
 
     // The first URL hovered is the one evicted; the last is still there.
     expect(takePrefetchedPageData("/page-0")).toBeUndefined();
-    expect(takePrefetchedPageData(`/page-${PREFETCH_CACHE_LIMIT}`)).toBeDefined();
+    expect(takePrefetchedPageData(`/page-${DEFAULT_PREFETCH_CACHE_LIMIT}`)).toBeDefined();
   });
 });
 
@@ -253,7 +255,7 @@ describe("expiry", () => {
 
     await prefetchPageData("/products");
 
-    vi.setSystemTime(PREFETCH_TTL_MS - 1);
+    vi.setSystemTime(DEFAULT_PREFETCH_TTL_MS - 1);
 
     expect(takePrefetchedPageData("/products")).toBeDefined();
   });
@@ -265,7 +267,7 @@ describe("expiry", () => {
 
     await prefetchPageData("/products");
 
-    vi.setSystemTime(PREFETCH_TTL_MS + 1);
+    vi.setSystemTime(DEFAULT_PREFETCH_TTL_MS + 1);
 
     expect(takePrefetchedPageData("/products")).toBeUndefined();
   });
@@ -278,7 +280,7 @@ describe("expiry", () => {
 
     await prefetchPageData("/products");
 
-    vi.setSystemTime(PREFETCH_TTL_MS + 1);
+    vi.setSystemTime(DEFAULT_PREFETCH_TTL_MS + 1);
 
     await prefetchPageData("/products");
 
@@ -350,7 +352,7 @@ describe("takeOrJoinPrefetchedPageData", () => {
 
     expect(takeOrJoinPrefetchedPageData("/products")).toBeUndefined();
 
-    await vi.advanceTimersByTimeAsync(PREFETCH_HOVER_DELAY_MS * 2);
+    await vi.advanceTimersByTimeAsync(DEFAULT_PREFETCH_HOVER_DELAY_MS * 2);
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -363,7 +365,7 @@ describe("hover intent", () => {
     const fetchMock = respondWith();
 
     schedulePrefetchPageData("/products");
-    await vi.advanceTimersByTimeAsync(PREFETCH_HOVER_DELAY_MS - 1);
+    await vi.advanceTimersByTimeAsync(DEFAULT_PREFETCH_HOVER_DELAY_MS - 1);
 
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -378,9 +380,9 @@ describe("hover intent", () => {
     const fetchMock = respondWith();
 
     schedulePrefetchPageData("/products");
-    await vi.advanceTimersByTimeAsync(PREFETCH_HOVER_DELAY_MS / 2);
+    await vi.advanceTimersByTimeAsync(DEFAULT_PREFETCH_HOVER_DELAY_MS / 2);
     cancelScheduledPrefetch("/products");
-    await vi.advanceTimersByTimeAsync(PREFETCH_HOVER_DELAY_MS * 2);
+    await vi.advanceTimersByTimeAsync(DEFAULT_PREFETCH_HOVER_DELAY_MS * 2);
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -482,21 +484,21 @@ describe("hover timers and clearPrefetchCache", () => {
     schedulePrefetchPageData("/products");
     clearPrefetchCache();
 
-    await vi.advanceTimersByTimeAsync(PREFETCH_HOVER_DELAY_MS + 10);
+    await vi.advanceTimersByTimeAsync(DEFAULT_PREFETCH_HOVER_DELAY_MS + 10);
 
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 
 describe("the in-flight cap", () => {
-  it("opens at most PREFETCH_MAX_IN_FLIGHT requests and starts queued ones as slots free", async () => {
+  it("opens at most DEFAULT_PREFETCH_MAX_IN_FLIGHT requests and starts queued ones as slots free", async () => {
     const { open, fetchMock } = holdRequests();
 
     const all = ["/a", "/b", "/c", "/d"].map((url) => prefetchPageData(url));
 
     await Promise.resolve();
 
-    expect(PREFETCH_MAX_IN_FLIGHT).toBe(2);
+    expect(DEFAULT_PREFETCH_MAX_IN_FLIGHT).toBe(2);
     expect(fetchMock).toHaveBeenCalledTimes(2);
 
     open[0]!.settle();
@@ -608,7 +610,7 @@ describe("Save-Data", () => {
 
     await prefetchPageData("/products");
     schedulePrefetchPageData("/products");
-    await vi.advanceTimersByTimeAsync(PREFETCH_HOVER_DELAY_MS + 10);
+    await vi.advanceTimersByTimeAsync(DEFAULT_PREFETCH_HOVER_DELAY_MS + 10);
 
     expect(fetchMock).not.toHaveBeenCalled();
   });

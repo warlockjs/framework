@@ -24,66 +24,16 @@
  */
 import type { PageDataResult } from "./fetch-page-data";
 import { fetchPageData } from "./fetch-page-data";
+import { getPrefetchConfig } from "./prefetch-config";
 import { preloadPrefetchModules, type PrefetchModuleHint } from "./prefetch-module-hints";
 
 /** A prefetch result worth keeping — only ever a successful payload. */
 export type PrefetchedPageData = Extract<PageDataResult, { type: "payload" }>;
 
-/**
- * How many pages may be held at once.
- *
- * Ten, because the working set this serves is "links the pointer has crossed in
- * the last few seconds", which is small by construction — a nav bar, a card
- * grid the user is scanning. A page payload is loader data, not markup, but it
- * is still measured in tens of kilobytes, so an unbounded map on a long-lived
- * SPA session is a slow leak with no upper edge. Ten covers scanning a menu and
- * costs at most a few hundred kilobytes in the worst case.
- *
- * Eviction is by INSERTION ORDER, not by recency: an entry here is written once
- * and read at most once, so there is no recency to track — the oldest guess is
- * always the one least likely to be spent.
- */
-export const PREFETCH_CACHE_LIMIT = 10;
-
-/**
- * How long a cached payload may be served, in milliseconds.
- *
- * Thirty seconds. This is a SAFETY bound and not a performance knob: the
- * interval this feature exists to cover is hover-to-click, which is well under
- * a second, and every millisecond beyond that is pure staleness risk. A payload
- * served after the user has changed the data behind it renders a wrong page —
- * silently, and with no way for them to tell. Thirty seconds is long enough
- * that a hesitant click still hits, and short enough that no realistic
- * "navigate away, mutate something, come back" flow can complete inside it.
- */
-export const PREFETCH_TTL_MS = 30_000;
-
-/**
- * How long the pointer must rest on a link before its prefetch starts, in
- * milliseconds. A pointer sweeping across a menu crosses each link in less
- * than this, so a sweep costs no requests; a pointer heading for a click
- * settles well within it. Focus does not wait: a keyboard user who tabs to a
- * link has already chosen it.
- */
-export const PREFETCH_HOVER_DELAY_MS = 65;
-
-/**
- * How many SPECULATIVE prefetch requests may be open at the same time.
- *
- * Two, because a prefetch is a guess and the page the user actually opens is
- * not a guess: a speculative request that holds one of the browser's few
- * connections to the origin (six per host over HTTP/1.1) competes with the real
- * navigation, the page's own data calls and its assets. Two covers the common
- * "pointer moves from one link to the next" overlap while leaving the rest of
- * the connections to the user. A request over the cap is QUEUED, first in first
- * out, and starts when a slot frees; it is dropped from the queue, without
- * ever sending, if its trigger is cancelled (the pointer left) or the cache is
- * cleared first.
- *
- * A prefetch a navigation has JOINED is no longer a guess: it is neither held
- * back by this cap nor counted against it.
- */
-export const PREFETCH_MAX_IN_FLIGHT = 2;
+// The four prefetch numbers (cache size, expiry, hover delay, open-request cap)
+// are the `web.prefetch` config key. Their defaults, and the reasoning behind
+// each, live with the key in `./prefetch-config`; this module reads the values
+// in effect through `getPrefetchConfig()` each time it needs one.
 
 type CacheEntry = {
   result: PrefetchedPageData;
@@ -110,7 +60,7 @@ type InFlightPrefetch = {
   controller: AbortController;
   /** Whether the request has been sent (a queued entry has not). */
   started: boolean;
-  /** Whether this entry currently holds one of the {@link PREFETCH_MAX_IN_FLIGHT} slots. */
+  /** Whether this entry currently holds one of the `web.prefetch.maxInFlight` slots. */
   counted: boolean;
   /** Sends the request now; used by the queue and by a joining click. */
   begin: () => void;
@@ -131,7 +81,7 @@ type InFlightPrefetch = {
  */
 const inFlight = new Map<string, InFlightPrefetch>();
 
-/** Prefetches waiting for a free slot under {@link PREFETCH_MAX_IN_FLIGHT}, oldest first. */
+/** Prefetches waiting for a free slot under `web.prefetch.maxInFlight`, oldest first. */
 const queue: InFlightPrefetch[] = [];
 
 /**
@@ -144,7 +94,7 @@ const streams = new Set<InFlightPrefetch>();
 /** Speculative requests currently holding a slot. */
 let activeCount = 0;
 
-/** Hover prefetches waiting out {@link PREFETCH_HOVER_DELAY_MS}. */
+/** Hover prefetches waiting out `web.prefetch.hoverDelay`. */
 const scheduled = new Map<string, ReturnType<typeof setTimeout>>();
 
 /**
@@ -214,7 +164,7 @@ function unqueue(entry: InFlightPrefetch): void {
 }
 
 function drainQueue(): void {
-  while (activeCount < PREFETCH_MAX_IN_FLIGHT && queue.length > 0) {
+  while (activeCount < getPrefetchConfig().maxInFlight && queue.length > 0) {
     const next = queue.shift()!;
 
     activeCount += 1;
@@ -364,7 +314,7 @@ export async function prefetchPageData(
 
   inFlight.set(url, entry);
 
-  if (activeCount < PREFETCH_MAX_IN_FLIGHT) {
+  if (activeCount < getPrefetchConfig().maxInFlight) {
     activeCount += 1;
     entry.counted = true;
     entry.begin();
@@ -445,11 +395,11 @@ async function runPrefetch(
     // A navigation that joined this request takes the payload straight from
     // the promise; caching it as well would let a second click spend it again.
     if (!entry.claimed) {
-      if (cache.size >= PREFETCH_CACHE_LIMIT) evictOldest();
+      if (cache.size >= getPrefetchConfig().cacheLimit) evictOldest();
 
       const cacheEntry: CacheEntry = {
         result,
-        expiresAt: Date.now() + PREFETCH_TTL_MS,
+        expiresAt: Date.now() + getPrefetchConfig().ttl,
         stream: holdSlot ? entry : undefined,
       };
 
@@ -464,7 +414,7 @@ async function runPrefetch(
           if (cache.get(url) === cacheEntry) cache.delete(url);
 
           discardStream(entry);
-        }, PREFETCH_TTL_MS);
+        }, getPrefetchConfig().ttl);
       }
     }
 
@@ -491,7 +441,7 @@ async function runPrefetch(
 
 /**
  * Prefetch `url` once the pointer has rested on it for
- * {@link PREFETCH_HOVER_DELAY_MS}; {@link cancelScheduledPrefetch} (pointer
+ * `web.prefetch.hoverDelay`; {@link cancelScheduledPrefetch} (pointer
  * left) drops it before any request is made.
  */
 export function schedulePrefetchPageData(url: string, moduleHint?: PrefetchModuleHint): void {
@@ -502,7 +452,7 @@ export function schedulePrefetchPageData(url: string, moduleHint?: PrefetchModul
     setTimeout(() => {
       scheduled.delete(url);
       void prefetchPageData(url, moduleHint);
-    }, PREFETCH_HOVER_DELAY_MS),
+    }, getPrefetchConfig().hoverDelay),
   );
 }
 
@@ -517,7 +467,7 @@ function cancelScheduledTimer(url: string): void {
 
 /**
  * Drop a hover prefetch that has not started yet: one still waiting out its
- * delay, or one queued behind {@link PREFETCH_MAX_IN_FLIGHT}. A request already
+ * delay, or one queued behind `web.prefetch.maxInFlight`. A request already
  * sent is left to finish; a click may still use it.
  */
 export function cancelScheduledPrefetch(url: string): void {

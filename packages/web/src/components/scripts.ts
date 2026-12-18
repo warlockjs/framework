@@ -7,6 +7,7 @@ import {
   INLINE_PAYLOAD_OMITTED_DOCUMENT_SLOTS,
 } from "./document-slot-marker";
 import { isNonHydrating } from "../server/page-render-bundle";
+import { CLIENT_CONFIG_SCRIPT_ID } from "../client/runtime-config";
 import { NAMED_API_ROUTES_SCRIPT_ID } from "../entry/publish-document-named-api-routes";
 
 export type ScriptsProps = {
@@ -36,7 +37,8 @@ export function Scripts(props: ScriptsProps): ReactElement {
         })
       : createElement(Fragment, null);
 
-  const { payload, nonce, hydrationClientModuleUrl, namedApiRoutes, siteKey } = context;
+  const { payload, nonce, hydrationClientModuleUrl, namedApiRoutes, siteKey, clientConfig } =
+    context;
   const { payload: _payload, metadata: _metadata, traceSerialization, ...document } = context;
   // The route table has its own script (below), and the locale-routing table
   // its own `<meta name="warlock-locale-routing">` tag (`<Head/>`), so the
@@ -90,6 +92,14 @@ export function Scripts(props: ScriptsProps): ReactElement {
           type: "application/json",
           ...nonceAttributes,
           dangerouslySetInnerHTML: { __html: escapePayload(stringify(namedApiRoutes)) },
+        }),
+    clientConfig === undefined
+      ? null
+      : createElement("script", {
+          id: CLIENT_CONFIG_SCRIPT_ID,
+          type: "application/json",
+          ...nonceAttributes,
+          dangerouslySetInnerHTML: { __html: escapePayload(JSON.stringify(clientConfig)) },
         }),
     hydrationClientModuleUrl !== undefined
       ? createElement("script", {

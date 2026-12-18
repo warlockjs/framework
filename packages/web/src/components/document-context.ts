@@ -3,6 +3,7 @@ import { useContext } from "react";
 import { sharedContext } from "../shared/shared-context";
 import type { MetadataOutput } from "../metadata";
 import type { LocaleRouting } from "../routing/locale-routing";
+import type { ClientRuntimeConfig } from "../client/runtime-config";
 import type { NamedApiRouteMetadata } from "../routing/named-api-routes";
 import type { HydrationTranslationAssets } from "../translations/types";
 
@@ -361,6 +362,14 @@ export type DocumentContextValue = {
    * document has none to offer; `<Scripts/>` then emits no table.
    */
   namedApiRoutes?: NamedApiRouteMetadata;
+  /**
+   * The browser-applied config values that differ from their defaults
+   * (`web.prefetch`, `web.localePreference`), resolved once per process by
+   * `server/client-runtime-config.ts`. `<Scripts/>` renders them as their own
+   * `<script id="__WARLOCK_CLIENT_CONFIG__">`; absent when every value is at
+   * its default, so such pages embed nothing.
+   */
+  clientConfig?: ClientRuntimeConfig;
 };
 
 export const DocumentContext = sharedContext<DocumentContextValue | undefined>(

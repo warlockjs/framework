@@ -24,6 +24,7 @@ export const DOCUMENT_SLOT = {
  */
 export const INLINE_PAYLOAD_OMITTED_DOCUMENT_SLOTS = [
   "namedApiRoutes",
+  "clientConfig",
   "localeRouting",
   "stylesheetUrls",
   "fontPreloads",

@@ -9,6 +9,7 @@ import {
 } from "../components/document-context";
 import { readHydrationPayload, type HydrationDocumentPayloadSource } from "../hydration-payload";
 import { hydrateShared } from "../shared";
+import { readClientConfigScript } from "./runtime-config";
 import { readNamedApiRoutes } from "../routing/named-api-routes";
 import { LOCALE_ROUTING_META_NAME } from "../routing/locale-routing-meta-name";
 import type { LocaleRouting } from "../routing/locale-routing";
@@ -268,6 +269,8 @@ export function hydratePage(buildTree: BuildHydratedTree, options: HydratePageOp
   const namedApiRoutes = payload.document?.namedApiRoutes ?? readNamedApiRoutes();
   // Same for the locale-routing table, which travels in its own meta tag.
   const localeRouting = payload.document?.localeRouting ?? readDocumentLocaleRouting();
+  // And for the browser-applied config values, which travel in their own script.
+  const clientConfig = payload.document?.clientConfig ?? readClientConfigScript(document);
 
   const value: DocumentContextValue = {
     // The slots the inline payload leaves out, rebuilt from the document's own
@@ -276,6 +279,7 @@ export function hydratePage(buildTree: BuildHydratedTree, options: HydratePageOp
     ...payload.document,
     ...(namedApiRoutes === undefined ? {} : { namedApiRoutes }),
     ...(localeRouting === undefined ? {} : { localeRouting }),
+    ...(clientConfig === undefined ? {} : { clientConfig }),
     metadata: payload.metadata,
     payload,
   };

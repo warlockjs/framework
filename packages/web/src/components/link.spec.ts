@@ -3,11 +3,11 @@ import { requestContext } from "@warlock.js/core";
 import { stringify } from "devalue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  PREFETCH_HOVER_DELAY_MS,
   connectPrefetchChunkWarmer,
   resetPrefetchCache,
   takePrefetchedPageData,
 } from "../client/navigation/prefetch";
+import { DEFAULT_PREFETCH_HOVER_DELAY_MS } from "../client/navigation/prefetch-config";
 import { connectSharedStore } from "../shared";
 import { recordCurrentLocale, resetCurrentLocale } from "../routing/current-locale";
 import { publishLocaleRouting } from "../routing/locale-routing";
@@ -691,7 +691,7 @@ describe("Link — prefetch", () => {
 
     // The pointer rests past the hover-intent delay, then the fetch settles.
     await new Promise((resolve) => {
-      setTimeout(resolve, PREFETCH_HOVER_DELAY_MS + 5);
+      setTimeout(resolve, DEFAULT_PREFETCH_HOVER_DELAY_MS + 5);
     });
     await flush();
   }
@@ -706,7 +706,7 @@ describe("Link — prefetch", () => {
     onMouseLeave({} as MouseEvent<HTMLAnchorElement>);
 
     await new Promise((resolve) => {
-      setTimeout(resolve, PREFETCH_HOVER_DELAY_MS + 5);
+      setTimeout(resolve, DEFAULT_PREFETCH_HOVER_DELAY_MS + 5);
     });
     await flush();
 

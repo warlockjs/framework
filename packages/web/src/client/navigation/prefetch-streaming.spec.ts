@@ -2,9 +2,6 @@ import { stringify } from "devalue";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fetchPageData } from "./fetch-page-data";
 import {
-  PREFETCH_CACHE_LIMIT,
-  PREFETCH_MAX_IN_FLIGHT,
-  PREFETCH_TTL_MS,
   clearPrefetchCache,
   invalidatePrefetchTags,
   prefetchPageData,
@@ -12,6 +9,11 @@ import {
   takeOrJoinPrefetchedPageData,
   takePrefetchedPageData,
 } from "./prefetch";
+import {
+  DEFAULT_PREFETCH_CACHE_LIMIT,
+  DEFAULT_PREFETCH_MAX_IN_FLIGHT,
+  DEFAULT_PREFETCH_TTL_MS,
+} from "./prefetch-config";
 
 /**
  * A prefetched response whose body is still streaming deferred values is still
@@ -208,7 +210,7 @@ describe("a prefetch is open until its body is complete", () => {
   it("keeps both slots held after the first lines, so a third prefetch queues until one body completes", async () => {
     const fetchMock = stubFetch();
 
-    expect(PREFETCH_MAX_IN_FLIGHT).toBe(2);
+    expect(DEFAULT_PREFETCH_MAX_IN_FLIGHT).toBe(2);
 
     await openStream("/a");
     await openStream("/b");
@@ -316,7 +318,7 @@ describe("clearPrefetchCache with streams in the air", () => {
     expect(handleFor("/b").signal.aborted).toBe(true);
 
     // Not even the expiry of the cache entry it came from touches it.
-    await vi.advanceTimersByTimeAsync(PREFETCH_TTL_MS + 1);
+    await vi.advanceTimersByTimeAsync(DEFAULT_PREFETCH_TTL_MS + 1);
 
     expect(handleFor("/a").signal.aborted).toBe(false);
 
@@ -337,7 +339,7 @@ describe("eviction and expiry of streaming entries", () => {
 
     await openStream("/a");
 
-    for (let i = 0; i < PREFETCH_CACHE_LIMIT; i += 1) {
+    for (let i = 0; i < DEFAULT_PREFETCH_CACHE_LIMIT; i += 1) {
       await prefetchPageData(`/plain-${i}`);
     }
 
@@ -353,7 +355,7 @@ describe("eviction and expiry of streaming entries", () => {
 
     await openStream("/a");
 
-    await vi.advanceTimersByTimeAsync(PREFETCH_TTL_MS + 1);
+    await vi.advanceTimersByTimeAsync(DEFAULT_PREFETCH_TTL_MS + 1);
 
     expect(handleFor("/a").signal.aborted).toBe(true);
     expect(takePrefetchedPageData("/a")).toBeUndefined();
@@ -366,7 +368,7 @@ describe("eviction and expiry of streaming entries", () => {
     await openStream("/a");
 
     // Expired by the clock but read before the timer ran.
-    vi.setSystemTime(Date.now() + PREFETCH_TTL_MS + 1);
+    vi.setSystemTime(Date.now() + DEFAULT_PREFETCH_TTL_MS + 1);
 
     expect(takePrefetchedPageData("/a")).toBeUndefined();
     expect(handleFor("/a").signal.aborted).toBe(true);

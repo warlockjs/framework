@@ -237,6 +237,29 @@ On failure (network error, or the fresh page could not be built), the
 promise rejects and the active locale and any cookie are left exactly as
 they were.
 
+### How long the preference lasts — `web.localePreference`
+
+When a switch succeeds, the browser stores the visitor's choice in the
+`warlock.locale-preference` cookie, which the server reads on later full page
+loads. The cookie lives for one year. Change that with `web.localePreference`:
+
+```ts title="src/config/web.ts"
+import type { WebConfigurations } from "@warlock.js/web";
+
+const webConfig: WebConfigurations = {
+  localePreference: {
+    maxAge: 60 * 60 * 24 * 30, // seconds; default 31536000 (one year)
+  },
+};
+
+export default webConfig;
+```
+
+`maxAge` is in seconds and must be a positive integer; anything else fails with
+a `TypeError` naming `web.localePreference.maxAge` when the first page renders.
+The value is applied in the browser, so the server sends it with the page only
+when it differs from the default.
+
 ## Translation delivery: shared tables and page pruning — new in 5.36
 
 A page's hydration payload carries the translations its client code can reach,

@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { DocumentContext, PAYLOAD_SCRIPT_ID, type DocumentContextValue } from "./document-context";
 import { markNonHydrating } from "../server/page-render-bundle";
 import { Scripts } from "./scripts";
+import { CLIENT_CONFIG_SCRIPT_ID } from "../client/runtime-config";
 import { NAMED_API_ROUTES_SCRIPT_ID } from "../entry/publish-document-named-api-routes";
 
 /** Pulls the devalue-serialized payload back out of the rendered `<script>` tag. */
@@ -182,5 +183,28 @@ describe("Scripts", () => {
     expect(html).toContain(NAMED_API_ROUTES_SCRIPT_ID);
     expect(html).not.toContain("/orders/<id>");
     expect(html).not.toContain("handler");
+  });
+
+  it("embeds no client config script when every value is at its default", () => {
+    const html = render(documentValue());
+
+    expect(html).not.toContain(CLIENT_CONFIG_SCRIPT_ID);
+  });
+
+  it("emits the client config in its own script and leaves it out of the payload", () => {
+    const clientConfig = { prefetch: { hoverDelay: 120 }, localePreference: { maxAge: 60 } };
+    const html = render(
+      documentValue({
+        clientConfig,
+        payload: { ...documentValue().payload, document: { clientConfig, lang: "en" } as never },
+      }),
+    );
+    const match = new RegExp(`<script id="${CLIENT_CONFIG_SCRIPT_ID}"[^>]*>(.*?)</script>`).exec(
+      html,
+    );
+
+    expect(JSON.parse(match![1]!)).toEqual(clientConfig);
+    expect(readPayloadFromHtml(html)).toMatchObject({ document: { lang: "en" } });
+    expect(readPayloadFromHtml(html)).not.toHaveProperty("document.clientConfig");
   });
 });

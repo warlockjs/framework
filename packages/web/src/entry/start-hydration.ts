@@ -8,6 +8,7 @@ import { readDocumentPrefetchModuleHints } from "../client/navigation/prefetch-m
 import type { ClientPageEntry } from "../client/runtime/types";
 import type { LocaleRouting } from "../routing/locale-routing";
 import { publishRouteTable } from "../routing/route-table";
+import { readDocumentClientConfig } from "../client/runtime-config";
 import { publishDocumentLocaleRouting } from "./publish-document-locale-routing";
 import { publishDocumentNamedApiRoutes } from "./publish-document-named-api-routes";
 
@@ -23,6 +24,8 @@ export function startHydration(
   publishRouteTable(pages, "hydration client entry");
   publishDocumentLocaleRouting(localeRouting);
   publishDocumentNamedApiRoutes();
+  // Applied before the first render: prefetch timing and the locale cookie lifetime.
+  readDocumentClientConfig();
   readDocumentPrefetchModuleHints(document);
 
   // NavigationRoot renders the initial tree verbatim, then swaps it on navigation.

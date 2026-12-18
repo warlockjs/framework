@@ -66,6 +66,44 @@ request would, when a newer navigation, refresh or locale change takes over.
 Call `clearPrefetchCache()` to do the same after a change the router cannot
 see, such as a logout.
 
+### Tune prefetch — `web.prefetch`
+
+The four numbers behind prefetch are config, all optional:
+
+```ts title="src/config/web.ts"
+import type { WebConfigurations } from "@warlock.js/web";
+
+const webConfig: WebConfigurations = {
+  prefetch: {
+    cacheLimit: 20, // pages held at once (default 10); the oldest is dropped past it
+    ttl: 15_000, // ms a prefetched page may be served (default 30000)
+    hoverDelay: 100, // ms the pointer rests before a hover prefetch starts (default 65)
+    maxInFlight: 3, // speculative requests open at once (default 2)
+  },
+};
+
+export default webConfig;
+```
+
+| Field         | Unit         | Default | Accepts            |
+| ------------- | ------------ | ------- | ------------------ |
+| `cacheLimit`  | pages        | `10`    | integer, 1 or more |
+| `ttl`         | milliseconds | `30000` | integer, 1 or more |
+| `hoverDelay`  | milliseconds | `65`    | integer, 0 or more |
+| `maxInFlight` | requests     | `2`     | integer, 1 or more |
+
+`ttl` is a safety bound against serving stale data, not a speed knob: the
+interval prefetch covers is hover to click, so raise it only when the data
+behind your links changes slowly. Keep `maxInFlight` low, because a speculative
+request holds one of the browser's few connections to your origin and competes
+with the page the visitor actually opens.
+
+The server checks the values when the first page renders and fails with a
+`TypeError` naming `web.prefetch.<field>` when one is invalid. It sends only the
+fields that differ from the defaults to the browser, in a small script next to
+the page data (`__WARLOCK_CLIENT_CONFIG__`); an app that sets none sends
+nothing. A browser that cannot read the value uses the defaults.
+
 A live invalidation discards destinations with matching or unknown dependencies.
 Redirects are discarded because their source dependencies are unknown.
 A changed session projection, including a new role under the same user ID,
