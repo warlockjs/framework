@@ -1,8 +1,8 @@
 import type { LogLevel } from "@warlock.js/logger";
 import { log } from "@warlock.js/logger";
-import { config } from "../config/config-getter";
 import type { Request } from "./request";
 import { isExcludedFromRequestLog } from "./request-log/request-log-exclusions";
+import { getRequestSettings } from "./request-settings";
 
 /**
  * Level for a per-phase request log line (start, middleware, validation,
@@ -14,7 +14,7 @@ import { isExcludedFromRequestLog } from "./request-log/request-log-exclusions";
 export function phaseLogLevel(level: LogLevel = "info"): LogLevel {
   if (level !== "info" && level !== "success") return level;
 
-  return config.key("http.logPhases") === "info" ? level : "debug";
+  return getRequestSettings().logPhasesAsInfo ? level : "debug";
 }
 
 /**
@@ -46,7 +46,7 @@ export function summaryLevel(status: number): "debug" | "info" | "error" {
  */
 export function armRequestSummary(request: Request): void {
   try {
-    if (!config.key("http.log")) return;
+    if (!getRequestSettings().log) return;
 
     const reply = request.response?.baseResponse;
     const raw = reply?.raw;

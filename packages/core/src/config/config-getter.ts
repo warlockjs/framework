@@ -44,3 +44,57 @@ export const config: ConfigAccessor = {
     return baseConfig.get(name, defaultValue);
   },
 };
+
+/**
+ * Counts every write to the configuration store, so a module that derives a
+ * value from config can keep it until the config changes instead of walking a
+ * dot path on every request.
+ *
+ * `@mongez/config` has no change event, so the three documented mutators
+ * (`set`, `unset`, `remove`) are wrapped once, on first use. A swapped `get`
+ * (a spec's `vi.spyOn(config, "get")`) counts as a change too. Writing
+ * through `list()` is not a documented way to change config and is not seen.
+ */
+let configVersion = 0;
+let observedGet: unknown;
+let mutatorsWrapped = false;
+
+function wrapMutators(): void {
+  mutatorsWrapped = true;
+
+  const store = baseConfig as unknown as Record<string, unknown>;
+
+  for (const name of ["set", "unset", "remove"]) {
+    const original = store[name];
+
+    if (typeof original !== "function") continue;
+
+    store[name] = function (this: unknown, ...args: unknown[]) {
+      configVersion++;
+
+      return (original as (...rest: unknown[]) => unknown).apply(this, args);
+    };
+  }
+}
+
+/**
+ * A number that changes whenever the configuration may have changed. Cheap
+ * enough to compare on every request.
+ */
+export function getConfigVersion(): number {
+  if (!mutatorsWrapped) wrapMutators();
+
+  const currentGet = (baseConfig as { get?: unknown }).get;
+
+  if (currentGet !== observedGet) {
+    observedGet = currentGet;
+    configVersion++;
+  }
+
+  return configVersion;
+}
+
+/** Test-only: make every module that caches config re-read it. */
+export function invalidateConfigReads(): void {
+  configVersion++;
+}

@@ -43,9 +43,10 @@
  * `isTracingEnabled()` before building any context object, so a disabled app
  * pays one boolean check and allocates nothing extra.
  */
-import { config } from "../config/config-getter";
 import type { Request } from "../http/request";
 import { isRequestLogEnabled, recordRequestLogError } from "../http/request-log";
+import { hasReportedRequestError } from "../http/report-request-error";
+import { getRequestSettings } from "../http/request-settings";
 import { takeHandledRequestError } from "../http/tracing/handled-request-error";
 import {
   buildTracingContext,
@@ -129,7 +130,7 @@ export async function logRequestLifecycle<TResult>(
 
   // Progress lines follow `http.log`, like every other per-request line. Read
   // once per request, not per line.
-  const progressLinesOn = Boolean(config.key("http.log"));
+  const progressLinesOn = getRequestSettings().log;
 
   const write = (level: Level, message: string): void => {
     const sink = ports[level];
@@ -194,7 +195,16 @@ export async function logRequestLifecycle<TResult>(
   } catch (error) {
     // The throw is reported and then re-thrown untouched: this function
     // observes the request, it does not own its error handling.
-    finish("error", `threw ${error instanceof Error ? error.name : typeof error}`, error);
+    // A request whose 5xx error record is already written keeps that record as
+    // the one `error` account of the failure; this line is progress, so `debug`.
+    const recorded =
+      descriptor.request !== undefined && hasReportedRequestError(descriptor.request);
+
+    finish(
+      recorded ? "debug" : "error",
+      `threw ${error instanceof Error ? error.name : typeof error}`,
+      error,
+    );
 
     throw error;
   }

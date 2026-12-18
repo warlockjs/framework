@@ -10,14 +10,10 @@ import { log } from "@warlock.js/logger";
 import { environment } from "../utils/environment";
 import { BaseValidator, v } from "@warlock.js/seal";
 import type { FastifyRequest } from "fastify";
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomFillSync, randomUUID } from "node:crypto";
 import { type IncomingHttpHeaders } from "node:http2";
 import { config } from "../config/config-getter";
-import {
-  LOCALE_COOKIE_NAME,
-  LOCALE_PREFERENCE_COOKIE_NAME,
-  resolveLocaleConfiguration,
-} from "../config/locale-configuration";
+import { LOCALE_COOKIE_NAME, LOCALE_PREFERENCE_COOKIE_NAME } from "../config/locale-configuration";
 import type { Middleware, Route } from "../router";
 import { resolveRouteValidation } from "../router/resolve-route-validation";
 import { armRequestSummary, phaseLogLevel } from "./request-phase-log";
@@ -29,7 +25,8 @@ import { createRequestStore } from "./middleware/inject-request-context";
 import { buildRequestLogSnapshot, type RequestLogSnapshot } from "./request-log-snapshot";
 import { Response } from "./response";
 import { buildTracingContext, deriveTraceId, dispatchPhase, isTracingEnabled } from "./tracing";
-import { tagRequestError } from "./report-request-error";
+import { hasReportedRequestError, tagRequestError } from "./report-request-error";
+import { getRequestSettings, resetRequestSettingsForTests } from "./request-settings";
 import { resolveClientIp } from "./trusted-proxy";
 import type {
   DecodedAccessToken,
@@ -104,9 +101,36 @@ function warnRequestOnDeprecated(): void {
   );
 }
 
-/** Default for `http.input.maxArrayIndex`. */
-const DEFAULT_MAX_INPUT_ARRAY_INDEX = 1000;
-const DEFAULT_MAX_INPUT_DEPTH = 32;
+/**
+ * Bytes of one CSP nonce: 128 bits, as the CSP spec recommends at least.
+ */
+// fixed: the nonce is 16 bytes, which is 24 base64 characters
+const NONCE_BYTES = 16;
+
+/** Nonces drawn per refill of the entropy pool. */
+// fixed: an internal buffer size, not a behaviour a deployment tunes
+const NONCE_POOL_SIZE = 256;
+
+const noncePool = Buffer.allocUnsafe(NONCE_BYTES * NONCE_POOL_SIZE);
+
+let noncePoolOffset = noncePool.length;
+
+/**
+ * One nonce from a pooled buffer filled with crypto-strength bytes in blocks,
+ * so the entropy call is paid once per block, not once per page render.
+ */
+function drawNonce(): string {
+  if (noncePoolOffset >= noncePool.length) {
+    randomFillSync(noncePool);
+    noncePoolOffset = 0;
+  }
+
+  const nonce = noncePool.toString("base64", noncePoolOffset, noncePoolOffset + NONCE_BYTES);
+
+  noncePoolOffset += NONCE_BYTES;
+
+  return nonce;
+}
 
 /** Mark an object returned from the raw input getters; anything else is returned as is. */
 function markRawInput<TInput>(input: TInput): TInput {
@@ -127,7 +151,11 @@ export type RequestTranslator = (keyword: string, placeholders?: Record<string, 
  * character set from fresh random bytes on every request.
  */
 function generateRequestId(): string {
-  return randomUUID().replace(/-/g, "");
+  const uuid = randomUUID();
+
+  return (
+    uuid.slice(0, 8) + uuid.slice(9, 13) + uuid.slice(14, 18) + uuid.slice(19, 23) + uuid.slice(24)
+  );
 }
 
 /** `http.requestId`, resolved once per process. */
@@ -157,6 +185,7 @@ function getRequestIdConfig(): ResolvedRequestIdConfig {
 /** Test-only: forget the cached `http.requestId` settings. */
 export function resetRequestIdConfigForTests(): void {
   resolvedRequestIdConfig = undefined;
+  resetRequestSettingsForTests();
 }
 
 /**
@@ -357,7 +386,7 @@ export class Request<RequestValidation = any> {
    */
   public get nonce(): string {
     if (!this._nonce) {
-      this._nonce = randomBytes(16).toString("base64");
+      this._nonce = drawNonce();
     }
 
     return this._nonce;
@@ -483,17 +512,21 @@ export class Request<RequestValidation = any> {
 
   /**
    * Ids of requests whose responses are still being written, so an inbound
-   * `X-Request-Id` cannot reuse one. Weak references: a finished request is
-   * never kept alive by this map.
+   * `X-Request-Id` cannot reuse one. An entry is removed when its response
+   * closes, so the map holds only requests in flight.
    */
-  private static readonly inFlightIds = new Map<string, WeakRef<Request>>();
+  private static readonly inFlightIds = new Map<string, Request>();
 
-  /** Most ids tracked at once; the oldest entries go first past it. */
+  /**
+   * Most ids tracked at once. Only reached by a response that never emits
+   * `close` (a test double), which the oldest-first eviction keeps bounded.
+   */
+  // fixed: a memory bound for a case that does not happen on a real socket
   private static readonly MAX_IN_FLIGHT_IDS = 10_000;
 
   /** Whether another request with this id is still being answered. */
   protected static isRequestIdInFlight(id: string): boolean {
-    const holder = Request.inFlightIds.get(id)?.deref();
+    const holder = Request.inFlightIds.get(id);
 
     if (holder && holder.isResponding()) return true;
 
@@ -502,11 +535,12 @@ export class Request<RequestValidation = any> {
     return false;
   }
 
-  /** Record this request's id while its response is being written. */
+  /** Record this request's id until its response closes. */
   protected claimRequestId(): void {
     if (!this.isResponding()) return;
 
     const ids = Request.inFlightIds;
+    const id = this.id;
 
     if (ids.size >= Request.MAX_IN_FLIGHT_IDS) {
       const oldest = ids.keys().next().value;
@@ -514,7 +548,14 @@ export class Request<RequestValidation = any> {
       if (oldest !== undefined) ids.delete(oldest);
     }
 
-    ids.set(this.id, new WeakRef(this));
+    ids.set(id, this);
+
+    const raw = this.response?.baseResponse?.raw;
+
+    // Only the entry this request wrote: a later request may own the id by now.
+    raw?.once?.("close", () => {
+      if (ids.get(id) === this) ids.delete(id);
+    });
   }
 
   /** Whether this request has a bound response that has not finished yet. */
@@ -568,10 +609,7 @@ export class Request<RequestValidation = any> {
    * fail, so the requested locale passes through unchanged.
    */
   protected cacheLocale(candidate: unknown): string {
-    const { defaultLocaleCode, localeCodes } = resolveLocaleConfiguration(
-      config.key("app.localeCode"),
-      config.key("app.localeCodes"),
-    );
+    const { defaultLocaleCode, localeCodes } = getRequestSettings().locale;
 
     const requested = typeof candidate === "string" && candidate.length > 0 ? candidate : undefined;
 
@@ -588,10 +626,7 @@ export class Request<RequestValidation = any> {
    * preferences. Other unsupported values resolve to the configured default.
    */
   protected resolveLocale(): string {
-    const { localeCodes } = resolveLocaleConfiguration(
-      config.key("app.localeCode"),
-      config.key("app.localeCodes"),
-    );
+    const { localeCodes } = getRequestSettings().locale;
     const preference = this.cookies[LOCALE_PREFERENCE_COOKIE_NAME];
     // A stale browser preference must not hide the header or the server's
     // legacy cookie after an application removes a supported locale.
@@ -757,7 +792,7 @@ export class Request<RequestValidation = any> {
    * asked for the raw string.
    */
   protected decodeCookieValue(value: any, options: RequestCookieOptions) {
-    const json = options.json ?? config.key("http.cookies.json") !== false;
+    const json = options.json ?? getRequestSettings().cookiesJson;
 
     // A missing cookie (`undefined`), a non-string default and a plain string
     // never reach `JSON.parse`: it would only throw for them.
@@ -927,11 +962,7 @@ export class Request<RequestValidation = any> {
    * (`http.input.maxArrayIndex`, default 1000). Keys above it are dropped.
    */
   protected maxInputArrayIndex(): number {
-    const configured = config.key("http.input.maxArrayIndex");
-
-    return typeof configured === "number" && Number.isInteger(configured) && configured >= 0
-      ? configured
-      : DEFAULT_MAX_INPUT_ARRAY_INDEX;
+    return getRequestSettings().maxInputArrayIndex;
   }
 
   /**
@@ -954,11 +985,7 @@ export class Request<RequestValidation = any> {
    * default 32).
    */
   protected maxInputDepth(): number {
-    const configured = config.key("http.input.maxDepth");
-
-    return typeof configured === "number" && Number.isInteger(configured) && configured >= 1
-      ? configured
-      : DEFAULT_MAX_INPUT_DEPTH;
+    return getRequestSettings().maxInputDepth;
   }
 
   /**
@@ -1262,7 +1289,7 @@ export class Request<RequestValidation = any> {
    * Make a log message
    */
   public log(message: any, level: LogLevel = "info") {
-    if (!config.key("http.log")) return;
+    if (!getRequestSettings().log) return;
 
     const type = phaseLogLevel(level);
 
@@ -1410,11 +1437,33 @@ export class Request<RequestValidation = any> {
    * @internal Framework orchestration — do not call from app code. Will move
    * to a dedicated controller dispatcher in a future refactor.
    */
-  public async runMiddleware() {
+  public runMiddleware(): Promise<any> | any {
     // measure request time
-    // check for middleware first
-    const middlewareOutput = await this.executeMiddleware();
+    // check for middleware first. With none to run (the common case) nothing
+    // here is a promise, so a plain route pays no promise per step.
+    try {
+      const middlewareOutput = this.executeMiddleware();
 
+      if (
+        middlewareOutput !== null &&
+        typeof (middlewareOutput as { then?: unknown } | undefined)?.then === "function"
+      ) {
+        return (middlewareOutput as Promise<any>).then((output) => this.afterMiddleware(output));
+      }
+
+      return this.afterMiddleware(middlewareOutput);
+    } catch (thrown) {
+      // A synchronous throw still reaches the caller as a rejection, as it did
+      // when this method was `async`.
+      return Promise.reject(thrown);
+    }
+  }
+
+  /**
+   * What follows the middleware chain: send a returned value, or run the
+   * route's validation. Synchronous when there is no validation.
+   */
+  private afterMiddleware(middlewareOutput: any): Promise<any> | any {
     if (middlewareOutput !== undefined) {
       // 👇🏻 make sure first its not a response instance
       if (middlewareOutput instanceof Response) return middlewareOutput;
@@ -1426,6 +1475,10 @@ export class Request<RequestValidation = any> {
 
     if (!validation) return;
 
+    return this.runValidation(validation);
+  }
+
+  private async runValidation(validation: NonNullable<ReturnType<typeof resolveRouteValidation>>) {
     // 👇🏻 check for validation using validateAll helper function — timed as
     // the "validation" tracing phase when tracing is
     // enabled; a single boolean check and zero allocation otherwise.
@@ -1529,7 +1582,8 @@ export class Request<RequestValidation = any> {
 
       return await createRequestStore(this, this.response);
     } catch (error) {
-      this.log(error, "error");
+      // A 5xx that already left its error record is not logged a second time.
+      if (!hasReportedRequestError(this)) this.log(error, "error");
 
       throw error;
     }
@@ -1541,13 +1595,18 @@ export class Request<RequestValidation = any> {
    *
    * @internal Framework orchestration — do not call from app code.
    */
-  protected async executeMiddleware() {
+  protected executeMiddleware(): Promise<any> | undefined {
     // collect all middlewares for current route
     const middlewares = this.collectMiddlewares();
 
     // check if there are no middlewares, then return
     if (middlewares.length === 0) return;
 
+    return this.runMiddlewareChain(middlewares);
+  }
+
+  /** Run the collected middlewares in order; see {@link executeMiddleware}. */
+  private async runMiddlewareChain(middlewares: Middleware[]) {
     this.log("About to execute request middlewares");
 
     // trigger the executingMiddleware event
@@ -1617,7 +1676,7 @@ export class Request<RequestValidation = any> {
    */
   protected collectMiddlewares(): Middleware[] {
     const route = this.route;
-    const configured = config.key("http.middleware") as HttpConfigurations["middleware"];
+    const configured = getRequestSettings().middleware as HttpConfigurations["middleware"];
     const cached = route ? resolvedMiddlewares.get(route) : undefined;
     const globalCount = configured?.all?.length ?? 0;
     const routeCount = route?.middleware?.length ?? 0;

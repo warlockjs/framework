@@ -10,11 +10,12 @@ import { DatabaseWriterValidationError } from "@warlock.js/cascade";
 import { contextManager } from "@warlock.js/context";
 import { log } from "@warlock.js/logger";
 import config from "@mongez/config";
+import { getRequestSettings } from "../request-settings";
 import { environment } from "../../utils";
 import { requestContext as requestContextInstance } from "../context/request-context";
 import { applyCspHeader } from "../csp";
 import { applyRouteSecurityHeaders } from "../security-headers";
-import { runDefaultCsrfGuard } from "../csrf-default-guard";
+import { requiresDefaultCsrfGuard, runDefaultCsrfGuard } from "../csrf-default-guard";
 import { setResponseAppError, setResponseRequest, setResponseThrown } from "../error-response";
 import { mapRequestError } from "../error-mapper";
 import { AppError, HttpError } from "../errors";
@@ -35,13 +36,20 @@ import { type ReturnedResponse } from "./../types";
  * Skip when `http.requestId.enabled` is explicitly false.
  */
 function stampRequestIdHeader(request: Request, response: Response) {
-  const requestIdConfig = config.get("http.requestId", {} as Record<string, any>);
+  const { enabled, name } = getRequestSettings().requestIdHeader;
 
-  if (requestIdConfig.enabled === false) return;
+  if (!enabled) return;
 
-  const headerName = requestIdConfig.header || "X-Request-Id";
+  response.header(name, request.id);
+}
 
-  response.header(headerName, request.id);
+/** A promise or other thenable: the only values worth an `await`. */
+function isPromise(value: unknown): value is PromiseLike<unknown> {
+  return (
+    value !== null &&
+    (typeof value === "object" || typeof value === "function") &&
+    typeof (value as { then?: unknown }).then === "function"
+  );
 }
 
 /**
@@ -86,13 +94,17 @@ export function createRequestStore(
       // applies even to a route that never attaches
       // `authMiddleware("cookie:*")`. See `../csrf-default-guard.ts` for the
       // full scope rule and `{ csrf: false }` exemption.
-      const csrfGuardResponse = await runDefaultCsrfGuard(request, response, t, (reason) => {
-        log.error(
-          "http",
-          "csrf-default-guard",
-          new Error(`Default CSRF Origin guard refused request: ${reason}`),
-        );
-      });
+      // A request the guard does not cover (a GET, a `{ csrf: false }` route)
+      // skips the call and its promise.
+      const csrfGuardResponse = requiresDefaultCsrfGuard(request)
+        ? await runDefaultCsrfGuard(request, response, t, (reason) => {
+            log.error(
+              "http",
+              "csrf-default-guard",
+              new Error(`Default CSRF Origin guard refused request: ${reason}`),
+            );
+          })
+        : undefined;
 
       if (csrfGuardResponse) {
         return csrfGuardResponse as ReturnedResponse;
@@ -101,7 +113,10 @@ export function createRequestStore(
       // Run middleware chain
       phase = "middleware";
 
-      const result = await request.runMiddleware();
+      // No middleware and no validation answers without a promise: await only
+      // a promise, so a plain route skips the microtask and its async hooks.
+      const pending = request.runMiddleware();
+      const result = isPromise(pending) ? await pending : pending;
 
       if (result) {
         reportReturnedServerError(request, response, "middleware");
@@ -121,7 +136,8 @@ export function createRequestStore(
       const tracingEnabled = isTracingEnabled();
       const handlerStartedAt = tracingEnabled ? performance.now() : 0;
 
-      const output = await handler({ request, response });
+      const handled = handler({ request, response });
+      const output = isPromise(handled) ? await handled : handled;
 
       if (tracingEnabled) {
         dispatchPhase(buildTracingContext(request), {

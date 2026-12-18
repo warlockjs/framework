@@ -1755,6 +1755,10 @@ export class Router {
    * Handle the given route
    */
   private handleRoute(route: Route) {
+    // The route's log label, built on the first request and reused: the route
+    // is fixed once it serves traffic, so the string is the same every time.
+    let routeLogAction: string | undefined;
+
     return async (fastifyRequest: FastifyRequest, fastifyResponse: FastifyReply) => {
       const request = new Request();
       const response = new Response();
@@ -1792,13 +1796,18 @@ export class Router {
         and an instant one look identical, and the completion line is what makes
         a MISSING one legible as a hang.
       */
+      routeLogAction ??= describeRouteForLog(route.method, route.path);
+
+      const url = fastifyRequest.url ?? "";
+      const queryStart = url.indexOf("?");
+
       const result = await logRequestLifecycle(
-        isExcludedFromRequestLog((fastifyRequest.url ?? "").split("?")[0] ?? "")
+        isExcludedFromRequestLog(queryStart === -1 ? url : url.slice(0, queryStart))
           ? excludedRequestLifecycleLogPorts
           : requestLifecycleLogPorts,
         {
           module: "route",
-          action: describeRouteForLog(route.method, route.path),
+          action: routeLogAction,
           requestId: request.id,
           // A bounded snapshot, built once with the route's logging policy
           // applied — never the Request/Response instances, whose native

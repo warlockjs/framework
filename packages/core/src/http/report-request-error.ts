@@ -56,6 +56,11 @@ export function readRequestErrorOrigin(thrown: unknown): RequestErrorOrigin | un
 /** Requests that already left their record: one failure, one line. */
 const reportedRequests = new WeakSet<object>();
 
+/** Whether {@link reportRequestServerError} already wrote this request's error record. */
+export function hasReportedRequestError(request: object): boolean {
+  return reportedRequests.has(request);
+}
+
 export type ReportRequestErrorInput = {
   /** The error as answered (after `http.errorMapper`), or `undefined` for a returned 5xx. */
   error: unknown;

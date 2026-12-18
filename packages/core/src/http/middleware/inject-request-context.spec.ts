@@ -17,7 +17,10 @@ import type { Request } from "../request";
 import type { Response } from "../response";
 
 vi.mock("../csp", () => ({ applyCspHeader: vi.fn() }));
-vi.mock("../csrf-default-guard", () => ({ runDefaultCsrfGuard: vi.fn(async () => undefined) }));
+vi.mock("../csrf-default-guard", () => ({
+  requiresDefaultCsrfGuard: vi.fn(() => true),
+  runDefaultCsrfGuard: vi.fn(async () => undefined),
+}));
 
 import { createRequestStore } from "./inject-request-context";
 
