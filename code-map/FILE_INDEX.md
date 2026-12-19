@@ -2235,7 +2235,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/context/src/shared-storage.ts` - ContextFrame, ContextStorage, ContextSlot, sharedStorage, NO_SCOPE, currentContextScope, runWithSlots, withSlots
 - `packages/context/vitest.config.ts` - context/vitest.config.ts
 
-## packages/core (713 test files not listed)
+## packages/core (716 test files not listed)
 
 - `packages/core/README.md`
 - `packages/core/TODO.md`
@@ -2626,7 +2626,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/e2e/index.ts` - src/e2e/index.ts
 - `packages/core/src/e2e/owned-process.ts` - OwnedProcess, utility, commandLineOwns
 - `packages/core/src/e2e/page-connection.ts` - pageConnections
-- `packages/core/src/e2e/page.ts` - WaitOptions, ClickBox, ViewportReport, BrowserPage, clickProbe, boxesStable, probeReason
+- `packages/core/src/e2e/page.ts` - WaitOptions, ClickBox, ViewportReport, BrowserPage, clickProbe, boxesStable, probeReason, AUTO_ATTACH
 - `packages/core/src/e2e/run-e2e.ts` - E2EResult, E2ERunError, runE2E
 - `packages/core/src/e2e/types.ts` - Command, Pattern, Viewport, FixtureContext, AppFixtureOptions, BrowserOptions, NetworkFailure, ConsoleEntry
 - `packages/core/src/e2e/webauthn.ts` - VirtualCredential, VirtualAuthenticator, addVirtualAuthenticator
@@ -2726,7 +2726,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/http/flush-pending-cookies.ts` - ParkedCookie, installedCookiePluginVersion, flushPendingCookies
 - `packages/core/src/http/health.ts` - HealthCheck, HealthStatus, HealthRegistry, http/health.ts, nonNegativeInteger, copyStatus, health
 - `packages/core/src/http/index.ts` - src/http/index.ts
-- `packages/core/src/http/lazy-static.ts` - FileRoute, ReplyDecorator, LazyStaticMount, optionError, staticOptions, fileRoutes, registerLazyStatic, prepareStatic
+- `packages/core/src/http/lazy-static.ts` - FileRoute, ReplyDecorator, LazyStaticMount, isThenable, failReply, optionError, staticOptions, fileRoutes
 - `packages/core/src/http/list-endpoint.ts` - ListQuery, ListEndpointOptions, ListEndpointRepositoryOptions, ListEndpointBody, validated, listEndpoint
 - `packages/core/src/http/middleware/cache-response-middleware.ts` - CachedResponsePayload, CacheMiddlewareOptions, ParsedCacheOptions, defaultCacheOptions, warnUndeclaredLocalesOnce, resolveCacheTags, parseCacheOptions, cacheMiddleware
 - `packages/core/src/http/middleware/concurrency-limit.middleware.ts` - ConcurrencyLimitOptions, counters, release, concurrencyLimitMiddleware
@@ -2760,7 +2760,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/http/request-log/build-request-log-record.ts` - RequestLogInput, REQUEST_LOG_HEADER_ALLOWLIST, RESPONSE_LOG_HEADER_ALLOWLIST, REQUEST_HEADER_SET, RESPONSE_HEADER_SET, buildRequestLogRecord, round, redactDraft
 - `packages/core/src/http/request-log/index.ts` - request-log/index.ts
 - `packages/core/src/http/request-log/query-shape.ts` - RequestLogQueryEvent, request-log/query-shape.ts, requestLogQueryShape
-- `packages/core/src/http/request-log/request-log-exclusions.ts` - excludedPrefixes, normalize, excludeFromRequestLog, isExcludedFromRequestLog
+- `packages/core/src/http/request-log/request-log-exclusions.ts` - excludedPrefixes, normalize, excludeFromRequestLog, isExcludedFromRequestLog, createRequestLogExclusionCheck
 - `packages/core/src/http/request-log/request-log-file-channel.ts` - RequestLogFile, RequestLogFileChannelOptions, RequestLogFileChannel, requestLogDirectory, REQUEST_LOG_FILE_PATTERN, selectRequestLogFilesToPrune
 - `packages/core/src/http/request-log/request-log-runtime.ts` - RequestLogCollectorChannel, QueryEvent, startRequestLog, start, resetRequestLogRuntimeForTests
 - `packages/core/src/http/request-log/request-log-scope.ts` - RequestLogScope, scopes, beginRequestLogScope, endRequestLogScope, hasRequestLogScope, recordRequestLogEntry, recordRequestLogPhase, recordRequestLogQuery
@@ -2774,7 +2774,8 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/http/request-settings.ts` - RequestIdResponseHeader, RequestSettings, resolveRequestSettings, getRequestSettings, resetRequestSettingsForTests
 - `packages/core/src/http/request.ts` - StandardHeaders, HeaderKeys, RequestCookieOptions, RequestTranslator, ResolvedRequestIdConfig, Request, resolvedMiddlewares, warnRequestOnDeprecated
 - `packages/core/src/http/resolve-bind-port.ts` - resolveBindPort, isCanonicalPortValue
-- `packages/core/src/http/response.ts` - CookieValue, CookieOptions, ResponseStatus, SendFileOptions, SendBufferOptions, PendingValue, Response, OK
+- `packages/core/src/http/response-close.ts` - CloseEmitter, callbacksByResponse, onResponseClose
+- `packages/core/src/http/response.ts` - CookieValue, CookieOptions, ResponseStatus, HttpStatusCode, SendFileOptions, SendBufferOptions, PendingValue, Response
 - `packages/core/src/http/safe-redirect.ts` - SafeRedirectOptions, isSafeRedirect, safeRedirect, parsesToSameOrigin, normalizeOrigins
 - `packages/core/src/http/security-headers.ts` - FrameAncestorsPolicy, PermissionsPolicyAllowlist, HstsConfig, SecurityHeadersConfig, RouteSecurityHeaders, SecurityHeaderSet, RawResponse, CachedSecurityHeaders
 - `packages/core/src/http/serialized.ts` - SerializedWire, ModelResourceRegistry, MaxSerializedDepth, IsAny, Primitive, Binary, DevalueNative, OpaqueBuiltin
@@ -2788,7 +2789,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/http/tracing/trace-id.ts` - ALL_ZERO_TRACE_ID, parseTraceparentTraceId, deriveTraceId
 - `packages/core/src/http/tracing/tracing-dispatcher.ts` - ResolvedTracing, TracingContextSource, runtimeHooks, resolveTracingConfig, isTracingEnabled, registerTracingHooks, resetTracingConfigForTests, buildTracingContext
 - `packages/core/src/http/tracing/tracing.type.ts` - TracingContext, TracingPhaseInfo, TracingRequestEndInfo, TracingHooks, HttpTracingConfig
-- `packages/core/src/http/trusted-proxy.ts` - ClientIpSource, warnOnTrustAllProxies, NAMED_RANGES, matchers, matcherFor, isTrustedProxyPeer, resolveClientIp
+- `packages/core/src/http/trusted-proxy.ts` - ClientIpSource, warnOnTrustAllProxies, NAMED_RANGES, matchers, matcherFor, isTrustedProxyPeer, readProxySettings, resetClientIpSettingsForTests
 - `packages/core/src/http/types.ts` - RequestEvent, RequestLocals, DecodedAccessToken, ReturnedResponse, ResponseEvent, PartialMiddleware, HttpServerOptions, HttpCompressionConfig
 - `packages/core/src/http/uploaded-file.ts` - UploadedFileMetadata, UploadedFileJson, FileValidationOptions, UploadedFile
 - `packages/core/src/http/uploads-config.ts` - UPLOADS_DEFAULTS, uploadsConfig
@@ -3079,7 +3080,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/tooling/check/integration-spec-conventions.ts` - Resolve, PURE_PACKAGES, readSource, touchesApp, integrationSpecProblems
 - `packages/core/src/tooling/check/lint-step.ts` - LintOutcome, errorMessage, toolFailure, runOxlint, runLint
 - `packages/core/src/tooling/check/locale-conventions.ts` - configuredLocaleCodes, moduleLocaleFiles, localeCoverageProblems
-- `packages/core/src/tooling/check/model-property-reads.ts` - ModelFact, ModelFacts, Resolved, EMPTY_MODEL_FACTS, MODEL_MEMBERS, FRAMEWORK_MODELS, INSTANCE_FINDERS, child
+- `packages/core/src/tooling/check/model-property-reads.ts` - ModelFact, ModelFacts, Resolved, NameKind, ParsedFiles, EMPTY_MODEL_FACTS, MODEL_MEMBERS, FRAMEWORK_MODELS
 - `packages/core/src/tooling/check/request-input.ts` - TaintOptions, REQUEST_NAMES, REQUEST_INPUT_MEMBERS, REQUEST_BODY_MEMBERS, requestMemberAccess, isRequestInputExpression, isSanitizerCall, containsRequestInput
 - `packages/core/src/tooling/check/rule-budget.ts` - RuleBudget, DEFAULT_RULE_BUDGET_MS, createRuleBudget, withinBudget
 - `packages/core/src/tooling/check/run-check.ts` - TypecheckRunner, CheckOptions, StepOutcome, errorMessage, statusOf, runCheck
@@ -3867,7 +3868,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - be, C, me, ve, pe, xe, y, ye
+- `packages/devtools/ui/dashboard/assets/app.js` - pe, we, i, be, ce, me, ve, xe
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
@@ -4573,7 +4574,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/sitemap/src/xml.ts` - XML_ESCAPES, escapeXml, XHTML_NAMESPACE_ATTR, IMAGE_NAMESPACE_ATTR, renderUrlBlock, buildSitemapXml, buildSitemapXmlFromBlocks
 - `packages/sitemap/vitest.config.ts` - sitemap/vitest.config.ts
 
-## packages/web (529 test files not listed)
+## packages/web (530 test files not listed)
 
 - `packages/web/README.md`
 - `packages/web/scripts/generate-llms.mjs` - web/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
@@ -4697,9 +4698,10 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/fonts/latin-weightings.ts` - latinWeightings
 - `packages/web/src/fonts/prepare-fonts.ts` - FontDiagnostic, PreparedFonts, FontCache, FONT_MANIFEST, DEV_FONT_CSS, quote, parseStretch, assetName
 - `packages/web/src/fonts/read-metrics.ts` - FontMetrics, ReadFontMetrics, ReadFontMetricsOptions, knownTags, slice, tablesFrom, glyphFor, readFontMetrics
+- `packages/web/src/fonts/site-fonts.ts` - FontList, PreparedFontManifest, DEV_SITE_FONT_CSS_PREFIX, fontListKey, fontListId, siteDeclaresFonts, resolveSiteFonts, distinctFontLists
 - `packages/web/src/fonts/stylesheet-config.ts` - InlineStyleCspConfig, DEFAULT_FONT_STYLESHEET_INLINE_MAX_BYTES, resolveFontStylesheetInlineMaxBytes, inlineFontStylesheet, cspAllowsInlineStyle
 - `packages/web/src/fonts/system-metrics.ts`
-- `packages/web/src/fonts/types.ts` - SystemFont, WebFontFace, WebFont, FontPreload, FontDocument, WebFontStylesheetConfig, fonts/types.ts
+- `packages/web/src/fonts/types.ts` - SystemFont, WebFontFace, WebFont, FontPreload, FontDocument, FontManifest, WebFontStylesheetConfig, fonts/types.ts
 - `packages/web/src/fonts/variation-metrics.ts` - WidthAxis, WidthVariation, fixed, f2dot14, within, readWidthAxis, normalizeWidth, piecewise
 - `packages/web/src/form/index.ts` - form/index.ts
 - `packages/web/src/form/types.ts` - LegacyNamedSubmitTarget, TypedNamedSubmitTarget, PathSubmitTarget, SubmitFormTarget, SubmitFormBehavior, UseSubmitFormOptions, NamedRouteSubmitTarget, UseNamedSubmitFormOptions
@@ -4787,12 +4789,12 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/create-page-route-handler.ts` - RequestLocals, MissingHttpServerForPageRouteError, PageModuleLoader, PageRouteHandlerOptions, PageRouteHandler, @warlock.js/core, defaultApplyBufferedCookie, answerActionOutcome
 - `packages/web/src/server/defer-emission.ts` - DeferredEmissionEntry, WrapPipeableStreamOptions, escapeAttribute, scriptTag, deferCallScript, wrapPipeableStreamForDeferredEmission
 - `packages/web/src/server/defer-settlement.ts` - DeferredSettlementReportContext, DeferTimeoutError, DeferSettlement, DeferredSettlementPair, toSettlementError, createDeferredSettlement
-- `packages/web/src/server/detect-crawler.ts` - DEFAULT_CRAWLER_USER_AGENTS, isCrawlerRequest
+- `packages/web/src/server/detect-crawler.ts` - DEFAULT_CRAWLER_USER_AGENTS, userAgentAnswers, resetCrawlerDetectionForTests, isCrawlerRequest
 - `packages/web/src/server/dev-client-api-route-names.ts` - NamedApiRouteRegistry, DevClientApiRouteInput, devClientApiRouteNames
 - `packages/web/src/server/dev-error-transport.ts` - DevTransformErrorCarrier, BuildErrorMessage, DevErrorTransportInProductionError, DEV_TRANSFORM_ERROR_BODY, DEV_TRANSFORM_ERROR_STATUS, formatDevTransformError, devErrorTransportPlugin, sendCapturedDevError
 - `packages/web/src/server/dev-only`
 - `packages/web/src/server/dev-route-locale-artifact.ts` - SerializedGraphPage, DevRouteLocaleArtifact, PrepareDevRouteLocaleArtifactOptions, PreparedDevRouteLocaleArtifact, comparePaths, relativeIdentity, resolveIdentity, prepareDevRouteLocaleArtifact
-- `packages/web/src/server/document-fonts.ts` - documents, documentFonts
+- `packages/web/src/server/document-fonts.ts` - manifests, warnedMissingSites, assertDocument, readManifest, documentFonts
 - `packages/web/src/server/document-head-config.ts` - DocumentHeadConfig, readDocumentHeadConfig, resetDocumentHeadConfigForTests
 - `packages/web/src/server/document-islands.ts` - slot, registry, setIslandEntry, islandEntry, builtIslandEntry
 - `packages/web/src/server/document-stylesheet-urls.ts` - RequestStylesheetUrlResolver, documentStylesheetUrls
@@ -5034,8 +5036,11 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `tools/bench/request-cost/README.md`
 - `tools/bench/request-cost/analyze-profile.mjs` - profile, byId, parent, WINDOW_MS, times, keep, self, total
 - `tools/bench/request-cost/app-files/app/bench/routes.ts` - bench/routes.ts, body, benchJson
+- `tools/bench/request-cost/app-files/web/bench/bench-db.server.mjs` - open, plain, loadDbPage
 - `tools/bench/request-cost/app-files/web/bench/cached.page.tsx` - rows, BenchPage
 - `tools/bench/request-cost/app-files/web/bench/cached.setup.ts` - config
+- `tools/bench/request-cost/app-files/web/bench/db.page.tsx` - BenchDbPage
+- `tools/bench/request-cost/app-files/web/bench/db.setup.ts` - loader, config
 - `tools/bench/request-cost/app-files/web/bench/htmlonly.page.tsx` - rows, BenchPage
 - `tools/bench/request-cost/app-files/web/bench/htmlonly.setup.ts` - config
 - `tools/bench/request-cost/app-files/web/bench/plain.page.tsx` - rows, BenchPage
@@ -5044,9 +5049,11 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `tools/bench/request-cost/app-files/web/bench/store.setup.ts` - config
 - `tools/bench/request-cost/bare-server.mjs` - core, appRequire, fastify, React, { renderToString }, body, html, htmlBr
 - `tools/bench/request-cost/compare.mjs` - options, read, before, after, rowsOf, beforeRows, afterRows, change
+- `tools/bench/request-cost/db-loader.mjs` - measureLoader
 - `tools/bench/request-cost/lib.mjs` - benchRoot, defaultWorkDir, findPnpmWorkspace, appName, parseArguments, integerOption, send, load
 - `tools/bench/request-cost/profile.mjs` - options, appDir, port, connections, JSON_BODY, scenarios, only, outRoot
 - `tools/bench/request-cost/run.mjs` - options, workDir, appDir, rounds, warmMs, measureMs, connections, storeConnections
+- `tools/bench/request-cost/seed-db.mjs` - CATEGORY_COUNT, PRODUCT_COUNT, REVIEW_COUNT, seedDatabase
 - `tools/bench/request-cost/setup-app.mjs` - options, repoRoot, workDir, appDir, fail, run, localBuilds, buildsDir
 
 ## tools/release (29 test files not listed)

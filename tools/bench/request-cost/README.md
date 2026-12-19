@@ -194,6 +194,20 @@ with `--dir` and run back to back on the same machine; bare Fastify stayed withi
 | hydrated uncached page               |           628 |           459 |        -27% |
 | 74 KB store page, identity / `br`    | 3,054 / 4,059 | 2,791 / 3,947 |   -9% / -3% |
 
+5.76.0 (2026-12-19, `--log info`, 5.75.0 from npm and the 5.76.0 code built with `--local`, side by side, two
+alternating sessions, mean of the two; bare Fastify within 5 us between them). On the 5.75.0 app the servers' stderr
+carried about 78,000 `MaxListenersExceededWarning` lines per session, on 5.76.0 none:
+
+| Request                              |      5.75.0 |      5.76.0 |    Change |
+| ------------------------------------ | ----------: | ----------: | --------: |
+| `public/` file (58 KB)               |         237 |         202 |      -15% |
+| JSON route                           |         141 |         143 |       +1% |
+| 404                                  |         113 |         114 |       +1% |
+| page-cache hit / with `br`           |   190 / 164 |   190 / 168 |  0% / +2% |
+| hydrated uncached page               |         476 |         471 |       -1% |
+| database page / its data request     | 1,062 / 770 | 1,043 / 758 | -2% / -2% |
+| database loader alone (`loaderOnly`) |         132 |         129 |           |
+
 Day-to-day load on a shared machine moves every row, bare Fastify included, by about 10%: compare runs taken back
 to back (`--dir` keeps two apps side by side) and check the bare column before reading a small change.
 
