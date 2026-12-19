@@ -22,35 +22,20 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
-- T-328 (Zawagel 5.74 report, 2026-12-18): per-site fonts are planned in the single 5.76.0 release (2026-12-19); the
-  owner has not said yes or no to fonts explicitly.
 - Next-major items (T-007, T-009, T-033, and the 6.0 halves of T-042 and T-047) wait for 6.0.
-- Parked until an app asks: T-171 (item 7 now T-328, asked by a second app), T-196, the streaming half of T-183. Windows-only items (T-100, T-180, T-120) need a
+- Parked until an app asks: T-171 (item 7 shipped in 5.76.0 as T-328), T-196, the streaming half of T-183. Windows-only items (T-100, T-180, T-120) need a
   Windows machine or Windows CI runs.
 
 ## Next release
 
-**5.75.0 shipped 2026-12-18** (release commit `9657c2c3d`, publish run 50307779425; T-289, T-322..T-326 and the
-request-path half of T-321 in `tasks.completed.md`). 5.74.0 shipped earlier the same day. Both releases carry a
-measured before/after table from the request-cost bench (`tools/bench/request-cost`). 5.75.0 against 5.74.0 at `info`:
-JSON route 206 -> 138 us, 404 176 -> 109 us, cache hit `br` 247 -> 165 us. The plan's target (JSON 80-100 us, cache
-hit 100-120 us) was not fully reached.
+**5.76.0 shipped 2026-12-19** (release commit `9971c0503`, publish run 50422635585; T-327..T-335 in
+`tasks.completed.md`). Request-cost bench at `info` against 5.75.0: `public/` file 237 -> 202 us (5.74.0: 217), the
+per-file `MaxListenersExceededWarning` gone, every other row within 2% of 5.75.0. New bench rows: a page whose loader
+runs five SQLite reads (1,043 us, the loader 130 us of it) and its data request (758 us).
 
-- **5.76.0, one release (owner, 2026-12-19: "It will be a single release"; no separate 5.75.1).** Scope: the 5.75.0
-  regressions and bugs T-331 (`public/` files: the 11th `close` listener and the per-request Node warning), T-332
-  (WL9021 false positive), T-333 (WL1010 once per file), T-335 (e2e `waitFor` any match); T-330 (e2e out-of-process
-  iframes: CDP sessions in `cdp.ts`, then auto-attach); T-334 (`responseSchema` for any status, 410/502/504);
-  T-328 per-site fonts (taken as in scope with the single release; drop it here if the owner says otherwise);
-  T-327 request-path leftovers; T-329 the database-page bench row.
-  - Order: each implementer reproduces its finding first (the repro becomes the spec), then fixes it with docs, skill
-    and CHANGELOG. Implementer areas that do not share files: core HTTP (T-331), core check tooling (T-332), core
-    localization (T-333), core e2e (T-335 and T-330: both in `page.ts`), core response types and OpenAPI (T-334),
-    web fonts (T-328), request-path leftovers in core and web (T-327, avoiding the T-331 files), bench (T-329).
-  - Then one QA agent: typecheck, lint, format, all tests, workspace gates, docs build, the request-cost bench
-    against 5.75.0 from npm (two alternating sessions; `public-file` must be at or below 5.74.0, no
-    `MaxListenersExceededWarning` in the server log), release notes with the table, gate run, publish run.
-- **After 5.76.0:** T-309 client-rendered (SPA) mode, postponed by the owner on 2026-12-19 (design page first, after
-  the owner's three decisions).
+- **Next:** T-309 client-rendered (SPA) mode, postponed by the owner on 2026-12-19: design page first, after the
+  owner's three decisions.
+- **Backlog (owner, 2026-12-19):** T-337 durable use cases and T-338 transactional use cases, one design for both.
 - **Dropped:** replacing Fastify (owner, 2026-12-18; see T-310); T-306, T-307 and T-308 (closed 2026-12-18).
 
 - 5.70.1 shipped T-290, T-291, T-292 and T-293 (Codex's review of 5.70.0: the early page-chunk load removed,
@@ -194,205 +179,6 @@ hit 100-120 us) was not fully reached.
 - Relation to T-337: durable steps record results that a rollback would undo; the two need one design (a step is its
   own transaction, and outside effects get a compensation `undo`).
 - Status: backlog with T-337 (owner, 2026-12-19). Not scheduled.
-
-## From the 5.75.0 profile (2026-12-18)
-
-Source for T-323..T-326 (shipped in 5.75.0, see `tasks.completed.md`) and T-327: one capped `--cpu-prof` run of a fresh `create-warlock@5.74.0` bench app at `--log warn`
-(owner's go-ahead 2026-12-18), 16 connections, 30 s of load over five request types
-(`tools/bench/request-cost/profile.mjs`, `analyze-profile.mjs`; profiles in
-`~/.cache/warlock-request-cost-bench/profiles/5.74.0-warn/`). Main-thread busy time per request under the profiler:
-JSON 146 us, 404 157 us, cache hit 222 us, POST + validation 228 us, hydrated uncached page 647 us. Of the JSON
-route, about 21 us is the socket write (`writev`) and 8 us GC; the rest is spread thinly, so each fix below is a few
-microseconds and the release takes them all. Line numbers are 5.74.0 `esm/*.mjs` unless a `src` path is given.
-
-### T-327 [chore] Request-path leftovers found in the 5.75.0 work
-
-- Source: the 5.75.0 implementer reports and QA pass, 2026-12-18. Each item costs a few microseconds per request.
-- `packages/web/src/server/install-page-routes-from-manifest.ts` (around line 774) passes `loadComposedLayout` and
-  `loadRegistrationLayouts` as `Promise.resolve(...)` closures although the values are known when the routes are
-  installed; pass the resolved values (or a sync accessor) so `create-page-route-handler.ts` needs no first-request
-  memo for production layouts.
-- `isCrawlerRequest` runs per request on the page path; memoize per `User-Agent` value or skip it when no feature
-  that needs it is on.
-- The payload budget (`packages/web/src/server/payload-budget.ts`, `measureDocumentPayload`) still serializes the
-  translations, session and "other" sections separately only to measure them; measure the text the document
-  already emits.
-- Fastify's `reply.getHeaders()` copies the header object on the stream path (compression, page streaming); read
-  single headers with `getHeader` where possible.
-- `isExcludedFromRequestLog` (`packages/core/src/http/request-log/request-log-exclusions.ts`) is evaluated per request
-  in `router.ts` `handleRoute`; resolve it once per route (the route path is fixed) or memoize per URL path.
-- `resolveClientIp` (`packages/core/src/http/trusted-proxy.ts`) reads the config tree per request; key it on
-  `getConfigVersion()`.
-- `public/` files got slower on 5.75.0: moved to its own entry, T-331.
-- Acceptance: the request-cost bench rows touched by each item drop; existing specs stay green.
-- Status: open; candidates for the next speed release.
-
-## From the 2026-12-18 Shoof T-041, Shoof 0.2.0 and Zawagel 5.75 pages
-
-Sources: Shoof's "Warlock.js findings · Shoof 0.2.0" (https://shoof.mentoor.io/artifacts/01a28a10-2fa6-7604-b8ff-44dab9300682),
-"Warlock.js findings · Shoof T-041" (https://shoof.mentoor.io/artifacts/01a28997-756c-7165-a5ea-27c1d01eefe4,
-its U-1, filed unconfirmed) and Zawagel's "Warlock 5.75 Benchmark"
-(https://shoof.mentoor.io/artifacts/01a289be-b0eb-71a7-a0f5-edc12128f590). Checked by the framework session on
-2026-12-18 against `main` (5.75.0).
-
-### T-332 [bug] `warlock check` WL9021: a plain type named like a model is read as the model
-
-- Source: Shoof T-041 page, F-2 (https://shoof.mentoor.io/artifacts/01a28997-756c-7165-a5ea-27c1d01eefe4).
-- What: `annotatedModel()` (`packages/core/src/tooling/check/model-property-reads.ts:348-353`) returns the annotation's
-  identifier, and every annotated parameter is declared as that model (`:423-426`). `comment: Comment` where
-  `Comment` is a plain wire type imported from a non-model file is checked as the `Comment` model: false WL9021
-  errors fail `warlock check`, and the advice (`comment.get("author")`) or `--fix` would crash at runtime.
-- Fix: treat an annotation as a model only when its identifier resolves to the model class (imported from a model
-  file, or the class declared in the same file); skip type-only imports from other files.
-- Repro: Shoof's code on the page. Here: a `Post` wire type next to the scaffold's `Post` model, not run here yet. Source lines match `main` (5.75.0).
-- Acceptance: a spec where the plain type gives no WL9021 and the model still does; CHANGELOG.
-- Status: open; source confirmed (the local run was dropped: the 5.76.0 implementer reproduces it first).
-
-### T-333 [bug] WL1010 is printed once per key, not once per file
-
-- Source: Shoof T-041 page, F-3.
-- What: `parseLocaleDictionary` pushes one warning per (key, locale) (`packages/core/src/localization/parse-locale-dictionary.ts:218-221`)
-  and `registerLocaleDictionary` emits each (`register-locale-dictionary.ts:63-66`) although its comment says "once
-  per file". Shoof saw 97 lines before every command and in production logs.
-- Repro (run 2026-12-18 on `main` 5.75.0, `node --import tsx` on `parseLocaleDictionary` with three keys carrying
-  `ar` and `localeCodes: ["en"]`): `keys: 3, warnings: 3`, one "Ignored locale" line per key.
-- Not confirmed: the page says 5.74.0 printed none for the same file. This code is unchanged since 5.51.0, so
-  something else changed what loads; check on a 5.74.0 copy before writing a release note about it.
-- Fix: one WL1010 per file naming the ignored locales and the entry count.
-- Acceptance: spec for one warning per file; CHANGELOG.
-- Status: open, confirmed.
-
-### T-334 [feature] `responseSchema` cannot declare 410, 502 or 504
-
-- Source: Shoof 0.2.0 page, F-1 (https://shoof.mentoor.io/artifacts/01a28a10-2fa6-7604-b8ff-44dab9300682) and Shoof
-  T-041 page, F-4.
-- What: `ResponseSchema` (`packages/core/src/resource/types.ts:123-127`) is keyed by the `ResponseStatus` enum
-  (`packages/core/src/http/response.ts:71-93`), which has no 410, 502 or 504, so declaring them is TS2353 and the
-  OpenAPI document cannot list them. Shoof has 4 routes answering 410 and one answering 502.
-- Fix: add `GONE = 410`, `BAD_GATEWAY = 502`, `GATEWAY_TIMEOUT = 504` (and check 415) to `ResponseStatus`; key
-  `ResponseSchema` by any standard status code (a numeric union) so a missing enum member never blocks a contract.
-- Repro: Shoof's `tsc` output on the page; not rerun here.
-- Acceptance: a type spec that accepts 410/502/504; OpenAPI output lists them; docs page; CHANGELOG.
-- Status: open; source confirmed (the 5.76.0 implementer reproduces it first).
-
-### T-335 [bug] e2e `waitFor({ selector, text })` checks only the first element matching the selector
-
-- Source: Shoof T-041 page, F-5.
-- What: `packages/core/src/e2e/page.ts:259` uses `document.querySelector(selector)`; with text on a later match the
-  wait times out although the element is visible. Two of Shoof's new scenes failed on it.
-- Fix: `querySelectorAll` and pass when any visible match contains the text; regression spec with the text on the
-  second match.
-- Repro: Shoof's scene on the page; not rerun here.
-- Status: open; source confirmed (the local run was dropped: the 5.76.0 implementer reproduces it first).
-
-### T-330 [bug] e2e: an out-of-process iframe stays pending and `mockRequests()` never reaches it
-
-- Source: Shoof T-041 page, U-1 (first seen in Shoof's T-025 on 5.74.0; Shoof works around it with
-  `allowPendingRequests`). Reproduced here; the page's wording is corrected below.
-- What: `BrowserPage` listens to the page target's CDP session only (`packages/core/src/e2e/page.ts:137-164`,
-  `Network.*`; `mockRequests()` at `:625` enables `Fetch` on the same session). Chrome runs a sandboxed iframe
-  (`IsolateSandboxedIframes`, on by default) and a cross-site iframe (site isolation) in its own process. The parent
-  session sees the frame's document request start (`Network.requestWillBeSent`) but its `loadingFinished` goes to the
-  frame's own target, which nothing attaches to (no `Target.setAutoAttach` in `packages/core/src/e2e/`). So:
-  1. the frame's document URL stays in `pendingRequests` and `waitForNetworkIdle()` (`page.ts:603-615`) times out,
-     with or without mocks. `runE2E` calls it after every run (`run-e2e.ts`), so any page with a sandboxed or
-     cross-site iframe (payment forms, video embeds, a sandboxed preview like Shoof's) fails its e2e run;
-  2. requests made inside the frame bypass `mockRequests()` and reach the real network.
-- Correction to Shoof's page: it says the mocked requests stay pending; in fact the frame's document stays pending and
-  the mocks are never applied.
-- Repro: `findings/v5.75-repro/e2e-oopif-pending.mts` (git-ignored, on this server; a 30-line static server plus `OwnedBrowser` and `BrowserPage`
-  from source; run from `packages/core` with `TMPDIR=/tmp node --import tsx ../../findings/v5.75-repro/e2e-oopif-pending.mts`).
-  Observed on 5.75.0 with Chrome 159.0.8154.112: sandboxed iframe with the stylesheet mocked -> `Network idle timed
-  out after 4000ms: Pending requests: http://127.0.0.1:<port>/frame.html`, and the server still served `/frame.css`;
-  the same without mocks -> same timeout; a plain same-origin iframe -> idle, mock applied; the sandboxed case with
-  `--disable-features=IsolateSandboxedIframes` -> idle, mock applied; a cross-site iframe (`localhost` inside a
-  `127.0.0.1` page) -> same timeout, mock not applied.
-- Fix: attach to child targets with `Target.setAutoAttach({ autoAttach: true, waitForDebuggerOnStart: true,
-  flatten: true })`; for each attached `iframe` target enable `Network` (and `Fetch` with the active patterns),
-  then `Runtime.runIfWaitingForDebugger`; route events by `sessionId` into the same pending map, console and
-  network-failure evidence; complete a parent-seen navigation request when the child session finishes it (same
-  `requestId`) or the target detaches. `CdpConnection` (`packages/core/src/e2e/cdp.ts`) has no `sessionId` support
-  yet, so that comes first. Turning `IsolateSandboxedIframes` off is not a fix: it leaves cross-site frames broken.
-- Workaround for apps until then: list the frame URL in `allowPendingRequests`, and do not rely on `mockRequests()`
-  inside such a frame.
-- Acceptance: the repro's five cases all end idle with the mock applied; a `page.spec.ts` case with a fake CDP child
-  session covers attach, routing and completion; docs (e2e page) and the e2e skill mention iframes; CHANGELOG entry.
-- Status: open, confirmed. Candidate for 5.76.0.
-
-### T-331 [bug] `public/` files: 5.75.0 adds an 11th `close` listener, so Node warns on every file request
-
-- Source: Zawagel's 5.75 bench (`/home/zawagel/zawagel-warlock/docs/bench/server-cost-wjs575-2026-12-18.json`,
-  `public-image` = `/images/logo.webp`: 224 -> 244 and 223 -> 242 us, rounds within 2 us) and the framework's
-  npm-vs-npm bench of the same day (`public-file`: 222 -> 228 and 211 -> 225 us, bare Fastify flat). Root cause found
-  2026-12-18 with a capped CPU profile (owner's go-ahead) of 5.74.0 and 5.75.0 from npm, `--log info`.
-- Cause: a `public/` file response already carried 10 `close` listeners on 5.74.0, Node's default limit. 5.75.0's
-  in-flight request-id tracking adds one more (`Request.claimRequestId`, `packages/core/src/http/request.ts:558`,
-  `raw.once("close", ...)`), so Node emits `MaxListenersExceededWarning` ("11 close listeners added to
-  [ServerResponse]") once per response object, i.e. on every file request: 38,524 warnings in a 7 s profile window.
-  Building, scheduling and printing the warning costs what the bench shows.
-- Evidence (`~/.cache/warlock-5.75.0-release/t331/`): listener census per response (a preload that records where each
-  `close` listener comes from): 5.74.0 `/bench/chunk.js` 10, 5.75.0 11; every other bench response 4-8 on both. Of
-  the 10: 4 from Fastify's thenable `Reply.then` (`fastify/lib/reply.js:537`; the `public/` route handler in
-  `packages/core/src/http/lazy-static.ts:262-269` is `async`, awaits the upstream handler and returns `reply`, so the
-  reply is assimilated as a promise), 3 from Fastify's `sendStream`, 1 `server.ts:263`, 1 `@fastify/multipart`,
-  1 `armRequestSummary` (`request-phase-log.ts:56`). Profile, per request: busy 168 us (5.74.0) vs 205 us (5.75.0);
-  5.75.0 alone spends `nextTick` 18.1 us, `genericNodeError` 9.9 us and `consoleCall` 8.5 us on the warning (about
-  37 us, the whole difference), while `@warlock.js/core`'s own self time fell from 31.2 to 21.5 us.
-- Fix (5.75.1): (1) `claimRequestId` adds no listener of its own: release the id from one shared per-response `close`
-  handler (the one `armRequestSummary` already adds, or a single core-owned listener that runs both) or from
-  Fastify's `onResponse` hook; (2) `lazy-static.ts`: after initialization answer without making Fastify assimilate
-  the `Reply` thenable (a non-async handler path, no `await` of a value that may be the reply), which removes up to 4
-  listeners and their microtasks; (3) a regression spec: a `public/` file response emits no
-  `MaxListenersExceededWarning` (a `process.on("warning")` listener) and stays under a listener budget. Never raise
-  `setMaxListeners` to hide it.
-- Risk beyond `public/`: rendered pages carry 8 listeners on 5.75.0; an app plugin that adds 3 more per response
-  would hit the same warning there (not reproduced).
-- Acceptance: the bench's `public-file` row at or below 5.74.0 in two alternating sessions, no warning in the server
-  log during a bench run, specs and CHANGELOG.
-- Second app (Crafted, "Warlock.js findings · Crafted 5.75.0",
-  https://shoof.mentoor.io/artifacts/01a28b4a-ab3d-7159-8edb-77a33f106ef0, 2026-12-19): same cause, no new bug. One
-  warning per `.woff2`, `.webp` and `favicon.ico` from `public/` with `Accept-Encoding: br, gzip` (15 per home page
-  view, about 3.3 MB of log a day at 1,000 views); hashed assets, cached pages and API routes +0. Its trace names
-  `Reply.then` (fastify `lib/reply.js:537`, via `eos`) as the listener that crosses 10. Asks: the spec covers all three
-  file types; no `setMaxListeners`. Its own check after upgrading:
-  `/home/crafted/public_html/apps/crafted-v2-wjs/scripts/bench/v2-compare/t331-repro.sh`, every row +0 (app task
-  T-018; the app ships no workaround).
-- Status: open, cause confirmed. In 5.76.0 (owner, 2026-12-19: one release, no 5.75.1).
-
-## From the 2026-12-18 Zawagel field report (5.74.0)
-
-Source for T-328 and T-329: https://claude.ai/artifact/7foJghEoChj3gpH3EFTKB2 ("Warlock 5.74 on Zawagel"), written by
-the Zawagel app session (a two-site app: Arabic children's library + admin, PostgreSQL, about 30 pages). Checked by
-the framework session on 2026-12-18: citations match `main`, and the font repro was run on 5.74.0 with the output
-quoted below. The report's other finding is information: on pages that query a database and render React (3-15 ms
-of CPU each) the 5.74.0 saving of about 0.1 ms per request is within noise; it shows on `public/` files (329 -> 235
-us, -29%) and 404s. Release notes should say where the per-request gains show (API routes, cached pages, static
-files) and where they do not.
-
-### T-328 [feature] Per-site fonts: `fonts` on a site config, one stylesheet and preload list per site
-
-- Source: Zawagel report finding 2 (confirmed on 5.74.0); second app asking after Mentor Me (T-171 item 7).
-- What: `web.fonts` is one app-wide list (`packages/web/src/configurations.ts:56`); `FixedSiteConfig` has no
-  `fonts` (`packages/web/src/sites/site-config.types.ts:49-62`); `prepareFonts()`
-  (`packages/web/src/fonts/prepare-fonts.ts:100`) loops over every font (`:108`) and returns one `stylesheetUrl`
-  (`:214`) and one preload list (`:186`). A multi-site app whose sites use different families links one stylesheet
-  with every family on every site, so the 5.74.0 inlining (`web.fontStylesheet.inlineMaxBytes`, 4096) never applies.
-- Repro (Zawagel, `/home/zawagel/zawagel-warlock`): `node docs/findings/repro/font-stylesheet-multi-site.mjs` printed
-  on 5.74.0: both families 8400 B linked; Vazirmatn only (public site) 1563 B inlined; Cairo only (admin) 6836 B linked.
-- Fix: a per-site `fonts` key on `FixedSiteConfig` / `DynamicSiteConfig`, replacing `web.fonts` for that site the
-  way `robots` is merged over `web.robots`; the build calls `prepareFonts()` once per distinct font list and records
-  a stylesheet and preload list per site; the document head picks the request's site. Sites without `fonts` keep
-  the app-wide list. Spec: two sites with different families each get only their own faces, the smaller inlined.
-  Closes T-171 item 7.
-- Status: open; proposed for the minor after 5.75.0.
-
-### T-329 [chore] Request-cost bench: an uncached page whose loader queries a database
-
-- Source: Zawagel report finding 1 suggestion.
-- What: the bench's uncached page costs 0.6 ms; real pages with database loaders cost 3-15 ms, so readers cannot tell
-  what share of their page the framework's per-request cost is. Add a request type with a loader that runs a few
-  queries (SQLite or an in-process store, so the bench keeps no service dependency) and show it in release tables.
-- Status: open.
 
 ## From the 5.74.0 release (2026-12-18)
 
@@ -830,7 +616,7 @@ https://claude.ai/artifact/SC6Mxrw5sNn465fWr2snCf (page URLs in `--route`). Ever
   6. `scry --impact <package-name>` ("which files import this package") for dependency upgrades. Asked by one agent
      after `scry --impact package.json` answered GR9001, which is by design (`bookFile`,
      `packages/grimoire/src/scry/query.ts:49-65`: code files only). Source: the 2026-11-21 scry field report (T-189).
-  7. Per-site or per-theme font preload by family name (`fontPreload: string[]` or a request-scoped helper). Today one
+  7. (Shipped in 5.76.0 as T-328: `fonts` per site.) Per-site or per-theme font preload by family name (`fontPreload: string[]` or a request-scoped helper). Today one
      app-wide list (`packages/web/src/fonts/prepare-fonts.ts:47`); manual route: `metadata.links` preload tags +
      `fontPreload: false`. Source: Mentor Me findings U-4 (T-230).
   8. Passkey `origin`/`rpID` as functions of the request. A config getter already works (read per call,
@@ -1009,7 +795,7 @@ Design: `findings/5.58/ARCHITECTURE.md` (decisions D1–D28); work-package brief
 - Acceptance: the cause is named (file-watch latency on Windows, a missed update, or the wait itself); the test passes in
   20 consecutive Windows runs, or waits on the update event instead of a fixed timeout; the identifiers checks wait for
   hydration before reading `dataset` values.
-- Status: 5.64.0: the test waits for React hydration (`__reactProps$`) before clicking and reading `dataset`, polls the server for the new revision before the browser wait, and `windows.yml` uploads `.warlock/e2e` on failure. The 5.71.0 [Windows run](https://github.com/warlockjs/framework/actions/runs/49375786878) on `853ca50b0` timed out at Revision 2. The server logged an SSR reload but the browser log lacked the second hot update. The retry passed, as did [the release commit](https://github.com/warlockjs/framework/actions/runs/49389813893). Keep watching for 20 consecutive green runs.
+- Status: 5.64.0: the test waits for React hydration (`__reactProps$`) before clicking and reading `dataset`, polls the server for the new revision before the browser wait, and `windows.yml` uploads `.warlock/e2e` on failure. The 5.71.0 [Windows run](https://github.com/warlockjs/framework/actions/runs/49375786878) on `853ca50b0` timed out at Revision 2. The server logged an SSR reload but the browser log lacked the second hot update. The retry passed, as did [the release commit](https://github.com/warlockjs/framework/actions/runs/49389813893). Keep watching for 20 consecutive green runs. 5.76.0 release commit `9971c0503` (Windows run 50417636857, attempt 1, 2026-12-19): `#layout-revision` text "1" timed out; the page's Vite HMR WebSocket failed at load with `net::ERR_NO_BUFFER_SPACE` on the runner and the `localhost:5173` fallback was refused, so no hot update reached the page. Attempt 2 passed. Checked against the 5.76.0 e2e change (child-target auto-attach): the page itself is never paused and the test page has no iframes.
 
 ### T-255 [feature] Rebuild the docs site on our own framework with a new design (later)
 

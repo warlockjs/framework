@@ -140,6 +140,148 @@
   ],
   "releases": [
     {
+      "version": "5.76.0",
+      "id": "v5-76-0",
+      "date": "December 19, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "<code>public/</code> files no longer print a Node warning on every request and are faster than on 5.74.0 again; each site in a multi-site app can send only its own fonts.",
+      "highlights": [
+        "Every file served from <code>public/</code> (fonts, images, <code>favicon.ico</code>) made 5.75.0 print <code>MaxListenersExceededWarning</code> once per request. A file response now carries 5 <code>close</code> listeners instead of 9, the warning is gone, and the request costs 202 us of CPU instead of 237 (5.74.0: 217), measured on the same app and machine at the default <code>info</code> log level. Other request types stay within 2% of 5.75.0.",
+        "Fonts per site: <code>fonts</code> on a <code>web.sites</code> entry replaces <code>web.fonts</code> for that site, so each site links and preloads only its own faces, and <code>web.fontStylesheet.inlineMaxBytes</code> applies per site.",
+        "<code>responseSchema</code> takes any standard HTTP status (the new <code>HttpStatusCode</code> type), so 410, 502 and 504 no longer fail with TS2353, and the OpenAPI document gives each code its reason phrase. <code>ResponseStatus</code> gains 408, 410, 415, 501, 502 and 504.",
+        "Browser e2e: sandboxed and cross-site iframes count toward network idle and receive <code>mockRequests()</code> and <code>setExtraHeaders()</code>; <code>waitFor({ selector, text })</code> passes when any visible match holds the text.",
+        "<code>warlock check</code> no longer reads a plain type named like a model as the model (WL9021, WL9025), and WL1010 prints one line per locale file instead of one per key."
+      ],
+      "upgradeNotes": [
+        "WL1010 is now one line per <code>locales.json</code> file; update log filters that matched the per-key \"Ignored locale\" line.",
+        "Rebuild after adding <code>fonts</code> to a site: until then that site gets <code>web.fonts</code> and the server logs one warning naming it.",
+        "If you listed a sandboxed or cross-site iframe URL in <code>allowPendingRequests</code> for e2e runs, you can drop it."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.76.0-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 13,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 2
+            },
+            {
+              "type": "Changed",
+              "n": 6
+            },
+            {
+              "type": "Fixed",
+              "n": 5
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>ResponseStatus</code> gains <code>REQUEST_TIMEOUT</code> (408), <code>GONE</code> (410), <code>UNSUPPORTED_MEDIA_TYPE</code> (415), <code>NOT_IMPLEMENTED</code> (501), <code>BAD_GATEWAY</code> (502) and <code>GATEWAY_TIMEOUT</code> (504)."
+            },
+            {
+              "type": "Added",
+              "html": "<code>HttpStatusCode</code>: a type listing every standard HTTP status code from 100 to 599."
+            },
+            {
+              "type": "Changed",
+              "html": "A handler's <code>responseSchema</code> (<code>ResponseSchema</code>) is keyed by <code>HttpStatusCode</code> instead of the <code>ResponseStatus</code> enum, so any standard status can be declared (410, 502 and 504 no longer fail with TS2353); a number that is not a status code is still a type error, and <code>ResponseStatus</code> members stay valid keys."
+            },
+            {
+              "type": "Changed",
+              "html": "The OpenAPI document describes every standard status code with its reason phrase (410 \"Gone\", 502 \"Bad gateway\", 504 \"Gateway timeout\"); an unknown code still reads \"Status &lt;code&gt;\"."
+            },
+            {
+              "type": "Changed",
+              "html": "<code>CdpConnection.command()</code> takes an optional <code>sessionId</code> to address a child target, and <code>CdpConnection.on()</code> listeners receive the event's <code>sessionId</code> as a second argument."
+            },
+            {
+              "type": "Changed",
+              "html": "The client-IP lookup reads <code>http.trustProxy</code> and <code>http.realIpHeader</code> once and again only when config changes, instead of on every request."
+            },
+            {
+              "type": "Changed",
+              "html": "A route decides whether its URL is excluded from the request log once per URL instead of on every request, and skips the check while no exclusion is registered."
+            },
+            {
+              "type": "Changed",
+              "html": "The request id release, the request summary line and the connection drain tracker share one <code>close</code> listener per response instead of adding one each."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>public/</code> files (fonts, images, <code>favicon.ico</code>) no longer make Node print <code>MaxListenersExceededWarning</code> on every request: a file response carries 5 <code>close</code> listeners instead of 9 (6 instead of 11 with <code>@fastify/multipart</code>'s own listener), and the <code>public/</code> route no longer hands the Fastify <code>Reply</code> back to Fastify."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>warlock check</code> WL9021 and WL9025 no longer treat a plain type as a model: a <code>type</code> or <code>interface</code> named like a model, declared in the file or imported from a file that exports one (re-exports followed), gives no error and <code>--fix</code> leaves its reads alone."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>WL1010</code> is printed once per <code>locales.json</code> file, naming every ignored locale code and how many entries carried it, instead of once per key and locale."
+            },
+            {
+              "type": "Fixed",
+              "html": "e2e: sandboxed and cross-site iframes (which run in their own browser process) no longer leave their document request pending, so <code>waitForNetworkIdle()</code> and <code>runE2E</code> no longer time out on pages that embed them. Their requests, console output and failures are observed, and <code>mockRequests()</code> and <code>setExtraHeaders()</code> apply inside them, including mocks set after the frame loaded."
+            },
+            {
+              "type": "Fixed",
+              "html": "e2e: <code>waitFor({ selector, text })</code> passes when any visible element matching the selector contains the text, not only the first match."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/web",
+          "slug": "web",
+          "total": 7,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 2
+            },
+            {
+              "type": "Changed",
+              "n": 5
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "Per-site fonts: <code>fonts</code> on a <code>web.sites</code> entry (fixed or dynamic) replaces <code>web.fonts</code> for that site (<code>[]</code> for no fonts). Each request links and preloads only its own site's faces, and <code>web.fontStylesheet.inlineMaxBytes</code> applies to each site's stylesheet. The build prepares each distinct list once; identical lists share one stylesheet and a shared font file is emitted once."
+            },
+            {
+              "type": "Added",
+              "html": "<code>SITE_FONTS_INVALID</code> boot error for a site <code>fonts</code> that is not an array."
+            },
+            {
+              "type": "Changed",
+              "html": "The production font manifest (<code>.vite/warlock-fonts.json</code>) gains a <code>sites</code> map when a site declares <code>fonts</code>; without one the file is unchanged. A site missing from an older build's manifest gets the app-wide <code>web.fonts</code> with one warning until the app is rebuilt."
+            },
+            {
+              "type": "Changed",
+              "html": "Development font parsing is cached per font list instead of once per app."
+            },
+            {
+              "type": "Changed",
+              "html": "Production pages hand their layouts to the page handler as ready values, so a request no longer waits on a promise for them. <code>loadComposedLayout</code> and <code>loadRegistrationLayouts</code> may return the value directly as well as a promise."
+            },
+            {
+              "type": "Changed",
+              "html": "Crawler detection reads its config once (until config changes) and remembers its answer per <code>User-Agent</code>; a configured <code>detect</code> function still runs on every request."
+            },
+            {
+              "type": "Changed",
+              "html": "The inline payload budget measures a document as one number and splits it into sections only for the line it logs when a route is over budget. That total can differ from the sum of the sections by a few bytes."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.75.0",
       "id": "v5-75-0",
       "date": "December 18, 2026",
