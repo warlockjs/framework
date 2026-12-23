@@ -303,13 +303,19 @@ describe("source file inspection", () => {
     write("src/d.ts", "");
     const files = collectFiles(root);
     const find = (name: string) => files.find((entry) => entry.file === name);
-    expect(find("src/a.ts")).toMatchObject({ about: "Builds the thing.", tags: {}, lines: 4 });
+    expect(find("src/a.ts")).toMatchObject({
+      about: "Builds the thing.",
+      headerText: "Builds the thing. More.",
+      tags: {},
+      lines: 4,
+    });
     expect(find("src/b.ts")).toMatchObject({
       about: "The overview sentence.",
       tags: { fileoverview: ["The overview sentence. Second."] },
       exportDocs: {},
     });
     expect(find("src/c.ts")).toMatchObject({ about: null, tags: {}, exportDocs: {}, lines: 1 });
+    expect(find("src/c.ts")).not.toHaveProperty("headerText");
     expect(find("src/d.ts")?.lines).toBe(0);
     expect(find("src/styles.css")?.lines).toBeUndefined();
   });

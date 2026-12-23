@@ -52,6 +52,8 @@ const mailConfigurations: MailConfigurations = {
 export default mailConfigurations;
 ```
 
+Outside production, mail is logged, not sent. `sendInDevelopment: true` (default `false`) sends it for real; set it at the top level of the config (also with `MailersConfig`), not on a named mailer. `setMailMode()` overrides it.
+
 For named mailers (multi-provider apps), export a `MailersConfig` instead:
 
 ```ts

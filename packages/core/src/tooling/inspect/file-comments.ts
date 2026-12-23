@@ -4,12 +4,19 @@ import type { Comment } from "oxc-parser";
 export type FileHeader = {
   /** First sentence of the description, or `null` when the file has no header comment. */
   about: string | null;
+  /**
+   * The whole description, whitespace collapsed and cut at 1000 characters.
+   * Absent when it says nothing beyond `about`.
+   */
+  text?: string;
   /** `@tag value` lines of the header, grouped by tag name (without the `@`). */
   tags: Record<string, string[]>;
 };
 
 const DIRECTIVE = /^\s*(?:eslint|oxlint|prettier|istanbul|c8|v8|@ts-|@vitest|@jsx|biome|#)/i;
 const SUMMARY_TAGS = ["fileoverview", "file", "overview", "description", "module"];
+// fixed: bounds what one header comment adds to a search index
+const HEADER_TEXT_LIMIT = 1000;
 
 /**
  * Whether `source` holds only whitespace from `from` to `to`. Stops at the
@@ -50,6 +57,17 @@ export function firstSentence(lines: readonly string[]): string | null {
   if (text === "") return null;
 
   return /^.+?[.!?](?=\s|$)/.exec(text)?.[0] ?? text;
+}
+
+/** All the lines as one line of text, cut at a word to the limit. */
+function wholeText(lines: readonly string[]): string {
+  const text = lines.join(" ").replace(/\s+/g, " ").trim();
+
+  if (text.length <= HEADER_TEXT_LIMIT) return text;
+
+  const cut = text.lastIndexOf(" ", HEADER_TEXT_LIMIT);
+
+  return text.slice(0, cut > 0 ? cut : HEADER_TEXT_LIMIT);
 }
 
 /** Split comment lines into the description lines and the `@tag` map. */
@@ -102,6 +120,7 @@ export function readFileHeader(
 
     const { description, tags } = splitTags(lines);
     let about = firstSentence(description);
+    let whole = description;
 
     if (about === null)
       for (const name of SUMMARY_TAGS) {
@@ -109,11 +128,14 @@ export function readFileHeader(
 
         if (value) {
           about = firstSentence([value]);
+          whole = [value];
           break;
         }
       }
 
-    return { about, tags };
+    const text = wholeText(whole);
+
+    return text === "" || text === about ? { about, tags } : { about, text, tags };
   };
 
   for (const comment of comments) {

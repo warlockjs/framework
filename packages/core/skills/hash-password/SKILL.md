@@ -52,10 +52,10 @@ The `salt` knob is bcrypt's **work factor** — `2^salt` iterations per hash. Ea
 
 ```ts title="src/app/users/services/register-user.service.ts"
 import { hashPassword } from "@warlock.js/core";
-import { User } from "../models/user";
+import { usersRepository } from "../repositories/users.repository";
 
 export async function registerUserService(input: { email: string; password: string }) {
-  const user = await User.create({
+  const user = await usersRepository.create({
     email: input.email,
     password: await hashPassword(input.password),
   });
@@ -101,7 +101,7 @@ What it does:
 - **Existing row** → only re-hashes when the field actually changes; leaves the stored hash alone otherwise.
 - **Empty / undefined value** → returns the value untouched (won't double-hash, won't overwrite with `undefined`).
 
-Internally it calls `authService.hashPassword(value)`, which is the same bcryptjs path as the standalone helper — just attached to the schema so controllers and services never deal with plaintext storage. Pass `request.validated().password` straight into `User.create({...})` and the transformer handles the hashing.
+Internally it calls `authService.hashPassword(value)`, which is the same bcryptjs path as the standalone helper — just attached to the schema so controllers and services never deal with plaintext storage. Pass `request.validated().password` straight into `usersRepository.create({...})` and the transformer handles the hashing.
 
 This is the **recommended pattern** for user models. The standalone helper is for non-schema contexts (CLI tools generating users, one-off scripts, custom auth services).
 
@@ -112,19 +112,19 @@ This is the **recommended pattern** for user models. The standalone helper is fo
 ```ts
 import { hashPassword, verifyPassword } from "@warlock.js/core";
 
-const user = await usersRepository.findById(id);
+const user = await usersRepository.find(id);
 
 if (!(await verifyPassword(oldPassword, user.get("password")))) {
   throw new BadRequestError("Current password incorrect");
 }
 
-await user.save({ password: await hashPassword(newPassword) });
+await user.save({ merge: { password: await hashPassword(newPassword) } });
 ```
 
 If the model uses `useHashedPassword()`, you can skip the explicit `hashPassword` call:
 
 ```ts
-await user.save({ password: newPassword }); // transformer hashes on save
+await user.save({ merge: { password: newPassword } }); // transformer hashes on save
 ```
 
 The transformer detects that the field is changing and re-hashes.

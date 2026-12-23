@@ -751,6 +751,26 @@ once, and no file saw another file's mock, spy, stub, timer or module cache, in 
 order across several seeds. A second fixture with four files and `loadAppModules: true`
 gave each file its own mock of the use case behind a route.
 
+#### Coverage runs and main-process memory
+
+With `--coverage`, `"worker-isolated"` needs much more memory in Vitest's main process
+than the other lifetimes. Vitest's coverage provider writes one result per test file and
+merges them all in the main process at the end of the run, and with a fresh module graph per
+file those results are far larger. On a suite
+of 200 small files that import `@warlock.js/core` from source, the results added up to 182 MB
+(about 0.9 MB per file, against 2 MB for the whole run with `"worker"` or `"file"`) and the
+main process peaked near 580 MB instead of about 340 MB. The cost grows with the number of
+files and the size of the graph, and a large suite can end with `JavaScript heap out of memory`.
+Without `--coverage` the main process stayed flat.
+
+Give the main process a larger heap for the coverage run:
+
+```bash
+NODE_OPTIONS=--max-old-space-size=8192 npx vitest run --coverage
+```
+
+Or collect coverage with `lifetime: "file"` and `isolate: true`, which is slower.
+
 ### Measure and size CI workers
 
 Set `tests.profileSetup: true` or run

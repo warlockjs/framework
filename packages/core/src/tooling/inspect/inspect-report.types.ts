@@ -324,6 +324,11 @@ export type InspectFile = {
   lines?: number;
   /** First sentence of the comment block at the top of the file (before any import), or `null`. */
   about?: string | null;
+  /**
+   * The whole header description (at most 1000 characters), when it says more than `about`.
+   * `warlock inspect` leaves it out of its report; the Grimoire search reads it.
+   */
+  headerText?: string;
   /** `@tag value` lines of that header comment, keyed by tag name without the `@` (`feature`, `owner`, ...). */
   tags?: Record<string, string[]>;
   /** First sentence of the doc comment above each export that has one, keyed by export name. */

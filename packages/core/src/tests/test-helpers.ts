@@ -69,6 +69,7 @@ export async function testRequest(path: string, options: TestRequestInit = {}): 
  * JSON string. It is the only thing that justifies setting a JSON content type:
  * a `FormData` body carries a multipart boundary the runtime generates, and
  * labelling it `application/json` produces a request no server can parse.
+ * A content type the caller sets explicitly is always sent as given.
  */
 async function sendRequest(
   baseUrl: string | Promise<string>,
@@ -90,6 +91,10 @@ async function sendRequest(
   }
 
   const { host: hostOption, ...init } = options;
+
+  // `fetch` refuses a streaming body unless the request says it is half duplex.
+  if (isStreamBody(init.body)) (init as { duplex?: "half" }).duplex = "half";
+
   const host = hostOption ?? headers.get("host") ?? undefined;
 
   if (host === undefined) return fetch(url, { ...init, headers });
@@ -166,11 +171,15 @@ async function sendWithHost(
       nextHeaders.delete("content-length");
     }
 
+    // A stream can be read only once, so a redirect that keeps the body resends
+    // the bytes already read from it.
+    const keptInit = isStreamBody(init.body) ? { ...init, body } : init;
+
     return sendWithHost(
       next.href,
       // A redirect to another origin is addressed by that origin's own host.
       next.host === target.host ? host : next.host,
-      toGet ? { ...init, method: "GET", body: undefined } : init,
+      toGet ? { ...init, method: "GET", body: undefined } : keptInit,
       nextHeaders,
       redirects + 1,
     );
@@ -211,6 +220,26 @@ async function sendWithHost(
   return response;
 }
 
+/** A `ReadableStream`, or any other async iterable of bytes such as a Node stream. */
+function isStreamBody(body: unknown): boolean {
+  return (
+    body instanceof ReadableStream ||
+    (typeof body === "object" && body !== null && Symbol.asyncIterator in body)
+  );
+}
+
+/** A body `fetch` encodes itself, so it is sent unchanged with `fetch`'s own content type. */
+function isRawBody(body: unknown): body is BodyInit {
+  return (
+    body instanceof FormData ||
+    body instanceof Blob ||
+    body instanceof URLSearchParams ||
+    body instanceof ArrayBuffer ||
+    ArrayBuffer.isView(body) ||
+    isStreamBody(body)
+  );
+}
+
 /**
  * Serialize a body for a JSON request.
  *
@@ -223,7 +252,14 @@ function jsonBody(body: unknown): string | undefined {
   return body === undefined ? undefined : JSON.stringify(body);
 }
 
-/** The request helpers, bound to one server. */
+/**
+ * The request helpers, bound to one server.
+ *
+ * The `body` of `post`, `put` and `patch` is sent as JSON, except `FormData`,
+ * `Blob`, `URLSearchParams`, `ArrayBuffer`, typed arrays and streams, which are
+ * sent unchanged with the content type `fetch` gives them. A `content-type` in
+ * `options.headers` always wins.
+ */
 export type TestRequestClient = {
   request(path: string, options?: TestRequestInit): Promise<Response>;
   get(path: string, options?: TestRequestInit): Promise<Response>;
@@ -246,8 +282,16 @@ export function createTestRequestClient(
   baseUrl: string | (() => string | Promise<string>),
 ): TestRequestClient {
   const base = () => (typeof baseUrl === "function" ? baseUrl() : baseUrl);
-  const send = (method: string, path: string, body: unknown, options: TestRequestInit = {}) =>
-    sendRequest(base(), path, { ...options, method, body: jsonBody(body) }, body !== undefined);
+  const send = (method: string, path: string, body: unknown, options: TestRequestInit = {}) => {
+    const raw = isRawBody(body);
+
+    return sendRequest(
+      base(),
+      path,
+      { ...options, method, body: raw ? body : jsonBody(body) },
+      !raw && body !== undefined,
+    );
+  };
 
   return {
     request: (path, options = {}) => sendRequest(base(), path, options, false),

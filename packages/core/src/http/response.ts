@@ -18,6 +18,7 @@ import path from "path";
 import type React from "react";
 import { type ReactNode } from "react";
 import { Application } from "../application/application";
+import { getConfigVersion } from "../config/config-getter";
 import {
   LOCALE_COOKIE_NAME,
   LOCALE_PREFERENCE_COOKIE_NAME,
@@ -44,6 +45,38 @@ import type {
   ResponseStreamOptions,
 } from "./types";
 import type { XMLable } from "./xmlable";
+
+/** Default for `web.localePreference.maxAge`: one year, in seconds. */
+const DEFAULT_LOCALE_COOKIE_MAX_AGE_SECONDS = 31_536_000;
+
+let localeCookieMaxAgeSeconds = DEFAULT_LOCALE_COOKIE_MAX_AGE_SECONDS;
+let localeCookieMaxAgeVersion = -1;
+
+/**
+ * The lifetime of the locale cookies, `web.localePreference.maxAge`: the same
+ * key the web package writes its preference cookie with. Read and validated
+ * once, and again only after the config changes.
+ */
+function localeCookieMaxAge(): number {
+  const version = getConfigVersion();
+
+  if (version === localeCookieMaxAgeVersion) return localeCookieMaxAgeSeconds;
+
+  const maxAge: unknown =
+    config.get("web.localePreference.maxAge") ?? DEFAULT_LOCALE_COOKIE_MAX_AGE_SECONDS;
+
+  if (typeof maxAge !== "number" || !Number.isInteger(maxAge) || maxAge < 1) {
+    throw new TypeError(
+      "Invalid web.localePreference.maxAge: expected an integer number of seconds (1 or more). " +
+        `Received ${JSON.stringify(maxAge) ?? String(maxAge)}.`,
+    );
+  }
+
+  localeCookieMaxAgeSeconds = maxAge;
+  localeCookieMaxAgeVersion = version;
+
+  return maxAge;
+}
 
 type CookieValue = string | number | boolean | Record<string, any> | Array<any>;
 
@@ -1603,11 +1636,22 @@ export class Response {
   /**
    * Set the active locale for subsequent requests.
    *
-   * Writes the SAME cookie `request.locale` reads (`LOCALE_COOKIE_NAME`,
-   * owned by the framework, never a string an app hardcodes) — the two sides
-   * are read from one shared constant so they cannot name the cookie
-   * differently. Written raw (no JSON quoting), matching how
-   * `Request.resolveLocale()` reads it back.
+   * Writes two cookies, both with the new value, for the whole site (`Path=/`):
+   *
+   * - `locale`, `HttpOnly`, with the flags of `response.cookie()`. Every option
+   *   set in `http.cookies.options` applies to it, `path` and `maxAge` /
+   *   `expires` included. It is written raw and unsigned, as
+   *   `request.locale` reads it.
+   * - `warlock.locale-preference`, readable by scripts and limited to the
+   *   current host, the cookie `changeLocaleCode()` writes in the browser.
+   *   `request.locale` reads it before the `locale` header and cookie.
+   *
+   * Both live for `web.localePreference.maxAge` seconds (default one year).
+   *
+   * A `locale` cookie an earlier response stored on a folder path (such as
+   * `/api`) is still sent first for that folder, and the server cannot know the
+   * folder to delete it. The preference cookie outranks it, so `request.locale`
+   * returns the new locale there too.
    *
    * Any `Set-Cookie` this emits revokes public cacheability for the response,
    * including a page that opted into `public, max-age` — a per-visitor
@@ -1617,6 +1661,7 @@ export class Response {
    * @throws {UnknownLocaleError} when `locale` is outside the app's
    * configured `app.localeCodes` allow-list. Silently accepting an
    * unconfigured locale would set a cookie the app can never actually serve.
+   * @throws {TypeError} when `web.localePreference.maxAge` is not a positive integer.
    *
    * @example
    * response.setLocale("ar");
@@ -1631,17 +1676,32 @@ export class Response {
       throw new UnknownLocaleError(locale, localeCodes);
     }
 
-    // A controller's explicit server-side choice is authoritative. The
-    // preference cookie is host-only by contract, so clearing it must never
-    // inherit an application's configured cookie Domain.
-    this.baseResponse.clearCookie(LOCALE_PREFERENCE_COOKIE_NAME, {
+    const maxAge = localeCookieMaxAge();
+    const configured: CookieSerializeOptions = config.get("http.cookies.options", {});
+    // A configured `expires` must not be overridden by a `Max-Age`.
+    const lifetime = configured.expires === undefined ? { maxAge } : {};
+
+    this.cookie(LOCALE_COOKIE_NAME, locale, {
+      path: "/",
+      ...lifetime,
+      ...configured,
+      raw: true,
+      signed: false,
+    });
+
+    // Host-only, script-readable and `Lax` by contract with the browser code
+    // that rewrites it, so an application's cookie options must not change those.
+    return this.cookie(LOCALE_PREFERENCE_COOKIE_NAME, locale, {
+      raw: true,
+      signed: false,
       path: "/",
       sameSite: "lax",
       httpOnly: false,
       domain: undefined,
+      partitioned: undefined,
+      expires: undefined,
+      maxAge,
     });
-
-    return this.cookie(LOCALE_COOKIE_NAME, locale, { raw: true });
   }
 
   /**

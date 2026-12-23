@@ -14,10 +14,10 @@ That's the honest scope. The framework handles the **mapping** (error → status
 
 ```ts title="src/app/orders/services/find-order.service.ts"
 import { ResourceNotFoundError } from "@warlock.js/core";
-import { Order } from "../models/order";
+import { ordersRepository } from "../repositories/orders.repository";
 
 export async function findOrderOrFail(id: string) {
-  const order = await Order.find(id);
+  const order = await ordersRepository.find(id);
 
   if (!order) {
     throw new ResourceNotFoundError("Order not found");
@@ -73,10 +73,10 @@ Note the spelling: it's `UnAuthorizedError` (capital `A`), not `UnauthorizedErro
 
 ```ts title="src/app/posts/services/publish-post.service.ts"
 import { ConflictError, ForbiddenError, ResourceNotFoundError } from "@warlock.js/core";
-import { Post } from "../models/post";
+import { postsRepository } from "../repositories/posts.repository";
 
 export async function publishPost(postId: string, userId: string) {
-  const post = await Post.find(postId);
+  const post = await postsRepository.find(postId);
 
   if (!post) {
     throw new ResourceNotFoundError("Post not found");
@@ -338,9 +338,10 @@ Two ways exist to produce an error response. They're not equivalent — pick by 
 
 ```ts title="service — no response in scope, throw"
 import { ResourceNotFoundError } from "@warlock.js/core";
+import { usersRepository } from "../repositories/users.repository";
 
 export async function getProfile(userId: string) {
-  const user = await User.find(userId);
+  const user = await usersRepository.find(userId);
 
   if (!user) {
     throw new ResourceNotFoundError("User not found");
@@ -354,9 +355,10 @@ export async function getProfile(userId: string) {
 
 ```ts title="controller — response in hand, return it"
 import type { RequestHandler } from "@warlock.js/core";
+import { usersRepository } from "../repositories/users.repository";
 
 const showUser: RequestHandler = async ({ request, response }) => {
-  const user = await User.find(request.input("id"));
+  const user = await usersRepository.find(request.input("id"));
 
   if (!user) {
     return response.notFound({ error: "User not found" });

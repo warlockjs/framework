@@ -72,6 +72,8 @@ The fields map to a standard nodemailer SMTP transport, with two convenience ali
 | `from`       | Default `From` for every send. String or `{ name, address }`        |
 | `requireTLS` | Fail the connection if STARTTLS upgrade fails. Useful in compliance |
 
+`sendInDevelopment: true` really sends mail outside production (default `false`); set it at the top level of `src/config/mail.ts`, not on a named mailer. See [mail modes](#mail-modes--production--development--test).
+
 Anything nodemailer's `SMTPTransport.Options` accepts works here — `pool`, `connectionTimeout`, `socketTimeout`, etc.
 
 ### Common SMTP providers

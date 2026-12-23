@@ -10,6 +10,11 @@ export type SESConfigurations = {
   secretAccessKey: string;
   region: string;
   from?: MailAddress;
+  /**
+   * Send real mail outside the production environment. See
+   * {@link SMTPConfigurations.sendInDevelopment}.
+   */
+  sendInDevelopment?: boolean;
 };
 
 /**
@@ -87,6 +92,7 @@ export type MailAttachment = {
  * | `password` | `string` | - | SMTP auth password (convenience alias) |
  * | `auth` | `object` | - | Full auth object: `{ user, pass, type }` |
  * | `from` | `MailAddress` | - | Default sender for all emails |
+ * | `sendInDevelopment` | `boolean` | false | Really send mail outside production |
  *
  * ## Provider Examples
  *
@@ -128,6 +134,10 @@ export type SMTPConfigurations = SMTPTransport.Options & {
    */
   driver?: "smtp";
   /**
+   * Keep connections open and reuse them, using nodemailer's pooled SMTP transport
+   */
+  pool?: boolean;
+  /**
    * Enable STARTTLS upgrade (alias for requireTLS)
    * Set to `true` for port 587
    */
@@ -147,6 +157,15 @@ export type SMTPConfigurations = SMTPTransport.Options & {
    * Can be string ("noreply@app.com") or object ({ name, address })
    */
   from?: MailAddress;
+  /**
+   * Send real mail outside the production environment. Without it, development
+   * and test only log each mail. Read from `mail.sendInDevelopment`, so it
+   * belongs at the top level of `src/config/mail.ts`; on a named mailer or a
+   * per-mail `config` it has no effect. `setMailMode()` overrides it.
+   *
+   * @default false
+   */
+  sendInDevelopment?: boolean;
 };
 
 /**
@@ -161,6 +180,13 @@ export type MailersConfig = {
    * Named mailer configurations
    */
   mailers?: Record<string, MailConfigurations>;
+  /**
+   * Send real mail outside the production environment, for every mailer.
+   * Without it, development and test only log each mail.
+   *
+   * @default false
+   */
+  sendInDevelopment?: boolean;
 };
 
 /**

@@ -293,7 +293,7 @@ A simplified version:
 
 ```ts title="src/app/uploads/services/save-upload.service.ts"
 import type { UploadedFile } from "@warlock.js/core";
-import { Upload } from "../models/upload";
+import { uploadsRepository } from "../repositories/uploads.repository";
 
 type SaveUploadInput = {
   file: UploadedFile;
@@ -306,7 +306,7 @@ export async function saveUploadService({ file, directory, uploadedBy }: SaveUpl
     prefix: { format: "yyyy/MM/dd", as: "directory" },
   });
 
-  return Upload.create({
+  return uploadsRepository.create({
     path: storageFile.path,
     url: storageFile.url,
     mime_type: file.mimeType,

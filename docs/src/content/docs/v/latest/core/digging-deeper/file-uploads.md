@@ -325,7 +325,8 @@ Here's the actual upload service from the reference codebase — saves to R2, cr
 ```ts title="src/app/uploads/services/create-upload.service.ts"
 import type { UploadedFile } from "@warlock.js/core";
 import dayjs from "dayjs";
-import { Upload } from "../models/upload/upload.model";
+import type { Upload } from "../models/upload/upload.model";
+import { uploadsRepository } from "../repositories/uploads.repository";
 
 type CreateUploadInput = {
   file: UploadedFile;
@@ -346,7 +347,7 @@ export async function createUploadService({
   const mimeType = await file.mimeType();
   const expiresAt = dayjs().add(1, "day").toDate();
 
-  return Upload.create({
+  return uploadsRepository.create({
     organization_id: organizationId,
     uploaded_by: uploadedBy,
     path: file.path,
@@ -467,7 +468,7 @@ The pattern: store an `expires_at` timestamp when you save, and run a scheduled 
 ```ts
 const expiresAt = dayjs().add(1, "day").toDate();
 
-return Upload.create({
+return uploadsRepository.create({
   // ...
   entity_id: undefined, // null — orphaned until attached
   expires_at: expiresAt,

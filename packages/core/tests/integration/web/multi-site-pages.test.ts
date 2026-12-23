@@ -1,13 +1,20 @@
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { request } from "node:http";
 import { createRequire } from "node:module";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { AppFixture } from "../../../src/e2e/fixture";
 import type { E2EEvidence } from "../../../src/e2e/types";
-import { NAMED_ROUTE, SITE_HOSTS, workspace, writeTwoSiteApp } from "./two-site-app";
+import {
+  NAMED_ROUTE,
+  SITE_HOSTS,
+  workspace,
+  writeTwoSiteApp,
+  type TwoSiteAppOptions,
+} from "./two-site-app";
 
 /**
  * The multi-site development regression: in an app with `web.sites`, every page
@@ -16,22 +23,38 @@ import { NAMED_ROUTE, SITE_HOSTS, workspace, writeTwoSiteApp } from "./two-site-
  *
  * One two-site fixture app (`landing` and `client`, each page names a route
  * with `apiHref`), rendered on both sites in both modes.
+ *
+ * The same app is also built with `warlock build` and started, with each site
+ * serving fewer languages than the app and owning a `locales.json`.
  */
 
 const require = createRequire(import.meta.url);
 const temporaryDirectories: string[] = [];
+const processes: ChildProcess[] = [];
+const warlock = join(workspace, "packages/core/bin/warlock.js");
 
 afterAll(async () => {
+  // Windows keeps a directory locked while a process started in it runs.
+  await Promise.all(
+    processes.map(async (running) => {
+      if (running.exitCode !== null || running.pid === undefined) return;
+
+      const exited = new Promise((resolve) => running.once("exit", resolve));
+      running.kill("SIGTERM");
+      await Promise.race([exited, new Promise((resolve) => setTimeout(resolve, 5_000))]);
+    }),
+  );
+
   for (const directory of temporaryDirectories) {
     await rm(directory, { recursive: true, force: true });
   }
 });
 
-async function makeApp(): Promise<string> {
+async function makeApp(options?: TwoSiteAppOptions): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "warlock-two-site-"));
 
   temporaryDirectories.push(directory);
-  await writeTwoSiteApp(directory);
+  await writeTwoSiteApp(directory, options);
 
   return directory;
 }
@@ -62,7 +85,81 @@ function get(url: string, host: string): Promise<{ status: number; body: string 
   });
 }
 
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const server = createServer();
+
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const address = server.address();
+      const port = typeof address === "object" && address ? address.port : 0;
+
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+function build(cwd: string): Promise<{ code: number | null; output: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [warlock, "build"], {
+      cwd,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    const timer = setTimeout(() => child.kill("SIGKILL"), 540_000);
+
+    child.stdout.on("data", (chunk) => (output += chunk));
+    child.stderr.on("data", (chunk) => (output += chunk));
+    child.on("error", reject);
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      resolve({ code, output });
+    });
+  });
+}
+
 describe("two-site app", () => {
+  it("builds and starts when each site serves fewer languages than the app", async () => {
+    const source = await makeApp({ siteLocales: true });
+    const built = await build(source);
+
+    expect(built.code, built.output.slice(-4000)).toBe(0);
+
+    const port = await freePort();
+    const server = spawn(process.execPath, ["app.js"], {
+      cwd: join(source, "dist"),
+      env: { ...process.env, NODE_ENV: "", HTTP_PORT: String(port) },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let log = "";
+
+    processes.push(server);
+    server.stdout.on("data", (chunk) => (log += chunk));
+    server.stderr.on("data", (chunk) => (log += chunk));
+
+    const url = `http://127.0.0.1:${port}/`;
+    const deadline = Date.now() + 60_000;
+
+    for (const [site, host] of Object.entries(SITE_HOSTS)) {
+      let response: { status: number; body: string } | undefined;
+
+      while (response === undefined) {
+        try {
+          response = await get(url, host);
+        } catch (error) {
+          if (server.exitCode !== null || Date.now() > deadline) {
+            throw new Error(`${String(error)}\n--- server log ---\n${log.slice(-3000)}`);
+          }
+
+          await new Promise((resolve) => setTimeout(resolve, 250));
+        }
+      }
+
+      expect(response.status, `${site} (${host}): ${log.slice(-3000)}`).toBe(200);
+      expect(response.body).toContain(`${site} home`);
+    }
+  }, 600_000);
+
   it("renders each site's root page in development", async () => {
     const source = await makeApp();
     const evidence: E2EEvidence = {

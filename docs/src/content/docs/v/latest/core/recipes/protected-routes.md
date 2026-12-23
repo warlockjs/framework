@@ -246,14 +246,14 @@ Same factory, attached per-route. Use this when most of a section is public and 
 ```ts title="src/app/posts/controllers/update-post.controller.ts"
 import { ResourceNotFoundError } from "@warlock.js/core";
 import { type GuardedRequestHandler } from "app/auth/types/guarded-request.type";
-import { Post } from "../models/post";
+import { postsRepository } from "../repositories/posts.repository";
 import { type UpdatePostSchema, updatePostSchema } from "../schema/update-post.schema";
 
 export const updatePostController: GuardedRequestHandler<UpdatePostSchema> = async ({
   request,
   response,
 }) => {
-  const post = await Post.find(request.input("id"));
+  const post = await postsRepository.find(request.input("id"));
 
   if (!post) {
     throw new ResourceNotFoundError("Post not found");
@@ -281,7 +281,7 @@ Two things to notice:
 For richer role logic (admin-only fields, scope-based access), the same pattern scales:
 
 ```ts
-if (!request.locals.user.hasRole("editor") && !post.get("author_id") === request.locals.user.id) {
+if (!request.locals.user.hasRole("editor") && post.get("author_id") !== request.locals.user.id) {
   return response.forbidden({ error: "Editors only" });
 }
 ```
@@ -308,10 +308,10 @@ router.group(
 
 ```ts title="src/app/products/controllers/show-product.controller.ts"
 import { type RequestHandler } from "@warlock.js/core";
-import { Product } from "../models/product";
+import { productsRepository } from "../repositories/products.repository";
 
 export const showProductController: RequestHandler = async ({ request, response }) => {
-  const product = await Product.first({ slug: request.input("slug") });
+  const product = await productsRepository.findBy("slug", request.input("slug"));
 
   if (!product) {
     return response.notFound({ error: "Product not found" });

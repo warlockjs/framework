@@ -280,6 +280,34 @@ They parse real TypeScript/JSX syntax with the same oxc-parser adapter as the ex
 | `WL9024` | Integration spec imports nothing that needs the app (warning)                                            | Use `<name>.unit.spec.ts` under `src/`, for example in `src/app/<module>/tests/`.                                                                                  |
 | `WL9104` | Translation key computed at runtime in `src/web` (a page then ships every group)                         | Use a literal key or a static-prefix template, or declare `config.translations = { keys, exhaustive: true }` on the page.                                          |
 
+## Repository conventions
+
+Services and controllers read and write through a repository. These are **warnings**: they never change the exit code unless you set a code to `"error"`.
+
+| Code     | Finding                                                                                                                       | Fix                                                                                             |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `WL9028` | A service or controller calls a data method on a model (`User.find()`, `Order.query()`)                                       | Call the model's repository. A method of your own holds any query the built-ins cannot express. |
+| `WL9029` | A `*.repository.ts` class or object over a model does not extend `RepositoryManager`                                          | Extend `RepositoryManager`, set `source`, and export one instance.                              |
+| `WL9030` | A repository method only passes its own arguments to a built-in (`findById(id)` returning `this.find(id)` or `User.find(id)`) | Remove it and call the built-in.                                                                |
+
+A model is a class whose base resolves, through the project's imports, to `Model` or `Auth`; a capitalized name alone never counts. Calls on a record (`post.save()`, `user.merge()`) are fine, and tests, seeds, migrations, commands and models are not looked at. A method that adds a condition, a scope, an eager load or any other argument is not a repeat.
+
+Each of the three codes lists its first 10 findings, then one line with how many more there are and in how many files. Change the number with `maxRuleFindings` in `.warlock-check.json` (`0` lists all). A code you raise to `error` always lists every finding. Silence one place with `// warlock-check-ignore WL9028 -- reason` on the line above, or a whole rule with `"rules": { "WL9028": "off" }`.
+
+## Files that are never loaded
+
+`WL9031` (warning) names a `routes.ts`, `main.ts`, `worker.ts`, event listener, locale or command file that sits where the framework does not look, and that no file imports.
+
+| File                   | Loads from                                                              |
+| ---------------------- | ----------------------------------------------------------------------- |
+| `routes.ts`            | `src/app/<module>/routes.ts`                                            |
+| `main.ts`, `worker.ts` | `src/app/` or `src/app/<module>/`                                       |
+| Listeners              | `src/app/<module>/events/`, not its sub-folders                         |
+| Locales                | `src/app/<module>/utils/locales.json` or `utils/locales/<feature>.json` |
+| Commands               | `commands/` folders under `src/app`, not their sub-folders              |
+
+Outside `src/app` a file is reported only when its content shows it expects to be loaded, for example a `routes.ts` that uses `router`. Silence one file with `// warlock-check-ignore WL9031` on its first line.
+
 ## Boundary, barrel and locale conventions
 
 | Code     | Finding                                                                                                                                                                                     | Fix                                                                                                                             |

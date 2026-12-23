@@ -112,3 +112,26 @@ describe("parseCliArgs — full command lines from the docblock", () => {
     expect(parsed.options).toEqual({ port: "3000", fresh: true });
   });
 });
+
+describe("parseCliArgs with repeatable options", () => {
+  const schema = [
+    { name: "env", alias: "e", type: "string" as const, repeatable: true },
+    { name: "out", type: "string" as const },
+  ];
+
+  it("lists every value of a repeatable option, under any spelling", () => {
+    const parsed = parseCliArgs(
+      ["node", "warlock", "e2e", "--env", "A=1", "--env=B=2", "-e", "C=3", "--env"],
+      schema,
+    );
+
+    expect(parsed.repeated).toEqual({ env: ["A=1", "B=2", "C=3", ""] });
+  });
+
+  it("keeps the last value in options and lists nothing for other options", () => {
+    const parsed = parseCliArgs(["node", "warlock", "e2e", "--out", "a", "--out", "b"], schema);
+
+    expect(parsed.options.out).toBe("b");
+    expect(parsed).not.toHaveProperty("repeated");
+  });
+});

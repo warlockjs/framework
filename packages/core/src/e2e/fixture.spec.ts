@@ -126,6 +126,61 @@ describe("owned app fixture", () => {
     expect(report.processes[0].stopped).toBe(true);
   });
 
+  describe("per-run environment", () => {
+    const echo: Command = [
+      process.execPath,
+      "-e",
+      "require('node:http').createServer((_q,r)=>r.end(JSON.stringify(process.env))).listen(Number(process.env.PORT),'127.0.0.1')",
+    ];
+    async function begin() {
+      const source = await tempDirectory();
+      await writeFile(join(source, ".env.e2e"), "DB_NAME=default\n");
+      await writeFile(join(source, ".env.ci"), "DB_NAME=ci\nFROM_CI=yes\n");
+      const fixture = await AppFixture.create(evidence());
+      cleanups.push(() => fixture.stop());
+      return { source, fixture };
+    }
+
+    it("replaces the env file, lets overrides win and tells the app its worker", async () => {
+      const { source, fixture } = await begin();
+      const context = await fixture.start(
+        {
+          directory: source,
+          start: echo,
+          envFile: false,
+          env: ({ worker }) => ({ DB_NAME: "from-spec", SPEC_WORKER: String(worker) }),
+        },
+        { envFile: ".env.ci", env: { DB_NAME: "from-run", NODE_ENV: "test" }, worker: 3 },
+      );
+      const body = (await fetch(context.url).then((response) => response.json())) as object;
+      expect(context.worker).toBe(3);
+      expect(body).toMatchObject({
+        DB_NAME: "from-run",
+        FROM_CI: "yes",
+        NODE_ENV: "test",
+        SPEC_WORKER: "3",
+        WARLOCK_E2E_WORKER: "3",
+      });
+    }, 20_000);
+
+    it.each([
+      [".env.absent", "The e2e env file .env.absent does not exist"],
+      ["../outside", "must live inside the app directory"],
+    ])("keeps the env file rules for the run's %s", async (envFile, message) => {
+      const { source, fixture } = await begin();
+      await expect(fixture.start({ directory: source, start: echo }, { envFile })).rejects.toThrow(
+        message,
+      );
+    });
+
+    it("refuses to override a variable the fixture sets itself", async () => {
+      const { source, fixture } = await begin();
+      await expect(
+        fixture.start({ directory: source, start: echo }, { env: { HTTP_PORT: "1" } }),
+      ).rejects.toThrow("The e2e fixture sets HTTP_PORT itself");
+    });
+  });
+
   describe("build and startup budgets", () => {
     const readyServer: Command = [
       process.execPath,

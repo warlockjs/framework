@@ -208,6 +208,14 @@ request.setLocaleCode("ar");
 
 After this, every `t(...)` and `getLocalized(...)` in the same request returns Arabic. Useful for user-preference overrides (e.g. "this user has set their language to ar in their profile — switch the request's locale on auth").
 
+### Remembering the visitor's choice — `response.setLocale()`
+
+```ts
+response.setLocale("ar"); // every later request from this browser
+```
+
+Writes the `locale` cookie (`HttpOnly`, `http.cookies.options` applies) and the `warlock.locale-preference` cookie (the one `changeLocaleCode()` writes), both on `Path=/` for `web.localePreference.maxAge` seconds (default one year). The preference outranks the `locale` header and cookie. Never write or clear these cookies by name. A locale outside `app.localeCodes` throws `UnknownLocaleError`.
+
 ## Localized columns — `getLocalized`
 
 When a column stores per-locale values as an array:

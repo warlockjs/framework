@@ -50,9 +50,10 @@ router.put("/posts/:id", updatePostController, {
 
 ```ts title="src/app/posts/services/update-post.service.ts"
 import { authorize } from "@warlock.js/access";
+import { postsRepository } from "../repositories/posts.repository";
 
 export async function updatePost(user: Auth, postId: string, changes: PostChanges) {
-  const post = await Post.find(postId);
+  const post = await postsRepository.find(postId);
 
   // instance-level: the grant passed at the route; now enforce ownership
   await authorize(user, "posts.update", { resource: post });

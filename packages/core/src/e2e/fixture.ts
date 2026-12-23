@@ -72,6 +72,37 @@ export function isolatedEnvironment(
 }
 
 /**
+ * Throw when a per-run override names a variable the fixture sets itself: the
+ * value would be ignored, or would point the app outside its disposable copy.
+ */
+export function assertOverridableVariables(
+  variables: Record<string, string>,
+  platform: NodeJS.Platform = process.platform,
+): void {
+  const fixed = [
+    "HOST",
+    "HTTP_HOST",
+    "PORT",
+    "HTTP_PORT",
+    "PATH",
+    "HOME",
+    "USERPROFILE",
+    "XDG_CONFIG_HOME",
+    "XDG_CACHE_HOME",
+    "TMPDIR",
+    "TEMP",
+    "TMP",
+    ...(platform === "win32" ? ["APPDATA", "LOCALAPPDATA"] : []),
+  ];
+  for (const key of Object.keys(variables)) {
+    // Windows environment names ignore case.
+    const name = platform === "win32" ? key.toUpperCase() : key;
+    if (fixed.includes(name) || name.startsWith("WARLOCK_E2E"))
+      throw new Error(`The e2e fixture sets ${key} itself; it cannot be overridden`);
+  }
+}
+
+/**
  * Read the variables of a dotenv file: `KEY=value` lines, an optional `export `, `#`
  * comments, and single or double quotes around a value. No interpolation.
  */
@@ -116,6 +147,13 @@ async function readAppEnvFile(
   return {};
 }
 
+/**
+ * Ports of the fixtures still running in this process. A reservation is closed
+ * just before the app binds, so without this a parallel run could be handed the
+ * same port and poll another run's app for readiness.
+ */
+const claimedPorts = new Set<number>();
+
 async function reservePort(): Promise<{ port: number; release: () => Promise<void> }> {
   const server = createServer();
   await new Promise<void>((accept, reject) => {
@@ -125,6 +163,11 @@ async function reservePort(): Promise<{ port: number; release: () => Promise<voi
   const address = server.address();
   if (!address || typeof address === "string")
     throw new Error("Could not reserve an ephemeral fixture port");
+  if (claimedPorts.has(address.port)) {
+    await new Promise<void>((accept) => server.close(() => accept()));
+    return reservePort();
+  }
+  claimedPorts.add(address.port);
   return {
     port: address.port,
     release: () =>
@@ -186,6 +229,7 @@ async function linkModules(source: string, destination: string): Promise<void> {
 export class AppFixture {
   readonly processes: OwnedProcess[] = [];
   context?: FixtureContext;
+  private claimedPort?: number;
   private constructor(
     readonly root: string,
     private evidence: E2EEvidence,
@@ -246,18 +290,23 @@ export class AppFixture {
     ].map((path) => (isAbsolute(path) ? path : join(this.root, path))))
       await mkdir(path, { recursive: true });
     const reservation = await reservePort();
+    this.claimedPort = reservation.port;
+    const worker = runOptions.worker ?? 1;
     const context: FixtureContext = {
       directory,
       dataRoot,
       port: reservation.port,
       url: `http://127.0.0.1:${reservation.port}`,
       portFile,
+      worker,
     };
     this.context = context;
     try {
       await options.prepare?.(context);
       runOptions.signal?.throwIfAborted();
-      const appEnv = await readAppEnvFile(source, options.envFile);
+      const overrides = runOptions.env ?? {};
+      assertOverridableVariables(overrides);
+      const appEnv = await readAppEnvFile(source, runOptions.envFile ?? options.envFile);
       const additions =
         typeof options.env === "function" ? options.env(context) : (options.env ?? {});
       const env = isolatedEnvironment(
@@ -266,7 +315,9 @@ export class AppFixture {
           ...appEnv,
           NODE_ENV: "production",
           ...additions,
+          ...overrides,
           WARLOCK_E2E: "1",
+          WARLOCK_E2E_WORKER: String(worker),
           HOST: "127.0.0.1",
           HTTP_HOST: "127.0.0.1",
           PORT: String(options.portFromFile ? 0 : context.port),
@@ -373,6 +424,7 @@ export class AppFixture {
         "Owned fixture teardown failed; disposable files retained for inspection: " +
           errors.map(String).join("; "),
       );
+    if (this.claimedPort !== undefined) claimedPorts.delete(this.claimedPort);
     await rm(this.root, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 });
   }
 }

@@ -204,7 +204,7 @@ pnpm warlock generate.repository products/product
 Output:
 
 ```ts title="src/app/products/repositories/products.repository.ts"
-import type { FilterByOptions, RepositoryOptions } from "@warlock.js/core";
+import type { FilterRules, RepositoryOptions, TypedRepositoryOptions } from "@warlock.js/core";
 import { RepositoryManager } from "@warlock.js/core";
 import { Product } from "../models/product";
 
@@ -212,16 +212,16 @@ type ProductListFilter = {
   // Repository list filters
 };
 
-export type ProductListOptions = RepositoryOptions & ProductListFilter;
+export type ProductListOptions = TypedRepositoryOptions<ProductListFilter>;
 
 export class ProductsRepository extends RepositoryManager<Product, ProductListFilter> {
   public source = Product;
 
-  protected defaultOptions: RepositoryOptions = this.withDefaultOptions({});
+  protected defaultOptions: Partial<RepositoryOptions> = {};
 
-  protected filterBy: FilterByOptions = this.withDefaultFilters({
+  protected filterBy: FilterRules = {
     name: "like",
-  });
+  };
 }
 
 export const productsRepository = new ProductsRepository();
@@ -230,7 +230,7 @@ export const productsRepository = new ProductsRepository();
 Three knobs to set before this is useful:
 
 ```ts title="src/app/products/repositories/products.repository.ts"
-import type { FilterByOptions, RepositoryOptions } from "@warlock.js/core";
+import type { FilterRules, RepositoryOptions } from "@warlock.js/core";
 import { RepositoryManager } from "@warlock.js/core";
 import { Product } from "../models/product";
 
@@ -247,26 +247,26 @@ export type ProductListOptions = RepositoryOptions & ProductListFilter;
 export class ProductsRepository extends RepositoryManager<Product, ProductListFilter> {
   public source = Product;
 
-  protected defaultOptions: RepositoryOptions = this.withDefaultOptions({
+  protected defaultOptions: RepositoryOptions = {
     orderBy: {
       createdAt: "desc",
     },
-  });
+  };
 
-  protected filterBy: FilterByOptions = this.withDefaultFilters({
+  protected filterBy: FilterRules = {
     id: "=",
     ids: ["in", "id"],
     slug: "=",
     in_stock: "=",
     search: ["like", "name"],
-  });
+  };
 }
 
 export const productsRepository = new ProductsRepository();
 ```
 
-- **`filterBy`** — a map of "query-string key" to "(operator, column?)". `["in", "id"]` means `?ids[]=...` filters by `WHERE id IN (...)`. `["like", "name"]` means `?search=foo` becomes `WHERE name LIKE '%foo%'`. `withDefaultFilters(...)` merges your rules on top of the framework defaults.
-- **`defaultOptions`** — the default sort. `withDefaultOptions(...)` merges over the framework defaults. Override per-request via `request.input("orderBy")` if you expose it.
+- **`filterBy`** — a map of "query-string key" to "(operator, column?)". `["in", "id"]` means `?ids[]=...` filters by `WHERE id IN (...)`. `["like", "name"]` means `?search=foo` becomes `WHERE name LIKE '%foo%'`. Only the keys you declare filter a list.
+- **`defaultOptions`** — the default sort. Override per-request via `request.input("orderBy")` if you expose it.
 
 ## Step 5 — Generate the controllers
 
@@ -357,14 +357,14 @@ Now the controller — the inferred `CreateProductSchema` type comes from the sc
 
 ```ts title="src/app/products/controllers/create-product.controller.ts"
 import { type Request, type RequestHandler } from "@warlock.js/core";
-import { Product } from "../models/product";
+import { productsRepository } from "../repositories/products.repository";
 import { type CreateProductSchema, createProductSchema } from "../schema/create-product.schema";
 
 export const createProductController: RequestHandler<Request<CreateProductSchema>> = async ({
   request,
   response,
 }) => {
-  const product = await Product.create(request.validated());
+  const product = await productsRepository.create(request.validated());
 
   return response.successCreate({ product });
 };
@@ -379,11 +379,11 @@ createProductController.validation = {
 For anything richer than a one-liner, extract a service:
 
 ```ts title="src/app/products/services/create-product.service.ts"
-import { Product } from "../models/product";
+import { productsRepository } from "../repositories/products.repository";
 import { type CreateProductSchema } from "../schema/create-product.schema";
 
 export async function createProductService(data: CreateProductSchema) {
-  return Product.create(data);
+  return productsRepository.create(data);
 }
 ```
 
@@ -410,24 +410,38 @@ export type UpdateProductSchema = Infer<typeof updateProductSchema>;
 
 `.partial()` makes every field optional. `.without("slug")` drops a field entirely (you might forbid slug updates). Pick what fits.
 
+Updating takes two steps, a lookup and a write, so it goes in a service:
+
+```ts title="src/app/products/services/update-product.service.ts"
+import { ResourceNotFoundError } from "@warlock.js/core";
+import { productsRepository } from "../repositories/products.repository";
+import { type UpdateProductSchema } from "../schema/update-product.schema";
+
+export async function updateProductService(id: string, data: UpdateProductSchema) {
+  const product = await productsRepository.find(id);
+
+  if (!product) {
+    throw new ResourceNotFoundError("Product not found");
+  }
+
+  await product.merge(data).save();
+
+  return product;
+}
+```
+
 The controller:
 
 ```ts title="src/app/products/controllers/update-product.controller.ts"
-import { ResourceNotFoundError, type Request, type RequestHandler } from "@warlock.js/core";
-import { Product } from "../models/product";
+import { type Request, type RequestHandler } from "@warlock.js/core";
+import { updateProductService } from "../services/update-product.service";
 import { type UpdateProductSchema, updateProductSchema } from "../schema/update-product.schema";
 
 export const updateProductController: RequestHandler<Request<UpdateProductSchema>> = async ({
   request,
   response,
 }) => {
-  const product = await Product.find(request.input("id"));
-
-  if (!product) {
-    throw new ResourceNotFoundError("Product not found");
-  }
-
-  await product.merge(request.validated()).save();
+  const product = await updateProductService(request.input("id"), request.validated());
 
   return response.success({ product });
 };
@@ -441,18 +455,27 @@ updateProductController.validation = {
 
 ### Wire the remove controller
 
-```ts title="src/app/products/controllers/remove-product.controller.ts"
-import { ResourceNotFoundError, type RequestHandler } from "@warlock.js/core";
-import { Product } from "../models/product";
+```ts title="src/app/products/services/remove-product.service.ts"
+import { ResourceNotFoundError } from "@warlock.js/core";
+import { productsRepository } from "../repositories/products.repository";
 
-export const removeProductController: RequestHandler = async ({ request, response }) => {
-  const product = await Product.find(request.input("id"));
+export async function removeProductService(id: string) {
+  const product = await productsRepository.find(id);
 
   if (!product) {
     throw new ResourceNotFoundError("Product not found");
   }
 
   await product.destroy();
+}
+```
+
+```ts title="src/app/products/controllers/remove-product.controller.ts"
+import { type RequestHandler } from "@warlock.js/core";
+import { removeProductService } from "../services/remove-product.service";
+
+export const removeProductController: RequestHandler = async ({ request, response }) => {
+  await removeProductService(request.input("id"));
 
   return response.success({ message: "Product deleted" });
 };

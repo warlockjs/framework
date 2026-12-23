@@ -164,17 +164,45 @@ For the full `Restful` surface (lifecycle hooks, middleware, return shapes), see
 
 Admins should see soft-deleted rows. The endpoint bypasses the global scope and filters for `deletedAt IS NOT NULL`:
 
+A global scope can only be bypassed with a query of your own, so the trash queries live on the repository:
+
+```ts title="src/app/products/repositories/products.repository.ts"
+import { RepositoryManager } from "@warlock.js/core";
+import { Product } from "../models/product/product.model";
+
+class ProductsRepository extends RepositoryManager<Product> {
+  public source = Product;
+
+  /** Soft-deleted rows, latest deletion first. */
+  public listTrashed(): Promise<Product[]> {
+    return Product.query()
+      .withoutGlobalScope("notDeleted")
+      .whereNotNull("deletedAt")
+      .orderBy("deletedAt", "desc")
+      .get();
+  }
+
+  /** A row by id, soft-deleted or not. */
+  public findWithTrashed(id: string): Promise<Product | null> {
+    return Product.query().withoutGlobalScope("notDeleted").where("id", id).first();
+  }
+
+  /** Bring a soft-deleted row back. Its `restored` event clears the cached reads that hid it. */
+  public restore(id: string): Promise<Product> {
+    return Product.restore(id);
+  }
+}
+
+export const productsRepository = new ProductsRepository();
+```
+
 ```ts title="src/app/products/controllers/list-trashed-products.controller.ts"
 import type { RequestHandler } from "@warlock.js/core";
-import { Product } from "../models/product/product.model";
+import { productsRepository } from "../repositories/products.repository";
 import { ProductResource } from "../resources/product.resource";
 
 export const listTrashedProductsController: RequestHandler = async ({ request, response }) => {
-  const trashed = await Product.query()
-    .withoutGlobalScope("notDeleted")
-    .whereNotNull("deletedAt")
-    .orderBy("deletedAt", "desc")
-    .get();
+  const trashed = await productsRepository.listTrashed();
 
   return response.success({
     products: trashed.map((product) => new ProductResource(product).toJSON()),
@@ -221,14 +249,14 @@ Cascade ships a `Model.restore(id)` static that clears the soft-delete timestamp
 
 ```ts title="src/app/products/controllers/restore-product.controller.ts"
 import { t, type RequestHandler } from "@warlock.js/core";
-import { Product } from "../models/product/product.model";
+import { productsRepository } from "../repositories/products.repository";
 import { ProductResource } from "../resources/product.resource";
 
 export const restoreProductController: RequestHandler = async ({ request, response }) => {
   const id = request.input("id");
 
   try {
-    const product = await Product.restore(id);
+    const product = await productsRepository.restore(id);
 
     return response.success({
       product: new ProductResource(product).toJSON(),
@@ -286,13 +314,10 @@ The model is configured for soft delete by default. To hard-delete (the GDPR cas
 
 ```ts title="src/app/products/controllers/permanently-delete-product.controller.ts"
 import { t, type RequestHandler } from "@warlock.js/core";
-import { Product } from "../models/product/product.model";
+import { productsRepository } from "../repositories/products.repository";
 
 export const permanentlyDeleteProductController: RequestHandler = async ({ request, response }) => {
-  const product = await Product.query()
-    .withoutGlobalScope("notDeleted")
-    .where("id", request.input("id"))
-    .first();
+  const product = await productsRepository.findWithTrashed(request.input("id"));
 
   if (!product) {
     return response.notFound({ error: t("products.notFound") });

@@ -163,6 +163,10 @@ They parse real TypeScript/JSX syntax with the same oxc-parser adapter as the ex
 | `WL9025` | `merge()` on an object column of a Cascade model keeps the keys the new value omits (warning)      | Use `model.set({ column: value })` or `model.set("column", value)`; there is no automatic fix.                                                                     |
 | `WL9026` | A convention rule used more than its time budget and was skipped for the rest of the run (warning) | Use `--changed`, raise `ruleBudgetMs` in `.warlock-check.json` (0 turns it off), or turn the rule off.                                                             |
 | `WL9024` | Integration spec imports nothing that needs the app (warning)                                      | Use `<name>.unit.spec.ts` under `src/`, for example in `src/app/<module>/tests/`.                                                                                  |
+| `WL9028` | A service or controller calls a data method on a model (warning)                                   | Call the model's repository.                                                                                                                                       |
+| `WL9029` | A `*.repository.ts` class or object over a model does not extend `RepositoryManager` (warning)     | Extend `RepositoryManager`, set `source`, export one instance.                                                                                                     |
+| `WL9030` | A repository method only passes its own arguments to a built-in (warning)                          | Remove it and call the built-in.                                                                                                                                   |
+| `WL9031` | A routes, main, worker, listener, locale or command file sits where nothing loads it (warning)     | Move it to the folder that loads, or import it from a loaded file.                                                                                                 |
 | `WL9104` | Translation key computed at runtime in `src/web` (the page ships every group)                      | Use a literal key or a static-prefix template, or declare `config.translations = { keys, exhaustive: true }` on the page.                                          |
 
 Web rules apply to `src/web/**/*.tsx`. Components are top-level JSX-returning functions
@@ -195,6 +199,8 @@ name (`auth`/`guard`) or as a `markAuthGuard()` constant initialised in the same
 file; an imported guard with another name must be renamed or the route ignored. A
 route whose options object is only a spread (`{ ...opts }`) is a `WL9006` warning,
 not silently accepted; write `middleware` or `public: true` in the literal.
+
+`WL9028`-`WL9030` each list their first 10 findings, then one summary line; set `maxRuleFindings` in `.warlock-check.json` to change the number (`0` lists all). A rule you raise to `error` always lists every finding. Silence one place with `// warlock-check-ignore WL9028 -- reason`, or a rule with `"rules": { "WL9028": "off" }`. A model is a class that resolves to `Model` or `Auth` through the imports; instance calls, tests, seeds, migrations and commands are not reported. `WL9031` is silenced on the file's first line.
 
 ### Progress and the per-rule time budget
 

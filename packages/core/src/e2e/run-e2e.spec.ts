@@ -26,14 +26,22 @@ const cleanups: (() => void | Promise<void>)[] = [];
 afterEach(async () => {
   for (const cleanup of cleanups.splice(0).reverse()) await cleanup();
 });
-async function setup(hasDocument = true) {
+async function setup(hasDocument = true, contentType = "text/html") {
   holder.closed = false;
   let width = 1280;
   const endpoint = await fakeCdp(({ method, params }) => {
     if (method === "Emulation.setDeviceMetricsOverride") width = Number(params.width);
     if (method === "Runtime.evaluate") {
       const expression = String(params.expression);
-      if (expression.includes("about:blank")) return { result: { result: { value: hasDocument } } };
+      if (expression.includes("about:blank")) {
+        // Run the real condition against a stand-in document.
+        const nodes = { childNodes: { length: hasDocument ? 1 : 0 } };
+        const value = new Function("document", "location", `return ${expression}`)(
+          { contentType, head: nodes, body: nodes },
+          { href: hasDocument ? "http://app.test/" : "about:blank" },
+        ) as boolean;
+        return { result: { result: { value } } };
+      }
       return {
         result: {
           result: {
@@ -81,6 +89,14 @@ describe("browser run evidence against a fake CDP endpoint", () => {
     expect(evidence.screenshots).toEqual([]);
     expect(evidence.processes.every(({ stopped }) => stopped)).toBe(true);
     expect(holder.closed).toBe(true);
+  });
+
+  it("skips final captures when the spec ended on a response that is no page", async () => {
+    const { app, options } = await setup(true, "application/json");
+    const result = await runE2E({ app, run: async () => {} }, options);
+
+    expect(result.evidence.status).toBe("passed");
+    expect(result.evidence.screenshots).toEqual([]);
   });
 
   it("keeps a failure before navigation even though the blank page has no layout to check", async () => {

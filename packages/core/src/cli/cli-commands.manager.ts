@@ -330,6 +330,7 @@ export class CLICommandsManager {
     const verdict = await this.execute(command, {
       options: resolved.options,
       args: resolved.args,
+      repeated: resolved.repeated,
     });
 
     // The process-level exit belongs to the entrypoint, not to `execute`.

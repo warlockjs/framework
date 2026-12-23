@@ -56,7 +56,6 @@ For values you need to read back: API keys you'll later send to a third party, O
 
 ```ts title="src/app/ai-api-keys/services/create-ai-api-key.service.ts"
 import { ConflictError, encrypt, hmacHash } from "@warlock.js/core";
-import { AiApiKey } from "../models/ai-api-key";
 import { aiApiKeysRepository } from "../repositories/ai-api-keys.repository";
 
 export async function createAiApiKeyService(data: { key: string; organization_id: string }) {
@@ -69,7 +68,7 @@ export async function createAiApiKeyService(data: { key: string; organization_id
     throw new ConflictError("API key already exists");
   }
 
-  return AiApiKey.create({
+  return aiApiKeysRepository.create({
     ...data,
     key: encrypt(data.key), // the secret, recoverable
     hash: hmacHash(data.key), // the fingerprint, lookup-able
@@ -82,8 +81,9 @@ This is the canonical pattern: **encrypt the secret, hmacHash the same value for
 
 ```ts title="reading it back"
 import { decrypt } from "@warlock.js/core";
+import { aiApiKeysRepository } from "../repositories/ai-api-keys.repository";
 
-const apiKey = await aiApiKeysRepository.first({ id });
+const apiKey = await aiApiKeysRepository.find(id);
 const plainKey = decrypt(apiKey.get("key"));
 ```
 
@@ -132,7 +132,7 @@ log.info("api-key", "used", { fingerprint: hmacHash(apiKey).slice(0, 8) });
 ### Encrypt + fingerprint together (the canonical pattern)
 
 ```ts
-await Model.create({
+await apiKeysRepository.create({
   key: encrypt(plain),
   hash: hmacHash(plain), // for lookups
   last_four_chars: plain.slice(-4), // for UI display ("ending in 1234")

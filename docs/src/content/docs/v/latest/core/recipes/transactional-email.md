@@ -275,7 +275,7 @@ The service is just a function. Call it from your registration use-case after th
 ```ts title="src/app/auth/services/register.service.ts"
 import { hashPassword } from "@warlock.js/core";
 import { randomBytes } from "node:crypto";
-import { User } from "app/users/models/user";
+import { usersRepository } from "app/users/repositories/users.repository";
 import { sendVerificationEmailService } from "./send-verification-email.service";
 
 type RegisterInput = {
@@ -285,7 +285,7 @@ type RegisterInput = {
 };
 
 export async function registerService(input: RegisterInput) {
-  const user = await User.create({
+  const user = await usersRepository.create({
     email: input.email,
     password: await hashPassword(input.password),
     name: input.name,

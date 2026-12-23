@@ -244,10 +244,10 @@ Note: `socket.rawServer` is a runtime-only container key — it is not declared 
 
 ```ts title="src/app/orders/services/update-order-status.service.ts"
 import { getSocketServer } from "@warlock.js/core";
-import { Order } from "../models/order";
+import { ordersRepository } from "../repositories/orders.repository";
 
 export async function updateOrderStatus(orderId: string, status: string) {
-  const order = await Order.find(orderId);
+  const order = await ordersRepository.find(orderId);
 
   if (!order) {
     return null;

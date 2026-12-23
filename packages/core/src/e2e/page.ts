@@ -121,6 +121,8 @@ export class BrowserPage {
   private loads = 0;
   private pendingRequests = new Map<string, string>();
   private requestUrls = new Map<string, string>();
+  /** The frame and document (loader) that issued each request. */
+  private requestIssuers = new Map<string, { loaderId?: string; frameId?: string }>();
   private lastNetworkActivity = Date.now();
   private mockRules: MockRequestRule[] = [];
   private mockListening = false;
@@ -159,10 +161,21 @@ export class BrowserPage {
     cdp.on("Log.entryAdded", ({ entry }) =>
       evidence.console.push({ at: new Date().toISOString(), level: entry.level, text: entry.text }),
     );
-    cdp.on("Network.requestWillBeSent", ({ requestId, request }, sessionId) => {
+    cdp.on("Page.frameNavigated", ({ frame }, sessionId) => {
+      if (sessionId === undefined && frame.parentId === undefined)
+        this.dropLeftBehind((issuer) => issuer.loaderId !== frame.loaderId);
+    });
+    cdp.on("Page.frameDetached", ({ frameId, reason }) => {
+      // A frame moving to its own process ("swap") keeps its requests.
+      if (reason === "remove") this.dropLeftBehind((issuer) => issuer.frameId === frameId);
+    });
+    cdp.on("Network.requestWillBeSent", (params, sessionId) => {
+      const { requestId, request, loaderId, frameId } = params;
       if (sessionId !== undefined) this.sessionRequests.get(sessionId)?.add(requestId);
       const key = requestKey(requestId, sessionId);
-      this.pendingRequests.set(key, request.url);
+      // A worker's script has no loader, and the page is never told it finished.
+      if (loaderId !== "") this.pendingRequests.set(key, request.url);
+      this.requestIssuers.set(key, { loaderId, frameId });
       this.requestUrls.set(key, request.url);
       this.lastNetworkActivity = Date.now();
     });
@@ -198,12 +211,28 @@ export class BrowserPage {
     const key = requestKey(requestId, sessionId);
     this.pendingRequests.delete(key);
     this.requestUrls.delete(key);
+    this.requestIssuers.delete(key);
     // The parent session sees a frame document's request start, but the frame's own session reports its end, under the same id.
     if (sessionId !== undefined && isNavigationId(requestId)) {
       this.pendingRequests.delete(requestId);
       this.requestUrls.delete(requestId);
     }
     this.lastNetworkActivity = Date.now();
+  }
+
+  /**
+   * The browser reports no end for a request still in flight when the page moves
+   * to another document, nor for some requests of a removed frame, so stop
+   * waiting for the requests of a document or frame that is gone.
+   */
+  private dropLeftBehind(
+    isGone: (issuer: { loaderId?: string; frameId?: string }) => boolean,
+  ): void {
+    for (const [key, issuer] of this.requestIssuers) {
+      if (!isGone(issuer)) continue;
+      if (this.pendingRequests.delete(key)) this.lastNetworkActivity = Date.now();
+      this.requestIssuers.delete(key);
+    }
   }
 
   /**
@@ -550,16 +579,15 @@ export class BrowserPage {
       await this.evaluate(
         "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))",
       );
-      // A document already loaded without a viewport meta tag can keep a wider
-      // layout width after the switch to mobile emulation, which silently
-      // screenshots and asserts the wrong layout. Nothing here can relayout
-      // such a document, so the switch fails loudly instead of continuing.
+      // A document without a viewport meta tag lays out at 980px in mobile
+      // emulation, which silently screenshots and asserts the wrong layout, so
+      // the switch fails loudly instead of continuing.
       if (viewport.mobile) {
         const layoutWidth = await this.evaluate<number>("document.documentElement.clientWidth");
         if (layoutWidth > viewport.width)
           throw new Error(
             `Viewport ${viewport.name} requested ${viewport.width}px but the document reports a ${layoutWidth}px layout width after switching emulation. ` +
-              "A document loaded before the switch, or one without a viewport meta tag (a JSON response or about:blank, say), keeps its old layout width: navigate or reload after switching.",
+              "A document without a viewport meta tag (a JSON response or about:blank, say) lays out wider than a phone: add the tag to the page.",
           );
       }
     });

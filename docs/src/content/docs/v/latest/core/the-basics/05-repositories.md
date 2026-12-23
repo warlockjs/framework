@@ -186,7 +186,7 @@ const { data, pagination } = await productsRepository.listCached({
 });
 ```
 
-The cache key includes the options, so different filter combinations get different cache entries. The framework also wires automatic invalidation: when the model emits `created`, `updated`, or `deleted`, the repository's cache is cleared.
+The cache key includes the options, so different filter combinations get different cache entries. The framework also wires automatic invalidation: when the model emits `created`, `updated`, `deleted` or `restored`, the repository's cache is cleared.
 
 Writes that emit none of those events do not clear the list cache: static atomic operations, `findAndUpdate`, `findOneAndUpdate`, raw SQL and migrations. After such a write, call `await productsRepository.clearCache()` (it removes every cached entry of that repository).
 
@@ -210,7 +210,21 @@ await productsRepository.delete(product.id);
 
 These also fire the model's lifecycle events (`creating` → `created`, `updating` → `updated`, `deleting` → `deleted`), which is how the cache invalidation hook above stays in sync. See **[Events and hooks](/v/latest/cascade/architecture-concepts/events-and-hooks/)** in the Cascade docs for the full event surface.
 
-You can also `create()` directly on the model — `Product.create(...)` — when you're inside a service and don't need the repository's filter machinery. Both paths fire the same events; pick whichever reads cleaner.
+Services and controllers write through the repository, not the model: `productsRepository.create(...)` rather than `Product.create(...)`. The repository's `onCreating` / `onCreate` hooks run only on that path.
+
+## Data access goes through the repository
+
+Services and controllers never call a model (`Product.find()`, `Product.query()`). Use the built-ins:
+
+| To get           | Call                                                                            |
+| ---------------- | ------------------------------------------------------------------------------- |
+| One record by id | `find(id)`                                                                      |
+| One by a field   | `findBy(column, value)`, or `first({ ...filters })`                             |
+| A list           | `list(filters)`, with the accepted filters declared in `filterBy`               |
+| Totals           | `count(filters)`, `sum(field, filters)`, `groupBy(fields, aggregates, filters)` |
+| A write          | `create(data)`, `update(id, data)`, `delete(id)`                                |
+
+Add a method of your own only for what these cannot express, and keep its query inside the repository with `this.newQuery()`. A method that only repeats a built-in, such as `findById(id)` returning `find(id)`, is not needed. [`warlock check`](../cli/check.md#repository-conventions) warns about each of these (`WL9028` to `WL9030`).
 
 ## Aggregation — `sum` / `avg` / `min` / `max` / `groupBy` / `aggregate`
 
@@ -354,9 +368,9 @@ export async function getFaqService(id: number | string) {
 
 ## Running code around writes
 
-The base class defines a set of protected hook methods (`onCreating`, `onCreate`, `onUpdating`, `onUpdate`, `onSaving`, `onSave`, `onDeleting`, `onDelete`, `beforeListing`, `onList`), but **they are not currently wired** — `create()`, `update()`, `delete()`, and `list()` never call them, so overriding them does nothing today. Don't build on them.
+The repository's own `create()`, `update()` and `delete()` call its protected hooks, `onSaving` / `onCreating` / `onUpdating` / `onDeleting` before the write and `onCreate` / `onUpdate` / `onSave` / `onDelete` after it. They do not run for a write that skips the repository, such as `product.save()` or `updateMany()`, and `beforeListing` / `onList` are never called.
 
-To run side effects around a write, use one of these two paths instead:
+Two other paths:
 
 **Cascade model events** — fire on every write (repository or direct `Product.create(...)`), and are exactly what the repository's cache invalidation already listens to:
 

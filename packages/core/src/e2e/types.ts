@@ -17,6 +17,12 @@ export type FixtureContext = {
   url: string;
   /** Write an actual port here when the app binds port 0 itself. */
   portFile: string;
+  /**
+   * Which `warlock e2e --workers` slot runs this spec, from 1. Specs on different
+   * workers run at the same time; use it to give each its own database. The app
+   * receives it as `WARLOCK_E2E_WORKER`.
+   */
+  worker: number;
 };
 export type AppFixtureOptions = {
   directory?: string;
@@ -200,6 +206,15 @@ export type RunE2EOptions = {
   path?: string[];
   outputDirectory?: string;
   signal?: AbortSignal;
+  /** Replaces `app.envFile` and the default `.env.e2e`/`.env` lookup; same rules. */
+  envFile?: string;
+  /**
+   * Variables that win over the env file and `app.env`. The fixture's own
+   * variables cannot be set here.
+   */
+  env?: Record<string, string>;
+  /** The worker number of this run, from 1. @default 1 */
+  worker?: number;
 };
 
 export function defineE2E(spec: E2ESpec): E2ESpec {

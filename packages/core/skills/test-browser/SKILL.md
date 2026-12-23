@@ -85,6 +85,18 @@ exclude production data directories with `exclude: ["storage", "data"]`.
 By default the fixture supplies an OS-assigned `PORT`/`HTTP_PORT`. Prefer the
 port-file handshake above when the app supports binding `0` itself.
 
+## Env per run and parallel workers
+
+`--app-env-file <path>` replaces `app.envFile` and the `.env.e2e`/`.env` lookup (relative to and
+inside the app directory, missing file fails; `--env-file` is Node's own option). `--env KEY=VALUE` (repeatable) wins over the file and
+`app.env`; `HOST`, `HTTP_HOST`, `PORT`, `HTTP_PORT`, `WARLOCK_E2E*`, `PATH`, `HOME` and the
+temp/config/cache variables are refused.
+
+`--workers <n>` (default 1) runs n specs at once. `{worker}` in an `--env` value is the worker
+number (1..n), also `WARLOCK_E2E_WORKER` in the app and `worker` on the fixture context:
+`npx warlock e2e --workers 4 --env DB_NAME=app_e2e_{worker}`. Specs sharing one database must not
+run with more than one worker unless each worker has its own, already provisioned.
+
 ## Interaction and evidence
 
 - Use `page.click` for scrolling, settled boxes and hit testing, including a fresh
@@ -102,10 +114,9 @@ port-file handshake above when the app supports binding `0` itself.
   original viewport. `viewports` overrides the list. Final captures are automatic except on an
   empty `about:blank` when no scene navigated. Keep Grimoire scene filtering enabled
   for focused runs. Check evidence for real failures even when it has zero screenshots.
-  A mobile
-  viewport whose document still reports a wider layout width after the switch fails the step: a
-  document loaded before the switch, or one without a viewport meta tag (a JSON response or
-  `about:blank`), keeps its old layout width, so navigate or reload after switching.
+  Final captures are also skipped on a document that is not HTML (JSON, text, an image). A mobile
+  viewport whose document reports a wider layout width fails the step: a document without a viewport
+  meta tag lays out 980 px wide on a phone, so add the tag to the page.
 - Overflow compares document/body scrollWidth **and innerWidth** against the
   requested width, so a phone that expands to 448 px fails. Keep the viewport meta
   tag; inspect the reported widest element IDs, classes and dimensions.
@@ -115,7 +126,8 @@ port-file handshake above when the app supports binding `0` itself.
   `allowNetworkFailures: [{ url: "/missing", status: 404 }]`. Canceled-request rules
   can match `errorText`. Strings match substrings; regexps are also accepted.
 - `allowPendingRequests: ["/events"]` exempts an intentional stream from network
-  idle, without allowing its errors. `waitForNetworkIdle()` remains available.
+  idle, without allowing its errors. `waitForNetworkIdle()` remains available. It does not wait for a
+  request left behind by a navigation or a removed frame, nor for a worker's own script.
 - `page.mockRequests(rules)` fakes the server for a failure screen: a rule is `{ url, status?, body?,
   headers? }` or `{ url, fail: "unreachable" }`, the first matching rule wins and other requests go
   through; `page.clearMocks()` stops it. A faked failure still counts in the evidence, so list the URL
@@ -137,7 +149,7 @@ through `process.execPath`, avoiding `.cmd` executables that require a shell.
 Read `.warlock/e2e/run-*/evidence.json` and the PNGs/logs on failure. Evidence keeps
 allowed errors, step timings, viewport dimensions and recorded process identities.
 `--out` changes the evidence parent; `--path ./fake-bin,./engine-bin` prepends fake
-binary paths. `runE2E(spec, { outputDirectory, browser, path, signal })` is the
+binary paths. `runE2E(spec, { outputDirectory, browser, path, signal, envFile, env, worker })` is the
 programmatic runner; `E2ERunError.result` exposes evidence on failure.
 
 Cleanup verifies the unique supervisor command line before stopping only its

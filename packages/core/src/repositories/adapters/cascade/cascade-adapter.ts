@@ -65,6 +65,7 @@ export class CascadeAdapter<T extends Model<any>> implements RepositoryAdapterCo
       modelEvents.onCreated(handle),
       modelEvents.onUpdated(handle),
       modelEvents.onDeleted(handle),
+      modelEvents.onRestored(handle),
     );
 
     return events;

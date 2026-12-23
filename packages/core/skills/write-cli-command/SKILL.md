@@ -63,6 +63,7 @@ Each entry in the `options` array:
   text: "--fresh, -f",            // "--key", "-k", "--key, -k", or "-k, --key"
   description: "Drop tables first",
   type: "boolean",                // "string" (default) | "boolean" | "number"
+  repeatable: false,              // true: every value of a repeated flag arrives in `data.repeated[name]`
   defaultValue: false,            // applied if flag missing
   required: false,                // 1 missing required → command refuses to run
 }

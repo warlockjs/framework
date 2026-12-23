@@ -1,5 +1,55 @@
+import { createProblem, type ToolingProblem } from "../problem";
+
 /** Default time one convention rule may use over a whole run, in milliseconds. */
 export const DEFAULT_RULE_BUDGET_MS = 30_000;
+
+/** Default number of findings one capped rule lists before summing up the rest. */
+export const DEFAULT_MAX_RULE_FINDINGS = 10;
+
+/**
+ * Keep the output of a rule that can hit a whole codebase short: each code in
+ * `codes` lists its first `max` warnings, then one summary says how many more
+ * there are and in how many files. A problem raised to an error by the project's
+ * config is always listed. `0` lists everything.
+ */
+export function capRuleFindings(
+  problems: readonly ToolingProblem[],
+  codes: readonly ToolingProblem["code"][],
+  max: number = DEFAULT_MAX_RULE_FINDINGS,
+): ToolingProblem[] {
+  if (max <= 0) return [...problems];
+
+  const listed = new Map<ToolingProblem["code"], number>();
+  const hidden = new Map<ToolingProblem["code"], ToolingProblem[]>();
+  const kept = problems.filter((problem) => {
+    if (problem.severity === "error" || !codes.includes(problem.code)) return true;
+
+    const count = (listed.get(problem.code) ?? 0) + 1;
+
+    listed.set(problem.code, count);
+
+    if (count <= max) return true;
+
+    hidden.set(problem.code, [...(hidden.get(problem.code) ?? []), problem]);
+
+    return false;
+  });
+
+  for (const [code, rest] of hidden) {
+    const files = new Set(rest.map((problem) => problem.file)).size;
+
+    kept.push(
+      createProblem({
+        code,
+        source: "convention",
+        severity: "warning",
+        message: `${rest.length} more ${code} finding(s) in ${files} file(s) are not listed. Set "maxRuleFindings": 0 in .warlock-check.json to list them all, or "rules": { "${code}": "off" } to silence the rule.`,
+      }),
+    );
+  }
+
+  return kept;
+}
 
 /** Per-rule running totals of one convention run. */
 export type RuleBudget = {

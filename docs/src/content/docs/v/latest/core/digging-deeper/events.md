@@ -257,7 +257,7 @@ See [Sending mail](./mail.md) for the full mail surface (drivers, modes, attachm
 
 ## Cascade model events → repository cache invalidation
 
-Cascade models emit their own events (`onCreated`, `onUpdated`, `onDeleted`), and **these are what drive repository cache invalidation** — not any repository-level lifecycle hook. When you back a repository with the Cascade adapter, the adapter subscribes to the model's `onCreated`/`onUpdated`/`onDeleted` events and clears the repository cache on each:
+Cascade models emit their own events (`onCreated`, `onUpdated`, `onDeleted`, `onRestored`), and **these are what drive repository cache invalidation** — not any repository-level lifecycle hook. When you back a repository with the Cascade adapter, the adapter subscribes to the model's `onCreated`/`onUpdated`/`onDeleted`/`onRestored` events and clears the repository cache on each:
 
 ```ts
 // Inside the Cascade adapter (illustrative — you don't write this):
@@ -266,11 +266,12 @@ const modelEvents = this.model.events();
 modelEvents.onCreated((model) => clearRepositoryCache(model));
 modelEvents.onUpdated((model) => clearRepositoryCache(model));
 modelEvents.onDeleted((model) => clearRepositoryCache(model));
+modelEvents.onRestored((model) => clearRepositoryCache(model));
 ```
 
 The practical takeaway: if you mutate data **through the model** (`model.save()`, `model.destroy()`), the repository cache invalidates automatically. If you bypass the model (raw query, bulk update), those events don't fire and the cache won't clear.
 
-> **Repository lifecycle hooks are not the mechanism.** The repository's own `onCreating`/`onUpdating`/`onDeleting`/etc. hooks are defined but **not currently wired** into `create()`/`update()`/`delete()`. Don't rely on them for cache invalidation or side effects — use the model events (above) or override the repository action method directly.
+> **Repository lifecycle hooks are not the mechanism.** The repository's own `onCreating`/`onUpdating`/`onDeleting`/etc. hooks run only when you call the repository's `create()`/`update()`/`delete()`, not when a record is saved directly. For side effects that must follow every write, use the model events (above).
 
 For the model event API itself (subscribing to `onCreated` on your own models), see the Cascade model documentation.
 

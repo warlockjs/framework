@@ -61,7 +61,7 @@ describe("response.setLocale / request.locale — shared cookie name", () => {
 
     // Read back exactly what the writer emitted — name, value, and nothing
     // assumed about either.
-    expect(setCookie).toHaveBeenCalledTimes(1);
+    expect(setCookie).toHaveBeenCalledTimes(2);
     const [writtenName, writtenValue] = setCookie.mock.calls[0]!;
     expect(writtenValue).toBe("ar");
 
@@ -98,24 +98,89 @@ describe("response.setLocale / request.locale — shared cookie name", () => {
     expect(setCookie.mock.calls[0]![1]).toBe("ar");
   });
 
-  it("clears the host-only JS preference before writing the authoritative locale cookie", () => {
+  it("writes both locale cookies for the whole site with a one-year life", () => {
     const { response, clearCookie, setCookie } = createResponse();
-    config.set("http.cookies.options", { domain: ".example.test" });
 
     response.setLocale("ar");
 
-    expect(clearCookie).toHaveBeenCalledWith("warlock.locale-preference", {
+    expect(clearCookie).not.toHaveBeenCalled();
+    expect(setCookie.mock.calls).toEqual([
+      ["locale", "ar", expect.objectContaining({ path: "/", maxAge: 31_536_000, httpOnly: true })],
+      [
+        "warlock.locale-preference",
+        "ar",
+        expect.objectContaining({
+          path: "/",
+          maxAge: 31_536_000,
+          sameSite: "lax",
+          httpOnly: false,
+        }),
+      ],
+    ]);
+  });
+
+  it("lets http.cookies.options win on the locale cookie, keeping the preference host-only and readable", () => {
+    const { response, setCookie } = createResponse();
+    config.set("http.cookies.options", {
+      domain: ".example.test",
+      path: "/app",
+      sameSite: "strict",
+      secure: false,
+      maxAge: 60,
+    });
+
+    response.setLocale("ar");
+
+    expect(setCookie.mock.calls[0]![2]).toMatchObject({
+      domain: ".example.test",
+      path: "/app",
+      sameSite: "strict",
+      secure: false,
+      maxAge: 60,
+    });
+    expect(setCookie.mock.calls[1]![2]).toMatchObject({
+      domain: undefined,
       path: "/",
       sameSite: "lax",
       httpOnly: false,
-      domain: undefined,
+      secure: false,
+      maxAge: 31_536_000,
     });
-    expect(clearCookie.mock.invocationCallOrder[0]).toBeLessThan(
-      setCookie.mock.invocationCallOrder[0] ?? Infinity,
-    );
   });
 
-  it("resolves query, preference, legacy cookie, then header in that order", () => {
+  it("does not add a Max-Age to a locale cookie configured with expires", () => {
+    const { response, setCookie } = createResponse();
+    const expires = new Date("2030-01-01T00:00:00Z");
+    config.set("http.cookies.options", { expires });
+
+    response.setLocale("ar");
+
+    expect(setCookie.mock.calls[0]![2]).toMatchObject({ expires });
+    expect(setCookie.mock.calls[0]![2]).not.toHaveProperty("maxAge");
+  });
+
+  it("uses web.localePreference.maxAge for both cookies", () => {
+    const { response, setCookie } = createResponse();
+    config.set("web", { localePreference: { maxAge: 3600 } });
+
+    response.setLocale("ar");
+
+    expect(setCookie.mock.calls.map((call) => call[2].maxAge)).toEqual([3600, 3600]);
+    config.set("web", {});
+  });
+
+  it("rejects an invalid web.localePreference.maxAge, naming the key and the value", () => {
+    const { response, setCookie } = createResponse();
+    config.set("web", { localePreference: { maxAge: "1y" } });
+
+    expect(() => response.setLocale("ar")).toThrowError(
+      /web\.localePreference\.maxAge.*Received "1y"/,
+    );
+    expect(setCookie).not.toHaveBeenCalled();
+    config.set("web", {});
+  });
+
+  it("resolves query, preference, header, then legacy cookie in that order", () => {
     const preferenceOnly = new Request().setRequest({
       ...makeFastifyShaped({ "warlock.locale-preference": "ar", locale: "en" }),
       headers: { locale: "en" },
@@ -156,7 +221,7 @@ describe("response.setLocale / request.locale — shared cookie name", () => {
   });
 
   it("throws UnknownLocaleError, naming what was given and what is configured, for a locale outside app.localeCodes", () => {
-    const { response, clearCookie } = createResponse();
+    const { response, setCookie } = createResponse();
 
     expect(() => response.setLocale("fr")).toThrowError(UnknownLocaleError);
 
@@ -169,7 +234,7 @@ describe("response.setLocale / request.locale — shared cookie name", () => {
       expect((error as Error).message).toContain("en");
       expect((error as Error).message).toContain("ar");
     }
-    expect(clearCookie).not.toHaveBeenCalled();
+    expect(setCookie).not.toHaveBeenCalled();
   });
 
   it("passes any locale through when the app declares no app.localeCodes allow-list", () => {

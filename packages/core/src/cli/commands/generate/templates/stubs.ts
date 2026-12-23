@@ -286,11 +286,11 @@ export const ${modulePluralName.camel}Repository = new ${modulePluralName.pascal
  */
 export function crudCreateServiceStub(entity: Name): string {
   const moduleSingularName = entity.singular;
-  return `import { ${moduleSingularName.pascal} } from "${modelImportPath(moduleSingularName.kebab)}";
+  return `import { ${entity.plural.camel}Repository } from "../repositories/${entity.plural.kebab}.repository";
 import type { Create${moduleSingularName.pascal}Schema } from "../schema/create-${moduleSingularName.kebab}.schema";
 
 export async function create${moduleSingularName.pascal}Service(data: Create${moduleSingularName.pascal}Schema) {
-  const ${moduleSingularName.camel} = await ${moduleSingularName.pascal}.create(data);
+  const ${moduleSingularName.camel} = await ${entity.plural.camel}Repository.create(data);
   return ${moduleSingularName.camel};
 }
 `;

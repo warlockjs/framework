@@ -18,6 +18,7 @@ function fakeModel() {
       onCreated: register("created"),
       onUpdated: register("updated"),
       onDeleted: register("deleted"),
+      onRestored: register("restored"),
     }),
   };
 
@@ -66,7 +67,7 @@ describe("CascadeAdapter.registerEvents cache invalidation", () => {
       clears++;
     });
 
-    for (const name of ["created", "updated", "deleted"]) {
+    for (const name of ["created", "updated", "deleted", "restored"]) {
       const handler = handlers[name];
       if (!handler) throw new Error(`Cascade adapter did not register the ${name} handler.`);
 

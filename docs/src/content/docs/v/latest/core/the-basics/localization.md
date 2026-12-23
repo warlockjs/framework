@@ -49,13 +49,13 @@ flowchart TD
 
 In precedence order:
 
-| #   | Source                                 | Example                                                                    |
-| --- | -------------------------------------- | -------------------------------------------------------------------------- |
-| 1   | **`?locale` query param**              | `?locale=ar`                                                               |
-| 2   | **`warlock.locale-preference` cookie** | set by the web package, ignored when its value is not in `app.localeCodes` |
-| 3   | **`locale` header**                    | `locale: ar`                                                               |
-| 4   | **`locale` cookie**                    | `Cookie: locale=ar`                                                        |
-| 5   | **`app.localeCode` config**            | defaults to `"en"`                                                         |
+| #   | Source                                 | Example                                                                |
+| --- | -------------------------------------- | ---------------------------------------------------------------------- |
+| 1   | **`?locale` query param**              | `?locale=ar`                                                           |
+| 2   | **`warlock.locale-preference` cookie** | set by `setLocale()` and the web package, ignored if not a locale code |
+| 3   | **`locale` header**                    | `locale: ar`                                                           |
+| 4   | **`locale` cookie**                    | `Cookie: locale=ar`                                                    |
+| 5   | **`app.localeCode` config**            | defaults to `"en"`                                                     |
 
 The explicit per-request `locale` header outranks the server-persisted `locale` cookie, so a client that keeps a cookie jar and also sends the header gets the header's locale. When `app.localeCodes` is declared, a value outside the list is treated as absent, so a forged locale falls back to the default. `request.setLocaleCode(code)` (or assigning `request.locale = code`) caches the locale and short-circuits all of the above for the rest of the request.
 
@@ -78,6 +78,23 @@ Two distinct keys, don't conflate them:
 | `app.locales`    | `string[]`                | the **allowed** locale list; the app config handler preloads `dayjs` locale data for each non-English entry |
 
 Both fields are declared on the `AppConfigurations` type as `localeCode?` and `locales?`. The config handler at `src/config/config-handlers.ts` reads `config.locales` to load `dayjs/locale/<code>`; the request layer reads `app.localeCode` for the default.
+
+## Switching the language: `response.setLocale()`
+
+```ts
+response.setLocale("ar");
+```
+
+It writes two cookies with the new value, both for the whole site (`Path=/`):
+
+| Cookie                      | Attributes                                                                |
+| --------------------------- | ------------------------------------------------------------------------- |
+| `locale`                    | `HttpOnly`, the `response.cookie()` defaults, then `http.cookies.options` |
+| `warlock.locale-preference` | readable by scripts, `SameSite=Lax`, current host only                    |
+
+Both last one year; `web.localePreference.maxAge` (seconds, default `31536000`) changes that, and `http.cookies.options.maxAge` or `expires` wins for the `locale` cookie. The preference cookie is the one `changeLocaleCode()` writes in the browser, and it outranks the `locale` header on later requests. A locale outside `app.localeCodes` throws `UnknownLocaleError`.
+
+A `locale` cookie an earlier response stored on a folder path such as `/api` stays until the browser drops it. The preference cookie outranks it, so `request.locale` still returns the new language.
 
 ## The translation registry
 

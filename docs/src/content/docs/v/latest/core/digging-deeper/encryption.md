@@ -118,10 +118,10 @@ bcrypt is **deliberately slow**. Each call takes ~250ms with `salt: 12`. That's 
 
 ```ts title="src/app/users/services/register-user.service.ts"
 import { hashPassword } from "@warlock.js/core";
-import { User } from "../models/user";
+import { usersRepository } from "../repositories/users.repository";
 
 export async function registerUserService(input: { email: string; password: string }) {
-  const user = await User.create({
+  const user = await usersRepository.create({
     email: input.email,
     password: await hashPassword(input.password),
   });
@@ -225,7 +225,6 @@ The canonical pattern from the reference codebase:
 
 ```ts title="src/app/ai-api-keys/services/create-ai-api-key.service.ts"
 import { ConflictError, encrypt, hmacHash } from "@warlock.js/core";
-import { AiApiKey } from "../models/ai-api-key";
 import { aiApiKeysRepository } from "../repositories/ai-api-keys.repository";
 
 export async function createAiApiKeyService(data: {
@@ -244,7 +243,7 @@ export async function createAiApiKeyService(data: {
     throw new ConflictError("API key already exists");
   }
 
-  return AiApiKey.create({
+  return aiApiKeysRepository.create({
     ...data,
     key: encrypt(data.key), // the secret, recoverable
     hash: hmacHash(data.key), // the fingerprint, lookup-able
@@ -357,7 +356,7 @@ if (step === null) {
 The canonical pattern from `create-ai-api-key.service.ts`:
 
 ```ts
-await Model.create({
+await apiKeysRepository.create({
   key: encrypt(plain),
   hash: hmacHash(plain), // for lookups
   last_four_chars: plain.slice(-4), // for UI display ("ending in 1234")
@@ -376,7 +375,7 @@ export async function rotatePasswordService(
   oldPassword: string,
   newPassword: string,
 ) {
-  const user = await usersRepository.findById(userId);
+  const user = await usersRepository.find(userId);
 
   if (!user) {
     throw new BadRequestError("User not found");
@@ -434,7 +433,7 @@ The standard recipe: store encrypted, look up by fingerprint.
 
 ```ts
 // On write
-await ApiKey.create({
+await apiKeysRepository.create({
   key: encrypt(plain),
   hash: hmacHash(plain),
 });

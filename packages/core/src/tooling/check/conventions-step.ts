@@ -36,6 +36,13 @@ import {
   type ServerGraphCache,
 } from "./server-graph-imports";
 import {
+  createRepositoryCache,
+  repositoryFindings,
+  type RepositoryCache,
+} from "./repository-conventions";
+import { unloadedFileProblems } from "./unloaded-files";
+import {
+  capRuleFindings,
   createRuleBudget,
   DEFAULT_RULE_BUDGET_MS,
   withinBudget,
@@ -59,7 +66,12 @@ const RULES = {
   modelReads: "WL9021 model property reads",
   modelMerge: "WL9025 model merge",
   barrels: "WL9023 barrels",
+  repositories: "WL9028-WL9030 repositories",
+  unloadedFiles: "WL9031 unloaded files",
 } as const;
+
+/** Rules an existing app can hit hundreds of times, so their output is capped. */
+const CAPPED_CODES = ["WL9028", "WL9029", "WL9030"] as const;
 
 /** What one convention run shares between its files. */
 export type ConventionRun = {
@@ -67,6 +79,8 @@ export type ConventionRun = {
   boundary?: ClientBoundaryCache;
   /** The files the production server bundle compiles, found once by the `WL9027` rule. */
   serverGraph?: ServerGraphCache;
+  /** Model and repository classes already resolved by the `WL9028`-`WL9030` rules. */
+  repositories?: RepositoryCache;
   /** Time each rule has used so far; a rule over budget is skipped. */
   budget?: RuleBudget;
 };
@@ -250,6 +264,10 @@ function findingProblem(
  *   (see `modelMergeFindings`);
  * - `WL9024` (warning) an integration spec that imports nothing needing the app
  *   (see `integrationSpecProblems`).
+ * - `WL9028` (warning) a service or controller calls a data method on a model;
+ *   `WL9029` (warning) a repository that does not extend `RepositoryManager`;
+ *   `WL9030` (warning) a repository method that only repeats a built-in
+ *   (see `repositoryFindings`);
  * - `WL9022` server-only code that imports a `.client.*` module, directly or
  *   through other files (see `clientBoundaryProblems`);
  * - `WL9027` (warning) a file the production server bundle compiles imports a
@@ -306,6 +324,9 @@ export function checkFileConventions(
         modelPropertyReadFindings(sourceFile, modelFacts, cwd),
       ),
       ...timed(RULES.modelMerge, noFindings, () => modelMergeFindings(sourceFile, modelFacts, cwd)),
+      ...timed(RULES.repositories, noFindings, () =>
+        repositoryFindings(sourceFile, relativePath, cwd, run.repositories),
+      ),
       // Opt-in: a barrel is a finding only once `rules.WL9023` names a severity.
       ...(["warning", "error"].includes(options.rules?.WL9023 ?? "")
         ? timed(RULES.barrels, noFindings, () => barrelFindings(sourceFile))
@@ -419,6 +440,7 @@ export function runConventions(
   const run: ConventionRun = {
     boundary: createClientBoundaryCache(),
     serverGraph: createServerGraphCache(),
+    repositories: createRepositoryCache(),
     budget,
   };
 
@@ -448,6 +470,23 @@ export function runConventions(
     }
   }
 
+  // `WL9031`: judged against the whole project's imports, not one file.
+  if (options.rules?.WL9031 !== "off") {
+    const unloaded = withinBudget(budget, RULES.unloadedFiles, [] as ToolingProblem[], () =>
+      unloadedFileProblems(cwd, files),
+    );
+
+    problems.push(
+      ...unloaded
+        .filter((problem) => {
+          const text = readFileSync(path.join(cwd, problem.file ?? ""), "utf8");
+
+          return !isIgnored(text.split(/\r?\n/), 1, problem.code);
+        })
+        .map(severityOf),
+    );
+  }
+
   // `WL9105`: every key of every module dictionary carries every configured locale.
   problems.push(
     ...localeCoverageProblems(cwd, configuredLocaleCodes(cwd, options.localeCodes))
@@ -470,7 +509,7 @@ export function runConventions(
     `conventions: done in ${formatSeconds(performance.now() - timer)}, slowest rule ${slowestRule(budget)}`,
   );
 
-  return problems;
+  return capRuleFindings(problems, CAPPED_CODES, options.maxRuleFindings);
 }
 
 function formatSeconds(milliseconds: number): string {
@@ -513,6 +552,16 @@ export function readConventionOptions(cwd: string): ConventionOptions {
     (typeof ruleBudgetMs !== "number" || !Number.isFinite(ruleBudgetMs) || ruleBudgetMs < 0)
   )
     throw new Error("ruleBudgetMs must be a number of milliseconds, 0 or more.");
+  const maxRuleFindings: unknown = Reflect.get(value, "maxRuleFindings");
+  if (
+    maxRuleFindings !== undefined &&
+    (typeof maxRuleFindings !== "number" ||
+      !Number.isInteger(maxRuleFindings) ||
+      maxRuleFindings < 0)
+  )
+    throw new TypeError(
+      `maxRuleFindings in .warlock-check.json must be a whole number of findings, 0 or more. Received ${JSON.stringify(maxRuleFindings)}.`,
+    );
   const guardWrappers: unknown = Reflect.get(value, "guardWrappers");
   if (
     guardWrappers !== undefined &&
@@ -536,6 +585,7 @@ export function readConventionOptions(cwd: string): ConventionOptions {
   return {
     ...(typeof limit === "number" ? { componentLineLimit: limit } : {}),
     ...(typeof ruleBudgetMs === "number" ? { ruleBudgetMs } : {}),
+    ...(typeof maxRuleFindings === "number" ? { maxRuleFindings } : {}),
     ...(Array.isArray(localeCodes) ? { localeCodes: localeCodes as string[] } : {}),
     ...(Array.isArray(guardWrappers) ? { guardWrappers: guardWrappers as string[] } : {}),
     rules: overrides,

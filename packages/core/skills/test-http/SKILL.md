@@ -299,7 +299,16 @@ await testPatch("/products/42", { price: 10 });
 await testDelete("/products/42");
 ```
 
-All accept a relative path (leading `/` optional) and a standard `RequestInit`. The body, if passed, is JSON-stringified automatically; the `Content-Type: application/json` header is set unless you override.
+All accept a relative path (leading `/` optional) and a standard `RequestInit`.
+
+`post`, `put` and `patch` send their body as JSON. `FormData`, `Blob`, `URLSearchParams`, `ArrayBuffer`, typed arrays and streams are sent unchanged, with the content type `fetch` gives them, so a file upload arrives as `multipart/form-data`. A `Content-Type` you set in `headers` always wins.
+
+```ts
+const form = new FormData();
+form.append("file", new Blob(["id,name"], { type: "text/csv" }), "products.csv");
+
+await testPost("/products/import", form);
+```
 
 ### Multi-site apps — the `host` option
 

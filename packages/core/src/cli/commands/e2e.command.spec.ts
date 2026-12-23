@@ -7,6 +7,8 @@ const mock = vi.hoisted(() => ({ runE2E: vi.fn(), loadE2ESpec: vi.fn(), glob: vi
 vi.mock("../../e2e/run-e2e", () => ({ runE2E: mock.runE2E }));
 vi.mock("./load-e2e-spec", () => ({ loadE2ESpec: mock.loadE2ESpec }));
 vi.mock("glob", () => ({ glob: mock.glob }));
+import type { RunE2EOptions } from "../../e2e/types";
+import { parseCliArgs } from "../parse-cli-args";
 import { e2eCommand, e2eCommandAction, readE2EOptions } from "./e2e.command";
 
 afterEach(() => {
@@ -21,7 +23,14 @@ describe("warlock e2e", () => {
     );
     expect(registry).toContain("  e2eCommand,");
     expect(e2eCommand.commandPreload).toBeUndefined();
-    expect(e2eCommand.commandOptions.map(({ name }) => name)).toEqual(["browser", "out", "path"]);
+    expect(e2eCommand.commandOptions.map(({ name }) => name)).toEqual([
+      "browser",
+      "out",
+      "path",
+      "appEnvFile",
+      "env",
+      "workers",
+    ]);
     expect(
       readE2EOptions({
         args: [],
@@ -60,6 +69,95 @@ describe("warlock e2e", () => {
     );
     expect(disposed).toEqual(["/specs/a.e2e.ts", "/specs/b.e2e.ts"]);
     expect(mock.runE2E).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("warlock e2e per-run environment and workers", () => {
+  const parse = (...flags: string[]) =>
+    parseCliArgs(["node", "warlock", "e2e", ...flags], e2eCommand.commandOptions);
+
+  /** Specs whose runs stay open until the test settles them. */
+  function holdRuns(files: string[]) {
+    const running: {
+      options: RunE2EOptions;
+      pass: () => void;
+      fail: (error: Error) => void;
+    }[] = [];
+    vi.spyOn(console, "log").mockImplementation(() => {});
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mock.glob.mockResolvedValue(files);
+    mock.loadE2ESpec.mockResolvedValue({ spec: { app: {} }, dispose: async () => {} });
+    mock.runE2E.mockImplementation(
+      (_spec: unknown, options: RunE2EOptions) =>
+        new Promise((accept, reject) => {
+          running.push({
+            options,
+            pass: () => accept({ evidenceFile: "/evidence.json" }),
+            fail: reject,
+          });
+          options.signal?.addEventListener("abort", () => reject(options.signal?.reason));
+        }),
+    );
+    return running;
+  }
+
+  it("passes --app-env-file and every --env to each run", async () => {
+    const running = holdRuns(["/specs/a.e2e.ts"]);
+    const done = e2eCommandAction(
+      parse("--app-env-file", ".env.ci", "--env", "DB_NAME=app_{worker}", "--env=URL=a=b"),
+    );
+    await vi.waitFor(() => expect(running).toHaveLength(1));
+    running[0]!.pass();
+    await done;
+    expect(running[0]!.options).toMatchObject({
+      envFile: ".env.ci",
+      env: { DB_NAME: "app_1", URL: "a=b" },
+      worker: 1,
+    });
+  });
+
+  it("runs --workers specs at once and hands a free slot the next spec", async () => {
+    const running = holdRuns(["/specs/a.e2e.ts", "/specs/b.e2e.ts", "/specs/c.e2e.ts"]);
+    const done = e2eCommandAction(parse("--workers", "2", "--env", "DB=app_{worker}"));
+    await vi.waitFor(() => expect(running).toHaveLength(2));
+    expect(running.map(({ options }) => options.env)).toEqual([{ DB: "app_1" }, { DB: "app_2" }]);
+    running[1]!.fail(new Error("deliberate failure"));
+    await vi.waitFor(() => expect(running).toHaveLength(3));
+    expect(running[2]!.options.worker).toBe(2);
+    running[0]!.pass();
+    running[2]!.pass();
+    await expect(done).rejects.toThrow("1 browser e2e spec(s) failed");
+    expect(vi.mocked(console.error).mock.calls).toEqual([
+      ["FAIL /specs/b.e2e.ts\nError: deliberate failure"],
+    ]);
+  });
+
+  it("aborts every running spec on Ctrl-C and starts no more", async () => {
+    const running = holdRuns(["/specs/a.e2e.ts", "/specs/b.e2e.ts", "/specs/c.e2e.ts"]);
+    const before = process.listeners("SIGINT");
+    const done = e2eCommandAction(parse("--workers", "2"));
+    await vi.waitFor(() => expect(running).toHaveLength(2));
+    // Called directly: a real signal would also reach the test runner's handler.
+    for (const listener of process.listeners("SIGINT"))
+      if (!before.includes(listener)) listener("SIGINT");
+    await expect(done).rejects.toThrow("2 spec(s) failed, 1 not run");
+    expect(running).toHaveLength(2);
+    expect(process.listeners("SIGINT")).toEqual(before);
+  });
+
+  it.each([
+    [["--workers", "0"], "--workers expects a positive integer"],
+    [["--workers", "two"], "--workers expects a positive integer"],
+    [["--workers"], "--workers expects a positive integer"],
+    [["--app-env-file"], "--app-env-file expects a path"],
+    [["--env"], '--env expects KEY=VALUE, received ""'],
+    [["--env", "NOVALUE"], "--env expects KEY=VALUE"],
+    [["--env", "PORT=3000"], "sets PORT itself"],
+    [["--env", "WARLOCK_E2E_WORKER=3"], "sets WARLOCK_E2E_WORKER itself"],
+  ])("rejects %j before running anything", async (flags, message) => {
+    mock.glob.mockResolvedValue(["/specs/a.e2e.ts"]);
+    await expect(e2eCommandAction(parse(...flags))).rejects.toThrow(message);
+    expect(mock.runE2E).not.toHaveBeenCalled();
   });
 });
 

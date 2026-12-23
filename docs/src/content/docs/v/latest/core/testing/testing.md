@@ -219,6 +219,15 @@ const body = await expectJson<{ product: { id: string } }>(response, 201);
 console.log(body.product.id);
 ```
 
+`post`, `put` and `patch` send their body as JSON. `FormData`, `Blob`, `URLSearchParams`, `ArrayBuffer`, typed arrays and streams are sent unchanged, with the content type `fetch` gives them, so a file upload arrives as `multipart/form-data`. A `Content-Type` you set in `headers` always wins.
+
+```ts
+const form = new FormData();
+form.append("file", new Blob(["id,name"], { type: "text/csv" }), "products.csv");
+
+await testPost("/products/import", form);
+```
+
 `getTestServerUrl()` reads `http.host` + `http.port` from config — change those, the helpers follow.
 
 ### A complete HTTP test
@@ -863,6 +872,26 @@ module differently, stub env and globals, use fake timers and spy): the connecto
 once, and no file saw another file's mock, spy, stub, timer or module cache, in shuffled file
 order across several seeds. A second fixture with four files and `loadAppModules: true`
 gave each file its own mock of the use case behind a route.
+
+#### Coverage runs and main-process memory
+
+With `--coverage`, `"worker-isolated"` needs much more memory in Vitest's main process
+than the other lifetimes. Vitest's coverage provider writes one result per test file and
+merges them all in the main process at the end of the run, and with a fresh module graph per
+file those results are far larger. On a suite
+of 200 small files that import `@warlock.js/core` from source, the results added up to 182 MB
+(about 0.9 MB per file, against 2 MB for the whole run with `"worker"` or `"file"`) and the
+main process peaked near 580 MB instead of about 340 MB. The cost grows with the number of
+files and the size of the graph, and a large suite can end with `JavaScript heap out of memory`.
+Without `--coverage` the main process stayed flat.
+
+Give the main process a larger heap for the coverage run:
+
+```bash
+NODE_OPTIONS=--max-old-space-size=8192 npx vitest run --coverage
+```
+
+Or collect coverage with `lifetime: "file"` and `isolate: true`, which is slower.
 
 ### Measure and size CI workers
 

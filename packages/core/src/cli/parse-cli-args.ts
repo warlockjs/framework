@@ -4,6 +4,12 @@ export type ParsedCliArgs = {
   name: string;
   args: string[];
   options: Record<string, string | boolean>;
+  /**
+   * Every value of each option declared `repeatable` that was passed, in order,
+   * keyed by the option's name. An occurrence without a value is `""`. Absent
+   * when no repeatable option was passed.
+   */
+  repeated?: Record<string, string[]>;
 };
 
 /**
@@ -17,6 +23,7 @@ export type CliOptionSchema = {
   name?: string;
   alias?: string;
   type?: "string" | "boolean" | "number";
+  repeatable?: boolean;
 };
 
 /**
@@ -73,6 +80,26 @@ function collectBooleanKeys(schema: CliOptionSchema[]): Set<string> {
 }
 
 /**
+ * Map the camelCased name and alias of every `repeatable` option to its name.
+ */
+function collectRepeatableKeys(schema: CliOptionSchema[]): Map<string, string> {
+  const keys = new Map<string, string>();
+
+  for (const option of schema) {
+    if (!option.repeatable || !option.name) continue;
+
+    const name = toCamelCase(option.name);
+    keys.set(name, name);
+
+    if (option.alias) {
+      keys.set(toCamelCase(option.alias), name);
+    }
+  }
+
+  return keys;
+}
+
+/**
  * Collect the declared aliases longer than one character (`-st`, `-rs`, `-pm`).
  *
  * A cluster equal to one of these is that alias, not a bundle of single-letter
@@ -119,6 +146,9 @@ function toBoolean(optionToken: string, value: string): boolean {
  *
  * Options the schema does not declare keep the schema-less behaviour.
  *
+ * `options` holds the last value of a repeated option. An option declared
+ * `repeatable` also has every value listed in `repeated`.
+ *
  * @example
  * parseCliArgs(["node", "warlock", "migrate", "--rollback", "file.ts"])
  * // Returns: { name: "migrate", args: [], options: { rollback: "file.ts" } }
@@ -142,6 +172,14 @@ export function parseCliArgs(argv: string[], schema: CliOptionSchema[] = []): Pa
   const options: Record<string, string | boolean> = {};
   const booleanKeys = collectBooleanKeys(schema);
   const multiCharAliases = collectMultiCharAliases(schema);
+  const repeatableKeys = collectRepeatableKeys(schema);
+  const repeated: Record<string, string[]> = {};
+  const setOption = (key: string, value: string | boolean) => {
+    options[key] = value;
+
+    const name = repeatableKeys.get(key);
+    if (name) (repeated[name] ??= []).push(typeof value === "string" ? value : "");
+  };
 
   // Parse arguments starting from index 3 (or 2 if first arg was an option)
   const startIndex = isFirstArgOption ? 2 : 3;
@@ -165,9 +203,12 @@ export function parseCliArgs(argv: string[], schema: CliOptionSchema[] = []): Pa
         // --key=value format
         const key = toCamelCase(withoutDashes.slice(0, equalIndex));
         const value = withoutDashes.slice(equalIndex + 1);
-        options[key] = booleanKeys.has(key)
-          ? toBoolean(`--${withoutDashes.slice(0, equalIndex)}`, value)
-          : value;
+        setOption(
+          key,
+          booleanKeys.has(key)
+            ? toBoolean(`--${withoutDashes.slice(0, equalIndex)}`, value)
+            : value,
+        );
       } else {
         // --key format (check if next arg is a value)
         const key = toCamelCase(withoutDashes);
@@ -178,13 +219,13 @@ export function parseCliArgs(argv: string[], schema: CliOptionSchema[] = []): Pa
         // the file users.ts". Swallowing it silently discarded the operator's
         // only stated scope and rolled back everything.
         if (booleanKeys.has(key)) {
-          options[key] = true;
+          setOption(key, true);
         } else if (nextArg && !nextArg.startsWith("-")) {
           // If next arg exists and doesn't start with -, treat it as value
-          options[key] = nextArg;
+          setOption(key, nextArg);
           i++; // Skip next arg
         } else {
-          options[key] = true;
+          setOption(key, true);
         }
       }
     } else if (arg.startsWith("-") && arg.length > 1) {
@@ -197,26 +238,26 @@ export function parseCliArgs(argv: string[], schema: CliOptionSchema[] = []): Pa
         const rawKey = flags.slice(0, equalIndex);
         const key = toCamelCase(rawKey);
         const value = flags.slice(equalIndex + 1);
-        options[key] = booleanKeys.has(key) ? toBoolean(`-${rawKey}`, value) : value;
+        setOption(key, booleanKeys.has(key) ? toBoolean(`-${rawKey}`, value) : value);
       } else if (flags.length === 1 || multiCharAliases.has(flags)) {
         // Single flag: -f, or a declared multi-character alias: -st
         const key = toCamelCase(flags);
         const nextArg = argv[i + 1];
 
         if (booleanKeys.has(key)) {
-          options[key] = true;
+          setOption(key, true);
         } else if (nextArg && !nextArg.startsWith("-")) {
-          options[key] = nextArg;
+          setOption(key, nextArg);
           i++; // Skip next arg
         } else {
-          options[key] = true;
+          setOption(key, true);
         }
       } else {
         // Multiple flags: -abc becomes { a: true, b: true, c: true }
         // A bundle carries no value and never consumes the next token, so a
         // declared boolean already resolves to `true` here.
         for (const flag of flags) {
-          options[toCamelCase(flag)] = true;
+          setOption(toCamelCase(flag), true);
         }
       }
     } else {
@@ -225,5 +266,7 @@ export function parseCliArgs(argv: string[], schema: CliOptionSchema[] = []): Pa
     }
   }
 
-  return { name: command, args, options };
+  return Object.keys(repeated).length
+    ? { name: command, args, options, repeated }
+    : { name: command, args, options };
 }

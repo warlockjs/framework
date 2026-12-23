@@ -38,9 +38,10 @@ Load it from the orders module's `main.ts` (`import "./policies";`) so it regist
 
 ```ts title="src/app/orders/services/update-order.service.ts"
 import { authorize } from "@warlock.js/access";
+import { ordersRepository } from "../repositories/orders.repository";
 
 export async function updateOrder(user: Auth, orderId: string, changes: OrderChanges) {
-  const order = await Order.find(orderId);
+  const order = await ordersRepository.find(orderId);
 
   // passes only if the user holds `orders.update` AND owns this order
   await authorize(user, "orders.update", { resource: order });

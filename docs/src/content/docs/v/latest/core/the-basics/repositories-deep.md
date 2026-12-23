@@ -596,13 +596,19 @@ const purgedCount = await productsRepository.deleteMany({ status: "archived" });
 
 All single-record writes fire the Cascade model events (`creating` → `created`, `updating` → `updated`, `deleting` → `deleted`). The repository's cache invalidation hooks into these — every write clears the repository's cache namespace.
 
-You can also `create()` directly on the model (`Product.create(...)`) when you're inside a service that has the model imported. Both paths fire the same events; pick whichever reads cleaner.
+Services and controllers write through the repository, not the model: `Product.create(...)` fires the same model events but skips the repository's hooks, and `warlock check` warns about it (`WL9028`).
 
-## Lifecycle hooks are not currently wired
+## Lifecycle hooks
 
-The repository base class defines a set of protected, no-op hook methods — `beforeListing`, `onList`, `onCreating`, `onCreate`, `onUpdating`, `onUpdate`, `onSaving`, `onSave`, `onDeleting`, `onDelete`. **These are not invoked anywhere.** `create()`, `update()`, `delete()`, and `list()` all call the adapter directly and never reach into these methods. Overriding them in a subclass compiles, but the override never runs.
+The repository's `create()`, `update()` and `delete()` call protected hook methods you can override:
 
-Treat them as dead surface until a future release wires them in. Do not build behaviour on them today — to run code around a write, reach for one of the two paths that actually fire:
+| Write      | Before                        | After                     |
+| ---------- | ----------------------------- | ------------------------- |
+| `create()` | `onSaving`, then `onCreating` | `onCreate`, then `onSave` |
+| `update()` | `onSaving`, then `onUpdating` | `onUpdate`, then `onSave` |
+| `delete()` | `onDeleting`                  | `onDelete`                |
+
+They run only on those three methods: not for `product.save()`, `updateMany()` or `deleteMany()`. `beforeListing` and `onList` exist on the base class but are never called; override `list()` instead. Two other ways to run code around a write:
 
 ### Use Cascade model events for create/update/delete side effects
 
@@ -695,7 +701,7 @@ The `listCached` key is built from the options after the request rules above are
 
 ### Invalidation
 
-Invalidation is automatic: when the model fires `created`, `updated`, or `deleted`, the repository's `clearCache()` runs, which removes the entire namespace:
+Invalidation is automatic: when the model fires `created`, `updated`, `deleted` or `restored`, the repository's `clearCache()` runs, which removes the entire namespace:
 
 ```ts
 public registerEvents() {
@@ -919,7 +925,7 @@ What's interesting here:
 - **`simpleSelect: true` is opt-in.** Callers ask for it. Repositories never apply it by default.
 - **`defaultLimit` is 15 at the framework level.** Override in `defaultOptions` to change per repository.
 - **Filter rules are not optional.** A caller passing `{ status: "active" }` with no `status` key in `filterBy` gets an unfiltered query and a silent drop. Wire every filter key you accept.
-- **The repository lifecycle hooks are not wired.** `onCreating`, `onCreate`, `onUpdating`, `onUpdate`, `onSaving`, `onSave`, `onDeleting`, `onDelete`, `beforeListing`, and `onList` exist on the base class but are never called. Use Cascade model events or override the action method instead.
+- **The repository's write hooks run only on its own `create()`, `update()` and `delete()`.** A write that skips them (`product.save()`, `updateMany()`) does not call them; use Cascade model events for those. `beforeListing` and `onList` are never called.
 - **`sortBy` / `sortDirection` apply only without `orderBy`.** `purgeCache` refreshes a cached read when server code sets it; `listCached` ignores it when the request sent it.
 - **A client cannot turn pagination off.** `paginate=false` from the request is ignored unless the repository sets `allowClientUnpaginated = true`. Server code that passes `paginate: false` itself is unaffected, unless the request also sent `paginate=false` (use `all()` for exports).
 - **Cursor pagination owns the sort order for its `cursorColumn`.** Passing `orderBy` on the same column is silently overridden with a console warning.

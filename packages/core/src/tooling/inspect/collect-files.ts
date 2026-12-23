@@ -211,6 +211,7 @@ export function collectFiles(
       const body = parsed.program.body;
       const header = readFileHeader(source, parsed.comments, body[0]?.start ?? source.length);
       record.about = header.about;
+      if (header.text !== undefined) record.headerText = header.text;
       record.tags = header.tags;
       for (const statement of body) {
         const names: string[] = [];

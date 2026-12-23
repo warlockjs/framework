@@ -127,6 +127,10 @@ export type CdpMethods = {
 export type CdpEvents = {
   // https://chromedevtools.github.io/devtools-protocol/tot/Page/#event-loadEventFired
   "Page.loadEventFired": { timestamp: number };
+  // https://chromedevtools.github.io/devtools-protocol/tot/Page/#event-frameNavigated
+  "Page.frameNavigated": { frame: { id: string; parentId?: string; loaderId: string } };
+  // https://chromedevtools.github.io/devtools-protocol/tot/Page/#event-frameDetached
+  "Page.frameDetached": { frameId: string; reason: "remove" | "swap" };
   // https://chromedevtools.github.io/devtools-protocol/tot/Runtime/#event-consoleAPICalled
   "Runtime.consoleAPICalled": { type: string; args: RemoteObject[] };
   // https://chromedevtools.github.io/devtools-protocol/tot/Runtime/#event-exceptionThrown
@@ -144,7 +148,13 @@ export type CdpEvents = {
   // https://chromedevtools.github.io/devtools-protocol/tot/Fetch/#event-requestPaused
   "Fetch.requestPaused": { requestId: string; request: { url: string } };
   // https://chromedevtools.github.io/devtools-protocol/tot/Network/#event-requestWillBeSent
-  "Network.requestWillBeSent": { requestId: string; request: { url: string } };
+  "Network.requestWillBeSent": {
+    requestId: string;
+    request: { url: string };
+    /** Empty for a worker's own script, whose end only the worker is told about. */
+    loaderId?: string;
+    frameId?: string;
+  };
   // https://chromedevtools.github.io/devtools-protocol/tot/Network/#event-responseReceived
   "Network.responseReceived": { requestId: string; response: { url: string; status: number } };
   // https://chromedevtools.github.io/devtools-protocol/tot/Network/#event-loadingFailed

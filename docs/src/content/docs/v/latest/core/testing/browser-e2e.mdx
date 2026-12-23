@@ -5,8 +5,8 @@ sidebar:
   order: 3
 ---
 
-`npx warlock e2e` discovers `e2e/**/*.e2e.{ts,mts,js,mjs}` and runs each spec
-sequentially. Every spec owns a disposable copy of the app, an ephemeral HTTP
+`npx warlock e2e` discovers `e2e/**/*.e2e.{ts,mts,js,mjs}` and runs the specs one
+at a time (or [several at once](#run-specs-in-parallel) with `--workers`). Every spec owns a disposable copy of the app, an ephemeral HTTP
 port, a data root, an isolated environment, and a headless Chrome or Edge profile.
 There is no Playwright, Puppeteer, browser driver download, or shared server.
 
@@ -156,6 +156,43 @@ executable binaries/scripts for the host OS; commands use argument arrays withou
 an implicit shell. On Windows, invoke JavaScript tools with `process.execPath`
 instead of passing `.cmd` wrappers as executables.
 
+## Choose the environment per run
+
+```bash
+npx warlock e2e --app-env-file .env.e2e.ci
+npx warlock e2e --env DB_NAME=app_e2e_ci --env CACHE_DRIVER=memory
+```
+
+`--app-env-file <path>` replaces both `app.envFile` and the `.env.e2e`/`.env` lookup. The same
+rules apply: the file lives inside the app directory, its path is relative to that directory,
+and a missing one fails the spec. Node's own `--env-file` is a different option.
+
+`--env KEY=VALUE` may be repeated. It wins over the env file and `app.env`; the last value
+of a repeated key wins. Shell variables still do not reach the app. The variables the
+harness owns cannot be set this way and are refused by name: `HOST`, `HTTP_HOST`, `PORT`,
+`HTTP_PORT`, anything starting with `WARLOCK_E2E`, and the disposable `PATH` (use
+`--path`), `HOME` and temporary, config and cache directory variables.
+
+## Run specs in parallel
+
+```bash
+npx warlock e2e --workers 4 --env DB_NAME=app_e2e_{worker}
+```
+
+`--workers <n>` (default 1) runs that many specs at once. `{worker}` inside an `--env`
+value becomes the worker number, 1 to n. The app receives it as `WARLOCK_E2E_WORKER`, and
+`prepare`, `env`, `start`, `build` and `run` read it as `worker` on their context.
+
+Each run keeps its own app copy, data root, port, browser profile and evidence directory.
+Databases, caches, queues and other services are not copied: **specs that share one
+database must not run with more than one worker, unless each worker has its own**, chosen
+by `{worker}` or `worker`, and already provisioned. The linked `node_modules` is shared
+too, so a build that writes its cache there is not safe to run in parallel. Workers
+compete for CPU and memory, so a loaded machine may need larger timeouts.
+
+Each spec prints one `PASS` or `FAIL` block when it finishes, so the order follows
+completion. Ctrl-C stops every running spec, cleans each one up and starts no more.
+
 ## Page API
 
 | API                                                    | Behavior                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -169,8 +206,8 @@ instead of passing `.cmd` wrappers as executables.
 | `page.setViewport({ name, width, height, mobile? })`   | Apply named CSS-pixel dimensions and wait two paints.                                                                                                                                                                                                                                                                                                                                           |
 | `page.assertViewport()`                                | Require `innerWidth` to equal the requested width and document/body scrollWidth not to exceed it. Failures report the ten widest offending elements, including IDs, classes and boxes.                                                                                                                                                                                                          |
 | `page.screenshot(name)`                                | Save a numbered PNG at the current viewport; names accept letters, digits, `_` and `-`.                                                                                                                                                                                                                                                                                                         |
-| `page.captureViewports(name, viewports?)`              | Assert and screenshot each named viewport, including overflowing layouts, then restore the original viewport. A mobile viewport whose document still reports a wider layout width (a document loaded before the switch, or one with no viewport meta tag) fails the step instead of being captured at the wrong width; navigate or reload after switching emulation.                            |
-| `page.waitForNetworkIdle(timeoutMs?)`                  | Wait for no in-flight HTTP requests and 300 ms of network quiet.                                                                                                                                                                                                                                                                                                                                |
+| `page.captureViewports(name, viewports?)`              | Assert and screenshot each named viewport, including overflowing layouts, then restore the original viewport. A mobile viewport whose document reports a wider layout width (one with no viewport meta tag) fails the step instead of being captured at the wrong width.                                                                                                                        |
+| `page.waitForNetworkIdle(timeoutMs?)`                  | Wait for no in-flight HTTP requests and 300 ms of network quiet. Requests left behind by a navigation or a removed frame, and a worker's own script, are not waited for.                                                                                                                                                                                                                        |
 | `page.assertHealthy()`                                 | Assert zero unallowlisted console errors, uncaught exceptions, HTTP statuses >=400 and failed/canceled network loads.                                                                                                                                                                                                                                                                           |
 | `page.evaluate<T>(expression, timeoutMs?)`             | Evaluate in the main page context with promise support; page exceptions fail the step.                                                                                                                                                                                                                                                                                                          |
 | `page.mockRequests(rules)`                             | Answer matching requests with a fixed response, or fail them as unreachable, until `clearMocks()`. A rule is `{ url, status?, body?, headers? }` or `{ url, fail: "unreachable" }`; `url` is a string (substring) or a `RegExp`, the first matching rule wins and every other request reaches the network. A string `body` is sent as is, any other value as JSON. Uses the CDP `Fetch` domain. |
@@ -220,7 +257,9 @@ When every scene is filtered out (for example by Grimoire's `changed` or `off`
 mode), the browser can still be on an empty `about:blank`. The runner skips
 automatic final screenshots and viewport checks on that empty document.
 Spec errors, network and console checks, cleanup and evidence still apply.
-Once the browser has a page, final captures run even if a step failed.
+Once the browser has a page, final captures run even if a step failed. They are also
+skipped when the run ends on a document that is not HTML (a JSON response, plain text,
+an image): it has no viewport meta tag, so Chrome lays it out 980 px wide on a phone.
 
 ### Iframes
 
@@ -244,6 +283,7 @@ rule. Long-lived request exemptions do not allow HTTP or console failures.
 npx warlock e2e
 npx warlock e2e 'e2e/account*.e2e.ts' --browser /path/to/chrome
 npx warlock e2e --out ./artifacts/browser --path ./test-bin,./engine-bin
+npx warlock e2e --workers 4 --app-env-file .env.e2e.ci --env DB_NAME=app_e2e_{worker}
 ```
 
 Browser selection is `--browser`, `spec.browser.binary`, `WARLOCK_E2E_BROWSER`,
@@ -259,7 +299,7 @@ screenshots and app/build/browser logs. JSON contains timestamps, step timings,
 console entries, network failures and allowlist decisions, screenshot dimensions,
 recorded supervisor/child PIDs, commands and cleanup outcomes. Failed runs throw
 `E2ERunError`, whose `result` contains these paths and evidence. Programmatic users
-can call `runE2E(spec, { outputDirectory, browser, path, signal })`.
+can call `runE2E(spec, { outputDirectory, browser, path, signal, envFile, env, worker })`.
 
 A unique Node supervisor anchors every owned command's group, retaining the
 foreground PID and keeping its own command line verifiable after a child crashes.

@@ -11,6 +11,31 @@ export const SITE_HOSTS = { landing: "landing.test", client: "client.test" } as 
 /** The route every page names with `apiHref`. */
 export const NAMED_ROUTE = "ping.show";
 
+/** The languages each site serves when the app is written with `siteLocales`. */
+export const SITE_LOCALES = ["en", "ar"] as const;
+
+export type TwoSiteAppOptions = {
+  /**
+   * Gives the app a language no site serves, narrows each site with its own
+   * `localeRouting.locales` and gives each site a `locales.json`. Also writes a
+   * rendering root and a single-bundle build block, for `warlock build`.
+   */
+  siteLocales?: boolean;
+};
+
+const siteRoot = `import { Head, Scripts } from "@warlock.js/web";
+import type { AppProps } from "@warlock.js/web";
+
+export default function App({ children }: AppProps) {
+  return (
+    <html lang="en">
+      <head><Head /></head>
+      <body>{children}<Scripts /></body>
+    </html>
+  );
+}
+`;
+
 const page = (site: string) => `import { apiHref } from "@warlock.js/web";
 
 export default function Page() {
@@ -83,7 +108,11 @@ export async function linkWorkspaceDependencies(directory: string): Promise<void
  * package's dependencies. It also writes a Vitest layout with the HTTP test
  * server (web connector included) in its global setup.
  */
-export async function writeTwoSiteApp(directory: string): Promise<void> {
+export async function writeTwoSiteApp(
+  directory: string,
+  options: TwoSiteAppOptions = {},
+): Promise<void> {
+  const { siteLocales = false } = options;
   const paths: Record<string, string[]> = {};
   const aliases: { find: string; replacement: string }[] = [];
 
@@ -111,7 +140,24 @@ export async function writeTwoSiteApp(directory: string): Promise<void> {
     await writeFile(join(directory, file), content);
   };
 
-  await write("package.json", JSON.stringify({ name: "two-site-fixture", type: "module" }));
+  await write(
+    "package.json",
+    JSON.stringify({
+      name: "two-site-fixture",
+      type: "module",
+      ...(siteLocales
+        ? {
+            dependencies: {
+              react: "*",
+              "react-dom": "*",
+              "@warlock.js/core": "*",
+              "@warlock.js/web": "*",
+            },
+            devDependencies: { vite: "*" },
+          }
+        : {}),
+    }),
+  );
   await write(
     "tsconfig.json",
     JSON.stringify({
@@ -128,7 +174,7 @@ export async function writeTwoSiteApp(directory: string): Promise<void> {
     "warlock.config.ts",
     `import {defineConfig} from '@warlock.js/core';
 import {webConnector} from '@warlock.js/web/connector';
-export default defineConfig({devServer:{generateTypings:false,healthCheckers:false,checkForUpdates:false},connectors:[webConnector({webRoot:${JSON.stringify(join(workspace, "packages/web"))},resolveAlias:${JSON.stringify(aliases)},plugins:[{name:"owned-cache",config:()=>({cacheDir:process.cwd()+"/.warlock/node_modules/.vite", optimizeDeps:{include:["devalue","@mongez/localization","@mongez/react-form"]}})}]})]});`,
+export default defineConfig({${siteLocales ? "build:{singleBundle:true,minify:false}," : ""}devServer:{generateTypings:false,healthCheckers:false,checkForUpdates:false},connectors:[webConnector({webRoot:${JSON.stringify(join(workspace, "packages/web"))},resolveAlias:${JSON.stringify(aliases)},plugins:[{name:"owned-cache",config:()=>({cacheDir:process.cwd()+"/.warlock/node_modules/.vite", optimizeDeps:{include:["devalue","@mongez/localization","@mongez/react-form"]}})}]})]});`,
   );
   await write("public/favicon.ico", "");
   await write(
@@ -137,13 +183,21 @@ export default defineConfig({devServer:{generateTypings:false,healthCheckers:fal
   );
   await write(
     "src/config/app.ts",
-    "export default {localeCode:'en',localeCodes:['en'],baseUrl:'http://127.0.0.1:'+(process.env.HTTP_PORT ?? 0)};",
+    `export default {localeCode:'en',localeCodes:${JSON.stringify(
+      siteLocales ? [...SITE_LOCALES, "de"] : ["en"],
+    )},baseUrl:'http://127.0.0.1:'+(process.env.HTTP_PORT ?? 0)};`,
   );
   await write(
     "src/config/web.ts",
     `export default {sites:${JSON.stringify(
       Object.fromEntries(
-        Object.entries(SITE_HOSTS).map(([site, host]) => [site, { hosts: [host] }]),
+        Object.entries(SITE_HOSTS).map(([site, host]) => [
+          site,
+          {
+            hosts: [host],
+            ...(siteLocales ? { localeRouting: { strategy: "none", locales: SITE_LOCALES } } : {}),
+          },
+        ]),
       ),
     )}};`,
   );
@@ -154,8 +208,15 @@ router.get('/api/ping', ({response}) => response.success({ok:true}), {name:'${NA
   );
 
   for (const site of Object.keys(SITE_HOSTS)) {
-    await write(`src/web/$sites/${site}/root.tsx`, "export {};");
+    await write(`src/web/$sites/${site}/root.tsx`, siteLocales ? siteRoot : "export {};");
     await write(`src/web/$sites/${site}/index.page.tsx`, page(site));
+
+    if (siteLocales) {
+      await write(
+        `src/web/$sites/${site}/locales.json`,
+        JSON.stringify({ [site]: { title: { en: site, ar: site } } }),
+      );
+    }
   }
 
   // The Vitest layout `warlock add test` generates, with the HTTP test server

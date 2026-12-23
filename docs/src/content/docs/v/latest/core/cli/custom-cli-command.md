@@ -63,6 +63,7 @@ Each entry in the `options` array has this shape:
   text: "--from, -f",      // "--key", "-k", "--key, -k", or "-k, --key"
   description: "Start date (YYYY-MM-DD)",
   type: "string",          // "string" (default) | "boolean" | "number"
+  repeatable: false,       // true: every value arrives in `repeated[name]`
   defaultValue: "2026-01-01",
   required: true,
 }

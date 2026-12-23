@@ -1,10 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import {
-  crudCreateServiceStub,
-  crudRepositoryStub,
-  crudSeedStub,
-  repositoryStub,
-} from "../templates/stubs";
+import { crudRepositoryStub, crudSeedStub, repositoryStub } from "../templates/stubs";
 import { generatedBarrels, modelImportPath, setGeneratedBarrels } from "./barrels";
 import { pluralName } from "./name-parser";
 
@@ -25,12 +20,7 @@ describe("generated barrels", () => {
 
   it("change the model import of every stub that names a model", () => {
     const entity = pluralName("post");
-    const stubs = () => [
-      crudRepositoryStub(entity),
-      crudCreateServiceStub(entity),
-      crudSeedStub(entity),
-      repositoryStub(entity),
-    ];
+    const stubs = () => [crudRepositoryStub(entity), crudSeedStub(entity), repositoryStub(entity)];
 
     for (const source of stubs()) {
       expect(source).toContain('from "../models/post";');

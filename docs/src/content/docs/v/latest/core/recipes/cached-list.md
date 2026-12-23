@@ -238,9 +238,18 @@ await productsRepository.clearCache();
 
 Sometimes you need to cache a shape that doesn't fit the repository. A derived statistic, an external API result, a computed report. Reach for `cache.remember(...)`:
 
+The counts go through the repository, so add the two inventory filters it needs to `filterBy`:
+
+```ts title="src/app/products/repositories/products.repository.ts"
+public filterBy: FilterRules = {
+  min_inventory: [">=", "inventory"],
+  max_inventory: ["<=", "inventory"],
+};
+```
+
 ```ts title="src/app/products/services/product-stats.service.ts"
 import { cache } from "@warlock.js/cache";
-import { Product } from "../models/product";
+import { productsRepository } from "../repositories/products.repository";
 
 export async function getProductStatsService() {
   return cache.remember(
@@ -248,9 +257,9 @@ export async function getProductStatsService() {
     5 * 60, // TTL: 5 minutes
     async () => {
       const [total, inStock, lowStock] = await Promise.all([
-        Product.count(),
-        Product.where("inventory", ">", 0).count(),
-        Product.whereBetween("inventory", [1, 5]).count(),
+        productsRepository.count(),
+        productsRepository.count({ min_inventory: 1 }),
+        productsRepository.count({ min_inventory: 1, max_inventory: 5 }),
       ]);
 
       return { total, inStock, lowStock };
@@ -369,6 +378,8 @@ class ProductsRepository extends RepositoryManager<Product, ProductListOptions> 
     category_id: "=",
     status: "=",
     search: ["like", ["name", "description"]],
+    min_inventory: [">=", "inventory"],
+    max_inventory: ["<=", "inventory"],
   };
 
   public defaultOptions: RepositoryOptions = {

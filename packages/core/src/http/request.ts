@@ -858,7 +858,9 @@ export class Request<RequestValidation = any> {
   }
 
   /**
-   * Get authorization header value
+   * The credential of a `Bearer` or `Key` `Authorization` header, without the
+   * scheme (`Bearer abc` gives `abc`). An empty string when the header is
+   * missing or uses another scheme. `authorization` is the whole header value.
    */
   public get authorizationValue(): string {
     const authorization = this.header("authorization");

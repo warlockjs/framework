@@ -736,6 +736,38 @@ A file that the production server bundle compiles imports a static asset (`./log
 npx warlock explain WL9027
 ```
 
+### WL9028
+
+A service or controller calls a data method on a model class (`User.find()`, `Order.query()`, `Post.create()`). Read and write through the model's repository; a query the built-ins cannot express goes in a repository method. Calls on a record (`post.save()`) are fine, and tests, seeds, migrations and commands are not looked at. A warning; silence one place with `// warlock-check-ignore WL9028`, or set `rules.WL9028`. The first 10 are listed (`maxRuleFindings`), or all of them once the rule is raised to an error.
+
+```bash
+npx warlock explain WL9028
+```
+
+### WL9029
+
+A `*.repository.ts` class or object that works with a model and does not extend `RepositoryManager`, so it has none of the built-in lookups, filters, pagination or caching. A warning; configure it in `.warlock-check.json`.
+
+```bash
+npx warlock explain WL9029
+```
+
+### WL9030
+
+A repository method that only passes its own arguments to a built-in, such as `findById(id)` returning `this.find(id)` or `User.find(id)`. A method that adds a condition, a scope, an eager load or another argument is not reported. A warning; configure it in `.warlock-check.json`.
+
+```bash
+npx warlock explain WL9030
+```
+
+### WL9031
+
+A `routes.ts`, `main.ts`, `worker.ts`, event listener, locale or command file sits where neither the dev server nor the production build looks, and no file imports it, so it does nothing. The message names the folder that loads that kind of file. A warning; silence one file with `// warlock-check-ignore WL9031` on its first line. See [files that are never loaded](./check.md#files-that-are-never-loaded).
+
+```bash
+npx warlock explain WL9031
+```
+
 ### WL9105
 
 A translation key in a module's `locales.json` or `locales/<feature>.json` is missing one of the configured locales. The configured locales are `localeCodes` in `src/config/app.ts` or in `.warlock-check.json`; the rule is skipped when neither is set. Defaults to an error; configure severity in `.warlock-check.json`.

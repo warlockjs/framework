@@ -1,14 +1,25 @@
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { checkFileConventions } from "../../../../tooling/check/conventions-step";
-import { pluralName } from "../utils/name-parser";
+import { pluralName, singularName } from "../utils/name-parser";
 import {
+  crudCreateControllerStub,
+  crudCreateServiceStub,
+  crudDeleteControllerStub,
+  crudDeleteServiceStub,
+  crudGetServiceStub,
   crudListControllerStub,
+  crudListServiceStub,
+  crudModelStub,
   crudRepositoryStub,
   crudRoutesStub,
   crudSeedStub,
+  crudShowControllerStub,
+  crudUpdateControllerStub,
+  crudUpdateServiceStub,
   repositoryStub,
   resourceStub,
 } from "./stubs";
@@ -140,5 +151,79 @@ describe("generated modules pass the conventions `warlock check` enforces", () =
     ];
 
     expect(problems.map((problem) => `${problem.file} ${problem.code}`)).toEqual([]);
+  });
+});
+
+describe("a generated module reaches its data through the repository", () => {
+  const posts = pluralName("posts");
+  const post = singularName("posts");
+  const repositoryCodes = /^WL90(28|29|30)$/;
+
+  /** Writes the generated files into a temporary app and returns their repository warnings. */
+  function repositoryWarnings(files: Record<string, string>): string[] {
+    const root = mkdtempSync(path.join(os.tmpdir(), "warlock-generated-"));
+    const all: Record<string, string> = {
+      "models/post/post.model.ts": crudModelStub(post),
+      "models/post/index.ts": 'export * from "./post.model";\n',
+      ...files,
+    };
+
+    try {
+      for (const [file, source] of Object.entries(all)) {
+        const target = path.join(root, "src/app/posts", file);
+
+        mkdirSync(path.dirname(target), { recursive: true });
+        writeFileSync(target, source);
+      }
+
+      return Object.entries(all).flatMap(([file, source]) =>
+        checkFileConventions(`src/app/posts/${file}`, source, root)
+          .filter((problem) => repositoryCodes.test(problem.code))
+          .map((problem) => `${file} ${problem.code}`),
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  }
+
+  it("creates through the repository in the create service", () => {
+    const source = crudCreateServiceStub(post);
+
+    expect(source).toContain('import { postsRepository } from "../repositories/posts.repository";');
+    expect(source).toContain("postsRepository.create(data)");
+    expect(source).not.toContain("Post.create(");
+  });
+
+  it("raises no repository warning on any generated file", () => {
+    expect(
+      repositoryWarnings({
+        "repositories/posts.repository.ts": crudRepositoryStub(posts),
+        "services/create-post.service.ts": crudCreateServiceStub(post),
+        "services/update-post.service.ts": crudUpdateServiceStub(post),
+        "services/list-posts.service.ts": crudListServiceStub(posts),
+        "services/get-post.service.ts": crudGetServiceStub(post),
+        "services/delete-post.service.ts": crudDeleteServiceStub(post),
+        "controllers/create-post.controller.ts": crudCreateControllerStub(post),
+        "controllers/update-post.controller.ts": crudUpdateControllerStub(post),
+        "controllers/list-posts.controller.ts": crudListControllerStub(posts),
+        "controllers/get-post.controller.ts": crudShowControllerStub(post),
+        "controllers/delete-post.controller.ts": crudDeleteControllerStub(post),
+      }),
+    ).toEqual([]);
+  });
+
+  it("raises no repository warning on a standalone repository", () => {
+    expect(
+      repositoryWarnings({ "repositories/posts.repository.ts": repositoryStub(posts) }),
+    ).toEqual([]);
+  });
+
+  it("does warn about a service that calls the generated model", () => {
+    expect(
+      repositoryWarnings({
+        "services/create-post.service.ts":
+          'import { Post } from "../models/post";\nexport const createPost = () => Post.create({});\n',
+      }),
+    ).toEqual(["services/create-post.service.ts WL9028"]);
   });
 });

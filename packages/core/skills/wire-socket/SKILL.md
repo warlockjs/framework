@@ -250,10 +250,10 @@ Socket middleware runs once at handshake — if it errors, the connection is rej
 
 ```ts title="src/app/messages/services/post-message.service.ts"
 import { app } from "@warlock.js/core";
-import { Message } from "../models/message";
+import { messagesRepository } from "../repositories/messages.repository";
 
 export async function postMessageService(input: { channel_id: string; body: string; user: User }) {
-  const message = await Message.create({
+  const message = await messagesRepository.create({
     channel_id: input.channel_id,
     body: input.body,
     author_id: input.user.id,

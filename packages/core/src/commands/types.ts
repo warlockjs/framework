@@ -41,6 +41,14 @@ export type CommandActionData = {
   options: Record<string, string | boolean | number>;
 
   /**
+   * Every value of each option declared `repeatable`, in order, keyed by the
+   * option's name. An occurrence without a value is `""`. `options` holds only
+   * the last one.
+   * @example `--env A=1 --env B=2` → { env: ["A=1", "B=2"] }
+   */
+  repeated?: Record<string, string[]>;
+
+  /**
    * The error a preload step threw, set only for a command whose preload
    * declares `tolerant: true`. The command ran anyway; it decides whether the
    * problem matters.
@@ -220,6 +228,12 @@ export type CLICommandOption = {
    * @default "string"
    */
   type?: "string" | "boolean" | "number";
+
+  /**
+   * The option may be passed several times; every value arrives in
+   * `CommandActionData.repeated`.
+   */
+  repeatable?: boolean;
 
   /**
    * Default value if option is not provided.

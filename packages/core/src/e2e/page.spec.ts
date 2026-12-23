@@ -387,6 +387,64 @@ describe("browser page over a fake CDP endpoint", () => {
   });
 });
 
+describe("requests the page is never told the end of", () => {
+  const request = (requestId: string, loaderId: string, path: string) => ({
+    requestId,
+    loaderId,
+    request: { url: `http://127.0.0.1:12345${path}` },
+  });
+  const navigated = (loaderId: string, parentId?: string) => ({
+    frame: { id: "main", loaderId, parentId },
+  });
+
+  it("stops waiting for the old document's requests when the page navigates", async () => {
+    const { page, endpoint, evidence } = await setup();
+    endpoint.event("Network.requestWillBeSent", request("9.1", "OLD", "/hang"));
+    endpoint.event("Network.requestWillBeSent", request("NEW", "NEW", "/next"));
+    endpoint.event("Page.frameNavigated", navigated("NEW"));
+    await delay(20);
+    // The new document's own request is still awaited.
+    await expect(page.waitForNetworkIdle(50)).rejects.toThrow(
+      "Pending requests: http://127.0.0.1:12345/next",
+    );
+
+    endpoint.event("Network.loadingFinished", { requestId: "NEW" });
+    await page.waitForNetworkIdle(2000);
+    expect(evidence.networkFailures).toEqual([]);
+  });
+
+  it("keeps the page's requests when only a child frame navigates", async () => {
+    const { page, endpoint } = await setup();
+    endpoint.event("Network.requestWillBeSent", request("9.1", "OLD", "/slow"));
+    endpoint.event("Page.frameNavigated", navigated("CHILD", "main"));
+    await delay(20);
+
+    await expect(page.waitForNetworkIdle(50)).rejects.toThrow("Pending requests");
+  });
+
+  it("stops waiting for a removed frame's requests, not for a frame changing process", async () => {
+    const { page, endpoint } = await setup();
+    endpoint.event("Network.requestWillBeSent", {
+      ...request("FRAME", "FRAME", "/frame"),
+      frameId: "child",
+    });
+    endpoint.event("Page.frameDetached", { frameId: "child", reason: "swap" });
+    await delay(20);
+    await expect(page.waitForNetworkIdle(50)).rejects.toThrow("Pending requests");
+
+    endpoint.event("Page.frameDetached", { frameId: "child", reason: "remove" });
+    await page.waitForNetworkIdle(2000);
+  });
+
+  it("does not wait for a worker's script, which only the worker reports as finished", async () => {
+    const { page, endpoint } = await setup();
+    endpoint.event("Network.requestWillBeSent", request("WORKER", "", "/worker.js"));
+    await delay(20);
+
+    await page.waitForNetworkIdle(2000);
+  });
+});
+
 describe("accessibility scans", () => {
   const violation = {
     id: "label",

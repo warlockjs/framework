@@ -150,7 +150,9 @@ export async function inspectApp(options: InspectOptions = {}): Promise<InspectR
   if (wants.has("files") || (wants.has("wiring") && !options.wiringFiles)) {
     const scanned = collectFiles(cwd, warnings);
 
-    if (wants.has("files")) report.files = scanned;
+    if (wants.has("files")) {
+      report.files = scanned.map(({ headerText: _headerText, ...file }) => file);
+    }
     if (wants.has("wiring")) {
       report.wiring = collectWiring(
         cwd,

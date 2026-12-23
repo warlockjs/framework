@@ -9,6 +9,29 @@ export type E2EResult = { outputDirectory: string; evidenceFile: string; evidenc
 
 /** Budget for a whole run when the spec sets no `timeoutMs`. */
 const DEFAULT_RUN_TIMEOUT_MS = 120_000;
+
+type ProcessSignalHandler = (signal: NodeJS.Signals) => void;
+
+const signalHandlers = new Set<ProcessSignalHandler>();
+const dispatchSignal: ProcessSignalHandler = (signal) => {
+  for (const handler of signalHandlers) handler(signal);
+};
+
+/** One process listener however many runs are in progress; returns the unsubscribe. */
+function onProcessSignal(handler: ProcessSignalHandler): () => void {
+  if (!signalHandlers.size) {
+    process.on("SIGINT", dispatchSignal);
+    process.on("SIGTERM", dispatchSignal);
+  }
+  signalHandlers.add(handler);
+
+  return () => {
+    signalHandlers.delete(handler);
+    if (signalHandlers.size) return;
+    process.removeListener("SIGINT", dispatchSignal);
+    process.removeListener("SIGTERM", dispatchSignal);
+  };
+}
 export class E2ERunError extends Error {
   constructor(readonly result: E2EResult) {
     super(
@@ -53,10 +76,9 @@ export async function runE2E(spec: E2ESpec, options: RunE2EOptions = {}): Promis
     abort.abort(options.signal?.reason ?? new Error("Browser e2e aborted"));
   options.signal?.addEventListener("abort", forwardAbort, { once: true });
   if (options.signal?.aborted) forwardAbort();
-  const onInterrupt = () => abort.abort(new Error("Browser e2e interrupted (SIGINT)"));
-  const onTerminate = () => abort.abort(new Error("Browser e2e interrupted (SIGTERM)"));
-  process.on("SIGINT", onInterrupt);
-  process.on("SIGTERM", onTerminate);
+  const stopListening = onProcessSignal((signal) =>
+    abort.abort(new Error(`Browser e2e interrupted (${signal})`)),
+  );
   // The WHOLE run: the fixture's build and start, the browser, and the spec
   // body. It is not a phase budget, and it bounds the phase budgets from above:
   // a `buildTimeoutMs` larger than this one is never reached, so the message
@@ -111,10 +133,11 @@ export async function runE2E(spec: E2ESpec, options: RunE2EOptions = {}): Promis
     // captures the offending layout and remains a run failure.
     if (page) {
       try {
-        // Filtered scenes can leave Chrome's empty initial document in
-        // place. Its default mobile width says nothing about the app.
+        // Filtered scenes can leave Chrome's empty initial document in place, and
+        // a spec can end on a response that is no page (JSON, text, an image).
+        // Neither has a viewport meta tag, so its phone width says nothing about the app.
         const hasDocument = await page.evaluate<boolean>(
-          'location.href !== "about:blank" || document.head.childNodes.length > 0 || document.body.childNodes.length > 0',
+          '/^(text\\/html|application\\/xhtml\\+xml)$/.test(document.contentType) && (location.href !== "about:blank" || document.head.childNodes.length > 0 || document.body.childNodes.length > 0)',
         );
         if (hasDocument) await page.captureViewports("final");
       } catch (error) {
@@ -176,8 +199,7 @@ export async function runE2E(spec: E2ESpec, options: RunE2EOptions = {}): Promis
       }
     }
     options.signal?.removeEventListener("abort", forwardAbort);
-    process.removeListener("SIGINT", onInterrupt);
-    process.removeListener("SIGTERM", onTerminate);
+    stopListening();
     evidence.durationMs = Math.round(performance.now() - started);
     evidence.status = evidence.errors.length ? "failed" : "passed";
     await writeFile(result.evidenceFile, JSON.stringify(evidence, null, 2) + "\n");

@@ -5,7 +5,7 @@ description: 'Subclass `RepositoryManager` for data access — declare `source`,
 
 # Warlock — use a repository
 
-A repository is a thin wrapper around a Cascade model that centralizes filtering, pagination, and caching. You subclass `RepositoryManager<TModel, TFilter>`, declare `source`/`filterBy`/`defaultOptions`, export a singleton, and call its methods from services. Controllers never touch repositories directly.
+A repository is a thin wrapper around a Cascade model that centralizes filtering, pagination, and caching. You subclass `RepositoryManager<TModel, TFilter>`, declare `source`/`filterBy`/`defaultOptions`, export a singleton, and call its methods from services. A controller may call a repository for one plain read or write; anything with more than one step (a transaction, an event, a mail, a second model) lives in a service.
 
 ## The shape
 
@@ -300,42 +300,40 @@ class CategoriesRepository extends RepositoryManager<Category> {
 }
 ```
 
-## When to drop to `Model.query()`
+## Data access goes through the repository
 
-Repositories are for the 90% case: filter, paginate, cache. For anything beyond — joins, aggregates, raw expressions, complex `OR` trees — drop to the model's query builder inside a service:
+Services and controllers never call a model (`Order.find()`, `Order.create()`, `Order.query()`). Use what `RepositoryManager` already has:
 
-```ts title="src/app/orders/services/order-stats.service.ts"
-import { Order } from "../models/order";
+| To get           | Call                                                                            |
+| ---------------- | ------------------------------------------------------------------------------- |
+| One record by id | `find(id)`                                                                      |
+| One by a field   | `findBy(column, value)`, or `first({ ...filters })`                             |
+| A list           | `list(filters)`, with the accepted filters declared in `filterBy`               |
+| Totals           | `count(filters)`, `sum(field, filters)`, `groupBy(fields, aggregates, filters)` |
+| A write          | `create(data)`, `update(id, data)`, `delete(id)`                                |
 
-export async function orderStatsByMonth(organizationId: string) {
-  return Order.query()
-    .where("organization_id", organizationId)
-    .groupBy(Order.query().raw("DATE_TRUNC('month', created_at)"))
-    .select([
-      Order.query().raw("DATE_TRUNC('month', created_at) as month"),
-      Order.query().raw("COUNT(*) as count"),
-      Order.query().raw("SUM(total) as revenue"),
-    ])
-    .get();
-}
-```
+Do not write a method that only repeats one of these: `findById(id)` returning `find(id)` adds nothing.
 
-A repository method exposing `query()` is also fine for service-level shaping:
+## A method of your own
 
-```ts
+Only for what the built-ins cannot express: joins, raw expressions, complex `OR` trees, several conditions they cannot combine. The query stays inside the repository:
+
+```ts title="src/app/orders/repositories/orders.repository.ts"
 class OrdersRepository extends RepositoryManager<Order> {
   public source = Order;
 
-  public async paidLastWeek(organizationId: string) {
+  public paidSince(organizationId: string, since: Date): Promise<Order[]> {
     return this.newQuery()
       .where({ organization_id: organizationId, status: "paid" })
-      .where("created_at", ">", new Date(Date.now() - 7 * 86_400_000))
+      .where("created_at", ">", since)
       .get();
   }
 }
 ```
 
-`this.newQuery()` returns a fresh `QueryBuilderContract` for the underlying source — no cache, no filter rules, just SQL.
+`this.newQuery()` returns a fresh `QueryBuilderContract` for the underlying source, with no cache and no filter rules.
+
+`warlock check` warns about a model called from a service or controller (`WL9028`), a repository that does not extend `RepositoryManager` (`WL9029`) and a method that only repeats a built-in (`WL9030`).
 
 ## Repository lifecycle hooks
 
@@ -359,7 +357,7 @@ class ProductsRepository extends RepositoryManager<Product> {
 }
 ```
 
-Available hooks: `beforeListing`, `onList`, `onCreating`, `onCreate`, `onUpdating`, `onUpdate`, `onSaving`, `onSave`, `onDeleting`, `onDelete`. They run inside the repository's adapter — no need to wire events manually.
+Available hooks: `onCreating`, `onCreate`, `onUpdating`, `onUpdate`, `onSaving`, `onSave`, `onDeleting`, `onDelete`. They run on the repository's `create()`, `update()` and `delete()`, not on `record.save()` or bulk writes. `beforeListing` and `onList` are never called; override `list()` instead.
 
 ## Common patterns
 
@@ -427,7 +425,7 @@ The third arg is a context object — `{ allValues, dateFormat, ... }` — for f
 - **`cursor` pagination owns its sort key.** If you pass `paginationMode: "cursor"` _and_ an `orderBy: { id: "asc" }` that conflicts with the cursor column, the framework warns and ignores your `orderBy`. Use cursor pagination's `direction` and `cursorColumn` options instead.
 - **`listCached` only supports page-based pagination.** Cursor mode bypasses the cache.
 - **`findCached` is an alias of `getCached`.** Both look up by `id` through the cache. There is no `findCachedBy` — use `getCachedBy(column, value)`.
-- **`create`/`update`/`delete` clear cache on every write.** That's why `listCached` is usually safe. If you write outside the repository (raw query, bulk insert), the cache won't invalidate — call `repo.clearCache()` manually.
+- **`create`/`update`/`delete`, and `Model.restore()`, clear cache on every write.** That's why `listCached` is usually safe. If you write outside the repository (raw query, bulk insert), the cache won't invalidate — call `repo.clearCache()` manually.
 - **The repository owns `clearCache` per repo + per model.** It doesn't reach into other repositories. If a write in one module affects another's cache, invalidate explicitly from a service.
 - **Adapter init is `setTimeout(0)` delayed.** Don't call repository methods synchronously inside the constructor — they'll fire before the adapter is ready.
 - Cache invalidation cost: by default a write removes the repository namespace (a keyspace scan on Redis). Set `repository.cacheInvalidation: "generation"` (or the protected `cacheInvalidation` property) so a write replaces a generation id instead (constant cost, one extra read per cache lookup); entries then expire after `repository.cacheGenerationTtl` (default `"1d"`).

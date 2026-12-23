@@ -273,7 +273,7 @@ request.setHeader("X-Internal", "true"); // mutate (rare; usually for middleware
 
 The `header(name)` lookup is case-insensitive — pass `"X-Foo"` or `"x-foo"` interchangeably.
 
-There's also `request.authorization` (the raw `Authorization` header), `request.authorizationValue` (the value after `Bearer ` or `Key `), and `request.accessToken` (just the bearer token portion, or `undefined` for non-bearer auth).
+There's also `request.authorization` (the raw `Authorization` header), `request.authorizationValue` (the value after `Bearer ` or `Key `, without the scheme; an empty string for any other scheme or no header), and `request.accessToken` (just the bearer token portion, or `undefined` for non-bearer auth).
 
 ## Cancellation on disconnect
 
