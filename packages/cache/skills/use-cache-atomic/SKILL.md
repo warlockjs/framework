@@ -27,7 +27,7 @@ const left = await cache.decrement(`stock.${sku}`, 3); // -3
 
 | Driver                                       | `increment` / `decrement` | `pull`                              | `update` / `merge`                          |
 | -------------------------------------------- | ------------------------- | ----------------------------------- | ------------------------------------------- |
-| `redis`                                      | cross-server (`INCRBY`)   | cross-server (`GETDEL`)             | cross-server (Lua compare-and-set, retries) |
+| `redis`                                      | cross-server (`INCRBY`)   | cross-server (Lua script)           | cross-server (Lua compare-and-set, retries) |
 | `pg`                                         | cross-server (one upsert) | cross-server (`DELETE … RETURNING`) | cross-server (compare-and-set, retries)     |
 | `memory` / `memoryExtended` / `lru` / `mock` | one process               | one process                         | one process                                 |
 | `file`                                       | one process               | one process                         | not supported (throws)                      |

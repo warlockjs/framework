@@ -934,7 +934,7 @@ export interface CacheDriver<ClientType, Options> {
   /**
    * Get a value and remove it, handing it out exactly once.
    *
-   * Atomicity: across servers on `redis` (`GETDEL`) and `pg`
+   * Atomicity: across servers on `redis` (Lua get-and-delete) and `pg`
    * (`DELETE … RETURNING`); within the process on `memory`, `memoryExtended`,
    * `lru` and `mock`; serialized per key within the process only on `file`.
    */

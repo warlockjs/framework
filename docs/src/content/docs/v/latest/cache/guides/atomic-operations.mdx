@@ -246,7 +246,7 @@ async function rateLimitDistributed(ip: string, limit: number = 100) {
 
 | Driver                                       | `increment` / `decrement`               | `pull`                              | `update` / `merge`                                  |
 | -------------------------------------------- | --------------------------------------- | ----------------------------------- | --------------------------------------------------- |
-| `redis`                                      | Cross-server (`INCRBY`, keeps TTL)      | Cross-server (`GETDEL`)             | Cross-server (Lua compare-and-set, bounded retries) |
+| `redis`                                      | Cross-server (`INCRBY`, keeps TTL)      | Cross-server (Lua script)           | Cross-server (Lua compare-and-set, bounded retries) |
 | `pg`                                         | Cross-server (one upsert, keeps expiry) | Cross-server (`DELETE … RETURNING`) | Cross-server (compare-and-set, bounded retries)     |
 | `memory` / `memoryExtended` / `lru` / `mock` | One process                             | One process                         | One process (serialized per key)                    |
 | `file`                                       | One process (serialized per key)        | One process (serialized per key)    | Not supported (throws)                              |

@@ -205,27 +205,18 @@ class FakeRedisClient {
     this.sets.clear();
     this.expires.clear();
     this.evalLog = [];
-    this.supportsGetDel = true;
     this.beforeCas = undefined;
   }
 
   /** Every `eval` call, in order (script + keys + arguments). */
   public evalLog: { script: string; keys: string[]; arguments: string[] }[] = [];
 
-  /** When false, `getDel` is hidden so the driver must use its Lua fallback. */
-  public supportsGetDel = true;
-
   /** Hook run inside the CAS script before the compare — lets a test simulate a racing writer. */
   public beforeCas?: (key: string) => void;
 
-  public get getDel(): ((key: string) => Promise<string | null>) | undefined {
-    if (!this.supportsGetDel) return undefined;
-
-    return async (key: string) => {
-      const value = await this.get(key);
-      await this.del(key);
-      return value;
-    };
+  /** `GETDEL` arrived in Redis 6.2: the fake answers like an older server. */
+  public async getDel(_key: string): Promise<string | null> {
+    throw new Error("ERR unknown command `GETDEL`");
   }
 
   /**
@@ -241,7 +232,12 @@ class FakeRedisClient {
     if (!key) throw new Error("FakeRedisClient: Lua script requires a key.");
     const args = options.arguments;
 
-    if (script.includes("KEEPTTL")) {
+    // `KEEPTTL` arrived in Redis 6.0: the fake answers like an older server.
+    if (script.includes("'KEEPTTL'")) {
+      throw new Error("ERR syntax error");
+    }
+
+    if (script.includes("redis.call('PTTL', KEYS[1])")) {
       this.beforeCas?.(key);
       const current = await this.get(key);
       const expectMissing = args[2] === "1";
@@ -254,7 +250,7 @@ class FakeRedisClient {
       this.store.set(key, args[1]!);
 
       if (args[4] === "keep" && !expectMissing) {
-        // KEEPTTL: leave `expires` untouched
+        // PTTL read back with PX: the deadline does not move.
       } else if (ttl > 0) {
         this.expires.set(key, Date.now() + ttl * 1000);
       } else {
@@ -332,10 +328,6 @@ async function importDriver() {
   if (!driverImportPromise) {
     driverImportPromise = (async () => {
       const mod = await import("./redis-cache-driver");
-      // The module runs a floating `loadRedis()` on import. Give the microtask
-      // queue + mocked dynamic import time to flip `isModuleExists` before any
-      // test calls `connect()`.
-      await new Promise((resolve) => setTimeout(resolve, 250));
       return mod.RedisCacheDriver;
     })();
   }
@@ -402,6 +394,16 @@ describe("RedisCacheDriver", () => {
     expect(context?.message).toBe("connect ECONNREFUSED redis://[REDACTED]@h:6379");
 
     connectSpy.mockRestore();
+  });
+
+  it("sends a password without a username as a password only", async () => {
+    const RedisCacheDriver = await importDriver();
+    const driver = new RedisCacheDriver();
+    driver.setLoggingState(false);
+    driver.setOptions({ host: "h", port: 6379, password: "p" });
+    await driver.connect();
+
+    expect(driver.options.url).toBe("redis://:p@h:6379");
   });
 
   it("includes auth credentials when provided", async () => {
@@ -982,37 +984,27 @@ describe("RedisCacheDriver — cross-server atomic ops (wave 2)", () => {
     return driver;
   }
 
-  it("pull uses GETDEL and hands the value out once", async () => {
+  it("pull hands the value out once without GETDEL", async () => {
     const driver = await makeDriver();
     await driver.set("token", { id: 1 });
 
-    const getDel = vi.spyOn(fakeClient, "getDel", "get");
-
     await expect(driver.pull("token")).resolves.toEqual({ id: 1 });
     await expect(driver.pull("token")).resolves.toBeNull();
-    expect(getDel).toHaveBeenCalled();
-    expect(fakeClient.store.has("token")).toBe(false);
-  });
-
-  it("pull falls back to a GET+DEL Lua script when the client has no getDel", async () => {
-    const driver = await makeDriver();
-    fakeClient.supportsGetDel = false;
-    await driver.set("token", "t");
-
-    await expect(driver.pull("token")).resolves.toBe("t");
     expect(fakeClient.evalLog.some((call) => call.script.includes("redis.call('DEL'"))).toBe(true);
     expect(fakeClient.store.has("token")).toBe(false);
   });
 
-  it("update writes through a compare-and-set script and keeps the TTL", async () => {
+  it("update writes through a compare-and-set script and keeps the expiry without KEEPTTL", async () => {
     const driver = await makeDriver();
     await driver.set("n", 1, 120);
+    const deadline = fakeClient.expires.get("n");
 
     await expect(driver.update<number>("n", (n) => (n ?? 0) + 1)).resolves.toBe(2);
 
-    const cas = fakeClient.evalLog.find((call) => call.script.includes("KEEPTTL"));
+    const cas = fakeClient.evalLog.find((call) => call.script.includes("'PTTL'"));
     expect(cas?.arguments).toEqual(["1", "2", "0", "0", "keep"]);
-    expect(await fakeClient.ttl("n")).toBeGreaterThan(0);
+    expect(cas?.script).toContain("'PX', math.max(remaining, 1)");
+    expect(fakeClient.expires.get("n")).toBe(deadline);
   });
 
   it("update retries when another server wrote between read and write", async () => {
@@ -1044,7 +1036,7 @@ describe("RedisCacheDriver — cross-server atomic ops (wave 2)", () => {
 
     await expect(driver.update<number>("fresh", () => 5)).resolves.toBe(5);
 
-    const cas = fakeClient.evalLog.find((call) => call.script.includes("KEEPTTL"));
+    const cas = fakeClient.evalLog.find((call) => call.script.includes("'PTTL'"));
     expect(cas?.arguments).toEqual(["", "5", "1", "30", ""]);
     expect(await fakeClient.ttl("fresh")).toBeGreaterThan(0);
   });
@@ -1357,4 +1349,44 @@ describe("RedisCacheDriver round trips", () => {
     await expect(driver.get("user.3")).resolves.toBeNull();
     expect(fakeClient.store.size).toBe(0);
   });
+});
+
+describe("RedisCacheDriver — loading the redis package", () => {
+  afterEach(() => {
+    vi.doMock("redis", () => ({ createClient: vi.fn(() => fakeClient) }));
+    vi.resetModules();
+  });
+
+  async function importFresh(factory: () => Promise<Record<string, unknown>>) {
+    vi.resetModules();
+    vi.doMock("redis", factory);
+
+    const { RedisCacheDriver } = await import("./redis-cache-driver");
+    const driver = new RedisCacheDriver();
+    driver.setLoggingState(false);
+    driver.setOptions({ url: "redis://localhost" });
+
+    return driver;
+  }
+
+  it("connect() in the same tick as the import waits for the package", async () => {
+    const createClient = vi.fn(() => fakeClient);
+    const driver = await importFresh(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+      return { createClient };
+    });
+
+    await Promise.all([driver.connect(), driver.connect()]);
+
+    expect(driver.client).toBe(fakeClient);
+    expect(createClient).toHaveBeenCalledTimes(1);
+  }, 60000);
+
+  it("still reports a missing package with the install instructions", async () => {
+    const driver = await importFresh(async () => {
+      throw new Error("Cannot find package 'redis'");
+    });
+
+    await expect(driver.connect()).rejects.toThrow("requires the redis package");
+  }, 60000);
 });

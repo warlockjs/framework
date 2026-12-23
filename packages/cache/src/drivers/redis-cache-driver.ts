@@ -54,10 +54,13 @@ async function loadRedis() {
   }
 }
 
-loadRedis();
+const redisModuleLoading = loadRedis();
 
 // ============================================================
 // Lua scripts (atomic ownership primitives)
+//
+// The driver supports Redis 5.0 and newer, so scripts and commands must not
+// use anything added later (GETDEL, KEEPTTL, `EXPIRE ... NX`).
 // ============================================================
 
 /** KEYS[1]=key, ARGV[1]=expected raw value. 1 when deleted, 0 when not the owner. */
@@ -69,10 +72,14 @@ export const REDIS_COMPARE_DELETE_SCRIPT = `if redis.call('GET', KEYS[1]) == ARG
  * KEYS[1]=key; ARGV[1]=expected raw value (ignored when ARGV[3]=='1');
  * ARGV[2]=new raw value; ARGV[3]='1' when the key is expected to be missing;
  * ARGV[4]=ttl seconds to apply ('0' = no expiry); ARGV[5]='keep' to keep the
- * existing TTL instead (only when the key existed).
+ * existing expiry instead (only when the key existed).
  *
  * Returns 1 when written, 0 when the current value no longer matches.
- * `KEEPTTL` requires Redis >= 6.
+ *
+ * Keeping the expiry reads `PTTL` and writes it back with `PX` inside the same
+ * script, so no other client can act in between. `-1` (no expiry) writes without
+ * one, and `-2` (the key is gone) counts as a lost race. `0` means the deadline was reached while the script ran: `PX` rejects 0,
+ * so the value is written with 1 ms and expires as it was about to.
  */
 export const REDIS_CAS_SET_SCRIPT = `local cur = redis.call('GET', KEYS[1])
 if ARGV[3] == '1' then
@@ -82,7 +89,14 @@ elseif cur ~= ARGV[1] then
 end
 local ttl = tonumber(ARGV[4])
 if ARGV[5] == 'keep' and ARGV[3] ~= '1' then
-  redis.call('SET', KEYS[1], ARGV[2], 'KEEPTTL')
+  local remaining = redis.call('PTTL', KEYS[1])
+  if remaining == -2 then
+    return 0
+  elseif remaining >= 0 then
+    redis.call('SET', KEYS[1], ARGV[2], 'PX', math.max(remaining, 1))
+  else
+    redis.call('SET', KEYS[1], ARGV[2])
+  end
 elseif ttl > 0 then
   redis.call('SET', KEYS[1], ARGV[2], 'EX', ttl)
 else
@@ -90,7 +104,7 @@ else
 end
 return 1`;
 
-/** KEYS[1]=key. Fallback for clients without `getDel`: returns the value and deletes it. */
+/** KEYS[1]=key. Returns the value and deletes it in one step. */
 export const REDIS_GET_DEL_SCRIPT = `local v = redis.call('GET', KEYS[1])
 if v then redis.call('DEL', KEYS[1]) end
 return v`;
@@ -678,6 +692,10 @@ export class RedisCacheDriver
    * {@inheritDoc}
    */
   public async connect() {
+    // Waited for before the guard below, so that two concurrent calls cannot
+    // both pass it and create a client each.
+    await redisModuleLoading;
+
     if (this.clientDriver) return;
 
     if (!isModuleExists) {
@@ -687,8 +705,12 @@ export class RedisCacheDriver
     const options = this.options;
 
     if (options && !options.url && options.host) {
+      // A password without a username must send the one-argument `AUTH`: the
+      // two-argument form needs Redis 6.
       const auth =
-        options.password || options.username ? `${options.username}:${options.password}@` : "";
+        options.password || options.username
+          ? `${options.username ?? ""}:${options.password ?? ""}@`
+          : "";
 
       if (!options.url) {
         const host = options.host || "localhost";
@@ -765,17 +787,15 @@ export class RedisCacheDriver
   /**
    * {@inheritdoc}
    *
-   * Atomic across servers: `GETDEL` (Redis >= 6.2), or an equivalent Lua
-   * script when the client has no `getDel`. A value is handed out once.
+   * Atomic across servers: a Lua script reads and deletes in one step, so a
+   * value is handed out once.
    */
   public async pull(key: CacheKey): Promise<any | null> {
     const parsedKey = this.parseKey(key);
-    const client = this.client as any;
-
-    const raw: string | null | undefined =
-      typeof client.getDel === "function"
-        ? await client.getDel(parsedKey)
-        : await client.eval(REDIS_GET_DEL_SCRIPT, { keys: [parsedKey], arguments: [] });
+    const raw: string | null | undefined = await (this.client as any).eval(REDIS_GET_DEL_SCRIPT, {
+      keys: [parsedKey],
+      arguments: [],
+    });
 
     if (raw === null || raw === undefined) {
       await this.emit("miss", { key: parsedKey });
@@ -801,8 +821,8 @@ export class RedisCacheDriver
    * retry otherwise. `fn` may therefore run more than once under contention;
    * after {@link UPDATE_MAX_ATTEMPTS} lost races it throws {@link CacheError}.
    *
-   * Without an explicit `ttl` the existing expiry is kept (`KEEPTTL`); a new
-   * key gets the driver default TTL. Returning `null` deletes the key
+   * Without an explicit `ttl` the existing expiry is kept (to the millisecond);
+   * a new key gets the driver default TTL. Returning `null` deletes the key
    * (compare-and-delete).
    */
   public async update<T = any>(

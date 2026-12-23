@@ -17,13 +17,20 @@ slug: v/latest/cache/redis
 - Session storage
 - Shared cache between multiple app instances
 
+## Supported versions
+
+- **Redis server 5.0 or newer.** The driver sends no command or option added after 5.0.
+- Signing in with a `username` uses Redis ACLs, which need Redis 6.0. With only a `password`, 5.0 is enough.
+- The structures API uses RedisBloom when the server has it and plain Redis commands otherwise.
+- **Client:** `redis` (node-redis) 4.6.10 or newer 4.x, or 5.x.
+
 ## Limitations
 
 - Requires Redis server setup
 - Redis Cluster is not supported
 - `flush()` without a `globalPrefix` runs `FLUSHDB` and clears the whole connected database; set a `globalPrefix` to flush only your keys
 - `removeNamespace("users")` matches `users` and `users.*` only (never `users2.*`) and deletes in batched `UNLINK`
-- `increment` (`INCRBY`), `pull` (`GETDEL`) and `update` (Lua compare-and-set) are atomic across servers, and keep the key's TTL
+- `increment` (`INCRBY`), `pull` (Lua get-and-delete) and `update` (Lua compare-and-set) are atomic across servers. `increment` and `update` keep the key's TTL
 - Slightly more operational overhead than memory/file
 
 ## Alternatives

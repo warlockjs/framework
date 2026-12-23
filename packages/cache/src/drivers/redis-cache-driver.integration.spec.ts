@@ -81,6 +81,34 @@ describe.skipIf(!enabled)("real Redis expiring counters", () => {
     expect(await drivers[1]!.increment("window", 1, { ttl: "1m" })).toBe(2);
     expect(await observer.pTTL(key)).toBeGreaterThan(59_000);
   });
+  it("pull hands a value out once", async () => {
+    const driver = drivers[0]!;
+
+    await driver.set("token", { id: 1 }, "1m");
+
+    const values = await Promise.all([drivers[0]!.pull("token"), drivers[1]!.pull("token")]);
+
+    expect(values.filter((value) => value !== null)).toEqual([{ id: 1 }]);
+    expect(await observer.exists(driver.parseKey("token"))).toBe(0);
+  });
+
+  it("update keeps the remaining expiry, and leaves a permanent key permanent", async () => {
+    const driver = drivers[0]!;
+
+    await driver.set("timed", 1, "1m");
+    await observer.pExpire(driver.parseKey("timed"), 5000);
+    await driver.update<number>("timed", (value) => (value ?? 0) + 1);
+
+    const remaining = await observer.pTTL(driver.parseKey("timed"));
+    expect(remaining).toBeGreaterThan(0);
+    expect(remaining).toBeLessThanOrEqual(5000);
+
+    await driver.set("permanent", 1, Infinity);
+
+    expect(await driver.update<number>("permanent", (value) => (value ?? 0) + 1)).toBe(2);
+    expect(await observer.pTTL(driver.parseKey("permanent"))).toBe(-1);
+  });
+
   it("extend resets the deadline to ttl from now and keeps the value", async () => {
     const driver = drivers[0]!;
     const key = driver.parseKey("session");

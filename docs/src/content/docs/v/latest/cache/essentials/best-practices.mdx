@@ -256,7 +256,7 @@ When more than one process serves traffic, every process gets its own `memory`, 
 | Need                                  | Use                                       | Why                                                                                                      |
 | ------------------------------------- | ----------------------------------------- | -------------------------------------------------------------------------------------------------------- |
 | Rate-limit or login-throttle counters | `increment()` on `redis` or `pg`          | `INCRBY` / a single upsert, TTL kept; on memory each server counts separately, so the limit is N× looser |
-| One-time tokens                       | `pull()` on `redis` or `pg`               | `GETDEL` / `DELETE … RETURNING` hands the value to one caller                                            |
+| One-time tokens                       | `pull()` on `redis` or `pg`               | Lua get-and-delete / `DELETE … RETURNING` hands the value to one caller                                  |
 | Shared read-modify-write              | `update()` / `merge()` on `redis` or `pg` | Compare-and-set with retries; keep the callback free of side effects                                     |
 | One server runs a job                 | `cache.lock()` on `redis` or `pg`         | Finite TTL required; release only removes your own lock                                                  |
 | Tag invalidation                      | `redis` or `pg`                           | The index is shared, so one server's `invalidate()` reaches every server's entries                       |

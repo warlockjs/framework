@@ -797,7 +797,7 @@ export abstract class BaseCacheDriver<
    *
    * Default implementation: get-then-remove, serialized per key in THIS
    * process. Drivers with a native primitive override it to be atomic across
-   * servers (redis `GETDEL`, pg `DELETE … RETURNING`) or process-atomic
+   * servers (redis Lua script, pg `DELETE … RETURNING`) or process-atomic
    * (memory, lru, mock).
    */
   public async pull(key: CacheKey): Promise<any | null> {
