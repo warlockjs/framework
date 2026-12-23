@@ -38,7 +38,7 @@ finding (owner); the older findings pages are archived. An archived page keeps i
 
 | Title | Link | Status on 5.76.0 |
 | --- | --- | --- |
-| **Warlock.js 5.77.0 · Release tasks** | https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a | Live: all 30 tasks with status. Source: `findings/v5.77.0/` (`tasks.mjs`, `build.mjs`, `repro/`) |
+| **Warlock.js 5.77.0 · Release tasks** | https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a | Live: the 29 tasks of the release with status. Source: `findings/v5.77.0/` (`tasks.mjs`, `build.mjs`, `repro/`) |
 | FORMAI 1.13.0 | https://shoof.mentoor.io/s/01a29dcf-d466-7e5f-84d8-c4c105dc5d42 | Archived, on the 5.77.0 page: T-339, T-345 |
 | Final review framework findings | https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6 | Archived, on the 5.77.0 page: T-340, T-344, T-352, T-361..T-364 |
 | mentoor v5 build | https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6 | Archived, on the 5.77.0 page: T-341, T-349, T-350, T-356..T-360 |
