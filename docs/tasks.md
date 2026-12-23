@@ -33,9 +33,12 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 per-file `MaxListenersExceededWarning` gone, every other row within 2% of 5.75.0. New bench rows: a page whose loader
 runs five SQLite reads (1,043 us, the loader 130 us of it) and its data request (758 us).
 
-- **Bugs waiting for a release (2026-12-23):** T-339..T-350, from the Shoof findings pages; T-339 first (a production
-  start can crash). T-351..T-355 are features and unconfirmed items from the same pages.
-- **Next:** T-309 client-rendered (SPA) mode, postponed by the owner on 2026-12-19: design page first, after the
+- **Now: 5.77.0, one release for every open app finding (owner, 2026-12-23).** T-339..T-364 plus T-252, T-253 and T-266.
+  Status page: https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a. T-339 first (a production start can crash).
+  When a task's status changes, change it here and on that page: edit `findings/v5.77.0/tasks.mjs`, run `build.mjs`
+  (`findings/v5.77.0/README.md`) and publish to the same page. New findings go on that page, not on a page of their own.
+  T-365 is a `@mongez/http` bug and ships with that package.
+- **After 5.77.0:** T-309 client-rendered (SPA) mode, postponed by the owner on 2026-12-19: design page first, after the
   owner's three decisions.
 - **Backlog (owner, 2026-12-19):** T-337 durable use cases and T-338 transactional use cases, one design for both.
 - **Dropped:** replacing Fastify (owner, 2026-12-18; see T-310); T-306, T-307 and T-308 (closed 2026-12-18).
@@ -133,8 +136,8 @@ runs five SQLite reads (1,043 us, the loader 130 us of it) and its data request 
 
 ## From the Shoof findings pages (checked on 5.76.0, 2026-12-23)
 
-Source: every Warlock.js page on Shoof, gathered in its `warlockjs` project at the owner's request (list and status in
-`docs/artifacts.md`, "Shoof pages"). "Confirmed" means the page's repro was run again on 2026-12-23 on the published
+Source: every Warlock.js page on Shoof, now archived and replaced by one release page, https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a
+(old pages: `docs/artifacts.md`, "Shoof pages"). All of it is planned for 5.77.0 (owner, 2026-12-23). "Confirmed" means the page's repro was run again on 2026-12-23 on the published
 5.76.0 packages (`main` had no package change since the tag). "By reading" means only the source was checked. Every page
 carries its full repro, suggested fix and workaround. Findings already shipped are not repeated here.
 
@@ -262,22 +265,71 @@ carries its full repro, suggested fix and workaround. Findings already shipped a
 - What: every route downloads every page's row. T-271 halved the raw size; the transferred size barely moved.
 - Next step: build a small app with 5 and with 80 pages and record the lightest route's gzip JS. By reading only. Status: open.
 
-### T-355 [chore] Unconfirmed items from the same pages
+### T-355 [bug] e2e: network idle stuck on a request the server never saw
 
-Each needs the named repro before it becomes a bug.
+- Source: https://shoof.mentoor.io/s/01a2a266-5c7e-7dd8-8f7f-a1f102f0e698
+- What: Two specs timed out once and passed on the next try. 5.76.0 changed this bookkeeping (T-330).
+- Next step: navigate away while a fetch is in flight and read the tracker in `packages/core/src/e2e/page.ts`. Status: not confirmed.
 
-- e2e: network idle stuck on a request the server never saw. 5.76.0 changed this bookkeeping (T-330); rerun first.
-- The Vitest main process runs out of heap near 2 GB with `worker-isolated` on 176 files: needs a minimal suite.
-- WL9006 finds guards by name (`/auth|guard/i`): documented, and `guardWrappers` exists. Decide whether that is enough.
-- Copy owned by another route folder is missing in production, even with `config.translations`: needs a two-route build.
-- Passing `t` to a helper ships every translation group with no hint of the cost: needs a measured page.
-- `@warlock.js/auth` codes look tied to a phone field and always log in: needs a spec; probably a feature request.
-- Cascade: no `isUniqueViolation()` helper (T-221 added the fields, constraint and cause). Feature request.
-- Sitemap of a single-locale app emits `?locale=en` and `hreflang`: needs a minimal app.
-- `useActionData()` success data includes `ActionFailureSignal`: needs a type test.
-- `Model.id` is `number | string` with no accessor for SQL or uuid apps: type ergonomics.
-- Outside this repository: `@mongez/http` 3.5.2 (latest) `patch(path, body)` sends an empty body; the body goes in
-  `options.data`. Confirmed again. Source: https://shoof.mentoor.io/s/01a28997-756c-7165-a5ea-27c1d01eefe4 (F-1).
+### T-356 [bug] The Vitest main process runs out of heap with `worker-isolated`
+
+- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6
+- What: About 2 GB on 176 test files.
+- Next step: a minimal suite that reproduces it. Status: not confirmed.
+
+### T-357 [decision] WL9006 finds guards by name (`/auth|guard/i`)
+
+- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6
+- What: Documented, and `guardWrappers` covers helpers (`packages/core/src/router/route-guard-names.ts:14`).
+- Decide whether that is enough. Status: waiting for the decision.
+
+### T-358 [bug] Copy owned by another route folder is missing in production
+
+- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6
+- What: Raw keys showed even with `config.translations`; only dev and e2e log "not delivered".
+- Next step: a two-route app built with `warlock build`. Status: not confirmed.
+
+### T-359 [feature] Passing `t` to a helper ships every translation group without a hint
+
+- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6
+- What: Documented, but the size shows only when a payload budget fails.
+- Next step: measure one page with and without the helper. Status: not confirmed.
+
+### T-360 [feature] Sign-in codes by email in `@warlock.js/auth`
+
+- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6
+- What: Codes look tied to `auth.otp.phoneField`, and verifying one logs the user in (`packages/auth/src/otp/otp.ts`).
+- Next step: a spec with an email field. Status: not confirmed.
+
+### T-361 [feature] Cascade: export `isUniqueViolation(error)`
+
+- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6
+- What: Apps match message text. T-221 added the fields, constraint and cause (`packages/cascade/src/writer/database-writer.ts:656`).
+- Acceptance: works for PostgreSQL 23505 and MongoDB 11000. Status: open.
+
+### T-362 [bug] The sitemap of a single-locale app emits `?locale=en` and `hreflang`
+
+- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6
+- What: Seen on an app's staging site.
+- Next step: a minimal app. Status: not confirmed.
+
+### T-363 [bug] `useActionData()` success data includes `ActionFailureSignal` in its type
+
+- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6
+- What: `packages/web/src/components/use-action-data.ts`.
+- Next step: a type test. Status: not confirmed.
+
+### T-364 [feature] A precise type for `Model.id`
+
+- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6
+- What: It is `number | string` (`packages/cascade/src/model/model.ts:973`), so apps with one id type narrow it by hand.
+- Acceptance: a type test for uuid and numeric ids. Status: open.
+
+### T-365 [bug] `@mongez/http`: `patch(path, body)` sends an empty body (outside this repository)
+
+- Source: https://shoof.mentoor.io/s/01a28997-756c-7165-a5ea-27c1d01eefe4
+- What: Confirmed on 3.5.2, the latest: the body is read from `options.data`, unlike `post()` and `put()`.
+- Fix in the Mongez package, with its own release. Status: open.
 
 ## Owner proposals (2026-12-19)
 

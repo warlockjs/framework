@@ -33,23 +33,24 @@ entry that cites them.
 
 ## Shoof pages
 
-Warlock.js pages on Shoof, in its `warlockjs` project unless noted. Checked against 5.76.0 on 2026-12-23. An archived
-page keeps its link. Archive a page once all its findings are done.
+Warlock.js pages on Shoof, in its `warlockjs` project unless noted. From 2026-12-23 one release page holds every open
+finding (owner); the older findings pages are archived. An archived page keeps its link.
 
 | Title | Link | Status on 5.76.0 |
 | --- | --- | --- |
-| FORMAI 1.13.0 | https://shoof.mentoor.io/s/01a29dcf-d466-7e5f-84d8-c4c105dc5d42 | Open: T-339, T-345 |
-| Final review framework findings | https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6 | Open: T-340, T-344, T-352, T-355 |
-| mentoor v5 build | https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6 | Open: T-341, T-349, T-350, T-355 |
-| setLocale cookie scope | https://shoof.mentoor.io/s/01a2a266-5460-77dc-9a3e-c4897af1fad6 | Open: T-342 |
-| Cache on Redis 5 | https://shoof.mentoor.io/s/01a2a266-60ac-7917-a730-7c0816a84509 | Open: T-343 |
-| Shoof 0.6.0 | https://shoof.mentoor.io/s/01a28d8d-e248-746c-9224-2e681c6a2800 | Open: T-346 |
-| GR4012 Playwright skips | https://shoof.mentoor.io/s/01a283f6-fe21-72c0-a593-248bc9c84173 | Open: T-347 |
-| Grimoire scry | https://shoof.mentoor.io/s/01a2a266-5837-7103-a087-19b667da7b9a | Open: T-348 |
-| Shoof 0.5.0 | https://shoof.mentoor.io/s/01a28b5d-a163-7b9d-921d-0d90ce2435af | Open: T-351 |
-| e2e in parallel | https://shoof.mentoor.io/s/01a2a266-5c7e-7dd8-8f7f-a1f102f0e698 | Open: T-345, T-353, T-355 (F2 shipped in 5.69.0) |
-| Warlock 5.68 findings | https://shoof.mentoor.io/s/01a280d0-1574-79f8-a694-02924c2af704 | Open: T-354, T-266 (the other five shipped in 5.69.0) |
-| Shoof T-041 | https://shoof.mentoor.io/s/01a28997-756c-7165-a5ea-27c1d01eefe4 | F-2..F-6 shipped in 5.76.0; open: F-1, `@mongez/http` (T-355) |
+| **Warlock.js 5.77.0 · Release tasks** | https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a | Live: all 30 tasks with status. Source: `findings/v5.77.0/` (`tasks.mjs`, `build.mjs`, `repro/`) |
+| FORMAI 1.13.0 | https://shoof.mentoor.io/s/01a29dcf-d466-7e5f-84d8-c4c105dc5d42 | Archived, on the 5.77.0 page: T-339, T-345 |
+| Final review framework findings | https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6 | Archived, on the 5.77.0 page: T-340, T-344, T-352, T-361..T-364 |
+| mentoor v5 build | https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6 | Archived, on the 5.77.0 page: T-341, T-349, T-350, T-356..T-360 |
+| setLocale cookie scope | https://shoof.mentoor.io/s/01a2a266-5460-77dc-9a3e-c4897af1fad6 | Archived, on the 5.77.0 page: T-342 |
+| Cache on Redis 5 | https://shoof.mentoor.io/s/01a2a266-60ac-7917-a730-7c0816a84509 | Archived, on the 5.77.0 page: T-343 |
+| Shoof 0.6.0 | https://shoof.mentoor.io/s/01a28d8d-e248-746c-9224-2e681c6a2800 | Archived, on the 5.77.0 page: T-346 |
+| GR4012 Playwright skips | https://shoof.mentoor.io/s/01a283f6-fe21-72c0-a593-248bc9c84173 | Archived, on the 5.77.0 page: T-347 |
+| Grimoire scry | https://shoof.mentoor.io/s/01a2a266-5837-7103-a087-19b667da7b9a | Archived, on the 5.77.0 page: T-348 |
+| Shoof 0.5.0 | https://shoof.mentoor.io/s/01a28b5d-a163-7b9d-921d-0d90ce2435af | Archived, on the 5.77.0 page: T-351 |
+| e2e in parallel | https://shoof.mentoor.io/s/01a2a266-5c7e-7dd8-8f7f-a1f102f0e698 | Archived, on the 5.77.0 page: T-345, T-353, T-355 (F2 shipped in 5.69.0) |
+| Warlock 5.68 findings | https://shoof.mentoor.io/s/01a280d0-1574-79f8-a694-02924c2af704 | Archived, on the 5.77.0 page: T-354, T-266 (the other five shipped in 5.69.0) |
+| Shoof T-041 | https://shoof.mentoor.io/s/01a28997-756c-7165-a5ea-27c1d01eefe4 | Archived: F-2..F-6 shipped in 5.76.0; F-1 (`@mongez/http`) is T-365 |
 | Shoof 0.2.0 | https://shoof.mentoor.io/s/01a28a10-2fa6-7604-b8ff-44dab9300682 | Archived: shipped in 5.76.0 (T-334) |
 | Shoof 0.3.0 | https://shoof.mentoor.io/s/01a28adf-585a-7f30-9675-8a6f9ca31b66 | Archived: it held no findings |
 | mentoor v4.1 | https://shoof.mentoor.io/s/01a2a266-4c0c-7310-8df7-197a3cd19f61 | Archived: shipped in 5.67.0 (T-247..T-251); leftovers are T-252, T-253 |
