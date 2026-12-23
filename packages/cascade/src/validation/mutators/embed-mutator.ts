@@ -1,5 +1,6 @@
 import type { Mutator } from "@warlock.js/seal";
 import { type ChildModel, Model } from "../../model/model";
+import type { ModelId } from "../../model/model-id";
 import { requireModelClass } from "../../model/register-model";
 
 type DatabaseModelMutatorOptions = {
@@ -29,7 +30,7 @@ export const databaseModelMutator: Mutator<DatabaseModelMutatorOptions> = async 
 
   if (value === "") return value;
 
-  return await ModelClass.find(value);
+  return await ModelClass.find(value as ModelId);
 };
 
 export const databaseModelsMutator: Mutator<DatabaseModelMutatorOptions> = async (

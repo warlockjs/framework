@@ -237,6 +237,27 @@ try {
 
 `columns` lists every column of the violated index without quotes, `constraint` holds the index name, and `cause` keeps the driver error for logs.
 
+To handle a lost race, ask `isUniqueViolation(error)` instead of matching the message:
+
+```ts
+import { isUniqueViolation } from "@warlock.js/cascade";
+
+async function subscribe(email: string) {
+  try {
+    return await Subscriber.create({ email });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+
+    // Another request created it first: return that row.
+    return await Subscriber.first({ email });
+  }
+}
+```
+
+It is `true` for PostgreSQL `23505` and MongoDB `11000`, on the `DatabaseWriterValidationError` above, on a raw driver error (from `createMany`, for example), and on any error that wraps either one as its `cause`. A MongoDB bulk write error counts only when all of its write errors are duplicates. A `unique` rule that fails before the write is an ordinary validation error, not a violation.
+
+On PostgreSQL a failed statement aborts its transaction, so read the existing row outside the transaction that tried the insert.
+
 ## Writing your own custom rules
 
 For checks beyond unique/exists — cross-field validation, third-party API calls, computed-value rules — write a plain seal rule:

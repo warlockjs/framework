@@ -1,5 +1,6 @@
 import { get, set } from "@mongez/reinforcements";
 import { DatabaseWriter } from "../../writer/database-writer";
+import type { ModelId } from "../model-id";
 import type { Model } from "../model";
 
 /**
@@ -83,7 +84,7 @@ export function applyDefaultsToModel(ModelClass: any, defaults: any): void {
   }
 }
 
-export async function generateModelNextId(model: Model): Promise<number | string> {
+export async function generateModelNextId(model: Model): Promise<ModelId> {
   const writer = new DatabaseWriter(model);
   await writer.generateNextId();
   return model.id!;

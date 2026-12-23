@@ -18,6 +18,7 @@ export * from "./data-source/data-source";
 export * from "./data-source/data-source-registry";
 
 // Errors
+export * from "./errors/is-unique-violation";
 export * from "./errors/missing-data-source.error";
 export * from "./errors/transaction-rollback.error";
 export * from "./errors/undefined-where-value.error";
@@ -32,6 +33,7 @@ export * from "./errors/unsupported-update-operation.error";
 export * from "./database-dirty-tracker";
 export * from "./events/model-events";
 export * from "./model/model";
+export * from "./model/model-id";
 export * from "./model/register-model";
 export * from "./model/relation-decorators";
 export * from "./remover/database-remover";

@@ -132,6 +132,20 @@ console.log(user.id); // number | string — same as user.get("id")
 
 No `.get(...)` needed for `id`. Every other column goes through `get`.
 
+If every id in your app has one type, declare it once and `id` uses it, as do `generateNextId()` and the ids taken by `find`, `update` and `restore`:
+
+```ts title="src/types/model-id.ts"
+declare module "@warlock.js/cascade" {
+  interface ModelIdRegistry {
+    id: string; // or number
+  }
+}
+
+export {};
+```
+
+Then `user.id` is a `string` and passing a number to `User.find()` is a type error. Import `ModelId` to type your own parameters. The declaration covers every model, and changes nothing at runtime.
+
 ### `has(field)` — is it present?
 
 ```ts

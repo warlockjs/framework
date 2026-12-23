@@ -141,6 +141,7 @@ import type {
   ModelSchema,
   ModelValue,
 } from "./model.types";
+import type { ModelId } from "./model-id";
 import { getAllModelsFromRegistry, getModelFromRegistry } from "./register-model";
 export type {
   ChildModel,
@@ -968,16 +969,23 @@ export abstract class Model<out TSchema extends ModelSchema = ModelSchema> {
   }
 
   /**
-   * Get model id
+   * Get model id.
+   *
+   * Typed `number | string` unless the app declares its id type in
+   * {@link ModelIdRegistry}.
    */
-  public get id(): number | string {
+  public get id(): ModelId {
     return getFieldValue(this, this.self().primaryKey);
   }
 
   /**
    * String-typed accessor for the model's primary id.
    *
-   * The underlying `id` field is `string | number` (MongoDB's ObjectId-as-string
+   * An app whose ids are all of one type types `id` itself through
+   * {@link ModelIdRegistry}; this getter is for code that needs a `string`
+   * whatever the engine.
+   *
+   * By default `id` is `string | number` (MongoDB's ObjectId-as-string
    * vs SQL's auto-increment integer), which forces consumers to write
    * `string | number` everywhere they pass an id around. This getter narrows
    * the contract to `string` so callers can write functions that accept a
@@ -1556,7 +1564,7 @@ export abstract class Model<out TSchema extends ModelSchema = ModelSchema> {
   /**
    * Generate next id and set it to current model's id
    */
-  public async generateNextId(): Promise<number | string> {
+  public async generateNextId(): Promise<ModelId> {
     return generateModelNextId(this);
   }
 
@@ -1993,7 +2001,7 @@ export abstract class Model<out TSchema extends ModelSchema = ModelSchema> {
    */
   public static async find<TModel extends Model = Model>(
     this: ChildModel<TModel>,
-    id: string | number,
+    id: ModelId,
   ): Promise<TModel | null> {
     return findByIdBatched(this, id);
   }
@@ -2100,7 +2108,7 @@ export abstract class Model<out TSchema extends ModelSchema = ModelSchema> {
    */
   public static async update<TModel extends Model = Model>(
     this: ChildModel<TModel>,
-    id: string | number,
+    id: ModelId,
     data: Record<string, unknown>,
   ): Promise<number> {
     return updateById(this, id, data);
@@ -2392,7 +2400,7 @@ export abstract class Model<out TSchema extends ModelSchema = ModelSchema> {
    */
   public static async restore<TModel extends Model = Model>(
     this: ChildModel<TModel>,
-    id: string | number,
+    id: ModelId,
     options?: {
       onIdConflict?: "fail" | "assignNew";
       skipEvents?: boolean;

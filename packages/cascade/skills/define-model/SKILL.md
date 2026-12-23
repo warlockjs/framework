@@ -30,8 +30,19 @@ export type UserSchema = Infer<typeof userSchema>;
 
 ## Step 2 — Define the model class
 
+Add the class to the same file, which then reads:
+
 ```ts
 import { Model, RegisterModel } from "@warlock.js/cascade";
+import { v, type Infer } from "@warlock.js/seal";
+
+export const userSchema = v.object({
+  name: v.string(),
+  email: v.string().email(),
+  status: v.literal("active", "inactive").default("active"),
+});
+
+export type UserSchema = Infer<typeof userSchema>;
 
 @RegisterModel()
 export class User extends Model<UserSchema> {
@@ -58,14 +69,30 @@ Use the direct `.id` property; use `.get("field")` for everything else. Add a ty
 
 **Null contract.** A column never set reads back as `null` on PostgreSQL (the key exists, value SQL `NULL`) and is absent (`undefined`) on MongoDB; Cascade returns what the database stored. Never test "was this set" with `=== undefined`: on PostgreSQL it passes for an unset column. Use `model.isFilled("field")` (false for `null` and missing; `""`, `0`, `false` count as filled) or `model.get("field") == null`. `model.has("field")` is true for a `null` column. The default in `get(field, fallback)` applies only to a missing key, not to `null`; use `get(field) ?? fallback`. A schema `.optional()` types the key as `T | undefined`, though a PostgreSQL row holds `null`.
 
+### One id type for the whole app
+
+When every id in the app has one type, declare it once. `model.id`, `generateNextId()` and the ids taken by `find`, `update` and `restore` then use it (`ModelId` is exported for your own signatures). Types only; with no declaration nothing changes.
+
+```ts title="src/types/model-id.ts"
+declare module "@warlock.js/cascade" {
+  interface ModelIdRegistry {
+    id: string; // or number
+  }
+}
+
+export {};
+```
+
+The declaration is app-wide: it covers every model, so use it only when they all agree.
+
 ### `.id` vs `.uuid` — a TypeScript convenience, same value
 
 Both getters return the model's primary id (`this.get("id")`); the only difference is the **static type**:
 
-| Accessor     | Return type        | Use when                                                                                                                          |
-| ------------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `model.id`   | `string \| number` | You want the real id type — SQL auto-increment is `number`, MongoDB's ObjectId is `string`.                                       |
-| `model.uuid` | `string`           | You want to pass the id to code typed for a single `string` id, without leaking the engine's `string \| number` union everywhere. |
+| Accessor     | Return type | Use when                                                                                                                          |
+| ------------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `model.id`   | `ModelId`   | You want the real id type. `ModelId` is `string \| number` until the app declares one (above).                                    |
+| `model.uuid` | `string`    | You want to pass the id to code typed for a single `string` id, without leaking the engine's `string \| number` union everywhere. |
 
 `uuid` does **not** validate or coerce the value to a UUID — the name is historical. It simply returns the same id, typed as `string`, so a helper typed for a string id accepts it on either engine:
 
@@ -126,6 +153,24 @@ Quick reference:
 | After spread mutations | `user.save()`             |
 
 **Unique violations.** When two writes race past a `unique` rule and the database's unique index rejects one, `save()`/`create()` throw `DatabaseWriterValidationError` (never the raw driver error) with `errors: [{ type: "unique", input: "tenantId, receiptFileId", … }]`, `columns` (every column of the index, unquoted), `constraint` (index name when the driver reports it) and `cause` (the driver error).
+
+**Lost races.** `isUniqueViolation(error)` is `true` for a duplicate refused by a unique index or primary key (PostgreSQL `23505`, MongoDB `11000`), on the error `save()`/`create()` throw, on a raw driver error (`insertMany`, `createMany`), and through any `cause` chain. Never match message text.
+
+```ts
+import { isUniqueViolation, type ChildModel, type Model } from "@warlock.js/cascade";
+
+export async function subscribe(Subscriber: ChildModel<Model>, email: string) {
+  try {
+    return await Subscriber.create({ email });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+
+    return await Subscriber.first({ email }); // another request created it first
+  }
+}
+```
+
+On PostgreSQL a failed statement aborts its transaction, so read the existing row outside the transaction that tried the insert.
 
 **Write-heavy MongoDB model?** `public static idReservationBlockSize = 100;` reserves 100 generated ids per counter round-trip instead of one per insert (default `1`). Ids stay unique but are not strictly increasing across processes, and unused ids in a block are lost on restart.
 

@@ -1,0 +1,11 @@
+{
+  "extends": "../../tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@warlock.js/cascade": ["../../src/index.ts"]
+    }
+  },
+  "include": [],
+  "files": ["model-id-number.ts"]
+}
