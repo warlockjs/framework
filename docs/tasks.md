@@ -139,6 +139,17 @@ carries its full repro, suggested fix and workaround. Findings already shipped a
   without raising timeouts.
 - Status: open.
 
+### T-371 [chore] Two queue specs fail when the CI machine pauses
+
+- Source: CI run 51402578727 (2026-12-23, a docs-only commit; `packages/queue` code unchanged since 5.76.0).
+- `packages/queue/tests/local-drivers.spec.ts`: "retries with backoff" (`expected 7 to be greater than or equal to 20`) and
+  "competing consumers renew leases" (`expected 2 to be 1`). The file sets `leaseDuration: 300` (line 67) and the worker renews
+  every 100 ms, so a pause over 300 ms lets the lease expire and the job is claimed again. The default is 30,000 ms.
+  The file passes locally (32 of 32). The pause itself was not observed: it is the likely cause, not a proven one.
+- Acceptance: drive the clock in these specs, or give them a lease a slow machine cannot outlast, and keep one spec that proves an
+  expired lease is claimed again.
+- Status: open.
+
 ## Owner proposals (2026-12-19)
 
 ### T-337 [feature] Durable use cases: resume a run after a crash or restart
