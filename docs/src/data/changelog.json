@@ -140,6 +140,382 @@
   ],
   "releases": [
     {
+      "version": "5.77.0",
+      "id": "v5-77-0",
+      "date": "December 23, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "Apps with several sites start in production when one site serves fewer languages, page sessions renew under load and with one user type, cached pages follow each deploy, and <code>warlock check</code> watches data access.",
+      "highlights": [
+        "Multi-site apps: <code>warlock build</code> passed but the built app stopped at start with <code>WL1007</code> when one site served fewer languages than the app. The production start now checks each <code>locales.json</code> against the languages of the site that owns it.",
+        "Page sessions: renewals that conflict on PostgreSQL are tried again after a short random wait (<code>auth.refreshToken.conflictRetry</code>, 8 attempts by default) instead of answering <code>500</code>; when they run out the request answers <code>503</code> and the user stays signed in. An app with one user type and no <code>auth.defaultUserType</code> now renews its sessions.",
+        "The id of the client build is part of every server page cache key, so a deploy no longer serves cached pages that name scripts and styles of the previous build.",
+        "<code>badRequest()</code>, <code>forbidden()</code>, <code>conflict()</code> and the other action failure helpers reach <code>useActionData()</code> with their real status, and <code>response.setLocale()</code> keeps the language for the whole site.",
+        "<code>warlock check</code> warns when a service or controller calls a model directly (<code>WL9028</code>), about repositories that do not extend <code>RepositoryManager</code> or only repeat a built-in (<code>WL9029</code>, <code>WL9030</code>), and about files placed where nothing loads them (<code>WL9031</code>).",
+        "New: <code>warlock e2e --workers</code> with <code>--env</code> and <code>--app-env-file</code>, one-time codes by email and <code>consumeOtp()</code>, <code>isUniqueViolation()</code>, one id type through <code>ModelIdRegistry</code>, and <code>build.chunks.pageClass</code> to keep member code out of public pages.",
+        "The Redis cache driver works on Redis 5.0 and newer; <code>pull()</code> and <code>update()</code> used commands that need 6.2."
+      ],
+      "upgradeNotes": [
+        "The server page cache starts cold after the first deploy onto 5.77.0 and after every later deploy that changes client files.",
+        "One-time codes issued before the upgrade stop verifying; they live 5 minutes by default.",
+        "<code>response.setLocale()</code> sets the <code>warlock.locale-preference</code> cookie, which outranks a <code>locale</code> request header.",
+        "<code>warlock grimoire approve api</code> may boot the app to read its routes, and fails in a CI step without the app's services instead of approving a stored list.",
+        "<code>scry</code> refuses unknown options (<code>GR9006</code>), and <code>--app</code> also returns hits that belong to no app."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.77.0-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/web",
+          "slug": "web",
+          "total": 12,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 2
+            },
+            {
+              "type": "Changed",
+              "n": 2
+            },
+            {
+              "type": "Fixed",
+              "n": 8
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>pageClass</code> in the <code>chunks: { mode: \"merged\" }</code> build option names the class of each page (such as <code>\"public\"</code> or <code>\"member\"</code>). Shared modules are then packed only with modules the same classes use, so a public page never downloads a merged module that only member pages need. It receives the page's <code>name</code>, <code>path</code>, <code>file</code>, <code>site</code> and <code>guard</code>; without it the merged chunks are unchanged. <code>@warlock.js/web/vite</code> exports the <code>MergedChunkPage</code> type."
+            },
+            {
+              "type": "Added",
+              "html": "<code>config.route</code> (bare, <code>path</code> and <code>name</code>), <code>config.prefix</code>, <code>config.loaders</code> and <code>config.apiRoutes</code> entries accept a module-level <code>const</code> string, or a template literal of such constants, declared above <code>config</code> in the same file. An imported or computed value is still refused, and the error now names the expression, the reason and the fix."
+            },
+            {
+              "type": "Changed",
+              "html": "The client page registry writes each route's name and path once instead of twice, so every page downloads less JavaScript as an app grows."
+            },
+            {
+              "type": "Changed",
+              "html": "The build's warning about computed translation lookups, including a translator passed to a helper, now prints one line per affected page with the size of its inline translations and the file and line of each cause."
+            },
+            {
+              "type": "Fixed",
+              "html": "A built app with two or more sites no longer stops at start with <code>WL1007</code> when a site serves fewer languages than the app. The production start now checks each site's <code>locales.json</code> against that site's languages, as development and the build do."
+            },
+            {
+              "type": "Fixed",
+              "html": "The server page cache no longer serves a previous build's HTML after a deploy. On a shared driver such as Redis, cached pages kept naming hashed scripts and styles that no longer existed. A built app now puts an id of its client build in every page cache key; tags and <code>invalidatePageCache()</code> work as before."
+            },
+            {
+              "type": "Fixed",
+              "html": "A page action's <code>badRequest()</code>, <code>unauthorized()</code>, <code>forbidden()</code>, <code>conflict()</code>, <code>tooManyRequests()</code> or <code>serviceUnavailable()</code> answer now reaches <code>useActionData()</code> with its real status on an enhanced submit. Before, only a 422 did and every other status was reported as a failed submission. A reply without an <code>actionData</code> body, such as one sent by middleware, behaves as before."
+            },
+            {
+              "type": "Fixed",
+              "html": "A server-only helper is now removed from the browser build when its name matches a type property, an object key, a member name or an exported alias. Before, the helper and its <code>.server</code> import were kept and the build failed on the import."
+            },
+            {
+              "type": "Fixed",
+              "html": "A translation key that another route folder's <code>locales.json</code> owns, such as <code>me.back.title</code> named by a shared component, is now in the page's payload instead of rendering as the raw key in production. A page borrows only the keys its code names: a literal, a static template prefix or a <code>config.translations</code> entry. This also holds with <code>translations.prune: false</code>."
+            },
+            {
+              "type": "Fixed",
+              "html": "The sitemap of a site that serves one language no longer lists <code>?locale=</code> URLs or <code>hreflang</code> alternates. This covers an app with one entry in <code>app.localeCodes</code> and a site whose <code>localeRouting.locales</code> has one code. The <code>hreflang</code> links in such a page's <code>&lt;head&gt;</code> are gone too."
+            },
+            {
+              "type": "Fixed",
+              "html": "A multi-site sitemap now lists the locales each site serves and follows the site's routing strategy, so a prefixed site lists prefixed URLs instead of <code>?locale=</code>."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>useActionData()</code> no longer types an action's success data as possibly a failure or redirect signal: once <code>result.ok</code> is <code>true</code>, <code>result.data</code> is what the action returned."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 17,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 5
+            },
+            {
+              "type": "Changed",
+              "n": 3
+            },
+            {
+              "type": "Fixed",
+              "n": 9
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>warlock check</code> warns (<code>WL9031</code>) about a <code>routes.ts</code>, <code>main.ts</code>, <code>worker.ts</code>, event listener, locale or command file that sits where the framework never loads it and that no file imports, and names the folder that loads."
+            },
+            {
+              "type": "Added",
+              "html": "<code>warlock e2e --app-env-file &lt;path&gt;</code> and the repeatable <code>--env KEY=VALUE</code> choose the env file or single variables (the database, say) for one run."
+            },
+            {
+              "type": "Added",
+              "html": "<code>warlock e2e --workers &lt;n&gt;</code> runs that many specs at once. <code>{worker}</code> in an <code>--env</code> value becomes the worker number, which the app also receives as <code>WARLOCK_E2E_WORKER</code> and the fixture context as <code>worker</code>. Specs that share one database need one worker, or a database per worker."
+            },
+            {
+              "type": "Added",
+              "html": "A CLI command option can be declared <code>repeatable: true</code>; every value arrives in the action's <code>repeated</code>."
+            },
+            {
+              "type": "Added",
+              "html": "<code>warlock check</code> warns when a service or controller calls a model directly (<code>WL9028</code>), when a repository does not extend <code>RepositoryManager</code> (<code>WL9029</code>) and when a repository method only repeats a built-in (<code>WL9030</code>). Warnings only: the exit code does not change. Each rule lists its first 10 warnings and sums up the rest; set <code>maxRuleFindings</code> in <code>.warlock-check.json</code> to change that (<code>0</code> lists all), and <code>rules</code> to turn a code off."
+            },
+            {
+              "type": "Changed",
+              "html": "<strong>Testing docs: coverage with <code>tests.lifetime: \"worker-isolated\"</code>.</strong> It now says why Vitest's main process needs more memory on such a run and which settings avoid running out of heap."
+            },
+            {
+              "type": "Changed",
+              "html": "Examples in the <code>use-repository</code>, <code>encrypt-data</code>, <code>hash-password</code> and <code>wire-socket</code> skills and in the core recipe and guide pages read and write through a repository. A controller may call a repository for one plain read or write; anything with more than one step lives in a service."
+            },
+            {
+              "type": "Changed",
+              "html": "The password-rotation example calls <code>user.save({ merge: { password } })</code>, and the CRUD recipe's repository examples use <code>filterBy</code> and <code>defaultOptions</code> as plain objects."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>warlock e2e</code> no longer fails the final phone capture of a run that ends on a JSON, text or image response. The message for a page that lays out too wide on a phone now says to add a viewport meta tag."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>response.setLocale()</code> now keeps the language on the next page. The <code>locale</code> cookie is written for the whole site (<code>Path=/</code>) instead of the request's folder, lasts one year (<code>web.localePreference.maxAge</code> changes it), and the <code>warlock.locale-preference</code> cookie is set to the new language instead of being cleared. <code>http.cookies.options</code> still wins for the <code>locale</code> cookie."
+            },
+            {
+              "type": "Fixed",
+              "html": "The test request helpers (<code>testPost</code>, <code>testPut</code>, <code>testPatch</code> and the clients) send <code>FormData</code>, <code>Blob</code>, <code>URLSearchParams</code>, <code>ArrayBuffer</code>, typed arrays and streams unchanged, instead of turning them into JSON. A file upload now arrives as <code>multipart/form-data</code>."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>MailConfigurations</code> and <code>MailersConfig</code> accept <code>sendInDevelopment</code>, and SMTP configurations accept <code>pool</code>. Both already worked but did not type-check."
+            },
+            {
+              "type": "Fixed",
+              "html": "The description of <code>request.authorizationValue</code> now says what it returns: the credential without its <code>Bearer</code> or <code>Key</code> scheme."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>warlock e2e</code>: <code>page.waitForNetworkIdle()</code> no longer times out on a request still in flight when the page navigated to another document, on a frame removed while loading, or on a web worker's script. The browser never reports those as finished to the page."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>warlock generate.module</code> writes a create service that calls the module's repository instead of the model, so a generated module raises no <code>warlock check</code> repository warning."
+            },
+            {
+              "type": "Fixed",
+              "html": "The <code>use-repository</code> skill and the repositories docs page no longer send services to <code>Model.query()</code>; a query the built-ins cannot express goes in a repository method. They also say when the repository hooks run: on its own <code>create()</code>, <code>update()</code> and <code>delete()</code>."
+            },
+            {
+              "type": "Fixed",
+              "html": "Restoring a soft-deleted record (<code>Model.restore()</code>, <code>restoreAll()</code>) now clears the repository cache, so cached reads that hid the row no longer keep it hidden."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/auth",
+          "slug": "auth",
+          "total": 9,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 3
+            },
+            {
+              "type": "Changed",
+              "n": 2
+            },
+            {
+              "type": "Fixed",
+              "n": 4
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<strong>One-time codes by email.</strong> The <code>mail</code> notifications channel now receives a subject, text and HTML, so <code>auth.otp: { channel: \"mail\", phoneField: \"email\" }</code> works without a custom <code>auth.otp.send</code>. <code>requestOtp</code> and <code>verifyOtp</code> accept <code>identifierField</code> to use a second attribute (for example <code>\"email\"</code> beside the phone)."
+            },
+            {
+              "type": "Added",
+              "html": "<strong><code>consumeOtp(Model, identifier, code)</code></strong> checks a code and uses it up without signing anyone in, with the same expiry, attempt limit and single use as <code>verifyOtp</code>."
+            },
+            {
+              "type": "Added",
+              "html": "<code>auth.refreshToken.conflictRetry: { attempts, initialDelayMs, maxDelayMs }</code> sets how a session renewal, refresh or logout is tried again when the database refuses it because another one ran at the same moment. Defaults: 8 attempts, a first wait of up to 10 ms, doubling up to 250 ms. An invalid value throws a <code>TypeError</code> naming the key."
+            },
+            {
+              "type": "Changed",
+              "html": "The user ids in token payloads and results (<code>userId</code>) are typed as cascade's <code>ModelId</code>, so they follow the id type an app declares through <code>ModelIdRegistry</code>. Without a declaration they stay <code>number | string</code>."
+            },
+            {
+              "type": "Changed",
+              "html": "The <code>register-user</code> skill and the register, sessions and permission examples use a repository or <code>authService</code> instead of calling a model, with registration in a service."
+            },
+            {
+              "type": "Fixed",
+              "html": "Many users renewing their sessions at the same instant on PostgreSQL no longer get a <code>500</code> with <code>could not serialize access</code>. A refused renewal was tried three times with no wait; it is now tried up to eight times with a short random wait between attempts, and a deadlock is retried too. If every attempt is refused, the request answers <code>503</code> with a message to try again, and the user stays signed in."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>pageSession({ project })</code> and <code>sessionMiddleware()</code> now renew an expired session in an app with one user type and no <code>auth.defaultUserType</code>. Before, such an app signed users out when the access token expired, although the refresh token was valid. With several user types and none chosen, sessions are still not renewed, and the app now logs one warning at boot that names <code>auth.defaultUserType</code>."
+            },
+            {
+              "type": "Fixed",
+              "html": "With MongoDB, <code>token.created</code>, <code>session.created</code> and the other session events are emitted once when the driver repeats a transaction after a write conflict. Before, each repeat could add another copy."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>AuthConfigurations</code> declares <code>session: { maxAge }</code>. The setting was documented and worked, but a typed config was refused by the compiler."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/grimoire",
+          "slug": "grimoire",
+          "total": 9,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 3
+            },
+            {
+              "type": "Fixed",
+              "n": 6
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>warlock scry --search \"&lt;text&gt;\" --type &lt;type&gt;</code> (and <code>type</code> on <code>grimoire_search</code>) keeps one type of hit; <code>--type file</code> searches files only."
+            },
+            {
+              "type": "Added",
+              "html": "The \"changes with the top hits\" list includes the browser tests whose <code>@shows</code> lines name a flow of a top hit, and keeps a place for one when the list is full."
+            },
+            {
+              "type": "Added",
+              "html": "Search finds the words of a file's whole header comment (the first 1000 characters of its description), not only its first sentence. They add matches without reordering the ones already found, and the line shown for a file is unchanged."
+            },
+            {
+              "type": "Fixed",
+              "html": "<strong>Test runs that end together keep all their results.</strong> The Vitest reporter, and the capture index <code>shows()</code> writes, now hold a lock file from the read to the write, so parallel runs no longer erase each other and <code>check</code> stops reporting tests that did run. A run that cannot get the lock within 60 seconds warns and names the file."
+            },
+            {
+              "type": "Fixed",
+              "html": "<strong><code>warlock grimoire approve api</code> never approves an outdated route list.</strong> It reads the routes of the current code first, and when it cannot, writes nothing, exits with code 1 and names <code>warlock grimoire build --force</code>."
+            },
+            {
+              "type": "Fixed",
+              "html": "<strong>Playwright's <code>test.skip(condition, reason)</code> is no longer reported.</strong> <code>GR4012</code> flags <code>.skip</code> only where it declares a test or a block, and its advice now covers Vitest and Playwright."
+            },
+            {
+              "type": "Fixed",
+              "html": "A flow that starts from a routes file no longer lists every controller of that file under \"changes with\": only the route that leads to the flow is followed."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>--app &lt;id&gt;</code> keeps server code, routes, tasks, mails, jobs and the features and flows that name no app or name this one, and prints how many hits of other apps it left out (<code>leftOut</code> in <code>--json</code>)."
+            },
+            {
+              "type": "Fixed",
+              "html": "A search is marked weak when its best hit, or its best file hit, holds half of the request's words or fewer (before: fewer than half, the best hit only)."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/cache",
+          "slug": "cache",
+          "total": 3,
+          "counts": [
+            {
+              "type": "Fixed",
+              "n": 3
+            }
+          ],
+          "items": [
+            {
+              "type": "Fixed",
+              "html": "The redis driver works on Redis 5.0 and newer, which is now the stated minimum. <code>pull()</code> reads and deletes with a Lua script instead of <code>GETDEL</code> (Redis 6.2), and <code>update()</code> keeps a key's remaining expiry without <code>KEEPTTL</code> (Redis 6.0)."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>connect()</code> called right after importing the package waits for the <code>redis</code> package to load, instead of reporting it as not installed."
+            },
+            {
+              "type": "Fixed",
+              "html": "Connecting with <code>host</code> and a <code>password</code> but no <code>username</code> now authenticates with the password alone, instead of sending the text <code>undefined</code> as the username."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/cascade",
+          "slug": "cascade",
+          "total": 2,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 2
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>isUniqueViolation(error)</code>: true when a unique index or primary key refused the write (PostgreSQL <code>23505</code>, MongoDB <code>11000</code>), for raw driver errors, for the error <code>save()</code> and <code>create()</code> throw, and through any <code>cause</code> chain. It reads error codes, never the message."
+            },
+            {
+              "type": "Added",
+              "html": "An app whose ids are all of one type can declare it through <code>ModelIdRegistry</code>; <code>model.id</code>, <code>generateNextId()</code> and the ids taken by <code>find</code>, <code>update</code> and <code>restore</code> then use it. The new <code>ModelId</code> type names it. Without a declaration the types stay <code>number | string</code>."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/access",
+          "slug": "access",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Changed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Changed",
+              "html": "The permission-check and ownership-policy examples load records through a repository."
+            }
+          ]
+        },
+        {
+          "name": "create-warlock",
+          "slug": "create-warlock",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Changed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Changed",
+              "html": "The starter app reads and writes through repositories: services and controllers no longer call models, and <code>code-standards</code> and <code>AGENTS.md</code> state the rule."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.76.0",
       "id": "v5-76-0",
       "date": "December 19, 2026",

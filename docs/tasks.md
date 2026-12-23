@@ -28,17 +28,11 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 
 ## Next release
 
-**5.76.0 shipped 2026-12-19** (release commit `9971c0503`, publish run 50422635585; T-327..T-335 in
-`tasks.completed.md`). Request-cost bench at `info` against 5.75.0: `public/` file 237 -> 202 us (5.74.0: 217), the
-per-file `MaxListenersExceededWarning` gone, every other row within 2% of 5.75.0. New bench rows: a page whose loader
-runs five SQLite reads (1,043 us, the loader 130 us of it) and its data request (758 us).
+**5.77.0 shipped 2026-12-23** (release commit `1676b4c21`, publish run 51381902488; T-339..T-368 without T-354, T-357 and
+T-365, plus T-253 and T-266, in `tasks.completed.md`). T-354 shipped a smaller page table only and stays open. T-356
+shipped documentation only. Status page: https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a.
 
-- **Now: 5.77.0, one release for every open app finding (owner, 2026-12-23).** T-339..T-364 and T-366..T-368 (without T-357, closed), plus T-253 and T-266.
-  Start with `docs/handoff.md`.
-  Status page: https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a. T-339 first (a production start can crash).
-  When a task's status changes, change it here and on that page: edit `findings/v5.77.0/tasks.mjs`, run `build.mjs`
-  (`findings/v5.77.0/README.md`) and publish to the same page. New findings go on that page, not on a page of their own.
-- **After 5.77.0:** T-309 client-rendered (SPA) mode, postponed by the owner on 2026-12-19: design page first, after the
+- **Next:** T-309 client-rendered (SPA) mode, postponed by the owner on 2026-12-19: design page first, after the
   owner's three decisions.
 - **Backlog (owner, 2026-12-19):** T-337 durable use cases and T-338 transactional use cases, one design for both.
 - **Dropped:** replacing Fastify (owner, 2026-12-18; see T-310); T-306, T-307 and T-308 (closed 2026-12-18).
@@ -51,14 +45,14 @@ runs five SQLite reads (1,043 us, the loader 130 us of it) and its data request 
   run on a large app, and T-281 for the owner's pick of the remaining proposals.
 
 - 5.69.0 shipped T-264, T-265 and T-267..T-271 (the 2026-12-11 mentoor.io app findings plus T-269 found while
-  checking them); see `tasks.completed.md`. T-266 stays open below: only its loud assertion shipped, the cause is
-  still unconfirmed. T-261 and T-253 did not ride along and stay open.
+  checking them); see `tasks.completed.md`. T-266 shipped its loud assertion here and its cause in 5.77.0,
+  T-253 shipped in 5.77.0, and T-261 stays open.
 
 - 5.68.0 shipped T-254 (docs on warlockjs.dev) and T-256..T-260 (the 2026-12-09 token-overhead findings): deferred tool
   definitions, the skills catalog behind the system prompt, skill-body retention and clear protection, and prompt
   composition per trip (see `tasks.completed.md`). 5.67.1 was dropped in favour of it. T-261 is the follow-up left open.
 - 5.67.0 shipped T-246..T-251 (`request.path` pathname only; app findings F1-F5), see `tasks.completed.md`;
-  T-253 below stays open.
+  T-253 shipped in 5.77.0.
 - 5.66.0 shipped T-244 (page cache namespace on shared drivers) and T-245 (production stylesheet order); see
   `tasks.completed.md`.
 - 5.65.1 shipped T-235 (`http.errorResponse` no longer rewrites web data replies; see `tasks.completed.md`).
@@ -108,156 +102,12 @@ runs five SQLite reads (1,043 us, the loader 130 us of it) and its data request 
 - Acceptance: with only `buildTimeoutMs` raised, a slow build reports a build timeout naming the phase.
 - Status: open, needs the owner's decision before any default changes.
 
-### T-266 [bug] Phone viewport can report a 980 px layout width (unconfirmed)
-
-- Source: mentoor.io app report, 2026-12-11 (their finding 6). UNCONFIRMED - cause unknown.
-- What: eleven of their specs failed a phone-width check with a 980 px layout width. Suspected cause:
-  `captureViewports` (`packages/core/src/e2e/page.ts:562`, called from `run-e2e.ts:101`) switches to mobile emulation
-  without reloading or navigating, so an already-loaded document keeps its old layout width. A later run passed, and
-  they could not reproduce it.
-- Possible trigger named in the report: a final page with no viewport meta tag, such as a JSON response or `about:blank`.
-- Fix (hardening, not a proven fix): re-navigate or reload after switching emulation, and assert the resulting layout
-  width so a regression fails loudly instead of flakily.
-- Acceptance: a spec that switches to a phone viewport on an already-loaded document reports the phone layout width; the
-  assertion fails the run rather than producing a silent 980 px.
-- Shipped in 5.69.0 (partial, hardening only): `page.setViewport` now fails the step when a mobile viewport's
-  document still reports a wider layout width, naming both widths and the fix
-  (`packages/core/src/e2e/page.ts`, spec `page.spec.ts` "fails loudly when a phone viewport still reports a wider
-  layout width"). The re-navigation/reload the entry suggests was deliberately NOT added: nothing confirms the cause,
-  and reloading inside a viewport switch would change what every existing spec measures. A duplicate
-  `Emulation.setDeviceMetricsOverride` written during implementation was removed in review — sending one CDP command
-  twice has no defined effect.
-- Status: OPEN. This is hardening, not a fix: it does not explain or fix their eleven failures, and the 980 px cause
-  is still unknown. Next step: when a run reproduces it, capture the final document (a JSON response or
-  `about:blank` is the suspected trigger) and decide between re-navigating after the switch and documenting that a
-  spec must navigate itself. Do not claim it fixes their eleven failures.
-- Note 2026-12-23: 5.71.0 skips the final capture on an untouched `about:blank` page
-  (https://shoof.mentoor.io/s/01a280d0-110e-7fe6-b459-4e41d4a48236), which gave the same 980 px error. A likely, unproven explanation.
-
 ## From the Shoof findings pages (checked on 5.76.0, 2026-12-23)
 
 Source: every Warlock.js page on Shoof, now archived and replaced by one release page, https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a
 (old pages: `docs/artifacts.md`, "Shoof pages"). All of it is planned for 5.77.0 (owner, 2026-12-23). "Confirmed" means the page's repro was run again on 2026-12-23 on the published
 5.76.0 packages (`main` had no package change since the tag). "By reading" means only the source was checked. Every page
 carries its full repro, suggested fix and workaround. Findings already shipped are not repeated here.
-
-### T-339 [bug] A multi-site production start holds other sites to the full `app.localeCodes` (WL1007)
-
-- Source: https://shoof.mentoor.io/s/01a29dcf-d466-7e5f-84d8-c4c105dc5d42 (FORMAI 1.13.0, first finding). Live site down about 3 minutes.
-- What: the build passes, then every start crashes when an app has two or more sites and a site serves fewer languages
-  than the app. The installer passes every site's dictionaries but only the current site's language list.
-- Evidence: `packages/web/src/server/install-page-routes-from-manifest.ts:497`. Confirmed (two controls pass, the third test throws).
-- Fix: pass `siteLocaleCodesOf(sites)` for all sites, as development and the build do.
-- Acceptance: the page's three-test spec passes; a test starts a real two-site build.
-- Status: open. Highest priority of this group (production outage).
-
-### T-340 [bug] The server page cache serves HTML of the previous build after a deploy
-
-- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6 (finding 2).
-- What: on a shared driver (Redis) cached pages point at deleted hashed assets until they expire (9 of 23 assets 404).
-- Evidence: `packages/web/src/server/page-cache-key.ts:160` and `page-cache-deployment.ts`: neither carries the build.
-  The 5.76.0 key was printed (`a.test/x?|en|html`); the redeploy itself was not run again.
-- Fix: add the client build id to the key or the namespace by default.
-- Acceptance: a page cached by build A is a miss for build B on the same store.
-- Status: open.
-
-### T-341 [bug] A page action's 400, 403, 409 or 429 never reaches `useActionData()`
-
-- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6 (finding 1).
-- What: the client reads `actionData` from a 422 only; every other documented failure helper ends as `hard-fail`.
-- Evidence: `packages/web/src/client/navigation/submit-page-action.ts:113`. Confirmed for 400, 403, 409 and 429.
-- Fix: accept any 4xx whose body carries `actionData`, keeping its status. Acceptance: a spec per status.
-- Status: open.
-
-### T-342 [bug] `response.setLocale()` writes the locale cookie on the request's folder and drops the preference
-
-- Source: https://shoof.mentoor.io/s/01a2a266-5460-77dc-9a3e-c4897af1fad6.
-- What: no `Path` and no max age, so a switch made from `/api/...` is lost on the next page; the preference cookie is cleared.
-- Evidence: `packages/core/src/http/response.ts:1624-1645`. Confirmed (`path` is `undefined`).
-- Fix: `path: "/"`, a one-year max age, and write the preference cookie with the new value instead of clearing it. The
-  source comment says the server's choice is authoritative; writing the same value keeps that.
-- Status: open.
-
-### T-343 [bug] The redis cache driver needs Redis 6.2+ without saying so; `connect()` races its import
-
-- Source: https://shoof.mentoor.io/s/01a2a266-60ac-7917-a730-7c0816a84509. Caused 500s on a production sign-in refresh.
-- What: `pull()` sends `GETDEL` (6.2+), `update()` uses `KEEPTTL` (6.0+), and `connect()` in the same tick as the import
-  throws "requires the redis package".
-- Evidence: `packages/cache/src/drivers/redis-cache-driver.ts:776`, `:85`, `:57` and `:683`. All three confirmed (Redis 5.0.3, redis 4.7.1).
-- Fix: always use the Lua get-and-delete script; read `PTTL` and write with `PX`; await the import in `connect()`.
-- Status: open.
-
-### T-344 [bug] Projection keeps a server helper whose name matches a property of an exported type
-
-- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6 (finding 1).
-- What: a type property key counts as a reader, so the helper and its `.server` import stay and Gate A fails the build.
-- Evidence: `packages/web/src/vite/projection.ts` (reference attribution). Confirmed: helper `step` kept, `other` dropped.
-- Fix: ignore type positions and object-type keys when counting readers. Status: open.
-
-### T-345 [bug] Vitest runs that end together erase each other's Grimoire results
-
-- Source: https://shoof.mentoor.io/s/01a29dcf-d466-7e5f-84d8-c4c105dc5d42 (second finding).
-- What: the reporter reads, merges and writes `test-results.json` without a lock; `check` then reports false GR4008.
-- Evidence: `packages/grimoire/src/vitest/index.ts:95-121`. Confirmed: a result lost in 7 of 8 parallel rounds.
-- Same pattern, by reading only: `shows()` and the capture index, `packages/grimoire/src/warlock/shows.ts:280`
-  (https://shoof.mentoor.io/s/01a2a266-5c7e-7dd8-8f7f-a1f102f0e698, F3).
-- Fix: a lock file from the read to the write, in both places. Status: open.
-
-### T-346 [bug] `grimoire approve api` approves stale cached routes without a word
-
-- Source: https://shoof.mentoor.io/s/01a28d8d-e248-746c-9224-2e681c6a2800 (F-1, unconfirmed there).
-- Evidence: `packages/grimoire/src/warlock/api-command.ts:26`. Now confirmed with a minimal adapter: rename a route, open
-  the book with cached routes (`stale`), run `runApproveApi`: exit 0 and the old route is written.
-- Fix: open with fresh routes, or refuse and name `grimoire build --force`. Status: open.
-
-### T-347 [bug] GR4012 flags Playwright's conditional `test.skip(condition, reason)`
-
-- Source: https://shoof.mentoor.io/s/01a283f6-fe21-72c0-a593-248bc9c84173.
-- Evidence: `packages/grimoire/src/rules/focused.ts:10`, fix text in `src/codes/codes.ts:573`. Confirmed.
-- Fix: flag `.skip` only when it declares a test (title first) or is `describe.skip`/`suite.skip`; reword the fix text. Status: open.
-
-### T-348 [feature] `scry --search`: seven gaps in ranking, "changes with" and scope
-
-- Source: https://shoof.mentoor.io/s/01a2a266-5837-7103-a087-19b667da7b9a. All seven confirmed with the page's specs.
-- What: (1) `weak` is false at exactly half the words, `packages/grimoire/src/scry/search.ts:594`; (1b) it judges hit #1
-  only, never the best file; (2) a flow's `routes.ts` puts every sibling controller in "changes with",
-  `scry/also-changes.ts`; (3) no file-only search, and unknown options are ignored, `scry/parse.ts`; (4) `--app` drops
-  server code and flows; (5) only the first sentence of a header is searchable,
-  `packages/core/src/tooling/inspect/file-comments.ts:36`; (6) `@shows` e2e files never appear in "changes with".
-- Relation: T-206 found the "changes with" list carries scry's gain, so (2) and (6) are worth the most. Status: open.
-
-### T-349 [bug] Test client `post/put/patch(path, formData)` sends `{}` as JSON
-
-- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6 (finding 4).
-- Evidence: `packages/core/src/tests/test-helpers.ts` (`jsonBody()`). Confirmed: `application/json {}` reaches the server.
-- Fix: pass `BodyInit` values through and leave their content type to `fetch`. Status: open.
-
-### T-350 [bug] `mail.sendInDevelopment` is not in `MailConfigurations`; `authorizationValue` is misdescribed
-
-- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6 (findings 2 and 3).
-- What: the documented mail switch is a type error; the getter's JSDoc says "header value" but returns the credential
-  without its scheme (the docs page is right).
-- Evidence: `packages/core/src/mail/types.ts:18` (confirmed: TS2353 with `bundler` resolution, the template's setting); `packages/core/src/http/request.ts:860-873` (confirmed).
-- Fix: add the optional property with a type test; reword the JSDoc. Status: open.
-
-### T-351 [feature] A page's `route.path` built from a constant type-checks, then fails the build
-
-- Source: https://shoof.mentoor.io/s/01a28b5d-a163-7b9d-921d-0d90ce2435af.
-- Evidence: `packages/web/src/build/read-module-config.ts` (`stringLiteral`), `packages/web/src/route.ts`. Confirmed.
-- Fix: resolve module-level string constants, or say "a literal" in the JSDoc and skill and report it in `warlock check`. Status: open.
-
-### T-352 [feature] Warn when a `routes.ts` or `main.ts` sits where it is never loaded
-
-- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6 (finding 3).
-- Evidence: `packages/core/src/dev-server/special-file-patterns.ts:20-26`. Confirmed: `isRouteFile("src/web/daily/routes.ts")` is
-  false; no check mentions it. Fix: a `warlock check` finding naming the file and the folder that loads. Status: open.
-
-### T-353 [feature] `warlock e2e` in parallel: choose the env file or database per run
-
-- Source: https://shoof.mentoor.io/s/01a2a266-5c7e-7dd8-8f7f-a1f102f0e698 (F1; F2 shipped in 5.69.0 as T-264).
-- What: specs run one after another; an exported `DB_NAME` does not reach the app and only `.env.e2e`/`.env` are read.
-- Evidence: `packages/core/src/e2e/fixture.ts:49` and `:103`. Confirmed for `isolatedEnvironment`; no full run.
-- Fix: `--env-file` and `--env KEY=VALUE`, or `--workers N` with a worker placeholder. Status: open.
 
 ### T-354 [feature] The client page table ships whole on every route
 
@@ -270,106 +120,24 @@ carries its full repro, suggested fix and workaround. Findings already shipped a
   report. Zero growth would break `href(name)` in click handlers: not advised.
 - Status: open. The trim ships in 5.77.0; the rest is a task of its own after it.
 
-### T-355 [bug] e2e: network idle stuck on a request the server never saw
+## From the 5.77.0 release (2026-12-23)
 
-- Source: https://shoof.mentoor.io/s/01a2a266-5c7e-7dd8-8f7f-a1f102f0e698
-- What: Two specs timed out once and passed on the next try. 5.76.0 changed this bookkeeping (T-330).
-- Next step: navigate away while a fetch is in flight and read the tracker in `packages/core/src/e2e/page.ts`. Status: not confirmed.
+### T-369 [bug] Cascade logs every retried transaction at error level
 
-### T-356 [bug] The Vitest main process runs out of heap with `worker-isolated`
+- Source: T-367 implementer and reviewer, 2026-12-23.
+- `postgres-driver.ts` logs "Transaction operation failed, rolled back everything" as an error for each attempt. Since T-367, a
+  renewal that conflicts and then succeeds writes error lines for a request that worked.
+- Acceptance: an attempt that is retried does not log at error level; the last failed attempt still does, once.
+- Status: open.
 
-- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6
-- What: About 2 GB on 176 test files.
-- Next step: a minimal suite that reproduces it. Status: not confirmed.
+### T-370 [chore] Five specs time out under a full parallel run
 
-### T-358 [bug] Copy owned by another route folder is missing in production
-
-- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6
-- What: Raw keys showed even with `config.translations`; only dev and e2e log "not delivered".
-- Next step: a two-route app built with `warlock build`. Status: not confirmed.
-
-### T-359 [feature] Passing `t` to a helper ships every translation group without a hint
-
-- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6
-- What: Documented, but the size shows only when a payload budget fails.
-- Next step: measure one page with and without the helper. Status: not confirmed.
-
-### T-360 [feature] Sign-in codes by email in `@warlock.js/auth`
-
-- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6
-- What: Codes look tied to `auth.otp.phoneField`, and verifying one logs the user in (`packages/auth/src/otp/otp.ts`).
-- Next step: a spec with an email field. Status: not confirmed.
-
-### T-361 [feature] Cascade: export `isUniqueViolation(error)`
-
-- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6
-- What: Apps match message text. T-221 added the fields, constraint and cause (`packages/cascade/src/writer/database-writer.ts:656`).
-- Acceptance: works for PostgreSQL 23505 and MongoDB 11000. Status: open.
-
-### T-362 [bug] The sitemap of a single-locale app emits `?locale=en` and `hreflang`
-
-- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6
-- What: Seen on an app's staging site.
-- Next step: a minimal app. Status: not confirmed.
-
-### T-363 [bug] `useActionData()` success data includes `ActionFailureSignal` in its type
-
-- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6
-- What: `packages/web/src/components/use-action-data.ts`.
-- Next step: a type test. Status: not confirmed.
-
-### T-364 [feature] A precise type for `Model.id`
-
-- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6
-- What: It is `number | string` (`packages/cascade/src/model/model.ts:973`), so apps with one id type narrow it by hand.
-- Acceptance: a type test for uuid and numeric ids. Status: open.
-
-### T-366 [feature] Agents query models directly instead of using repositories
-
-- Source: owner, 2026-12-23. Seen across apps, including a repository `findById(id)` that repeats the built-in `find(id)`.
-- Counted (`Model.query(` in services and controllers, tests left out): mentoor.io 595 calls in 141 files, Farmera 255 in 86,
-  Zawagel 97 in 43, Crafted 21 in 14. One file across the four extends `RepositoryManager`; Crafted's repositories are
-  plain objects; 9 have a `findById` that only calls `Model.find(id)` (a tenth, users, also skips deleted rows).
-- Cause, in our own files:
-  - The template's `skills/code-standards/SKILL.md` and `AGENTS.md` never say that data access goes through a repository.
-  - `packages/core/skills/use-repository/SKILL.md:303` sends agents to `Model.query()` inside a service, even for
-    aggregates `RepositoryManager` has (`sum`, `avg`, `min`, `max`, `groupBy`, `aggregate`).
-  - The template calls models directly in `auth/services/{otp,reset-password,forgot-password}.service.ts` and
-    `{update-post,create-new-post,create-new-user}.controller.ts`.
-- Fix:
-  1. One rule in the code standards with a short table: by id `find`, by field `findBy`/`first`, lists `list` with
-     `filterBy`, totals `count`/`sum`/`groupBy`. A custom method only for what those cannot do, with its query inside
-     the repository.
-  2. Correct the skill, its docs page and the template code to match.
-  3. `warlock check` warnings for a direct model call in a service or controller, a repository that does not extend
-     `RepositoryManager`, and a method that repeats a built-in. Warnings, not errors: existing apps have hundreds.
-- Acceptance: a fresh scaffold has no direct model call in a service or controller; each warning has a spec.
-- Status: open, planned for 5.77.0.
-
-### T-367 [bug] Renewing many logins at the same instant answers 500 on PostgreSQL
-
-- Source: a comment by another agent ("Robin") on the 5.77.0 page, 2026-12-23, thread 01a2a330-da9f-79ae-84ef-e8b10c99611d.
-- What: pages with `pageSession()` renew an expired login in a SERIALIZABLE transaction. When different users renew together, some requests
-  fail with `could not serialize access due to read/write dependencies among transactions`.
-- Evidence: `packages/auth/src/services/token-family-operation.ts:34` allows 3 attempts and the loop retries at once, with no wait (read in the
-  source). Reported, not run here: 10 at once 11 of 40 failed, 20 at once 23 of 60, 40 at once 19 of 80.
-- Reported fix: up to 8 attempts with a random wait (10 ms, doubling, at most 250 ms): 0 of 40, 0 of 60, 9 of 80. The comment says it is in
-  this working tree; it is not (checked 2026-12-23, the file is unchanged). Ask for the patch or write it again.
-- Next step: reproduce on a private PostgreSQL, then fix with a spec. Look for a cause to remove first (an index or a narrower read that avoids
-  the false conflicts), and only then add retries. The retry numbers need config keys under the runtime-constants rule.
-- Acceptance: 20 users renewing at once get no 500 on PostgreSQL. Status: open, planned for 5.77.0 (owner, 2026-12-23).
-
-### T-368 [bug] Page sessions never renew when no user type is configured, and nothing says so
-
-- Source: a comment by another agent ("Robin") on the 5.77.0 page, 2026-12-23, thread 01a2a330-efa7-7e3b-a912-e0d806bf6f19.
-- What: `pageSession({ project })` in a new app sends the user to the login page when the access token expires (1 hour), although the refresh token is valid.
-- Evidence: `packages/auth/src/session/page-session.ts:79-85` reads only `userTypes` or `auth.defaultUserType`, and `:115-117` turns renewal off
-  without a message unless exactly one type is known (read in the source). `auth/reference/api.md:206` says no-argument middleware falls back to the
-  sole configured user type; page sessions do not. Reported, not run here: 302 to `/login`; with `userTypes: "user"` the same request renewed.
-- Fix: use the sole entry of `auth.userType`, as the middleware does (share that resolver). With several types and none chosen, warn once at boot,
-  naming the setting. Correct the table and example in `auth/guides/sessions-for-pages.md`.
-- Acceptance: a new app with `pageSession({ project })` stays signed in after the access token expires; with several types the boot log names the
-  setting; a spec for each. Status: open, planned for 5.77.0 (owner, 2026-12-23).
+- Source: 5.77.0 review runs. Core `check-command`, `inspect-command`, `doctor-json` and `pnpm-build-approvals`, and ai-bedrock
+  `known-context-windows`, timed out with the default worker count on the shared server and pass with 10 workers or alone.
+  Not run on 5.76.0, so it is unknown whether this is new. CI is green.
+- Acceptance: find what makes them slow (a process per test, or a cold import) and make them pass at the default worker count
+  without raising timeouts.
+- Status: open.
 
 ## Owner proposals (2026-12-19)
 
@@ -602,20 +370,6 @@ Sources: an app findings page, https://claude.ai/artifact/3775LgaWC1QPCv7tbdr7yb
 5.66.0 checkout `801f8db02`, 2026-12-03), and https://claude.ai/artifact/S3MW7AoT8AGcpQj1SpuSaw (`request.path` keeps the
 query, 2026-12-06). T-246..T-251 shipped in 5.67.0 (see `tasks.completed.md`); the two items left out on purpose
 follow.
-
-### T-253 [feature] Restrict chunk merging to modules shared by the same route class
-
-- Source: F3 of https://claude.ai/artifact/3775LgaWC1QPCv7tbdr7yb (2026-12-03); left out of 5.67.0 on purpose (5.67.0 shipped
-  the tuning options and the `build.codeSplitting` hook).
-- What: `chunks: "merged"` packs any module two pages share, so a public page can download modules only member or admin
-  pages need (+13-14 KB gzip on the reporting app's home page). An option should keep merging inside a route class
-  (for example public pages against pages behind auth middleware or under an `admin` folder).
-- Next step: design how a page's class is known at build time (route middleware is runtime; folder or a page config
-  flag is build-time), then emit one merged group per class from `clientCodeSplitting`
-  (`packages/web/src/vite/build-client.ts`) using a `test` function over the page graph.
-- Acceptance: a real build of a fixture with a public and a member page sharing a module keeps that module out of the
-  public page's chunks; the build guide documents the option.
-- Status: open.
 
 ## From the 2026-12-09 token-overhead findings page (5.66.0)
 

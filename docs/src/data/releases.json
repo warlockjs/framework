@@ -1,4 +1,26 @@
 {
+  "5.77.0": {
+    "publishedAt": "2026-12-23T16:52:10.725Z",
+    "matrix": "none",
+    "headline": "Apps with several sites start in production when one site serves fewer languages, page sessions renew under load and with one user type, cached pages follow each deploy, and `warlock check` watches data access.",
+    "highlights": [
+      "Multi-site apps: `warlock build` passed but the built app stopped at start with `WL1007` when one site served fewer languages than the app. The production start now checks each `locales.json` against the languages of the site that owns it.",
+      "Page sessions: renewals that conflict on PostgreSQL are tried again after a short random wait (`auth.refreshToken.conflictRetry`, 8 attempts by default) instead of answering `500`; when they run out the request answers `503` and the user stays signed in. An app with one user type and no `auth.defaultUserType` now renews its sessions.",
+      "The id of the client build is part of every server page cache key, so a deploy no longer serves cached pages that name scripts and styles of the previous build.",
+      "`badRequest()`, `forbidden()`, `conflict()` and the other action failure helpers reach `useActionData()` with their real status, and `response.setLocale()` keeps the language for the whole site.",
+      "`warlock check` warns when a service or controller calls a model directly (`WL9028`), about repositories that do not extend `RepositoryManager` or only repeat a built-in (`WL9029`, `WL9030`), and about files placed where nothing loads them (`WL9031`).",
+      "New: `warlock e2e --workers` with `--env` and `--app-env-file`, one-time codes by email and `consumeOtp()`, `isUniqueViolation()`, one id type through `ModelIdRegistry`, and `build.chunks.pageClass` to keep member code out of public pages.",
+      "The Redis cache driver works on Redis 5.0 and newer; `pull()` and `update()` used commands that need 6.2."
+    ],
+    "upgradeNotes": [
+      "The server page cache starts cold after the first deploy onto 5.77.0 and after every later deploy that changes client files.",
+      "One-time codes issued before the upgrade stop verifying; they live 5 minutes by default.",
+      "`response.setLocale()` sets the `warlock.locale-preference` cookie, which outranks a `locale` request header.",
+      "`warlock grimoire approve api` may boot the app to read its routes, and fails in a CI step without the app's services instead of approving a stored list.",
+      "`scry` refuses unknown options (`GR9006`), and `--app` also returns hits that belong to no app."
+    ],
+    "featured": ["@warlock.js/web", "@warlock.js/core", "@warlock.js/auth"]
+  },
   "5.76.0": {
     "publishedAt": "2026-12-19T01:39:34.900Z",
     "matrix": "none",
