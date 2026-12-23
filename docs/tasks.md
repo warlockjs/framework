@@ -33,6 +33,8 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 per-file `MaxListenersExceededWarning` gone, every other row within 2% of 5.75.0. New bench rows: a page whose loader
 runs five SQLite reads (1,043 us, the loader 130 us of it) and its data request (758 us).
 
+- **Bugs waiting for a release (2026-12-23):** T-339..T-350, from the Shoof findings pages; T-339 first (a production
+  start can crash). T-351..T-355 are features and unconfirmed items from the same pages.
 - **Next:** T-309 client-rendered (SPA) mode, postponed by the owner on 2026-12-19: design page first, after the
   owner's three decisions.
 - **Backlog (owner, 2026-12-19):** T-337 durable use cases and T-338 transactional use cases, one design for both.
@@ -126,6 +128,156 @@ runs five SQLite reads (1,043 us, the loader 130 us of it) and its data request 
   is still unknown. Next step: when a run reproduces it, capture the final document (a JSON response or
   `about:blank` is the suspected trigger) and decide between re-navigating after the switch and documenting that a
   spec must navigate itself. Do not claim it fixes their eleven failures.
+- Note 2026-12-23: 5.71.0 skips the final capture on an untouched `about:blank` page
+  (https://shoof.mentoor.io/s/01a280d0-110e-7fe6-b459-4e41d4a48236), which gave the same 980 px error. A likely, unproven explanation.
+
+## From the Shoof findings pages (checked on 5.76.0, 2026-12-23)
+
+Source: every Warlock.js page on Shoof, gathered in its `warlockjs` project at the owner's request (list and status in
+`docs/artifacts.md`, "Shoof pages"). "Confirmed" means the page's repro was run again on 2026-12-23 on the published
+5.76.0 packages (`main` had no package change since the tag). "By reading" means only the source was checked. Every page
+carries its full repro, suggested fix and workaround. Findings already shipped are not repeated here.
+
+### T-339 [bug] A multi-site production start holds other sites to the full `app.localeCodes` (WL1007)
+
+- Source: https://shoof.mentoor.io/s/01a29dcf-d466-7e5f-84d8-c4c105dc5d42 (FORMAI 1.13.0, first finding). Live site down about 3 minutes.
+- What: the build passes, then every start crashes when an app has two or more sites and a site serves fewer languages
+  than the app. The installer passes every site's dictionaries but only the current site's language list.
+- Evidence: `packages/web/src/server/install-page-routes-from-manifest.ts:497`. Confirmed (two controls pass, the third test throws).
+- Fix: pass `siteLocaleCodesOf(sites)` for all sites, as development and the build do.
+- Acceptance: the page's three-test spec passes; a test starts a real two-site build.
+- Status: open. Highest priority of this group (production outage).
+
+### T-340 [bug] The server page cache serves HTML of the previous build after a deploy
+
+- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6 (finding 2).
+- What: on a shared driver (Redis) cached pages point at deleted hashed assets until they expire (9 of 23 assets 404).
+- Evidence: `packages/web/src/server/page-cache-key.ts:160` and `page-cache-deployment.ts`: neither carries the build.
+  The 5.76.0 key was printed (`a.test/x?|en|html`); the redeploy itself was not run again.
+- Fix: add the client build id to the key or the namespace by default.
+- Acceptance: a page cached by build A is a miss for build B on the same store.
+- Status: open.
+
+### T-341 [bug] A page action's 400, 403, 409 or 429 never reaches `useActionData()`
+
+- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6 (finding 1).
+- What: the client reads `actionData` from a 422 only; every other documented failure helper ends as `hard-fail`.
+- Evidence: `packages/web/src/client/navigation/submit-page-action.ts:113`. Confirmed for 400, 403, 409 and 429.
+- Fix: accept any 4xx whose body carries `actionData`, keeping its status. Acceptance: a spec per status.
+- Status: open.
+
+### T-342 [bug] `response.setLocale()` writes the locale cookie on the request's folder and drops the preference
+
+- Source: https://shoof.mentoor.io/s/01a2a266-5460-77dc-9a3e-c4897af1fad6.
+- What: no `Path` and no max age, so a switch made from `/api/...` is lost on the next page; the preference cookie is cleared.
+- Evidence: `packages/core/src/http/response.ts:1624-1645`. Confirmed (`path` is `undefined`).
+- Fix: `path: "/"`, a one-year max age, and write the preference cookie with the new value instead of clearing it. The
+  source comment says the server's choice is authoritative; writing the same value keeps that.
+- Status: open.
+
+### T-343 [bug] The redis cache driver needs Redis 6.2+ without saying so; `connect()` races its import
+
+- Source: https://shoof.mentoor.io/s/01a2a266-60ac-7917-a730-7c0816a84509. Caused 500s on a production sign-in refresh.
+- What: `pull()` sends `GETDEL` (6.2+), `update()` uses `KEEPTTL` (6.0+), and `connect()` in the same tick as the import
+  throws "requires the redis package".
+- Evidence: `packages/cache/src/drivers/redis-cache-driver.ts:776`, `:85`, `:57` and `:683`. All three confirmed (Redis 5.0.3, redis 4.7.1).
+- Fix: always use the Lua get-and-delete script; read `PTTL` and write with `PX`; await the import in `connect()`.
+- Status: open.
+
+### T-344 [bug] Projection keeps a server helper whose name matches a property of an exported type
+
+- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6 (finding 1).
+- What: a type property key counts as a reader, so the helper and its `.server` import stay and Gate A fails the build.
+- Evidence: `packages/web/src/vite/projection.ts` (reference attribution). Confirmed: helper `step` kept, `other` dropped.
+- Fix: ignore type positions and object-type keys when counting readers. Status: open.
+
+### T-345 [bug] Vitest runs that end together erase each other's Grimoire results
+
+- Source: https://shoof.mentoor.io/s/01a29dcf-d466-7e5f-84d8-c4c105dc5d42 (second finding).
+- What: the reporter reads, merges and writes `test-results.json` without a lock; `check` then reports false GR4008.
+- Evidence: `packages/grimoire/src/vitest/index.ts:95-121`. Confirmed: a result lost in 7 of 8 parallel rounds.
+- Same pattern, by reading only: `shows()` and the capture index, `packages/grimoire/src/warlock/shows.ts:280`
+  (https://shoof.mentoor.io/s/01a2a266-5c7e-7dd8-8f7f-a1f102f0e698, F3).
+- Fix: a lock file from the read to the write, in both places. Status: open.
+
+### T-346 [bug] `grimoire approve api` approves stale cached routes without a word
+
+- Source: https://shoof.mentoor.io/s/01a28d8d-e248-746c-9224-2e681c6a2800 (F-1, unconfirmed there).
+- Evidence: `packages/grimoire/src/warlock/api-command.ts:26`. Now confirmed with a minimal adapter: rename a route, open
+  the book with cached routes (`stale`), run `runApproveApi`: exit 0 and the old route is written.
+- Fix: open with fresh routes, or refuse and name `grimoire build --force`. Status: open.
+
+### T-347 [bug] GR4012 flags Playwright's conditional `test.skip(condition, reason)`
+
+- Source: https://shoof.mentoor.io/s/01a283f6-fe21-72c0-a593-248bc9c84173.
+- Evidence: `packages/grimoire/src/rules/focused.ts:10`, fix text in `src/codes/codes.ts:573`. Confirmed.
+- Fix: flag `.skip` only when it declares a test (title first) or is `describe.skip`/`suite.skip`; reword the fix text. Status: open.
+
+### T-348 [feature] `scry --search`: seven gaps in ranking, "changes with" and scope
+
+- Source: https://shoof.mentoor.io/s/01a2a266-5837-7103-a087-19b667da7b9a. All seven confirmed with the page's specs.
+- What: (1) `weak` is false at exactly half the words, `packages/grimoire/src/scry/search.ts:594`; (1b) it judges hit #1
+  only, never the best file; (2) a flow's `routes.ts` puts every sibling controller in "changes with",
+  `scry/also-changes.ts`; (3) no file-only search, and unknown options are ignored, `scry/parse.ts`; (4) `--app` drops
+  server code and flows; (5) only the first sentence of a header is searchable,
+  `packages/core/src/tooling/inspect/file-comments.ts:36`; (6) `@shows` e2e files never appear in "changes with".
+- Relation: T-206 found the "changes with" list carries scry's gain, so (2) and (6) are worth the most. Status: open.
+
+### T-349 [bug] Test client `post/put/patch(path, formData)` sends `{}` as JSON
+
+- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6 (finding 4).
+- Evidence: `packages/core/src/tests/test-helpers.ts` (`jsonBody()`). Confirmed: `application/json {}` reaches the server.
+- Fix: pass `BodyInit` values through and leave their content type to `fetch`. Status: open.
+
+### T-350 [bug] `mail.sendInDevelopment` is not in `MailConfigurations`; `authorizationValue` is misdescribed
+
+- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6 (findings 2 and 3).
+- What: the documented mail switch is a type error; the getter's JSDoc says "header value" but returns the credential
+  without its scheme (the docs page is right).
+- Evidence: `packages/core/src/mail/types.ts:18` (confirmed: TS2353 with `bundler` resolution, the template's setting); `packages/core/src/http/request.ts:860-873` (confirmed).
+- Fix: add the optional property with a type test; reword the JSDoc. Status: open.
+
+### T-351 [feature] A page's `route.path` built from a constant type-checks, then fails the build
+
+- Source: https://shoof.mentoor.io/s/01a28b5d-a163-7b9d-921d-0d90ce2435af.
+- Evidence: `packages/web/src/build/read-module-config.ts` (`stringLiteral`), `packages/web/src/route.ts`. Confirmed.
+- Fix: resolve module-level string constants, or say "a literal" in the JSDoc and skill and report it in `warlock check`. Status: open.
+
+### T-352 [feature] Warn when a `routes.ts` or `main.ts` sits where it is never loaded
+
+- Source: https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6 (finding 3).
+- Evidence: `packages/core/src/dev-server/special-file-patterns.ts:20-26`. Confirmed: `isRouteFile("src/web/daily/routes.ts")` is
+  false; no check mentions it. Fix: a `warlock check` finding naming the file and the folder that loads. Status: open.
+
+### T-353 [feature] `warlock e2e` in parallel: choose the env file or database per run
+
+- Source: https://shoof.mentoor.io/s/01a2a266-5c7e-7dd8-8f7f-a1f102f0e698 (F1; F2 shipped in 5.69.0 as T-264).
+- What: specs run one after another; an exported `DB_NAME` does not reach the app and only `.env.e2e`/`.env` are read.
+- Evidence: `packages/core/src/e2e/fixture.ts:49` and `:103`. Confirmed for `isolatedEnvironment`; no full run.
+- Fix: `--env-file` and `--env KEY=VALUE`, or `--workers N` with a worker placeholder. Status: open.
+
+### T-354 [feature] The client page table ships whole on every route
+
+- Source: https://shoof.mentoor.io/s/01a280d0-1574-79f8-a694-02924c2af704 (finding 4; findings 1, 2, 3, 5 and 7 shipped in 5.69.0).
+- What: every route downloads every page's row. T-271 halved the raw size; the transferred size barely moved.
+- Next step: build a small app with 5 and with 80 pages and record the lightest route's gzip JS. By reading only. Status: open.
+
+### T-355 [chore] Unconfirmed items from the same pages
+
+Each needs the named repro before it becomes a bug.
+
+- e2e: network idle stuck on a request the server never saw. 5.76.0 changed this bookkeeping (T-330); rerun first.
+- The Vitest main process runs out of heap near 2 GB with `worker-isolated` on 176 files: needs a minimal suite.
+- WL9006 finds guards by name (`/auth|guard/i`): documented, and `guardWrappers` exists. Decide whether that is enough.
+- Copy owned by another route folder is missing in production, even with `config.translations`: needs a two-route build.
+- Passing `t` to a helper ships every translation group with no hint of the cost: needs a measured page.
+- `@warlock.js/auth` codes look tied to a phone field and always log in: needs a spec; probably a feature request.
+- Cascade: no `isUniqueViolation()` helper (T-221 added the fields, constraint and cause). Feature request.
+- Sitemap of a single-locale app emits `?locale=en` and `hreflang`: needs a minimal app.
+- `useActionData()` success data includes `ActionFailureSignal`: needs a type test.
+- `Model.id` is `number | string` with no accessor for SQL or uuid apps: type ergonomics.
+- Outside this repository: `@mongez/http` 3.5.2 (latest) `patch(path, body)` sends an empty body; the body goes in
+  `options.data`. Confirmed again. Source: https://shoof.mentoor.io/s/01a28997-756c-7165-a5ea-27c1d01eefe4 (F-1).
 
 ## Owner proposals (2026-12-19)
 

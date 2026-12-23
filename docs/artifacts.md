@@ -30,3 +30,30 @@ entry that cites them.
 | Grimoire 5.57 findings                                  | https://claude.ai/artifact/CVZWgVr2qL8jEufUrQSXnx | Grimoire 5.57.0 measured on a large app (82 flows, 11,272 files)                                                                                                                                        | Made in an app session. Cited in `docs/tasks.completed.md`                                                                                                                                         |
 | Devtools Monitor 404                                    | https://claude.ai/artifact/R1udpAk9joCUQB5Rtnq7ed | Seen live on an app on 5.56.0 (2026-11-18)                                                                                                                                                              | Made in an app session. Cited in `docs/tasks.completed.md`                                                                                                                                         |
 | Devtools UI Rebuild                                     | https://claude.ai/artifact/DBtF1QLyZvq3wb9yRbNJCX | Devtools UI write-up checked against 5.56.0 (2026-11-18)                                                                                                                                                | Made in an app session. Cited in `docs/tasks.completed.md`                                                                                                                                         |
+
+## Shoof pages
+
+Warlock.js pages on Shoof, in its `warlockjs` project unless noted. Checked against 5.76.0 on 2026-12-23. An archived
+page keeps its link. Archive a page once all its findings are done.
+
+| Title | Link | Status on 5.76.0 |
+| --- | --- | --- |
+| FORMAI 1.13.0 | https://shoof.mentoor.io/s/01a29dcf-d466-7e5f-84d8-c4c105dc5d42 | Open: T-339, T-345 |
+| Final review framework findings | https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6 | Open: T-340, T-344, T-352, T-355 |
+| mentoor v5 build | https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6 | Open: T-341, T-349, T-350, T-355 |
+| setLocale cookie scope | https://shoof.mentoor.io/s/01a2a266-5460-77dc-9a3e-c4897af1fad6 | Open: T-342 |
+| Cache on Redis 5 | https://shoof.mentoor.io/s/01a2a266-60ac-7917-a730-7c0816a84509 | Open: T-343 |
+| Shoof 0.6.0 | https://shoof.mentoor.io/s/01a28d8d-e248-746c-9224-2e681c6a2800 | Open: T-346 |
+| GR4012 Playwright skips | https://shoof.mentoor.io/s/01a283f6-fe21-72c0-a593-248bc9c84173 | Open: T-347 |
+| Grimoire scry | https://shoof.mentoor.io/s/01a2a266-5837-7103-a087-19b667da7b9a | Open: T-348 |
+| Shoof 0.5.0 | https://shoof.mentoor.io/s/01a28b5d-a163-7b9d-921d-0d90ce2435af | Open: T-351 |
+| e2e in parallel | https://shoof.mentoor.io/s/01a2a266-5c7e-7dd8-8f7f-a1f102f0e698 | Open: T-345, T-353, T-355 (F2 shipped in 5.69.0) |
+| Warlock 5.68 findings | https://shoof.mentoor.io/s/01a280d0-1574-79f8-a694-02924c2af704 | Open: T-354, T-266 (the other five shipped in 5.69.0) |
+| Shoof T-041 | https://shoof.mentoor.io/s/01a28997-756c-7165-a5ea-27c1d01eefe4 | F-2..F-6 shipped in 5.76.0; open: F-1, `@mongez/http` (T-355) |
+| Shoof 0.2.0 | https://shoof.mentoor.io/s/01a28a10-2fa6-7604-b8ff-44dab9300682 | Archived: shipped in 5.76.0 (T-334) |
+| Shoof 0.3.0 | https://shoof.mentoor.io/s/01a28adf-585a-7f30-9675-8a6f9ca31b66 | Archived: it held no findings |
+| mentoor v4.1 | https://shoof.mentoor.io/s/01a2a266-4c0c-7310-8df7-197a3cd19f61 | Archived: shipped in 5.67.0 (T-247..T-251); leftovers are T-252, T-253 |
+| E2E Skipped Spec Finding | https://shoof.mentoor.io/s/01a280d0-110e-7fe6-b459-4e41d4a48236 | Archived: shipped in 5.71.0 |
+| Crafted 5.75.0 | https://shoof.mentoor.io/s/01a28b4a-ab3d-7159-8edb-77a33f106ef0 | Archived in `crafted-v2-wjs`: shipped in 5.76.0 (T-331) |
+| Warlock 5.75 Benchmark | https://shoof.mentoor.io/s/01a289be-b0eb-71a7-a0f5-edc12128f590 | In `zawagel-warlock`: a benchmark, no findings |
+| Channel banner options | https://shoof.mentoor.io/s/01a283cb-dd8b-7715-b8e9-eed018290519 | Marketing, no findings |
