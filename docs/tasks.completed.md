@@ -2,6 +2,14 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## Closed without a release (2026-12-23)
+
+### T-357 [decision] WL9006 finds guards by name (`/auth|guard/i`) — CLOSED, no change
+
+- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6
+- Owner, 2026-12-23: keep it. The name rule is documented, and `guardWrappers` covers helpers with other names
+  (`packages/core/src/router/route-guard-names.ts:14`).
+
 ## 5.76.0 (2026-12-19)
 
 Shipped [v5.76.0](https://github.com/warlockjs/framework/tree/v5.76.0) at `9971c0503` (publish run 50422635585). Request-cost bench at the default `info` level (5.75.0 -> 5.76.0, CPU per request, mean of two sessions): `public/` file 237 -> 202 us (5.74.0: 217), JSON route 141 -> 143 us, 404 113 -> 114 us, page-cache hit 190 -> 190 us, hydrated uncached page 476 -> 471 us; new database-loader page 1,062 -> 1,043 us.
@@ -1287,7 +1295,7 @@ tests, packed install, blog on the tarballs) and the registry blog check.
   so the adjusted face never loaded there.
 - Fix: `"Liberation Sans"` recorded in `packages/web/src/fonts/system-metrics.ts` (hhea and hmtx values measured from
   the Liberation Sans 2.x TTFs, equal to Arial's), accepted as a `SystemFont`, and an `"Arial"` fallback also lists
-  `local("Liberation Sans")`/`local("LiberationSans")` (`fonts/fallback.ts`). DejaVu Sans is T-252.
+  `local("Liberation Sans")`/`local("LiberationSans")` (`fonts/fallback.ts`).
 - Status: shipped in 5.67.0.
 
 ### T-249 [feature] Merged chunks: tuning options and a code-splitting hook (F3)

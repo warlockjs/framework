@@ -7,7 +7,6 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - Go-to-market (2026-11-27, `marketing/strategy/GTM-6-MONTH.md` sec 14): name of the starter repo (T-240); about $44/month
   for Postiz Cloud + Hashnode Pro from 2027-01-04; the Show HN slot (Mon 2027-01-25 02:05 Cairo or Tue 01-26 16:00);
   the owner's top 10 Facebook groups and a native Arabic reviewer by 2026-12-10.
-- T-357 (5.77.0): guards are recognised by name (`auth` or `guard`). Keep it? Recommendation: yes, close with no change.
 - T-278, T-279, T-280 (2026-12-14 dev-speed page, https://claude.ai/artifact/RbQDPkSeoGfLPapYCqhhHJ): the three
   largest numbers in the report (server save 1.2-1.7 s, dev start 22-25 s of 36 s, `generate.typings` 68 s of 72 s)
   are design work and were left out of 5.70.0. Each needs one timed run on the large app first (the step is named in
@@ -34,7 +33,7 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 per-file `MaxListenersExceededWarning` gone, every other row within 2% of 5.75.0. New bench rows: a page whose loader
 runs five SQLite reads (1,043 us, the loader 130 us of it) and its data request (758 us).
 
-- **Now: 5.77.0, one release for every open app finding (owner, 2026-12-23).** T-339..T-364 and T-366, plus T-252, T-253 and T-266.
+- **Now: 5.77.0, one release for every open app finding (owner, 2026-12-23).** T-339..T-364 and T-366 (without T-357, closed), plus T-253 and T-266.
   Start with `docs/handoff.md`.
   Status page: https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a. T-339 first (a production start can crash).
   When a task's status changes, change it here and on that page: edit `findings/v5.77.0/tasks.mjs`, run `build.mjs`
@@ -53,13 +52,13 @@ runs five SQLite reads (1,043 us, the loader 130 us of it) and its data request 
 
 - 5.69.0 shipped T-264, T-265 and T-267..T-271 (the 2026-12-11 mentoor.io app findings plus T-269 found while
   checking them); see `tasks.completed.md`. T-266 stays open below: only its loud assertion shipped, the cause is
-  still unconfirmed. T-261, T-252 and T-253 did not ride along and stay open.
+  still unconfirmed. T-261 and T-253 did not ride along and stay open.
 
 - 5.68.0 shipped T-254 (docs on warlockjs.dev) and T-256..T-260 (the 2026-12-09 token-overhead findings): deferred tool
   definitions, the skills catalog behind the system prompt, skill-body retention and clear protection, and prompt
   composition per trip (see `tasks.completed.md`). 5.67.1 was dropped in favour of it. T-261 is the follow-up left open.
-- 5.67.0 shipped T-246..T-251 (`request.path` pathname only; app findings F1-F5), see `tasks.completed.md`; T-252 and
-  T-253 below stay open.
+- 5.67.0 shipped T-246..T-251 (`request.path` pathname only; app findings F1-F5), see `tasks.completed.md`;
+  T-253 below stays open.
 - 5.66.0 shipped T-244 (page cache namespace on shared drivers) and T-245 (production stylesheet order); see
   `tasks.completed.md`.
 - 5.65.1 shipped T-235 (`http.errorResponse` no longer rewrites web data replies; see `tasks.completed.md`).
@@ -277,12 +276,6 @@ carries its full repro, suggested fix and workaround. Findings already shipped a
 - Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6
 - What: About 2 GB on 176 test files.
 - Next step: a minimal suite that reproduces it. Status: not confirmed.
-
-### T-357 [decision] WL9006 finds guards by name (`/auth|guard/i`)
-
-- Source: https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6
-- What: Documented, and `guardWrappers` covers helpers (`packages/core/src/router/route-guard-names.ts:14`).
-- Decide whether that is enough. Status: waiting for the decision.
 
 ### T-358 [bug] Copy owned by another route folder is missing in production
 
@@ -579,21 +572,6 @@ Sources: an app findings page, https://claude.ai/artifact/3775LgaWC1QPCv7tbdr7yb
 5.66.0 checkout `801f8db02`, 2026-12-03), and https://claude.ai/artifact/S3MW7AoT8AGcpQj1SpuSaw (`request.path` keeps the
 query, 2026-12-06). T-246..T-251 shipped in 5.67.0 (see `tasks.completed.md`); the two items left out on purpose
 follow.
-
-### T-252 [feature] Font fallback metrics for DejaVu Sans and other Linux defaults
-
-- Source: F2 of https://claude.ai/artifact/3775LgaWC1QPCv7tbdr7yb (2026-12-03); left out of 5.67.0 on purpose.
-- What: a Linux desktop whose default sans is DejaVu Sans (or Nimbus Sans, Noto Sans) gets no adjusted fallback face;
-  5.67.0 covers only Liberation Sans (the face Arial resolves to). No DejaVu Sans font file is installed on the build
-  server, so its metrics could not be measured.
-- Next step: install the DejaVu Sans TTFs (regular, bold, oblique, bold oblique) on a machine, measure them with
-  `readFontMetrics` (`packages/web/src/fonts/read-metrics.ts`), add a `"DejaVu Sans"` record to `fonts/system-metrics.ts`
-  and the `SystemFont` union, and decide whether a `"Helvetica"`/`"Arial"` fallback should also list it (its widths differ
-  from Arial's, so it needs its own adjusted face rather than an extra `local()` source). Alternatively accept a custom
-  `{ family, local, metrics }` fallback entry.
-- Acceptance: a spec with the measured record; the fonts guide lists the new name; the generated CSS carries one adjusted
-  face per fallback.
-- Status: open.
 
 ### T-253 [feature] Restrict chunk merging to modules shared by the same route class
 

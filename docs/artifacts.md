@@ -38,10 +38,10 @@ finding (owner); the older findings pages are archived. An archived page keeps i
 
 | Title | Link | Status on 5.76.0 |
 | --- | --- | --- |
-| **Warlock.js 5.77.0 · Release tasks** | https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a | Live: the 30 tasks of the release with status. Source: `findings/v5.77.0/` (`tasks.mjs`, `build.mjs`, `repro/`) |
+| **Warlock.js 5.77.0 · Release tasks** | https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a | Live: the 28 tasks of the release with status. Source: `findings/v5.77.0/` (`tasks.mjs`, `build.mjs`, `repro/`) |
 | FORMAI 1.13.0 | https://shoof.mentoor.io/s/01a29dcf-d466-7e5f-84d8-c4c105dc5d42 | Archived, on the 5.77.0 page: T-339, T-345 |
 | Final review framework findings | https://shoof.mentoor.io/s/01a280dd-d041-7f80-b8f0-1435542f23a6 | Archived, on the 5.77.0 page: T-340, T-344, T-352, T-361..T-364 |
-| mentoor v5 build | https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6 | Archived, on the 5.77.0 page: T-341, T-349, T-350, T-356..T-360 |
+| mentoor v5 build | https://shoof.mentoor.io/s/01a2a266-5026-7564-a60e-27f022e071f6 | Archived, on the 5.77.0 page: T-341, T-349, T-350, T-356, T-358..T-360; T-357 closed, no change |
 | setLocale cookie scope | https://shoof.mentoor.io/s/01a2a266-5460-77dc-9a3e-c4897af1fad6 | Archived, on the 5.77.0 page: T-342 |
 | Cache on Redis 5 | https://shoof.mentoor.io/s/01a2a266-60ac-7917-a730-7c0816a84509 | Archived, on the 5.77.0 page: T-343 |
 | Shoof 0.6.0 | https://shoof.mentoor.io/s/01a28d8d-e248-746c-9224-2e681c6a2800 | Archived, on the 5.77.0 page: T-346 |
@@ -53,7 +53,7 @@ finding (owner); the older findings pages are archived. An archived page keeps i
 | Shoof T-041 | https://shoof.mentoor.io/s/01a28997-756c-7165-a5ea-27c1d01eefe4 | Archived: F-2..F-6 shipped in 5.76.0; F-1 dropped by the owner |
 | Shoof 0.2.0 | https://shoof.mentoor.io/s/01a28a10-2fa6-7604-b8ff-44dab9300682 | Archived: shipped in 5.76.0 (T-334) |
 | Shoof 0.3.0 | https://shoof.mentoor.io/s/01a28adf-585a-7f30-9675-8a6f9ca31b66 | Archived: it held no findings |
-| mentoor v4.1 | https://shoof.mentoor.io/s/01a2a266-4c0c-7310-8df7-197a3cd19f61 | Archived: shipped in 5.67.0 (T-247..T-251); leftovers are T-252, T-253 |
+| mentoor v4.1 | https://shoof.mentoor.io/s/01a2a266-4c0c-7310-8df7-197a3cd19f61 | Archived: shipped in 5.67.0 (T-247..T-251); leftover is T-253 |
 | E2E Skipped Spec Finding | https://shoof.mentoor.io/s/01a280d0-110e-7fe6-b459-4e41d4a48236 | Archived: shipped in 5.71.0 |
 | Crafted 5.75.0 | https://shoof.mentoor.io/s/01a28b4a-ab3d-7159-8edb-77a33f106ef0 | Archived in `crafted-v2-wjs`: shipped in 5.76.0 (T-331) |
 | Warlock 5.75 Benchmark | https://shoof.mentoor.io/s/01a289be-b0eb-71a7-a0f5-edc12128f590 | In `zawagel-warlock`: a benchmark, no findings |

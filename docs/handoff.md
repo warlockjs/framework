@@ -9,24 +9,19 @@ Written 2026-12-23. Everything a new session needs to build and publish 5.77.0.
 
 ## Goal
 
-One release with all 30 tasks (owner, 2026-12-23). Nothing is started. No package code has changed since the `v5.76.0` tag.
+One release with all 28 tasks (owner, 2026-12-23). Nothing is started. No package code has changed since the `v5.76.0` tag.
 
 ## Tasks
 
 | Group | Tasks |
 | --- | --- |
 | Bugs | T-339 (first: a production start can crash), T-340..T-347, T-349, T-350 |
-| Improvements | T-348, T-351..T-354, T-361, T-364, T-366, T-252, T-253 |
+| Improvements | T-348, T-351..T-354, T-361, T-364, T-366, T-253 |
 | Not confirmed yet | T-266, T-355, T-356, T-358, T-359, T-360, T-362, T-363 |
-| Waiting for the owner | T-357 |
 
 - **Not confirmed:** reproduce each one first (its next step is in the task). If it can't be reproduced, leave it out of
   the release and tell the owner.
 - **T-340 and T-354** were checked by reading the source only, so write a failing test before the fix.
-- **T-357:** guards are recognised by name (`auth` or `guard`). Recommended: no change, close it. The owner has not
-  answered yet.
-- **T-252:** needs the DejaVu Sans font files (regular, bold, oblique, bold oblique). This server has only DejaVu Sans
-  Mono. If the files can't be had, move the task to a later release.
 - **T-366:** its `warlock check` rules are warnings, not errors, because existing apps have hundreds of direct model
   calls. Cleaning up those apps is not part of this release.
 
