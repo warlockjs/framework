@@ -33,11 +33,10 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 per-file `MaxListenersExceededWarning` gone, every other row within 2% of 5.75.0. New bench rows: a page whose loader
 runs five SQLite reads (1,043 us, the loader 130 us of it) and its data request (758 us).
 
-- **Now: 5.77.0, one release for every open app finding (owner, 2026-12-23).** T-339..T-364 plus T-252, T-253 and T-266.
+- **Now: 5.77.0, one release for every open app finding (owner, 2026-12-23).** T-339..T-364 and T-366, plus T-252, T-253 and T-266.
   Status page: https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a. T-339 first (a production start can crash).
   When a task's status changes, change it here and on that page: edit `findings/v5.77.0/tasks.mjs`, run `build.mjs`
   (`findings/v5.77.0/README.md`) and publish to the same page. New findings go on that page, not on a page of their own.
-  T-365 is a `@mongez/http` bug and ships with that package.
 - **After 5.77.0:** T-309 client-rendered (SPA) mode, postponed by the owner on 2026-12-19: design page first, after the
   owner's three decisions.
 - **Backlog (owner, 2026-12-19):** T-337 durable use cases and T-338 transactional use cases, one design for both.
@@ -325,11 +324,27 @@ carries its full repro, suggested fix and workaround. Findings already shipped a
 - What: It is `number | string` (`packages/cascade/src/model/model.ts:973`), so apps with one id type narrow it by hand.
 - Acceptance: a type test for uuid and numeric ids. Status: open.
 
-### T-365 [bug] `@mongez/http`: `patch(path, body)` sends an empty body (outside this repository)
+### T-366 [feature] Agents query models directly instead of using repositories
 
-- Source: https://shoof.mentoor.io/s/01a28997-756c-7165-a5ea-27c1d01eefe4
-- What: Confirmed on 3.5.2, the latest: the body is read from `options.data`, unlike `post()` and `put()`.
-- Fix in the Mongez package, with its own release. Status: open.
+- Source: owner, 2026-12-23. Seen across apps, including a repository `findById(id)` that repeats the built-in `find(id)`.
+- Counted (`Model.query(` in services and controllers, tests left out): mentoor.io 595 calls in 141 files, Farmera 255 in 86,
+  Zawagel 97 in 43, Crafted 21 in 14. One file across the four extends `RepositoryManager`; Crafted's repositories are
+  plain objects, 10 of them with `findById`.
+- Cause, in our own files:
+  - The template's `skills/code-standards/SKILL.md` and `AGENTS.md` never say that data access goes through a repository.
+  - `packages/core/skills/use-repository/SKILL.md:303` sends agents to `Model.query()` inside a service, even for
+    aggregates `RepositoryManager` has (`sum`, `avg`, `min`, `max`, `groupBy`, `aggregate`).
+  - The template calls models directly in `auth/services/{otp,reset-password,forgot-password}.service.ts` and
+    `{update-post,create-new-post,create-new-user}.controller.ts`.
+- Fix:
+  1. One rule in the code standards with a short table: by id `find`, by field `findBy`/`first`, lists `list` with
+     `filterBy`, totals `count`/`sum`/`groupBy`. A custom method only for what those cannot do, with its query inside
+     the repository.
+  2. Correct the skill, its docs page and the template code to match.
+  3. `warlock check` warnings for a direct model call in a service or controller, a repository that does not extend
+     `RepositoryManager`, and a method that repeats a built-in. Warnings, not errors: existing apps have hundreds.
+- Acceptance: a fresh scaffold has no direct model call in a service or controller; each warning has a spec.
+- Status: open, planned for 5.77.0.
 
 ## Owner proposals (2026-12-19)
 
