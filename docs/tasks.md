@@ -329,7 +329,7 @@ carries its full repro, suggested fix and workaround. Findings already shipped a
 - Source: owner, 2026-12-23. Seen across apps, including a repository `findById(id)` that repeats the built-in `find(id)`.
 - Counted (`Model.query(` in services and controllers, tests left out): mentoor.io 595 calls in 141 files, Farmera 255 in 86,
   Zawagel 97 in 43, Crafted 21 in 14. One file across the four extends `RepositoryManager`; Crafted's repositories are
-  plain objects, 10 of them with `findById`.
+  plain objects; 9 have a `findById` that only calls `Model.find(id)` (a tenth, users, also skips deleted rows).
 - Cause, in our own files:
   - The template's `skills/code-standards/SKILL.md` and `AGENTS.md` never say that data access goes through a repository.
   - `packages/core/skills/use-repository/SKILL.md:303` sends agents to `Model.query()` inside a service, even for
