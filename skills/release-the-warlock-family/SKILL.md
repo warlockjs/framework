@@ -133,8 +133,10 @@ required reviewer, by owner choice: a green gate authorises the publish.
    `publishedAt` is `npm view @warlock.js/core time --json` for the version),
    run `node docs/scripts/generate-changelog.mjs` and
    `node docs/scripts/check-changelog-freshness.mjs` from the repository root,
-   commit and push. The docs workflow publishes it; check that
-   `https://warlockjs.dev/changelog/` shows the version.
+   commit and push. The Docs workflow only checks the build. Publish the site from
+   this server with `pnpm docs:build` (through `heavy-run`), then
+   `bash docs/scripts/deploy-public-html.sh`, and check that
+   `https://warlockjs.dev/changelog/<version>/` answers 200.
 6. Write the release summary, then post to the embassy rooms.
 
 ### The release cycle an agent runs end to end
@@ -667,7 +669,12 @@ that gate passes, and do not run this work in parallel with publication.
    what changed for users) and, when there is something to do, `upgradeNotes`.
    Inline `code`, **bold**, and links are allowed. Write for the person
    upgrading: no process notes (matrix scope, release gate, npm origin) in
-   these fields. The `matrix` field stays in the entry as data and is never
+   these fields. No error codes either (`WL9031`, `GR9006`, `TS2353`): say in
+   plain words what happens, for example "`warlock check` warns when a file sits
+   in a folder where nothing loads it". `test:changelog` fails on a code there.
+   In a package `CHANGELOG.md` a code is welcome, because people search for it,
+   but only after the plain explanation; the generator links it to its entry in
+   the docs, so every new code needs its heading there. The `matrix` field stays in the entry as data and is never
    rendered; the page links to `releases/<version>-summary.md` on its own.
 2. From the monorepo root, invoke the checked-in scripts directly — never
    through `npx`, `pnpm exec`, or a package-manager alias:

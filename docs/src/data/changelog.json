@@ -146,11 +146,11 @@
       "isUnreleased": false,
       "headlineHtml": "Apps with several sites start in production when one site serves fewer languages, page sessions renew under load and with one user type, cached pages follow each deploy, and <code>warlock check</code> watches data access.",
       "highlights": [
-        "Multi-site apps: <code>warlock build</code> passed but the built app stopped at start with <code>WL1007</code> when one site served fewer languages than the app. The production start now checks each <code>locales.json</code> against the languages of the site that owns it.",
+        "Multi-site apps: <code>warlock build</code> passed but the built app stopped at start when one site served fewer languages than the app. The production start now checks each <code>locales.json</code> against the languages of the site that owns it.",
         "Page sessions: renewals that conflict on PostgreSQL are tried again after a short random wait (<code>auth.refreshToken.conflictRetry</code>, 8 attempts by default) instead of answering <code>500</code>; when they run out the request answers <code>503</code> and the user stays signed in. An app with one user type and no <code>auth.defaultUserType</code> now renews its sessions.",
         "The id of the client build is part of every server page cache key, so a deploy no longer serves cached pages that name scripts and styles of the previous build.",
         "<code>badRequest()</code>, <code>forbidden()</code>, <code>conflict()</code> and the other action failure helpers reach <code>useActionData()</code> with their real status, and <code>response.setLocale()</code> keeps the language for the whole site.",
-        "<code>warlock check</code> warns when a service or controller calls a model directly (<code>WL9028</code>), about repositories that do not extend <code>RepositoryManager</code> or only repeat a built-in (<code>WL9029</code>, <code>WL9030</code>), and about files placed where nothing loads them (<code>WL9031</code>).",
+        "<code>warlock check</code> gives four new warnings: a service or controller reads or writes data without the model's repository, a repository does not extend <code>RepositoryManager</code>, a repository method only repeats a built-in one, and a file such as <code>routes.ts</code> sits in a folder where nothing loads it.",
         "New: <code>warlock e2e --workers</code> with <code>--env</code> and <code>--app-env-file</code>, one-time codes by email and <code>consumeOtp()</code>, <code>isUniqueViolation()</code>, one id type through <code>ModelIdRegistry</code>, and <code>build.chunks.pageClass</code> to keep member code out of public pages.",
         "The Redis cache driver works on Redis 5.0 and newer; <code>pull()</code> and <code>update()</code> used commands that need 6.2."
       ],
@@ -159,7 +159,7 @@
         "One-time codes issued before the upgrade stop verifying; they live 5 minutes by default.",
         "<code>response.setLocale()</code> sets the <code>warlock.locale-preference</code> cookie, which outranks a <code>locale</code> request header.",
         "<code>warlock grimoire approve api</code> may boot the app to read its routes, and fails in a CI step without the app's services instead of approving a stored list.",
-        "<code>scry</code> refuses unknown options (<code>GR9006</code>), and <code>--app</code> also returns hits that belong to no app."
+        "<code>scry</code> stops with an error on an option it does not know, and <code>--app</code> also returns hits that belong to no app."
       ],
       "summaryHtml": null,
       "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.77.0-summary.md",
@@ -202,7 +202,7 @@
             },
             {
               "type": "Fixed",
-              "html": "A built app with two or more sites no longer stops at start with <code>WL1007</code> when a site serves fewer languages than the app. The production start now checks each site's <code>locales.json</code> against that site's languages, as development and the build do."
+              "html": "A built app with two or more sites no longer stops at start with <a href=\"/v/latest/core/cli/error-codes/#wl1007\"><code>WL1007</code></a> when a site serves fewer languages than the app. The production start now checks each site's <code>locales.json</code> against that site's languages, as development and the build do."
             },
             {
               "type": "Fixed",
@@ -255,7 +255,7 @@
           "items": [
             {
               "type": "Added",
-              "html": "<code>warlock check</code> warns (<code>WL9031</code>) about a <code>routes.ts</code>, <code>main.ts</code>, <code>worker.ts</code>, event listener, locale or command file that sits where the framework never loads it and that no file imports, and names the folder that loads."
+              "html": "<code>warlock check</code> warns (<a href=\"/v/latest/core/cli/error-codes/#wl9031\"><code>WL9031</code></a>) about a <code>routes.ts</code>, <code>main.ts</code>, <code>worker.ts</code>, event listener, locale or command file that sits where the framework never loads it and that no file imports, and names the folder that loads."
             },
             {
               "type": "Added",
@@ -271,7 +271,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock check</code> warns when a service or controller calls a model directly (<code>WL9028</code>), when a repository does not extend <code>RepositoryManager</code> (<code>WL9029</code>) and when a repository method only repeats a built-in (<code>WL9030</code>). Warnings only: the exit code does not change. Each rule lists its first 10 warnings and sums up the rest; set <code>maxRuleFindings</code> in <code>.warlock-check.json</code> to change that (<code>0</code> lists all), and <code>rules</code> to turn a code off."
+              "html": "<code>warlock check</code> warns when a service or controller calls a model directly (<a href=\"/v/latest/core/cli/error-codes/#wl9028\"><code>WL9028</code></a>), when a repository does not extend <code>RepositoryManager</code> (<a href=\"/v/latest/core/cli/error-codes/#wl9029\"><code>WL9029</code></a>) and when a repository method only repeats a built-in (<a href=\"/v/latest/core/cli/error-codes/#wl9030\"><code>WL9030</code></a>). Warnings only: the exit code does not change. Each rule lists its first 10 warnings and sums up the rest; set <code>maxRuleFindings</code> in <code>.warlock-check.json</code> to change that (<code>0</code> lists all), and <code>rules</code> to turn a code off."
             },
             {
               "type": "Changed",
@@ -417,7 +417,7 @@
             },
             {
               "type": "Fixed",
-              "html": "<strong>Playwright's <code>test.skip(condition, reason)</code> is no longer reported.</strong> <code>GR4012</code> flags <code>.skip</code> only where it declares a test or a block, and its advice now covers Vitest and Playwright."
+              "html": "<strong>Playwright's <code>test.skip(condition, reason)</code> is no longer reported.</strong> <a href=\"/v/latest/grimoire/guides/04-check/#gr4012\"><code>GR4012</code></a> flags <code>.skip</code> only where it declares a test or a block, and its advice now covers Vitest and Playwright."
             },
             {
               "type": "Fixed",
@@ -524,12 +524,12 @@
       "highlights": [
         "Every file served from <code>public/</code> (fonts, images, <code>favicon.ico</code>) made 5.75.0 print <code>MaxListenersExceededWarning</code> once per request. A file response now carries 5 <code>close</code> listeners instead of 9, the warning is gone, and the request costs 202 us of CPU instead of 237 (5.74.0: 217), measured on the same app and machine at the default <code>info</code> log level. Other request types stay within 2% of 5.75.0.",
         "Fonts per site: <code>fonts</code> on a <code>web.sites</code> entry replaces <code>web.fonts</code> for that site, so each site links and preloads only its own faces, and <code>web.fontStylesheet.inlineMaxBytes</code> applies per site.",
-        "<code>responseSchema</code> takes any standard HTTP status (the new <code>HttpStatusCode</code> type), so 410, 502 and 504 no longer fail with TS2353, and the OpenAPI document gives each code its reason phrase. <code>ResponseStatus</code> gains 408, 410, 415, 501, 502 and 504.",
+        "<code>responseSchema</code> takes any standard HTTP status (the new <code>HttpStatusCode</code> type), so 410, 502 and 504 no longer fail to type-check, and the OpenAPI document gives each code its reason phrase. <code>ResponseStatus</code> gains 408, 410, 415, 501, 502 and 504.",
         "Browser e2e: sandboxed and cross-site iframes count toward network idle and receive <code>mockRequests()</code> and <code>setExtraHeaders()</code>; <code>waitFor({ selector, text })</code> passes when any visible match holds the text.",
-        "<code>warlock check</code> no longer reads a plain type named like a model as the model (WL9021, WL9025), and WL1010 prints one line per locale file instead of one per key."
+        "<code>warlock check</code> no longer mistakes a plain type for a model with the same name, and the warning about a language the app does not use prints one line per <code>locales.json</code> file instead of one per key."
       ],
       "upgradeNotes": [
-        "WL1010 is now one line per <code>locales.json</code> file; update log filters that matched the per-key \"Ignored locale\" line.",
+        "The \"Ignored locale\" warning is now one line per <code>locales.json</code> file; update log filters that matched one line per key.",
         "Rebuild after adding <code>fonts</code> to a site: until then that site gets <code>web.fonts</code> and the server logs one warning naming it.",
         "If you listed a sandboxed or cross-site iframe URL in <code>allowPendingRequests</code> for e2e runs, you can drop it."
       ],
@@ -594,11 +594,11 @@
             },
             {
               "type": "Fixed",
-              "html": "<code>warlock check</code> WL9021 and WL9025 no longer treat a plain type as a model: a <code>type</code> or <code>interface</code> named like a model, declared in the file or imported from a file that exports one (re-exports followed), gives no error and <code>--fix</code> leaves its reads alone."
+              "html": "<code>warlock check</code> <a href=\"/v/latest/core/cli/error-codes/#wl9021\">WL9021</a> and <a href=\"/v/latest/core/cli/error-codes/#wl9025\">WL9025</a> no longer treat a plain type as a model: a <code>type</code> or <code>interface</code> named like a model, declared in the file or imported from a file that exports one (re-exports followed), gives no error and <code>--fix</code> leaves its reads alone."
             },
             {
               "type": "Fixed",
-              "html": "<code>WL1010</code> is printed once per <code>locales.json</code> file, naming every ignored locale code and how many entries carried it, instead of once per key and locale."
+              "html": "<a href=\"/v/latest/core/cli/error-codes/#wl1010\"><code>WL1010</code></a> is printed once per <code>locales.json</code> file, naming every ignored locale code and how many entries carried it, instead of once per key and locale."
             },
             {
               "type": "Fixed",
@@ -1080,7 +1080,7 @@
       "headlineHtml": "Warlock.js now refreshes unchanged project skills during upgrades and keeps your local edits for review.",
       "highlights": [
         "<code>warlock update</code> compares each existing <code>skills/&lt;name&gt;/SKILL.md</code> with known starter templates. It updates recognized originals, lists edited files and leaves deleted skills and <code>AGENTS.md</code> alone.",
-        "New projects group unit and integration tests in <code>src/app/&lt;module&gt;/tests/</code>. Use <code>*.unit.spec.ts</code> for unit tests and <code>*.test.ts</code> for integration tests. Warning WL9024 now skips helpers and fixtures without a test suffix.",
+        "New projects group unit and integration tests in <code>src/app/&lt;module&gt;/tests/</code>. Use <code>*.unit.spec.ts</code> for unit tests and <code>*.test.ts</code> for integration tests. Warning <a href=\"/v/latest/core/cli/error-codes/#wl9024\">WL9024</a> now skips helpers and fixtures without a test suffix.",
         "Starter guidance pairs <code>*.service.ts</code> files with functions ending in <code>Service</code>, and <code>*.schema.ts</code> files with schema exports ending in <code>Schema</code>. Standalone helpers and constants go in <code>utils/*.util.ts</code>.",
         "Core updates its cookie, CORS, rate limiting, routing, configuration, MIME and accessibility dependencies. New MongoDB projects use <code>mongodb@~7.9.1</code>, and create-warlock uses <code>cross-spawn@^7.1.2</code>."
       ],
@@ -2095,7 +2095,7 @@
         "The request helpers' per-worker test server starts the web connector, so pages and API routes read the worker's own database and web apps no longer need <code>src/test-global-setup.ts</code>.",
         "<code>useBlocker(when, confirm?)</code> and <code>routerEvents.onBeforeNavigate()</code> guard <code>&lt;Link&gt;</code> clicks, <code>navigateTo()</code> and Back/Forward; route option <code>rawBody: true</code> exposes <code>request.rawBody</code>; the <code>http.errorResponse</code> context carries <code>request</code> and <code>error</code>.",
         "<code>web.sites.&lt;key&gt;.localeRouting</code> takes <code>locales</code> and <code>defaultLocale</code>; <code>auth.canAuthenticate(user, { via, request })</code> and <code>authService.verifyCredentials()</code> tell a wrong password from a refused account.",
-        "<code>warlock start</code> exits non-zero when the build fails to boot; <code>query().limit(n).update()</code> respects the limit; unique violations name every column; <code>warlock migrate</code> finds nested model migrations and <code>warlock doctor</code> warns about skipped ones (<code>WL9106</code>).",
+        "<code>warlock start</code> exits non-zero when the build fails to boot; <code>query().limit(n).update()</code> respects the limit; unique violations name every column; <code>warlock migrate</code> finds nested model migrations and <code>warlock doctor</code> warns about skipped ones (<a href=\"/v/latest/core/cli/error-codes/#wl9106\"><code>WL9106</code></a>).",
         "<code>scry --search</code> folds the top file's impact into its answer; the Grimoire devtools tab no longer blocks the server at start; new apps pass their own <code>grimoire check</code> and run <code>warlock e2e</code> with only <code>.env.e2e</code>."
       ],
       "upgradeNotes": [
@@ -2142,7 +2142,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock doctor</code> warns (<code>WL9106</code>) about a <code>*.migration.ts</code> file under <code>src/app</code> that <code>warlock migrate</code> would never run."
+              "html": "<code>warlock doctor</code> warns (<a href=\"/v/latest/core/cli/error-codes/#wl9106\"><code>WL9106</code></a>) about a <code>*.migration.ts</code> file under <code>src/app</code> that <code>warlock migrate</code> would never run."
             },
             {
               "type": "Added",
@@ -2487,7 +2487,7 @@
       "headlineHtml": "Grimoire drift controls: <code>warlock grimoire guard</code> checks a change against its task, code rules, screenshots per criterion and language with an approved baseline, and a Bird view; <code>scry --search</code> lists the files that change together and reads Arabic; PostgreSQL full-text search takes a language.",
       "highlights": [
         "<code>warlock grimoire guard [task]</code> reports files outside the task, removed flows, criteria and cases, deleted <code>@proves</code> tests, edited <code>Locked:</code> tests, protected areas not named in <code>Touches:</code> and commits without a task; <code>--hook</code> runs as a Claude Code <code>Stop</code> hook that never traps an agent.",
-        "Code rules <code>logical-css</code>, <code>specific-errors</code>, <code>type-discriminator</code> and <code>no-js-imports</code> (<code>GR3007</code>-<code>GR3010</code>) in <code>grimoire check</code> and on the lines a change adds, with a <code>grimoire-allow</code> escape comment.",
+        "Code rules <code>logical-css</code>, <code>specific-errors</code>, <code>type-discriminator</code> and <code>no-js-imports</code> (<a href=\"/v/latest/grimoire/guides/04-check/#gr3007\"><code>GR3007</code></a>-<a href=\"/v/latest/grimoire/guides/04-check/#gr3010\"><code>GR3010</code></a>) in <code>grimoire check</code> and on the lines a change adds, with a <code>grimoire-allow</code> escape comment.",
         "<code>@shows</code> scenes save one screenshot per criterion and language; <code>grimoire/approved/baseline.json</code> and <code>warlock grimoire approve</code>/<code>reject</code> mark every change since as \"changed, not approved\"; the Bird view tab shows it all in one table.",
         "<code>scry --search</code> prints the files that change with the top hits and a <code>next: warlock scry --impact</code> line, says when a match is weak, and reads Arabic and accented text.",
         "<code>warlock grimoire release --stamp</code> and a What's new view in the Product map; <code>whereFullText</code>/<code>whereSearch</code> take <code>{ language, weights }</code>, <code>textSearchConfig</code> and <code>whereContains</code>; API tests get an HTTP server per Vitest worker; the database cache driver works on PostgreSQL."
@@ -2495,7 +2495,7 @@
       "upgradeNotes": [
         "Apps that ran <code>cacheMigration</code> on PostgreSQL: drop the <code>cache</code> table and run the migration again (it now creates <code>expiresAt</code>).",
         "PostgreSQL full-text index weights must be <code>\"A\"</code> to <code>\"D\"</code>; MongoDB weights whole numbers.",
-        "Flows with a page step answer the case questions <code>server unreachable</code> and <code>server error</code> (<code>GR1012</code>).",
+        "Flows with a page step answer the case questions <code>server unreachable</code> and <code>server error</code> (<a href=\"/v/latest/grimoire/guides/04-check/#gr1012\"><code>GR1012</code></a>).",
         "<code>scry --search</code> text output has a <code>changes with the top hits:</code> block and a <code>next:</code> line; parse <code>--json</code>."
       ],
       "summaryHtml": null,
@@ -2531,11 +2531,11 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock grimoire release [version] --stamp [--date yyyy-mm-dd]</code> stamps the changelogs and collects. The version defaults to the app's <code>package.json</code> version and the date to the release file's date, else today. Each feature changelog with entries under <code>## Unreleased</code> gets them moved under <code>## &lt;version&gt; (&lt;date&gt;)</code> with an empty <code>## Unreleased</code> above, a missing <code>grimoire/releases/&lt;version&gt;.md</code> is written with a one-line brief naming the changed features, and the list is collected. <code>--json</code> prints <code>{ stamped, created, collect }</code>. It stops with <code>GR9006</code> for a missing version, a date that is not <code>yyyy-mm-dd</code>, or a version section with another date. This is the only edit Warlock makes to written files, and only with <code>--stamp</code>."
+              "html": "<code>warlock grimoire release [version] --stamp [--date yyyy-mm-dd]</code> stamps the changelogs and collects. The version defaults to the app's <code>package.json</code> version and the date to the release file's date, else today. Each feature changelog with entries under <code>## Unreleased</code> gets them moved under <code>## &lt;version&gt; (&lt;date&gt;)</code> with an empty <code>## Unreleased</code> above, a missing <code>grimoire/releases/&lt;version&gt;.md</code> is written with a one-line brief naming the changed features, and the list is collected. <code>--json</code> prints <code>{ stamped, created, collect }</code>. It stops with <a href=\"/v/latest/grimoire/guides/04-check/#gr9006\"><code>GR9006</code></a> for a missing version, a date that is not <code>yyyy-mm-dd</code>, or a version section with another date. This is the only edit Warlock makes to written files, and only with <code>--stamp</code>."
             },
             {
               "type": "Added",
-              "html": "<code>warlock grimoire guard [task] [--base &lt;ref&gt;] [--commits &lt;range&gt;] [--hook] [--json]</code> checks a change (the git diff against its base, including staged, unstaged and untracked files) against its task, without booting the app: <code>GR7006</code> a changed file outside the task's features, flow files, proving tests and <code>Files:</code> line; <code>GR7007</code> a flow, criterion or case removed without a <code>Removes:</code> line; <code>GR7008</code> a deleted <code>@proves</code> test; <code>GR7009</code> an edited <code>Locked:</code> test; <code>GR7010</code> a changed test with fewer assertions; <code>GR7011</code> a protected area the task does not name in <code>Touches:</code>; <code>GR7012</code> a commit of <code>--commits</code> that names no task; <code>GR9008</code> no task found; <code>GR9009</code> git could not answer. It prints the changes not approved without failing on them, exits 1 on an error, and in <code>--hook</code> mode writes to stderr and exits 2 on an error (0 when no task or no git repository is found, and when the hook input says the agent already went on once because of it, <code>stop_hook_active</code>, so the hook never keeps an agent going twice). The JSON report is the new <code>GuardReport</code> type."
+              "html": "<code>warlock grimoire guard [task] [--base &lt;ref&gt;] [--commits &lt;range&gt;] [--hook] [--json]</code> checks a change (the git diff against its base, including staged, unstaged and untracked files) against its task, without booting the app: <a href=\"/v/latest/grimoire/guides/04-check/#gr7006\"><code>GR7006</code></a> a changed file outside the task's features, flow files, proving tests and <code>Files:</code> line; <a href=\"/v/latest/grimoire/guides/04-check/#gr7007\"><code>GR7007</code></a> a flow, criterion or case removed without a <code>Removes:</code> line; <a href=\"/v/latest/grimoire/guides/04-check/#gr7008\"><code>GR7008</code></a> a deleted <code>@proves</code> test; <a href=\"/v/latest/grimoire/guides/04-check/#gr7009\"><code>GR7009</code></a> an edited <code>Locked:</code> test; <a href=\"/v/latest/grimoire/guides/04-check/#gr7010\"><code>GR7010</code></a> a changed test with fewer assertions; <a href=\"/v/latest/grimoire/guides/04-check/#gr7011\"><code>GR7011</code></a> a protected area the task does not name in <code>Touches:</code>; <a href=\"/v/latest/grimoire/guides/04-check/#gr7012\"><code>GR7012</code></a> a commit of <code>--commits</code> that names no task; <a href=\"/v/latest/grimoire/guides/04-check/#gr9008\"><code>GR9008</code></a> no task found; <a href=\"/v/latest/grimoire/guides/04-check/#gr9009\"><code>GR9009</code></a> git could not answer. It prints the changes not approved without failing on them, exits 1 on an error, and in <code>--hook</code> mode writes to stderr and exits 2 on an error (0 when no task or no git repository is found, and when the hook input says the agent already went on once because of it, <code>stop_hook_active</code>, so the hook never keeps an agent going twice). The JSON report is the new <code>GuardReport</code> type."
             },
             {
               "type": "Added",
@@ -2543,11 +2543,11 @@
             },
             {
               "type": "Added",
-              "html": "Four code rules, <code>logical-css</code> (<code>GR3007</code>), <code>specific-errors</code> (<code>GR3008</code>), <code>type-discriminator</code> (<code>GR3009</code>) and <code>no-js-imports</code> (<code>GR3010</code>), over code, style and locale files, with the escape comment <code>grimoire-allow &lt;rule&gt;: &lt;why&gt;</code>. <code>grimoire check</code> runs the rules named in <code>rules:</code> of <code>grimoire/settings.md</code>; the guard runs all four on the lines a change adds when the key is absent."
+              "html": "Four code rules, <code>logical-css</code> (<a href=\"/v/latest/grimoire/guides/04-check/#gr3007\"><code>GR3007</code></a>), <code>specific-errors</code> (<a href=\"/v/latest/grimoire/guides/04-check/#gr3008\"><code>GR3008</code></a>), <code>type-discriminator</code> (<a href=\"/v/latest/grimoire/guides/04-check/#gr3009\"><code>GR3009</code></a>) and <code>no-js-imports</code> (<a href=\"/v/latest/grimoire/guides/04-check/#gr3010\"><code>GR3010</code></a>), over code, style and locale files, with the escape comment <code>grimoire-allow &lt;rule&gt;: &lt;why&gt;</code>. <code>grimoire check</code> runs the rules named in <code>rules:</code> of <code>grimoire/settings.md</code>; the guard runs all four on the lines a change adds when the key is absent."
             },
             {
               "type": "Added",
-              "html": "<code>grimoire check</code> reports a test focused with <code>.only</code> (<code>GR4011</code>) or skipped with <code>.skip</code> (<code>GR4012</code>, a warning); the guard raises both to errors when a change adds them."
+              "html": "<code>grimoire check</code> reports a test focused with <code>.only</code> (<a href=\"/v/latest/grimoire/guides/04-check/#gr4011\"><code>GR4011</code></a>) or skipped with <code>.skip</code> (<a href=\"/v/latest/grimoire/guides/04-check/#gr4012\"><code>GR4012</code></a>, a warning); the guard raises both to errors when a change adds them."
             },
             {
               "type": "Added",
@@ -2555,7 +2555,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock grimoire approve api</code> writes the routes to <code>grimoire/approved/api.json</code>; <code>grimoire check</code> warns (<code>GR7013</code>) when the routes differ, and the guard reports <code>GR7011</code> for a change that does not name <code>public-api</code>."
+              "html": "<code>warlock grimoire approve api</code> writes the routes to <code>grimoire/approved/api.json</code>; <code>grimoire check</code> warns (<a href=\"/v/latest/grimoire/guides/04-check/#gr7013\"><code>GR7013</code></a>) when the routes differ, and the guard reports <a href=\"/v/latest/grimoire/guides/04-check/#gr7011\"><code>GR7011</code></a> for a change that does not name <code>public-api</code>."
             },
             {
               "type": "Added",
@@ -2591,11 +2591,11 @@
             },
             {
               "type": "Added",
-              "html": "Check codes <code>GR4013</code> to <code>GR4019</code> for <code>@shows</code> lines, missing and failed captures, drift and rejected changes that are still there; <code>GR9010</code> for an approve or reject target nothing matches."
+              "html": "Check codes <a href=\"/v/latest/grimoire/guides/04-check/#gr4013\"><code>GR4013</code></a> to <a href=\"/v/latest/grimoire/guides/04-check/#gr4019\"><code>GR4019</code></a> for <code>@shows</code> lines, missing and failed captures, drift and rejected changes that are still there; <a href=\"/v/latest/grimoire/guides/04-check/#gr9010\"><code>GR9010</code></a> for an approve or reject target nothing matches."
             },
             {
               "type": "Added",
-              "html": "Flows with a <code>page</code> step answer two more case questions, <code>server unreachable</code> and <code>server error</code> (<code>UI_CASE_QUESTIONS</code>); <code>GR1012</code> asks for them there and nowhere else."
+              "html": "Flows with a <code>page</code> step answer two more case questions, <code>server unreachable</code> and <code>server error</code> (<code>UI_CASE_QUESTIONS</code>); <a href=\"/v/latest/grimoire/guides/04-check/#gr1012\"><code>GR1012</code></a> asks for them there and nowhere else."
             },
             {
               "type": "Added",
@@ -2603,7 +2603,7 @@
             },
             {
               "type": "Changed",
-              "html": "<code>warlock scry --search</code> reads Arabic and accented Latin text. One tokeniser serves the query, the index and the <code>GR9006</code> check: accents and Arabic vowel marks are dropped, the tatweel is dropped, <code>ى</code> is read as <code>ي</code> and <code>ة</code> as <code>ه</code>, words split at every non-letter and non-digit in any script, camel case splits in any script, an Arabic word of five or more letters loses a leading <code>ال</code>, <code>وال</code>, <code>بال</code> or <code>لل</code>, and a few Arabic small words join <code>SCRY_STOP_WORDS</code>. <code>شحنة</code> finds <code>الشحنة</code>, <code>cafe</code> finds <code>café</code>, and an Arabic-only query no longer stops with <code>GR9006</code>. Stemming stays Latin only; <code>AC-5</code> stays one word."
+              "html": "<code>warlock scry --search</code> reads Arabic and accented Latin text. One tokeniser serves the query, the index and the <a href=\"/v/latest/grimoire/guides/04-check/#gr9006\"><code>GR9006</code></a> check: accents and Arabic vowel marks are dropped, the tatweel is dropped, <code>ى</code> is read as <code>ي</code> and <code>ة</code> as <code>ه</code>, words split at every non-letter and non-digit in any script, camel case splits in any script, an Arabic word of five or more letters loses a leading <code>ال</code>, <code>وال</code>, <code>بال</code> or <code>لل</code>, and a few Arabic small words join <code>SCRY_STOP_WORDS</code>. <code>شحنة</code> finds <code>الشحنة</code>, <code>cafe</code> finds <code>café</code>, and an Arabic-only query no longer stops with <a href=\"/v/latest/grimoire/guides/04-check/#gr9006\"><code>GR9006</code></a>. Stemming stays Latin only; <code>AC-5</code> stays one word."
             },
             {
               "type": "Changed",
@@ -2643,7 +2643,7 @@
             },
             {
               "type": "Fixed",
-              "html": "<code>warlock grimoire build</code>, <code>grimoire check</code> and <code>inspect</code> go on when the app's config or bootstrap fails during the command's preload, so <code>build</code> and <code>check</code> reach the cached-routes fallback (<code>GR8002</code>) instead of exiting first."
+              "html": "<code>warlock grimoire build</code>, <code>grimoire check</code> and <code>inspect</code> go on when the app's config or bootstrap fails during the command's preload, so <code>build</code> and <code>check</code> reach the cached-routes fallback (<a href=\"/v/latest/grimoire/guides/04-check/#gr8002\"><code>GR8002</code></a>) instead of exiting first."
             },
             {
               "type": "Fixed",
@@ -2712,7 +2712,7 @@
             },
             {
               "type": "Fixed",
-              "html": "The starter's <code>contact</code> and <code>design-system</code> features name the web app (<code>apps: [default]</code>), so their page steps match the starter's pages instead of reporting <code>GR2002</code>."
+              "html": "The starter's <code>contact</code> and <code>design-system</code> features name the web app (<code>apps: [default]</code>), so their page steps match the starter's pages instead of reporting <a href=\"/v/latest/grimoire/guides/04-check/#gr2002\"><code>GR2002</code></a>."
             },
             {
               "type": "Fixed",
@@ -2925,7 +2925,7 @@
       "isUnreleased": false,
       "headlineHtml": "<code>warlock scry</code> reads the stored book instead of rebuilding it (about 6.6 s to 1.1 s per answer), <code>--search</code> ranks hits for a whole sentence, <code>--route</code> finds page URLs, and six app-reported fixes in cascade, core, web and create-warlock.",
       "highlights": [
-        "<code>warlock scry</code> and the Grimoire MCP read tools answer from the book <code>warlock grimoire build</code> stored, with a stale note when files changed; <code>GR9007</code> when the book was never built.",
+        "<code>warlock scry</code> and the Grimoire MCP read tools answer from the book <code>warlock grimoire build</code> stored, with a stale note when files changed; <a href=\"/v/latest/grimoire/guides/04-check/#gr9007\"><code>GR9007</code></a> when the book was never built.",
         "<code>scry --search</code> takes a commit title or bug report: exact names first, then a BM25F score; hits print in score order with <code>app</code>, and <code>--app</code> keeps one app.",
         "<code>scry --route \"GET /chat\"</code> returns the page or mobile screen behind a page URL; <code>--site</code> picks one site; <code>--json</code> errors print <code>{ type: \"error\", code, message, fix }</code> on stdout.",
         "Route facts that shrink are kept with a note, and the dev Grimoire tab reads routes again after a routes file changes; <code>warlock dev</code> keeps a routes file's routes when it throws on reload.",
@@ -2961,7 +2961,7 @@
           "items": [
             {
               "type": "Added",
-              "html": "<code>warlock scry --route \"GET /chat\"</code> finds pages and mobile screens. For <code>GET</code> and <code>HEAD</code> with no API route on the path, it looks the path up in the pages and screens and returns each one with its file, setup file, layouts and the import closure of those; a path several sites serve lists every site, and the new <code>--site &lt;id&gt;</code> (and an optional <code>site</code> on <code>grimoire_route</code>) keeps one. <code>ScryRouteResult.route</code> is <code>null</code> for such a page and <code>pages</code> lists the matches. A page URL is found even before the route facts were read, and the <code>GR9002</code> message names the pages on the path when the method is not <code>GET</code> or <code>HEAD</code>."
+              "html": "<code>warlock scry --route \"GET /chat\"</code> finds pages and mobile screens. For <code>GET</code> and <code>HEAD</code> with no API route on the path, it looks the path up in the pages and screens and returns each one with its file, setup file, layouts and the import closure of those; a path several sites serve lists every site, and the new <code>--site &lt;id&gt;</code> (and an optional <code>site</code> on <code>grimoire_route</code>) keeps one. <code>ScryRouteResult.route</code> is <code>null</code> for such a page and <code>pages</code> lists the matches. A page URL is found even before the route facts were read, and the <a href=\"/v/latest/grimoire/guides/04-check/#gr9002\"><code>GR9002</code></a> message names the pages on the path when the method is not <code>GET</code> or <code>HEAD</code>."
             },
             {
               "type": "Added",
@@ -2973,7 +2973,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>GR9007</code> (error): the book was never built, or was built by another version. Run <code>warlock grimoire build</code>."
+              "html": "<a href=\"/v/latest/grimoire/guides/04-check/#gr9007\"><code>GR9007</code></a> (error): the book was never built, or was built by another version. Run <code>warlock grimoire build</code>."
             },
             {
               "type": "Added",
@@ -2993,11 +2993,11 @@
             },
             {
               "type": "Changed",
-              "html": "<code>warlock scry --route</code> no longer boots the app to read missing route facts; it stops with <code>GR9002</code> and tells you to run <code>warlock grimoire build</code>."
+              "html": "<code>warlock scry --route</code> no longer boots the app to read missing route facts; it stops with <a href=\"/v/latest/grimoire/guides/04-check/#gr9002\"><code>GR9002</code></a> and tells you to run <code>warlock grimoire build</code>."
             },
             {
               "type": "Changed",
-              "html": "<code>warlock scry --search</code> takes a whole sentence (a commit title, a bug report). A hit no longer needs every word: hits whose name or title is the text, starts with it or holds every word come first, and everything else is ranked by a BM25F score over the id and path words (weight 3), export names (2), the header sentence (1) and written text (1), with whole-word matching and light stemming. Ids such as <code>AC-5</code> and <code>WL9003</code> stay one word. Matching by letters in order (<code>newarr</code>) is gone. Help text, the skill and the docs tell agents to pass the whole sentence."
+              "html": "<code>warlock scry --search</code> takes a whole sentence (a commit title, a bug report). A hit no longer needs every word: hits whose name or title is the text, starts with it or holds every word come first, and everything else is ranked by a BM25F score over the id and path words (weight 3), export names (2), the header sentence (1) and written text (1), with whole-word matching and light stemming. Ids such as <code>AC-5</code> and <a href=\"/v/latest/core/cli/error-codes/#wl9003\"><code>WL9003</code></a> stay one word. Matching by letters in order (<code>newarr</code>) is gone. Help text, the skill and the docs tell agents to pass the whole sentence."
             },
             {
               "type": "Changed",
@@ -3017,7 +3017,7 @@
             },
             {
               "type": "Fixed",
-              "html": "Route facts where no route names its source file are reported as <code>route facts look incomplete; run warlock grimoire build</code> in <code>GR9002</code> and in <code>--impact</code> and other answers' notes."
+              "html": "Route facts where no route names its source file are reported as <code>route facts look incomplete; run warlock grimoire build</code> in <a href=\"/v/latest/grimoire/guides/04-check/#gr9002\"><code>GR9002</code></a> and in <code>--impact</code> and other answers' notes."
             },
             {
               "type": "Fixed",
@@ -3205,7 +3205,7 @@
         "Scheduler jobs keep a bounded run history (<code>job.history</code>, <code>job.stats</code>, <code>job.keepHistory(n)</code>); queue drivers gain an optional <code>counts()</code> and <code>queueCounts(queue)</code>.",
         "Closed production monitor URLs answer through the app's own catch-all route, with the same body, headers, rate-limit headers and 429 as any unknown URL; core exposes <code>answerUnknownUrl(request, reply)</code>.",
         "The Grimoire dev tab shows fresh routes on the first open without <code>warlock grimoire build</code> or a second boot, and the book is warmed in the background at dev start.",
-        "Grimoire flows with no writes may skip the <code>duplicate</code> and <code>double submit</code> questions, and the new <code>GR5010</code> warning checks backticked condition names in \"Changes with\"."
+        "Grimoire flows with no writes may skip the <code>duplicate</code> and <code>double submit</code> questions, and the new <a href=\"/v/latest/grimoire/guides/04-check/#gr5010\"><code>GR5010</code></a> warning checks backticked condition names in \"Changes with\"."
       ],
       "upgradeNotes": [
         "A custom queue driver keeps working; implement <code>counts(queue)</code> to show counts in the Jobs tab."
@@ -3272,11 +3272,11 @@
           "items": [
             {
               "type": "Added",
-              "html": "A flow with no writes (only pages and GET, HEAD or OPTIONS routes) may leave out the <code>duplicate</code> and <code>double submit</code> case questions; the other six are still required (<code>GR1012</code>)."
+              "html": "A flow with no writes (only pages and GET, HEAD or OPTIONS routes) may leave out the <code>duplicate</code> and <code>double submit</code> case questions; the other six are still required (<a href=\"/v/latest/grimoire/guides/04-check/#gr1012\"><code>GR1012</code></a>)."
             },
             {
               "type": "Added",
-              "html": "New check <code>GR5010</code> (warning): a name written in backticks in a block table's \"Changes with\" that is not a condition declared in the app README. Plain text is never reported."
+              "html": "New check <a href=\"/v/latest/grimoire/guides/04-check/#gr5010\"><code>GR5010</code></a> (warning): a name written in backticks in a block table's \"Changes with\" that is not a condition declared in the app README. Plain text is never reported."
             },
             {
               "type": "Added",
@@ -3288,7 +3288,7 @@
             },
             {
               "type": "Fixed",
-              "html": "Docs: items written <code>name: text</code> in \"Changes with\" are checked against the app's conditions (<code>GR5002</code>); this was always so, but the docs said otherwise."
+              "html": "Docs: items written <code>name: text</code> in \"Changes with\" are checked against the app's conditions (<a href=\"/v/latest/grimoire/guides/04-check/#gr5002\"><code>GR5002</code></a>); this was always so, but the docs said otherwise."
             }
           ]
         },
@@ -3647,7 +3647,7 @@
         "The Grimoire tab has flow cards, a \"What changed\" timeline, tabbed feature and flow pages, a feature map, written-text search and a sortable Product map; <code>warlock grimoire build --site --product</code> exports the share-safe map alone.",
         "<code>warlock check</code> reuses a passing test result for the same tree (<code>--rerun-tests</code> runs it anyway) and sizes its test time limit from the last full run.",
         "Experimental <code>tests.lifetime: \"worker-isolated\"</code> gives every test file a fresh module graph and clean Vitest state; one large app's test step went from 148.8 s to 129.7 s.",
-        "GR3006 and GR5008 no longer report false findings, and production devtools accept <code>twoFactor: \"off\"</code> and <code>passwords: { minLength, rejectCommon }</code>."
+        "<a href=\"/v/latest/grimoire/guides/04-check/#gr3006\">GR3006</a> and <a href=\"/v/latest/grimoire/guides/04-check/#gr5008\">GR5008</a> no longer report false findings, and production devtools accept <code>twoFactor: \"off\"</code> and <code>passwords: { minLength, rejectCommon }</code>."
       ],
       "upgradeNotes": [
         "Nothing to change for existing apps; <code>warlock check</code> may report a recorded test result, and <code>--rerun-tests</code> runs the suite."
@@ -3721,11 +3721,11 @@
             },
             {
               "type": "Fixed",
-              "html": "GR3006 no longer reports files that are reached: route middleware is followed, files with a role that runs by being present (migration, seed, command, main, layout, root) are exempt, and test helpers (files under <code>tests/</code>, <code>__tests__/</code>, <code>fixtures/</code>, <code>support/</code> or named <code>*.test-utils.*</code>) that only specs import count as reached. A source file that only its own spec imports still warns."
+              "html": "<a href=\"/v/latest/grimoire/guides/04-check/#gr3006\">GR3006</a> no longer reports files that are reached: route middleware is followed, files with a role that runs by being present (migration, seed, command, main, layout, root) are exempt, and test helpers (files under <code>tests/</code>, <code>__tests__/</code>, <code>fixtures/</code>, <code>support/</code> or named <code>*.test-utils.*</code>) that only specs import count as reached. A source file that only its own spec imports still warns."
             },
             {
               "type": "Fixed",
-              "html": "GR5008 is skipped for mail and notification entries when the book has no route facts, instead of reporting an entry the booted app would have confirmed."
+              "html": "<a href=\"/v/latest/grimoire/guides/04-check/#gr5008\">GR5008</a> is skipped for mail and notification entries when the book has no route facts, instead of reporting an entry the booted app would have confirmed."
             }
           ]
         },
@@ -3807,7 +3807,7 @@
             },
             {
               "type": "Changed",
-              "html": "WL8007 messages say how long the test run took before it timed out, was killed or stopped."
+              "html": "<a href=\"/v/latest/core/cli/error-codes/#wl8007\">WL8007</a> messages say how long the test run took before it timed out, was killed or stopped."
             },
             {
               "type": "Changed",
@@ -3853,7 +3853,7 @@
       ],
       "upgradeNotes": [
         "Share links need the <code>devtools_shares</code> table from <code>devtoolsMigrations</code>; nothing else to change for apps.",
-        "Flow steps list fewer files; ownership coverage (GR3006) still counts type-only reach."
+        "Flow steps list fewer files; ownership coverage (<a href=\"/v/latest/grimoire/guides/04-check/#gr3006\">GR3006</a>) still counts type-only reach."
       ],
       "summaryHtml": null,
       "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.58.0-summary.md",
@@ -3876,7 +3876,7 @@
           "items": [
             {
               "type": "Added",
-              "html": "Flows have a summary: the paragraph under the <code># Title</code>. It shows on the flow page, in <code>scry --flow</code> and in the product map. A flow without one gets the warning GR1030."
+              "html": "Flows have a summary: the paragraph under the <code># Title</code>. It shows on the flow page, in <code>scry --flow</code> and in the product map. A flow without one gets the warning <a href=\"/v/latest/grimoire/guides/04-check/#gr1030\">GR1030</a>."
             },
             {
               "type": "Added",
@@ -3888,11 +3888,11 @@
             },
             {
               "type": "Added",
-              "html": "Written format: feature <code>audience</code> and <code>## Why</code>, flow <code>## Story</code>, screenshots as image lines pointing into <code>grimoire/screenshots/</code> (pages, blocks and story steps), and <code>(AC-n)</code> at the end of a case line to link it to a criterion. New checks GR1029, GR2013 and GR2014."
+              "html": "Written format: feature <code>audience</code> and <code>## Why</code>, flow <code>## Story</code>, screenshots as image lines pointing into <code>grimoire/screenshots/</code> (pages, blocks and story steps), and <code>(AC-n)</code> at the end of a case line to link it to a criterion. New checks <a href=\"/v/latest/grimoire/guides/04-check/#gr1029\">GR1029</a>, <a href=\"/v/latest/grimoire/guides/04-check/#gr2013\">GR2013</a> and <a href=\"/v/latest/grimoire/guides/04-check/#gr2014\">GR2014</a>."
             },
             {
               "type": "Added",
-              "html": "The panel option <code>testResultsFile</code> reads test results from another file; the reporter writes there with <code>grimoireReporter({ file })</code>. New warnings GR4009 (proofs but no recorded results) and GR4010 (a proving test the reporter could not match)."
+              "html": "The panel option <code>testResultsFile</code> reads test results from another file; the reporter writes there with <code>grimoireReporter({ file })</code>. New warnings <a href=\"/v/latest/grimoire/guides/04-check/#gr4009\">GR4009</a> (proofs but no recorded results) and <a href=\"/v/latest/grimoire/guides/04-check/#gr4010\">GR4010</a> (a proving test the reporter could not match)."
             },
             {
               "type": "Added",
@@ -3904,7 +3904,7 @@
             },
             {
               "type": "Changed",
-              "html": "Flow steps list the files that run: type-only imports are no longer followed, so a page that imports a type through a barrel no longer lists the server files behind it. Book maps add <code>entries</code>, <code>direct</code> and <code>typeOnlyFiles</code> per step, and book entries add <code>typeOnlyImports</code>. Ownership coverage (GR3006) still counts type-only reach."
+              "html": "Flow steps list the files that run: type-only imports are no longer followed, so a page that imports a type through a barrel no longer lists the server files behind it. Book maps add <code>entries</code>, <code>direct</code> and <code>typeOnlyFiles</code> per step, and book entries add <code>typeOnlyImports</code>. Ownership coverage (<a href=\"/v/latest/grimoire/guides/04-check/#gr3006\">GR3006</a>) still counts type-only reach."
             },
             {
               "type": "Changed",
@@ -3912,7 +3912,7 @@
             },
             {
               "type": "Changed",
-              "html": "The Check tab groups findings by code with counts and the fix shown once, filters by severity, code, feature and flow, and shows \"files no flow reaches\" (GR3006) one row per feature. The Overview's top problems rank by severity, then by count."
+              "html": "The Check tab groups findings by code with counts and the fix shown once, filters by severity, code, feature and flow, and shows \"files no flow reaches\" (<a href=\"/v/latest/grimoire/guides/04-check/#gr3006\">GR3006</a>) one row per feature. The Overview's top problems rank by severity, then by count."
             },
             {
               "type": "Changed",
@@ -4286,7 +4286,7 @@
           "items": [
             {
               "type": "Added",
-              "html": "<code>parseGrimoire(root)</code> reads every agent-written file under <code>grimoire/</code>: features, changelogs, flows, version briefs, apps, layouts, pages, screens, blocks, tasks and releases. It keeps the file and line of each value, and reports a broken structure as a <code>GR1001</code>–<code>GR1028</code> finding instead of throwing. CRLF files, <code>*</code> bullets, tabs, tables without outer pipes and lists a Markdown formatter has collapsed to one space are read too. Written files are read a few at a time, and a task <code>Brief:</code> outside <code>grimoire/</code> is reported and never looked up."
+              "html": "<code>parseGrimoire(root)</code> reads every agent-written file under <code>grimoire/</code>: features, changelogs, flows, version briefs, apps, layouts, pages, screens, blocks, tasks and releases. It keeps the file and line of each value, and reports a broken structure as a <a href=\"/v/latest/grimoire/guides/04-check/#gr1001\"><code>GR1001</code></a>–<a href=\"/v/latest/grimoire/guides/04-check/#gr1028\"><code>GR1028</code></a> finding instead of throwing. CRLF files, <code>*</code> bullets, tabs, tables without outer pipes and lists a Markdown formatter has collapsed to one space are read too. Written files are read a few at a time, and a task <code>Brief:</code> outside <code>grimoire/</code> is reported and never looked up."
             },
             {
               "type": "Added",
@@ -4334,7 +4334,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock grimoire build</code> (with <code>--force</code>, and <code>--site [--out]</code> for a static site) writes the book. <code>--out</code> must be a folder inside the project, not the project folder itself (<code>GR9006</code>). Route steps in the check match like <code>warlock scry --route</code>: <code>:id</code> and <code>[id]</code> are the same, a trailing <code>/</code> is ignored and the method may be in any case. The build summary counts open and waiting tasks separately."
+              "html": "<code>warlock grimoire build</code> (with <code>--force</code>, and <code>--site [--out]</code> for a static site) writes the book. <code>--out</code> must be a folder inside the project, not the project folder itself (<a href=\"/v/latest/grimoire/guides/04-check/#gr9006\"><code>GR9006</code></a>). Route steps in the check match like <code>warlock scry --route</code>: <code>:id</code> and <code>[id]</code> are the same, a trailing <code>/</code> is ignored and the method may be in any case. The build summary counts open and waiting tasks separately."
             },
             {
               "type": "Added",
@@ -4382,11 +4382,11 @@
             },
             {
               "type": "Added",
-              "html": "Task and release checks report the problems in <code>GR6001</code>–<code>GR6003</code> and <code>GR7001</code>–<code>GR7005</code>."
+              "html": "Task and release checks report the problems in <a href=\"/v/latest/grimoire/guides/04-check/#gr6001\"><code>GR6001</code></a>–<a href=\"/v/latest/grimoire/guides/04-check/#gr6003\"><code>GR6003</code></a> and <a href=\"/v/latest/grimoire/guides/04-check/#gr7001\"><code>GR7001</code></a>–<a href=\"/v/latest/grimoire/guides/04-check/#gr7005\"><code>GR7005</code></a>."
             },
             {
               "type": "Added",
-              "html": "The apps check (<code>GR5001</code>–<code>GR5009</code>) covers blocks, conditions, pages, layouts, screens, entry points, uncovered sites and mobile apps."
+              "html": "The apps check (<a href=\"/v/latest/grimoire/guides/04-check/#gr5001\"><code>GR5001</code></a>–<a href=\"/v/latest/grimoire/guides/04-check/#gr5009\"><code>GR5009</code></a>) covers blocks, conditions, pages, layouts, screens, entry points, uncovered sites and mobile apps."
             },
             {
               "type": "Added",
@@ -4398,7 +4398,7 @@
             },
             {
               "type": "Added",
-              "html": "The reporter marks a result older than its test file as stale. <code>warlock grimoire check</code> reports failing (<code>GR4006</code>), stale (<code>GR4007</code>) and not-run (<code>GR4008</code>) criteria."
+              "html": "The reporter marks a result older than its test file as stale. <code>warlock grimoire check</code> reports failing (<a href=\"/v/latest/grimoire/guides/04-check/#gr4006\"><code>GR4006</code></a>), stale (<a href=\"/v/latest/grimoire/guides/04-check/#gr4007\"><code>GR4007</code></a>) and not-run (<a href=\"/v/latest/grimoire/guides/04-check/#gr4008\"><code>GR4008</code></a>) criteria."
             },
             {
               "type": "Added",
@@ -4418,11 +4418,11 @@
             },
             {
               "type": "Added",
-              "html": "A page step can name its app, <code>page   /support [web-admin]</code>, for pages that share a path on two sites or a site and a mobile app. The step looks only in that app; an unknown app is <code>GR2008</code> and an app the feature does not list is <code>GR2009</code>."
+              "html": "A page step can name its app, <code>page   /support [web-admin]</code>, for pages that share a path on two sites or a site and a mobile app. The step looks only in that app; an unknown app is <a href=\"/v/latest/grimoire/guides/04-check/#gr2008\"><code>GR2008</code></a> and an app the feature does not list is <a href=\"/v/latest/grimoire/guides/04-check/#gr2009\"><code>GR2009</code></a>."
             },
             {
               "type": "Added",
-              "html": "A feature <code>folders</code> entry with a code-file extension owns that one file. It wins over a folder of another feature, and a missing file is <code>GR3005</code>."
+              "html": "A feature <code>folders</code> entry with a code-file extension owns that one file. It wins over a folder of another feature, and a missing file is <a href=\"/v/latest/grimoire/guides/04-check/#gr3005\"><code>GR3005</code></a>."
             },
             {
               "type": "Added",
@@ -4430,7 +4430,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>GR1004</code> lists the allowed task statuses, and the skills name <code>waiting for approval</code> as the status of a task that needs the owner's answer."
+              "html": "<a href=\"/v/latest/grimoire/guides/04-check/#gr1004\"><code>GR1004</code></a> lists the allowed task statuses, and the skills name <code>waiting for approval</code> as the status of a task that needs the owner's answer."
             },
             {
               "type": "Added",
@@ -4660,7 +4660,7 @@
             },
             {
               "type": "Added",
-              "html": "The deployment warnings of <code>warlock doctor</code> carry stable codes, listed on the error-codes page: <code>WL1011</code> (upload limits), <code>WL1012</code> (CORS), <code>WL1013</code> (token settings), <code>WL1014</code> (trust proxy), <code>WL1015</code> (request timeout), <code>WL1016</code> (production logging), <code>WL1017</code> (env files), <code>WL1018</code> (memory cache). <code>compression</code> only informs and never warns, so its line carries <code>WL1020</code> only to say that response compression is off."
+              "html": "The deployment warnings of <code>warlock doctor</code> carry stable codes, listed on the error-codes page: <a href=\"/v/latest/core/cli/error-codes/#wl1011\"><code>WL1011</code></a> (upload limits), <a href=\"/v/latest/core/cli/error-codes/#wl1012\"><code>WL1012</code></a> (CORS), <a href=\"/v/latest/core/cli/error-codes/#wl1013\"><code>WL1013</code></a> (token settings), <a href=\"/v/latest/core/cli/error-codes/#wl1014\"><code>WL1014</code></a> (trust proxy), <a href=\"/v/latest/core/cli/error-codes/#wl1015\"><code>WL1015</code></a> (request timeout), <a href=\"/v/latest/core/cli/error-codes/#wl1016\"><code>WL1016</code></a> (production logging), <a href=\"/v/latest/core/cli/error-codes/#wl1017\"><code>WL1017</code></a> (env files), <a href=\"/v/latest/core/cli/error-codes/#wl1018\"><code>WL1018</code></a> (memory cache). <code>compression</code> only informs and never warns, so its line carries <a href=\"/v/latest/core/cli/error-codes/#wl1020\"><code>WL1020</code></a> only to say that response compression is off."
             },
             {
               "type": "Added",
@@ -4684,7 +4684,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock doctor</code> has a <code>key-rotation</code> check (<code>WL1019</code>) that warns while <code>encryption.previousKeys</code>, <code>auth.accessToken.previousSecrets</code> or <code>auth.refreshToken.previousSecrets</code> still hold entries, so retired keys are removed once nothing depends on them."
+              "html": "<code>warlock doctor</code> has a <code>key-rotation</code> check (<a href=\"/v/latest/core/cli/error-codes/#wl1019\"><code>WL1019</code></a>) that warns while <code>encryption.previousKeys</code>, <code>auth.accessToken.previousSecrets</code> or <code>auth.refreshToken.previousSecrets</code> still hold entries, so retired keys are removed once nothing depends on them."
             },
             {
               "type": "Added",
@@ -7200,7 +7200,7 @@
             },
             {
               "type": "Fixed",
-              "html": "WL9104 points to the exhaustive <code>config.translations</code> form as the fix for a closed set of keys."
+              "html": "<a href=\"/v/latest/core/cli/error-codes/#wl9104\">WL9104</a> points to the exhaustive <code>config.translations</code> form as the fix for a closed set of keys."
             }
           ]
         },
@@ -7270,9 +7270,9 @@
         "Every router verb accepts an array of paths and registers one route per path.",
         "<code>request.originalUrl</code> and <code>request.originalPath</code> return what the client sent, before the terminal-slash normalization, so <code>/docs</code> and <code>/docs/</code> can be told apart.",
         "The CSRF origin refusal ships its own English and Arabic message, so an app without <code>@warlock.js/auth</code> no longer answers with a raw translation key.",
-        "<code>WL9006</code> reports a spread-only options object as a warning and names <code>guardWrappers</code>; <code>WL9104</code> names the file, line and text of each computed translation lookup.",
+        "<a href=\"/v/latest/core/cli/error-codes/#wl9006\"><code>WL9006</code></a> reports a spread-only options object as a warning and names <code>guardWrappers</code>; <a href=\"/v/latest/core/cli/error-codes/#wl9104\"><code>WL9104</code></a> names the file, line and text of each computed translation lookup.",
         "A hook dependency list such as <code>[t]</code> no longer makes a page ship every translation group, and the page build logs each computed lookup.",
-        "A locale dictionary with a locale outside <code>app.localeCodes</code> is ignored with <code>WL1010</code> instead of failing the build.",
+        "A locale dictionary with a locale outside <code>app.localeCodes</code> is ignored with <a href=\"/v/latest/core/cli/error-codes/#wl1010\"><code>WL1010</code></a> instead of failing the build.",
         "<code>create-warlock --no-db</code> no longer scaffolds the model-backed <code>users</code>, <code>auth</code> and <code>posts</code> modules, the auth dependency, or the <code>DB_*</code> and JWT entries."
       ],
       "upgradeNotes": [],
@@ -7313,19 +7313,19 @@
             },
             {
               "type": "Added",
-              "html": "<code>WL1010</code> (warning): a <code>locales.json</code> dictionary holds text for a locale that is not in <code>app.localeCodes</code>."
+              "html": "<a href=\"/v/latest/core/cli/error-codes/#wl1010\"><code>WL1010</code></a> (warning): a <code>locales.json</code> dictionary holds text for a locale that is not in <code>app.localeCodes</code>."
             },
             {
               "type": "Changed",
-              "html": "A locale dictionary with a locale code outside <code>app.localeCodes</code> no longer fails the build: that text is ignored and <code>WL1010</code> is reported once per file. Every configured locale is still required."
+              "html": "A locale dictionary with a locale code outside <code>app.localeCodes</code> no longer fails the build: that text is ignored and <a href=\"/v/latest/core/cli/error-codes/#wl1010\"><code>WL1010</code></a> is reported once per file. Every configured locale is still required."
             },
             {
               "type": "Changed",
-              "html": "<code>WL9006</code> reports a route whose options object is only a spread (<code>{ ...opts }</code>) as a warning instead of trusting it; a spread next to <code>public: true</code> or a proven guard is still trusted. The unguarded message names <code>guardWrappers</code> and the guard-naming rule."
+              "html": "<a href=\"/v/latest/core/cli/error-codes/#wl9006\"><code>WL9006</code></a> reports a route whose options object is only a spread (<code>{ ...opts }</code>) as a warning instead of trusting it; a spread next to <code>public: true</code> or a proven guard is still trusted. The unguarded message names <code>guardWrappers</code> and the guard-naming rule."
             },
             {
               "type": "Changed",
-              "html": "<code>WL9104</code> names the file, line and key text of the computed lookup, and says that <code>config.translations</code> only adds keys and does not lift the every-group fallback."
+              "html": "<a href=\"/v/latest/core/cli/error-codes/#wl9104\"><code>WL9104</code></a> names the file, line and key text of the computed lookup, and says that <code>config.translations</code> only adds keys and does not lift the every-group fallback."
             },
             {
               "type": "Fixed",
@@ -7379,7 +7379,7 @@
         "<code>schema.validate(data)</code> with one argument builds the same root context as <code>v.validate(schema, data)</code>, so <code>requiredIf</code>, <code>requiredWith</code> and their variants are enforced.",
         "<code>RepositoryManager</code> logs a warning naming the column when a client <code>orderBy</code> is dropped because it is outside <code>sortable</code>.",
         "<code>warlock check --changed</code> and <code>warlock test --changed</code> split a long file list into several <code>vitest related</code> runs, so a large change no longer fails with <code>spawn ENAMETOOLONG</code> on Windows.",
-        "<code>WL9007</code> no longer reports a redirect or link target built by <code>href()</code>.",
+        "<a href=\"/v/latest/core/cli/error-codes/#wl9007\"><code>WL9007</code></a> no longer reports a redirect or link target built by <code>href()</code>.",
         "<code>warlock doctor</code> lists a site whose page loader needs a database as not rendered instead of failing it.",
         "Docs: map field keys to display names with <code>translateAttribute</code>, and <code>useCurrentUser()</code> returns <code>undefined</code> outside a request."
       ],
@@ -7409,7 +7409,7 @@
             },
             {
               "type": "Fixed",
-              "html": "<code>WL9007</code> no longer reports a redirect or link target built by <code>href()</code>: the URL of a named route is always same-origin."
+              "html": "<a href=\"/v/latest/core/cli/error-codes/#wl9007\"><code>WL9007</code></a> no longer reports a redirect or link target built by <code>href()</code>: the URL of a named route is always same-origin."
             },
             {
               "type": "Fixed",
@@ -7445,7 +7445,7 @@
       "highlights": [
         "<code>claude-haiku-5</code> and <code>claude-haiku-5-5</code> are recognised as vision-capable, so image attachments are no longer refused before the call.",
         "<code>isMailProductionMode()</code>, <code>isMailDevelopmentMode()</code> and <code>isMailTestMode()</code> name the mail mode; the old <code>isProductionMode()</code> family stays as deprecated aliases.",
-        "<code>guardWrappers</code> in <code>.warlock-check.json</code> teaches <code>WL9006</code> your own helpers that wrap <code>guarded()</code>.",
+        "<code>guardWrappers</code> in <code>.warlock-check.json</code> teaches <a href=\"/v/latest/core/cli/error-codes/#wl9006\"><code>WL9006</code></a> your own helpers that wrap <code>guarded()</code>.",
         "<code>warlock check --changed</code> skips <code>node_modules</code>, and the dev server no longer thins the generated Models list in <code>AGENTS.md</code>.",
         "Docs: <code>.default(\"text\")</code> is raw SQL (use <code>.defaultString</code>), a nested <code>transaction()</code> joins the outer one (use <code>afterCommit()</code>), and which writes leave the list cache stale."
       ],
@@ -7475,7 +7475,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>guardWrappers</code> in <code>.warlock-check.json</code> lists project helpers that wrap <code>guarded()</code>; <code>WL9006</code> no longer reports routes registered inside their callbacks."
+              "html": "<code>guardWrappers</code> in <code>.warlock-check.json</code> lists project helpers that wrap <code>guarded()</code>; <a href=\"/v/latest/core/cli/error-codes/#wl9006\"><code>WL9006</code></a> no longer reports routes registered inside their callbacks."
             },
             {
               "type": "Fixed",
@@ -7665,7 +7665,7 @@
         "<code>npx warlock release-notes</code> adds a \"Newer releases (not installed)\" section from the docs site; <code>--json</code> reports installed and latest versions; <code>--offline</code> keeps the bundled-only output.",
         "<code>preload: { configuredConnectors: true }</code> starts the app's configured connectors, such as the queue, for a CLI command.",
         "<code>warlock dev</code> keeps a dependency cache per project root (<code>webConnector({ cacheDir })</code> to choose), so checkouts sharing <code>node_modules</code> don't break each other.",
-        "<code>warlock dev</code> and <code>warlock check</code> (<code>WL9027</code>) warn about <code>?raw</code>, <code>?url</code>, <code>?worker</code> and static-asset imports in server-compiled code."
+        "<code>warlock dev</code> and <code>warlock check</code> (<a href=\"/v/latest/core/cli/error-codes/#wl9027\"><code>WL9027</code></a>) warn about <code>?raw</code>, <code>?url</code>, <code>?worker</code> and static-asset imports in server-compiled code."
       ],
       "upgradeNotes": [
         "<code>node_modules/.vite/warlock-dev</code> is no longer used and can be deleted."
@@ -7699,7 +7699,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock check</code> reports <code>WL9027</code> (a warning) when a file the production server bundle compiles, meaning any non-test source file under <code>src/web</code> and the project files they import, imports a static asset or a <code>?raw</code> or <code>?url</code> query, or a bare <code>?worker</code> query (worded as \"may fail\"). <code>warlock dev</code> accepts these imports and <code>warlock build</code> fails on them; the message names the file, the import and the build error's advice (move the file to <code>public/</code> and reference its root URL). Files only the browser build reads are not reported."
+              "html": "<code>warlock check</code> reports <a href=\"/v/latest/core/cli/error-codes/#wl9027\"><code>WL9027</code></a> (a warning) when a file the production server bundle compiles, meaning any non-test source file under <code>src/web</code> and the project files they import, imports a static asset or a <code>?raw</code> or <code>?url</code> query, or a bare <code>?worker</code> query (worded as \"may fail\"). <code>warlock dev</code> accepts these imports and <code>warlock build</code> fails on them; the message names the file, the import and the build error's advice (move the file to <code>public/</code> and reference its root URL). Files only the browser build reads are not reported."
             },
             {
               "type": "Changed",
@@ -7728,7 +7728,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock dev</code> warns, once per file, when the server render evaluates a module that imports a static asset or a <code>?raw</code>, <code>?url</code> or <code>?worker</code> query (such as <code>some-pkg/dist/worker.mjs?worker&amp;url</code>). These imports work in development and fail <code>warlock build</code>, because pages are compiled into the server bundle; the warning gives the build error's advice; a bare <code>?worker</code> query gets softer wording because the build does not reject it. <code>warlock check</code> reports the same imports as <code>WL9027</code>."
+              "html": "<code>warlock dev</code> warns, once per file, when the server render evaluates a module that imports a static asset or a <code>?raw</code>, <code>?url</code> or <code>?worker</code> query (such as <code>some-pkg/dist/worker.mjs?worker&amp;url</code>). These imports work in development and fail <code>warlock build</code>, because pages are compiled into the server bundle; the warning gives the build error's advice; a bare <code>?worker</code> query gets softer wording because the build does not reject it. <code>warlock check</code> reports the same imports as <a href=\"/v/latest/core/cli/error-codes/#wl9027\"><code>WL9027</code></a>."
             },
             {
               "type": "Changed",
@@ -8265,11 +8265,11 @@
             },
             {
               "type": "Added",
-              "html": "The <code>WL9022</code> message (a server-only file importing a <code>.client</code> module) now says that a value shared by browser and server code belongs in the module's <code>web/</code> folder."
+              "html": "The <a href=\"/v/latest/core/cli/error-codes/#wl9022\"><code>WL9022</code></a> message (a server-only file importing a <code>.client</code> module) now says that a value shared by browser and server code belongs in the module's <code>web/</code> folder."
             },
             {
               "type": "Added",
-              "html": "<code>warlock typecheck</code> and <code>warlock check</code> report one <code>WL7103</code> warning, ahead of the errors, when the compiler finds errors and the generated typings in <code>.warlock/typings</code> are missing or older than the files in <code>src</code>. Run <code>warlock generate.typings</code> and typecheck again before fixing them. The warning does not change the exit code."
+              "html": "<code>warlock typecheck</code> and <code>warlock check</code> report one <a href=\"/v/latest/core/cli/error-codes/#wl7103\"><code>WL7103</code></a> warning, ahead of the errors, when the compiler finds errors and the generated typings in <code>.warlock/typings</code> are missing or older than the files in <code>src</code>. Run <code>warlock generate.typings</code> and typecheck again before fixing them. The warning does not change the exit code."
             },
             {
               "type": "Added",
@@ -9447,7 +9447,7 @@
       "isUnreleased": false,
       "headlineHtml": "<code>warlock check</code> finishes on large apps, a steadier dev server, tested Windows support, and more control over AI agents.",
       "highlights": [
-        "<code>warlock check</code> no longer runs for tens of minutes on a large app (about 7,500 files take about 14 seconds), prints progress, and skips a rule that exceeds its 30-second budget with <code>WL9026</code>.",
+        "<code>warlock check</code> no longer runs for tens of minutes on a large app (about 7,500 files take about 14 seconds), prints progress, and skips a rule that exceeds its 30-second budget with <a href=\"/v/latest/core/cli/error-codes/#wl9026\"><code>WL9026</code></a>.",
         "Development server: the first page waits for the compile, reloads touch only real importers, requests wait out a reload, and <code>appSingleton()</code> keeps one instance across reloads.",
         "Windows: a more reliable process supervisor, fixes for image variants, typecheck paths and atomic JSON writes, and the <code>fs</code>, <code>process</code>, <code>core</code>, <code>web</code> and <code>ai</code> suites now run on Windows in CI.",
         "AI agents can end a turn after a tool (<code>stopAfterTools</code>, <code>stopWhen</code>), clear old tool results (<code>contextEditing</code>), build one price list (<code>ai.pricing()</code>), report spend, and remember tool approvals per session.",
@@ -9498,7 +9498,7 @@
             },
             {
               "type": "Added",
-              "html": "Each convention rule has a time budget over a run (30 seconds by default). A rule that goes over it is skipped for the remaining files and reported as a <code>WL9026</code> warning naming the rule and the time it used, instead of hanging the command. Set <code>ruleBudgetMs</code> in <code>.warlock-check.json</code> to change it; <code>0</code> turns it off."
+              "html": "Each convention rule has a time budget over a run (30 seconds by default). A rule that goes over it is skipped for the remaining files and reported as a <a href=\"/v/latest/core/cli/error-codes/#wl9026\"><code>WL9026</code></a> warning naming the rule and the time it used, instead of hanging the command. Set <code>ruleBudgetMs</code> in <code>.warlock-check.json</code> to change it; <code>0</code> turns it off."
             },
             {
               "type": "Changed",
@@ -9558,7 +9558,7 @@
             },
             {
               "type": "Fixed",
-              "html": "<code>warlock check</code> could run for tens of minutes in the conventions step on a large app. The <code>.client</code> boundary rule (<code>WL9022</code>) re-read, re-parsed and re-resolved every shared file for each controller, service, model and route it checked, so the work grew with server-only files times the size of the import graph. Import chains are now read once per run and files known to reach no <code>.client</code> module are never walked again, which makes the step roughly linear in the number of files."
+              "html": "<code>warlock check</code> could run for tens of minutes in the conventions step on a large app. The <code>.client</code> boundary rule (<a href=\"/v/latest/core/cli/error-codes/#wl9022\"><code>WL9022</code></a>) re-read, re-parsed and re-resolved every shared file for each controller, service, model and route it checked, so the work grew with server-only files times the size of the import graph. Import chains are now read once per run and files known to reach no <code>.client</code> module are never walked again, which makes the step roughly linear in the number of files."
             },
             {
               "type": "Fixed",
@@ -10125,7 +10125,7 @@
           "items": [
             {
               "type": "Added",
-              "html": "<code>warlock check</code> rule <code>WL9025</code> (warning): <code>model.merge({ column: {...} })</code> on a Cascade model whose <code>static schema</code> declares the column as an object, record or array-of-objects validator. <code>merge()</code> deep-merges, so keys the new value omits stay stored; the message suggests <code>set({ column: ... })</code> or <code>set(\"column\", value)</code>. Receivers resolve like <code>WL9021</code>; there is no autofix."
+              "html": "<code>warlock check</code> rule <a href=\"/v/latest/core/cli/error-codes/#wl9025\"><code>WL9025</code></a> (warning): <code>model.merge({ column: {...} })</code> on a Cascade model whose <code>static schema</code> declares the column as an object, record or array-of-objects validator. <code>merge()</code> deep-merges, so keys the new value omits stay stored; the message suggests <code>set({ column: ... })</code> or <code>set(\"column\", value)</code>. Receivers resolve like <a href=\"/v/latest/core/cli/error-codes/#wl9021\"><code>WL9021</code></a>; there is no autofix."
             }
           ]
         }
@@ -10338,7 +10338,7 @@
             },
             {
               "type": "Fixed",
-              "html": "<code>WL9024</code> applies to any integration spec (any <code>*.spec.ts</code> or <code>*.test.ts</code> that is not <code>*.unit.*</code>, or anything under <code>tests/</code>), and its fix text now says to rename the file to <code>&lt;name&gt;.unit.spec.ts</code> outside <code>tests/</code> (it still said <code>*.test.ts</code> to <code>*.spec.ts</code>). This corrects the 5.38.0 note below."
+              "html": "<a href=\"/v/latest/core/cli/error-codes/#wl9024\"><code>WL9024</code></a> applies to any integration spec (any <code>*.spec.ts</code> or <code>*.test.ts</code> that is not <code>*.unit.*</code>, or anything under <code>tests/</code>), and its fix text now says to rename the file to <code>&lt;name&gt;.unit.spec.ts</code> outside <code>tests/</code> (it still said <code>*.test.ts</code> to <code>*.spec.ts</code>). This corrects the 5.38.0 note below."
             },
             {
               "type": "Fixed",
@@ -10500,7 +10500,7 @@
           "items": [
             {
               "type": "Added",
-              "html": "Test file convention: <code>*.unit.spec.ts</code> and <code>*.unit.test.ts</code> run in the Vitest <code>unit</code> project (no setup files, no app boot, threads pool); every other <code>*.spec.ts</code> and <code>*.test.ts</code>, and anything under <code>tests/</code>, runs in the <code>integration</code> project. <code>guardUnitProject()</code> checks the <code>.unit.</code> files, and <code>WL9024</code> now flags any integration spec that never touches the app and suggests renaming it to <code>&lt;name&gt;.unit.spec.ts</code>. Existing apps keep their own globs; the 5.38 upgrade note and the <code>test-runtime-worker-lifetime</code> step list how to adopt the convention."
+              "html": "Test file convention: <code>*.unit.spec.ts</code> and <code>*.unit.test.ts</code> run in the Vitest <code>unit</code> project (no setup files, no app boot, threads pool); every other <code>*.spec.ts</code> and <code>*.test.ts</code>, and anything under <code>tests/</code>, runs in the <code>integration</code> project. <code>guardUnitProject()</code> checks the <code>.unit.</code> files, and <a href=\"/v/latest/core/cli/error-codes/#wl9024\"><code>WL9024</code></a> now flags any integration spec that never touches the app and suggests renaming it to <code>&lt;name&gt;.unit.spec.ts</code>. Existing apps keep their own globs; the 5.38 upgrade note and the <code>test-runtime-worker-lifetime</code> step list how to adopt the convention."
             },
             {
               "type": "Added",
@@ -10508,11 +10508,11 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock doctor</code> check <code>validation-labels</code> (<code>WL4002</code>), off by default: with <code>validation.warnMissingLabels: true</code> it lists request-schema fields that have no label in a locale of <code>app.localeCodes</code>."
+              "html": "<code>warlock doctor</code> check <code>validation-labels</code> (<a href=\"/v/latest/core/cli/error-codes/#wl4002\"><code>WL4002</code></a>), off by default: with <code>validation.warnMissingLabels: true</code> it lists request-schema fields that have no label in a locale of <code>app.localeCodes</code>."
             },
             {
               "type": "Added",
-              "html": "<code>warlock check</code> rule <code>WL9021</code> (warning): a Cascade column read or written as a model property (<code>user.email</code>). It recognises instances from <code>new User()</code>, the single-record finders (<code>find</code>, <code>first</code>, <code>create</code>, ...), a <code>User</code> annotation and <code>this</code> inside a model class, and compares the name with the keys of the model's <code>static schema</code> when they can be read statically. <code>warlock check --fix</code> rewrites reads to <code>model.get(\"column\")</code> and plain <code>model.column = value;</code> statements to <code>model.set(\"column\", value)</code>."
+              "html": "<code>warlock check</code> rule <a href=\"/v/latest/core/cli/error-codes/#wl9021\"><code>WL9021</code></a> (warning): a Cascade column read or written as a model property (<code>user.email</code>). It recognises instances from <code>new User()</code>, the single-record finders (<code>find</code>, <code>first</code>, <code>create</code>, ...), a <code>User</code> annotation and <code>this</code> inside a model class, and compares the name with the keys of the model's <code>static schema</code> when they can be read statically. <code>warlock check --fix</code> rewrites reads to <code>model.get(\"column\")</code> and plain <code>model.column = value;</code> statements to <code>model.set(\"column\", value)</code>."
             },
             {
               "type": "Added",
@@ -10572,7 +10572,7 @@
             },
             {
               "type": "Changed",
-              "html": "<code>warlock check</code> reports <code>WL9024</code> (a warning) for an integration spec (<code>*.test.ts</code>, or a spec under <code>tests/</code>) that imports nothing needing the app, with the hint to move it to the unit project."
+              "html": "<code>warlock check</code> reports <a href=\"/v/latest/core/cli/error-codes/#wl9024\"><code>WL9024</code></a> (a warning) for an integration spec (<code>*.test.ts</code>, or a spec under <code>tests/</code>) that imports nothing needing the app, with the hint to move it to the unit project."
             },
             {
               "type": "Changed",
@@ -10584,7 +10584,7 @@
             },
             {
               "type": "Changed",
-              "html": "Auto-loaded <code>utils/locales.ts</code> is deprecated. The development and production-build warning now names every legacy file, and <code>WL9101</code> already lists them in <code>warlock doctor</code>. Removal is planned for v6, not this release; move to <code>utils/locales.json</code> with <code>warlock doctor --fix</code>."
+              "html": "Auto-loaded <code>utils/locales.ts</code> is deprecated. The development and production-build warning now names every legacy file, and <a href=\"/v/latest/core/cli/error-codes/#wl9101\"><code>WL9101</code></a> already lists them in <code>warlock doctor</code>. Removal is planned for v6, not this release; move to <code>utils/locales.json</code> with <code>warlock doctor --fix</code>."
             },
             {
               "type": "Changed",
@@ -10620,11 +10620,11 @@
             },
             {
               "type": "Fixed",
-              "html": "<code>warlock doctor</code> check <code>sites</code>: in an app with <code>web.sites</code>, renders the root page of every site with fixed hostnames through the development page pipeline, in this process with no port, and fails (<code>WL5005</code>) with the status, the phase and the page file of any 5xx."
+              "html": "<code>warlock doctor</code> check <code>sites</code>: in an app with <code>web.sites</code>, renders the root page of every site with fixed hostnames through the development page pipeline, in this process with no port, and fails (<a href=\"/v/latest/core/cli/error-codes/#wl5005\"><code>WL5005</code></a>) with the status, the phase and the page file of any 5xx."
             },
             {
               "type": "Fixed",
-              "html": "Capabilities: <code>defineCapability&lt;T&gt;(name, { description, required })</code>, <code>provideCapability(capability, implementation)</code>, <code>useCapability(capability)</code>, <code>hasCapability(capability)</code> and <code>listCapabilities()</code> give a module-cycle-breaking slot a typed, discoverable home. <code>useCapability</code> throws <code>WL2008</code> when nothing provided it. <code>warlock doctor</code> warns (<code>WL2008</code>) when a required capability has no provider after boot (check <code>capabilities</code>)."
+              "html": "Capabilities: <code>defineCapability&lt;T&gt;(name, { description, required })</code>, <code>provideCapability(capability, implementation)</code>, <code>useCapability(capability)</code>, <code>hasCapability(capability)</code> and <code>listCapabilities()</code> give a module-cycle-breaking slot a typed, discoverable home. <code>useCapability</code> throws <a href=\"/v/latest/core/cli/error-codes/#wl2008\"><code>WL2008</code></a> when nothing provided it. <code>warlock doctor</code> warns (<a href=\"/v/latest/core/cli/error-codes/#wl2008\"><code>WL2008</code></a>) when a required capability has no provider after boot (check <code>capabilities</code>)."
             },
             {
               "type": "Fixed",
@@ -10644,15 +10644,15 @@
             },
             {
               "type": "Fixed",
-              "html": "<code>warlock check</code> reports <code>WL9022</code> when server-only code (controllers, services, repositories, models, connectors, <code>routes.ts</code>, <code>main.ts</code>, <code>worker.ts</code>, <code>events/</code> and <code>*.server.*</code> files) imports a <code>*.client.ts(x)</code> module, directly or through other files. The message names the import chain, and a type-only import is not reported."
+              "html": "<code>warlock check</code> reports <a href=\"/v/latest/core/cli/error-codes/#wl9022\"><code>WL9022</code></a> when server-only code (controllers, services, repositories, models, connectors, <code>routes.ts</code>, <code>main.ts</code>, <code>worker.ts</code>, <code>events/</code> and <code>*.server.*</code> files) imports a <code>*.client.ts(x)</code> module, directly or through other files. The message names the import chain, and a type-only import is not reported."
             },
             {
               "type": "Fixed",
-              "html": "<code>warlock check</code> reports <code>WL9105</code> when a translation key of a module dictionary is missing a configured locale. The configured locales are <code>localeCodes</code> in <code>src/config/app.ts</code>, or <code>localeCodes</code> in <code>.warlock-check.json</code>, which wins; the rule is skipped when neither names any."
+              "html": "<code>warlock check</code> reports <a href=\"/v/latest/core/cli/error-codes/#wl9105\"><code>WL9105</code></a> when a translation key of a module dictionary is missing a configured locale. The configured locales are <code>localeCodes</code> in <code>src/config/app.ts</code>, or <code>localeCodes</code> in <code>.warlock-check.json</code>, which wins; the rule is skipped when neither names any."
             },
             {
               "type": "Fixed",
-              "html": "Opt-in <code>WL9023</code> finds hand-maintained <code>index.ts</code> barrels in app modules (an <code>index.ts</code> that only re-exports). It is off until <code>.warlock-check.json</code> sets <code>rules.WL9023</code> to <code>\"warning\"</code> or <code>\"error\"</code>."
+              "html": "Opt-in <a href=\"/v/latest/core/cli/error-codes/#wl9023\"><code>WL9023</code></a> finds hand-maintained <code>index.ts</code> barrels in app modules (an <code>index.ts</code> that only re-exports). It is off until <code>.warlock-check.json</code> sets <code>rules.WL9023</code> to <code>\"warning\"</code> or <code>\"error\"</code>."
             },
             {
               "type": "Fixed",
@@ -10709,7 +10709,7 @@
             },
             {
               "type": "Changed",
-              "html": "<code>*.client.ts(x)</code> is now an enforced client-only boundary. Pages, layouts and components may import it, and it renders on the server unless the component is wrapped in <code>&lt;ClientOnly&gt;</code>; server-only code (loaders in setup files, controllers, services, repositories, models, routes, connectors and <code>*.server.ts</code> files) may not import it. In development SSR such an import is an error naming the import chain instead of a warning. <code>warlock check</code> reports the same import as <code>WL9022</code>."
+              "html": "<code>*.client.ts(x)</code> is now an enforced client-only boundary. Pages, layouts and components may import it, and it renders on the server unless the component is wrapped in <code>&lt;ClientOnly&gt;</code>; server-only code (loaders in setup files, controllers, services, repositories, models, routes, connectors and <code>*.server.ts</code> files) may not import it. In development SSR such an import is an error naming the import chain instead of a warning. <code>warlock check</code> reports the same import as <a href=\"/v/latest/core/cli/error-codes/#wl9022\"><code>WL9022</code></a>."
             },
             {
               "type": "Changed",
@@ -10855,7 +10855,7 @@
             },
             {
               "type": "Changed",
-              "html": "The template's <code>testing-strategy</code> skill describes the per-file reset, the <code>setupTest({ lifetime: \"file\" })</code> opt-out, the unit-project guard, <code>WL9024</code>, the boot profile and Vitest 5's <code>clearMocks</code> default."
+              "html": "The template's <code>testing-strategy</code> skill describes the per-file reset, the <code>setupTest({ lifetime: \"file\" })</code> opt-out, the unit-project guard, <a href=\"/v/latest/core/cli/error-codes/#wl9024\"><code>WL9024</code></a>, the boot profile and Vitest 5's <code>clearMocks</code> default."
             },
             {
               "type": "Changed",
@@ -10863,7 +10863,7 @@
             },
             {
               "type": "Changed",
-              "html": "The template's <code>module-boundaries</code>, <code>code-standards</code> and <code>web-code-standards</code> skills describe small exported types co-located in <code>*.service.ts</code>, optional barrels (and the opt-in <code>WL9023</code> lint), the browser-safe surface of an app module and the <code>*.client.ts(x)</code> boundary."
+              "html": "The template's <code>module-boundaries</code>, <code>code-standards</code> and <code>web-code-standards</code> skills describe small exported types co-located in <code>*.service.ts</code>, optional barrels (and the opt-in <a href=\"/v/latest/core/cli/error-codes/#wl9023\"><code>WL9023</code></a> lint), the browser-safe surface of an app module and the <code>*.client.ts(x)</code> boundary."
             }
           ]
         },
@@ -11054,7 +11054,7 @@
             },
             {
               "type": "Changed",
-              "html": "The exact, cyclic pins between <code>@warlock.js/*</code> packages stay (the family is released in lockstep). To get past them, <code>warlock update</code> on npm removes the family's (and <code>vite</code>, <code>vitest</code>, <code>@vitest/*</code> and <code>@vitejs/*</code>) entries from <code>package-lock.json</code> and re-resolves them in one <code>npm install</code>; npm 11.6.2 or newer is required for that step, and <code>WL8010</code> reports mixed family versions."
+              "html": "The exact, cyclic pins between <code>@warlock.js/*</code> packages stay (the family is released in lockstep). To get past them, <code>warlock update</code> on npm removes the family's (and <code>vite</code>, <code>vitest</code>, <code>@vitest/*</code> and <code>@vitejs/*</code>) entries from <code>package-lock.json</code> and re-resolves them in one <code>npm install</code>; npm 11.6.2 or newer is required for that step, and <a href=\"/v/latest/core/cli/error-codes/#wl8010\"><code>WL8010</code></a> reports mixed family versions."
             },
             {
               "type": "Changed",
@@ -11066,7 +11066,7 @@
             },
             {
               "type": "Fixed",
-              "html": "<code>warlock check</code> reports <code>WL8010</code> when the installed <code>@warlock.js/*</code> packages are on different versions, naming the packages that differ from the newest one and pointing to <code>warlock update</code>. The family stays in lockstep: packages pin each other to the exact same version, so a mixed set is not a valid install."
+              "html": "<code>warlock check</code> reports <a href=\"/v/latest/core/cli/error-codes/#wl8010\"><code>WL8010</code></a> when the installed <code>@warlock.js/*</code> packages are on different versions, naming the packages that differ from the newest one and pointing to <code>warlock update</code>. The family stays in lockstep: packages pin each other to the exact same version, so a mixed set is not a valid install."
             },
             {
               "type": "Fixed",
@@ -11203,7 +11203,7 @@
             },
             {
               "type": "Fixed",
-              "html": "<code>warlock check</code> (<code>WL9006</code>) treats <code>markAuthGuard(fn, false)</code> written inline in a middleware list as not a guard, and recognises a local factory such as <code>const requireAdmin = () =&gt; markAuthGuard(fn)</code> used as <code>middleware: [requireAdmin()]</code> in a route or group."
+              "html": "<code>warlock check</code> (<a href=\"/v/latest/core/cli/error-codes/#wl9006\"><code>WL9006</code></a>) treats <code>markAuthGuard(fn, false)</code> written inline in a middleware list as not a guard, and recognises a local factory such as <code>const requireAdmin = () =&gt; markAuthGuard(fn)</code> used as <code>middleware: [requireAdmin()]</code> in a route or group."
             },
             {
               "type": "Fixed",
@@ -11402,7 +11402,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock check</code> reports <code>WL9019</code> and <code>WL9020</code> for browser route references (see core)."
+              "html": "<code>warlock check</code> reports <a href=\"/v/latest/core/cli/error-codes/#wl9019\"><code>WL9019</code></a> and <a href=\"/v/latest/core/cli/error-codes/#wl9020\"><code>WL9020</code></a> for browser route references (see core)."
             },
             {
               "type": "Changed",
@@ -11470,7 +11470,7 @@
             },
             {
               "type": "Fixed",
-              "html": "<code>warlock check</code> reports <code>WL9104</code> for a translation key computed at runtime in <code>src/web</code>."
+              "html": "<code>warlock check</code> reports <a href=\"/v/latest/core/cli/error-codes/#wl9104\"><code>WL9104</code></a> for a translation key computed at runtime in <code>src/web</code>."
             },
             {
               "type": "Fixed",
@@ -11515,7 +11515,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock check</code> reports <code>WL9019</code> (warning) for a browser route call (<code>apiHref()</code>, <code>useSubmitForm({ route })</code>) whose name cannot be read statically, and <code>WL9020</code> (error) for a browser reference to a <code>clientVisible: false</code> route."
+              "html": "<code>warlock check</code> reports <a href=\"/v/latest/core/cli/error-codes/#wl9019\"><code>WL9019</code></a> (warning) for a browser route call (<code>apiHref()</code>, <code>useSubmitForm({ route })</code>) whose name cannot be read statically, and <a href=\"/v/latest/core/cli/error-codes/#wl9020\"><code>WL9020</code></a> (error) for a browser reference to a <code>clientVisible: false</code> route."
             },
             {
               "type": "Added",
@@ -11531,7 +11531,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>WL9104</code>: <code>warlock check</code> warns when a translation key in <code>src/web</code> is computed at runtime, because the page that renders it then ships every translation group. The warning points at the <code>config.translations</code> declaration that resolves it."
+              "html": "<a href=\"/v/latest/core/cli/error-codes/#wl9104\"><code>WL9104</code></a>: <code>warlock check</code> warns when a translation key in <code>src/web</code> is computed at runtime, because the page that renders it then ships every translation group. The warning points at the <code>config.translations</code> declaration that resolves it."
             },
             {
               "type": "Added",
@@ -11645,7 +11645,7 @@
             },
             {
               "type": "Added",
-              "html": "Web convention warnings for component size, multiple components, component-owned state/effects and handlers, native form controls and native validation; exported controller response schema warnings (<code>WL9013</code>–<code>WL9018</code>). Configure severity and component line limits through <code>.warlock-check.json</code>."
+              "html": "Web convention warnings for component size, multiple components, component-owned state/effects and handlers, native form controls and native validation; exported controller response schema warnings (<a href=\"/v/latest/core/cli/error-codes/#wl9013\"><code>WL9013</code></a>–<a href=\"/v/latest/core/cli/error-codes/#wl9018\"><code>WL9018</code></a>). Configure severity and component line limits through <code>.warlock-check.json</code>."
             },
             {
               "type": "Added",
@@ -14623,7 +14623,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock check</code>'s conventions step also reports security and code-style problems from source, the same with ESLint, Oxlint or no linter: <code>request.all()</code> passed to a query, a service or <code>inApp()</code> (<code>WL9005</code>); a POST/PUT/PATCH/DELETE route with no auth middleware and no <code>public: true</code> (<code>WL9006</code>, the source-side twin of the <code>warlock dev</code> warning, sharing its guard-name rule); a <code>redirect()</code> / <code>navigateTo()</code> / <code>&lt;Link to|href&gt;</code> target read from request input without <code>safeRedirect()</code> / <code>safeRedirectTarget()</code> or an <code>isSafeRedirect()</code> check (<code>WL9007</code>); a raw email, credential or request body in a log call (<code>WL9008</code>, using the logger's default censored keys); a regex with an unbounded quantifier run on request input (<code>WL9009</code>); and, as warnings, <code>await log.*()</code> (<code>WL9010</code>), a second controller in one file (<code>WL9011</code>) and a <code>kind</code> union discriminator (<code>WL9012</code>). A <code>// warlock-check-ignore WL9006</code> comment on the problem's line or the line above records a deliberate exception. The generated <code>AGENTS.md</code> conventions list and the <code>warlock-conventions</code> skill cover every code."
+              "html": "<code>warlock check</code>'s conventions step also reports security and code-style problems from source, the same with ESLint, Oxlint or no linter: <code>request.all()</code> passed to a query, a service or <code>inApp()</code> (<a href=\"/v/latest/core/cli/error-codes/#wl9005\"><code>WL9005</code></a>); a POST/PUT/PATCH/DELETE route with no auth middleware and no <code>public: true</code> (<a href=\"/v/latest/core/cli/error-codes/#wl9006\"><code>WL9006</code></a>, the source-side twin of the <code>warlock dev</code> warning, sharing its guard-name rule); a <code>redirect()</code> / <code>navigateTo()</code> / <code>&lt;Link to|href&gt;</code> target read from request input without <code>safeRedirect()</code> / <code>safeRedirectTarget()</code> or an <code>isSafeRedirect()</code> check (<a href=\"/v/latest/core/cli/error-codes/#wl9007\"><code>WL9007</code></a>); a raw email, credential or request body in a log call (<a href=\"/v/latest/core/cli/error-codes/#wl9008\"><code>WL9008</code></a>, using the logger's default censored keys); a regex with an unbounded quantifier run on request input (<a href=\"/v/latest/core/cli/error-codes/#wl9009\"><code>WL9009</code></a>); and, as warnings, <code>await log.*()</code> (<a href=\"/v/latest/core/cli/error-codes/#wl9010\"><code>WL9010</code></a>), a second controller in one file (<a href=\"/v/latest/core/cli/error-codes/#wl9011\"><code>WL9011</code></a>) and a <code>kind</code> union discriminator (<a href=\"/v/latest/core/cli/error-codes/#wl9012\"><code>WL9012</code></a>). A <code>// warlock-check-ignore WL9006</code> comment on the problem's line or the line above records a deliberate exception. The generated <code>AGENTS.md</code> conventions list and the <code>warlock-conventions</code> skill cover every code."
             },
             {
               "type": "Added",
@@ -14631,7 +14631,7 @@
             },
             {
               "type": "Added",
-              "html": "Stable error codes: a <code>WL</code> + four-digit registry (<code>ERROR_CODES</code>, first digit = area: config, boot, routing, validation, http, database, cli, environment, convention), each with a one-line fix, a skill and a docs anchor, exported from <code>@warlock.js/core</code> and <code>@warlock.js/core/errors</code> with <code>explainErrorCode()</code>, <code>errorCodeOf()</code> (also maps <code>ECONNREFUSED</code>/<code>EADDRINUSE</code> and follows <code>cause</code>) and <code>WarlockError</code>. Framework error classes carry a <code>code</code> (<code>ModuleLoadError</code> → <code>WL2001</code>, <code>ContainerKeyMissingError</code> → <code>WL2004</code>, <code>CliOptionValueError</code> → <code>WL7001</code>, …); a duplicate route name throws <code>RouteNameTakenError</code> (<code>WL3001</code>), and unknown route names, missing URL params, invalid controller actions and refused connector lists throw coded <code>WarlockError</code>s with unchanged messages. <code>warlock explain &lt;CODE&gt; [--json]</code> prints a code's meaning and fix; <code>warlock explain</code> lists them all."
+              "html": "Stable error codes: a <code>WL</code> + four-digit registry (<code>ERROR_CODES</code>, first digit = area: config, boot, routing, validation, http, database, cli, environment, convention), each with a one-line fix, a skill and a docs anchor, exported from <code>@warlock.js/core</code> and <code>@warlock.js/core/errors</code> with <code>explainErrorCode()</code>, <code>errorCodeOf()</code> (also maps <code>ECONNREFUSED</code>/<code>EADDRINUSE</code> and follows <code>cause</code>) and <code>WarlockError</code>. Framework error classes carry a <code>code</code> (<code>ModuleLoadError</code> → <a href=\"/v/latest/core/cli/error-codes/#wl2001\"><code>WL2001</code></a>, <code>ContainerKeyMissingError</code> → <a href=\"/v/latest/core/cli/error-codes/#wl2004\"><code>WL2004</code></a>, <code>CliOptionValueError</code> → <a href=\"/v/latest/core/cli/error-codes/#wl7001\"><code>WL7001</code></a>, …); a duplicate route name throws <code>RouteNameTakenError</code> (<a href=\"/v/latest/core/cli/error-codes/#wl3001\"><code>WL3001</code></a>), and unknown route names, missing URL params, invalid controller actions and refused connector lists throw coded <code>WarlockError</code>s with unchanged messages. <code>warlock explain &lt;CODE&gt; [--json]</code> prints a code's meaning and fix; <code>warlock explain</code> lists them all."
             },
             {
               "type": "Added",
@@ -14711,7 +14711,7 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock mcp</code> serves the app to coding agents over the Model Context Protocol — stdio by default, or <code>--http</code> (Streamable HTTP on <code>127.0.0.1</code>; <code>--token</code> / <code>WARLOCK_MCP_TOKEN</code> required for any other host). Tools: <code>inspect_app</code> and one <code>inspect_&lt;section&gt;</code> per inspect section (with filters, e.g. <code>inspect_routes { unguardedWrites: true }</code>), <code>db_schema</code> (tables, columns, keys and relations from the models), <code>docs_search</code> / <code>docs_read</code> (offline, over the installed <code>@warlock.js/*</code> skills, READMEs and llms files only), <code>explain</code>, <code>check_run</code>, <code>test_run</code> (one file, the tests related to changed files, or the suite), <code>requests_recent</code> (devtools: phases, queries with <code>nPlusOne</code> flags, logs, timings) and <code>generate_make</code> / <code>generate_add</code>, which run the generator in a throw-away copy of the project and return a unified diff. Read-only by default: writing needs <code>--allow-writes</code>, otherwise <code>write: true</code> is refused (<code>WL7005</code>). <code>@warlock.js/ai-tools</code> is a new optional peer, imported only by this command; a missing one fails with <code>WL7003</code> and the install line. Tool names use <code>_</code> because model APIs refuse <code>.</code> in tool names."
+              "html": "<code>warlock mcp</code> serves the app to coding agents over the Model Context Protocol — stdio by default, or <code>--http</code> (Streamable HTTP on <code>127.0.0.1</code>; <code>--token</code> / <code>WARLOCK_MCP_TOKEN</code> required for any other host). Tools: <code>inspect_app</code> and one <code>inspect_&lt;section&gt;</code> per inspect section (with filters, e.g. <code>inspect_routes { unguardedWrites: true }</code>), <code>db_schema</code> (tables, columns, keys and relations from the models), <code>docs_search</code> / <code>docs_read</code> (offline, over the installed <code>@warlock.js/*</code> skills, READMEs and llms files only), <code>explain</code>, <code>check_run</code>, <code>test_run</code> (one file, the tests related to changed files, or the suite), <code>requests_recent</code> (devtools: phases, queries with <code>nPlusOne</code> flags, logs, timings) and <code>generate_make</code> / <code>generate_add</code>, which run the generator in a throw-away copy of the project and return a unified diff. Read-only by default: writing needs <code>--allow-writes</code>, otherwise <code>write: true</code> is refused (<a href=\"/v/latest/core/cli/error-codes/#wl7005\"><code>WL7005</code></a>). <code>@warlock.js/ai-tools</code> is a new optional peer, imported only by this command; a missing one fails with <a href=\"/v/latest/core/cli/error-codes/#wl7003\"><code>WL7003</code></a> and the install line. Tool names use <code>_</code> because model APIs refuse <code>.</code> in tool names."
             },
             {
               "type": "Added",
@@ -14723,15 +14723,15 @@
             },
             {
               "type": "Added",
-              "html": "<code>warlock trace &lt;method&gt; &lt;url&gt; [--body json|@file] [--header k:v] [--json]</code> sends one request to the running dev server (correlated by <code>x-request-id</code>) and prints its devtools timeline as a versioned report (<code>schemaVersion: 1</code>): middleware with timings, the validation result and errors, handler time, queries with N+1 flags, logs, cache operations, mails, the response (authorization and cookie headers redacted, bodies capped) and timings. Devtools is checked before anything is sent: <code>WL8008</code> when the dev server is not running, <code>WL8009</code> when devtools is not, <code>WL5004</code> when devtools recorded no timeline; failures exit 2 for this machine and 1 otherwise."
+              "html": "<code>warlock trace &lt;method&gt; &lt;url&gt; [--body json|@file] [--header k:v] [--json]</code> sends one request to the running dev server (correlated by <code>x-request-id</code>) and prints its devtools timeline as a versioned report (<code>schemaVersion: 1</code>): middleware with timings, the validation result and errors, handler time, queries with N+1 flags, logs, cache operations, mails, the response (authorization and cookie headers redacted, bodies capped) and timings. Devtools is checked before anything is sent: <a href=\"/v/latest/core/cli/error-codes/#wl8008\"><code>WL8008</code></a> when the dev server is not running, <a href=\"/v/latest/core/cli/error-codes/#wl8009\"><code>WL8009</code></a> when devtools is not, <a href=\"/v/latest/core/cli/error-codes/#wl5004\"><code>WL5004</code></a> when devtools recorded no timeline; failures exit 2 for this machine and 1 otherwise."
             },
             {
               "type": "Added",
-              "html": "<code>warlock agents-md [--write] [--json]</code> generates the app-specific section of <code>AGENTS.md</code> from the booted app — modules with route and model counts, a routes summary with unguarded writes flagged, models, the conventions <code>warlock check</code> enforces, the installed skills and the verify commands — between <code>&lt;!-- warlock:generated:start --&gt;</code> and <code>&lt;!-- warlock:generated:end --&gt;</code>. Content outside the markers is never changed; malformed markers fail with <code>WL7501</code> and nothing is written. <code>warlock dev</code> refreshes the section on boot and after reloads (debounced, written only when it changed); <code>devServer.agentsMd: false</code> turns that off."
+              "html": "<code>warlock agents-md [--write] [--json]</code> generates the app-specific section of <code>AGENTS.md</code> from the booted app — modules with route and model counts, a routes summary with unguarded writes flagged, models, the conventions <code>warlock check</code> enforces, the installed skills and the verify commands — between <code>&lt;!-- warlock:generated:start --&gt;</code> and <code>&lt;!-- warlock:generated:end --&gt;</code>. Content outside the markers is never changed; malformed markers fail with <a href=\"/v/latest/core/cli/error-codes/#wl7501\"><code>WL7501</code></a> and nothing is written. <code>warlock dev</code> refreshes the section on boot and after reloads (debounced, written only when it changed); <code>devServer.agentsMd: false</code> turns that off."
             },
             {
               "type": "Added",
-              "html": "<code>warlock board init|add|status|send|watch [--json]</code> is a file-based protocol for two coding agents (an implementer and a reviewer) in a git-ignored <code>.warlock/board/</code>: items with the states todo, in-progress, ready-for-review, changes-requested, approved and blocked (refused moves fail with <code>WL7403</code>), append-only numbered messages per recipient (<code>to-&lt;agent&gt;/NNNN-&lt;slug&gt;.md</code>), <code>VERDICT: APPROVED</code> / <code>VERDICT: CHANGES REQUESTED</code> lines that move the item, and a <code>watch</code> that blocks until a new message arrives or times out (<code>WL7404</code>, exit 3). New codes <code>WL7401</code>–<code>WL7404</code> cover the board."
+              "html": "<code>warlock board init|add|status|send|watch [--json]</code> is a file-based protocol for two coding agents (an implementer and a reviewer) in a git-ignored <code>.warlock/board/</code>: items with the states todo, in-progress, ready-for-review, changes-requested, approved and blocked (refused moves fail with <a href=\"/v/latest/core/cli/error-codes/#wl7403\"><code>WL7403</code></a>), append-only numbered messages per recipient (<code>to-&lt;agent&gt;/NNNN-&lt;slug&gt;.md</code>), <code>VERDICT: APPROVED</code> / <code>VERDICT: CHANGES REQUESTED</code> lines that move the item, and a <code>watch</code> that blocks until a new message arrives or times out (<a href=\"/v/latest/core/cli/error-codes/#wl7404\"><code>WL7404</code></a>, exit 3). New codes <a href=\"/v/latest/core/cli/error-codes/#wl7401\"><code>WL7401</code></a>–<a href=\"/v/latest/core/cli/error-codes/#wl7404\"><code>WL7404</code></a> cover the board."
             },
             {
               "type": "Added",

@@ -4,11 +4,11 @@
     "matrix": "none",
     "headline": "Apps with several sites start in production when one site serves fewer languages, page sessions renew under load and with one user type, cached pages follow each deploy, and `warlock check` watches data access.",
     "highlights": [
-      "Multi-site apps: `warlock build` passed but the built app stopped at start with `WL1007` when one site served fewer languages than the app. The production start now checks each `locales.json` against the languages of the site that owns it.",
+      "Multi-site apps: `warlock build` passed but the built app stopped at start when one site served fewer languages than the app. The production start now checks each `locales.json` against the languages of the site that owns it.",
       "Page sessions: renewals that conflict on PostgreSQL are tried again after a short random wait (`auth.refreshToken.conflictRetry`, 8 attempts by default) instead of answering `500`; when they run out the request answers `503` and the user stays signed in. An app with one user type and no `auth.defaultUserType` now renews its sessions.",
       "The id of the client build is part of every server page cache key, so a deploy no longer serves cached pages that name scripts and styles of the previous build.",
       "`badRequest()`, `forbidden()`, `conflict()` and the other action failure helpers reach `useActionData()` with their real status, and `response.setLocale()` keeps the language for the whole site.",
-      "`warlock check` warns when a service or controller calls a model directly (`WL9028`), about repositories that do not extend `RepositoryManager` or only repeat a built-in (`WL9029`, `WL9030`), and about files placed where nothing loads them (`WL9031`).",
+      "`warlock check` gives four new warnings: a service or controller reads or writes data without the model's repository, a repository does not extend `RepositoryManager`, a repository method only repeats a built-in one, and a file such as `routes.ts` sits in a folder where nothing loads it.",
       "New: `warlock e2e --workers` with `--env` and `--app-env-file`, one-time codes by email and `consumeOtp()`, `isUniqueViolation()`, one id type through `ModelIdRegistry`, and `build.chunks.pageClass` to keep member code out of public pages.",
       "The Redis cache driver works on Redis 5.0 and newer; `pull()` and `update()` used commands that need 6.2."
     ],
@@ -17,7 +17,7 @@
       "One-time codes issued before the upgrade stop verifying; they live 5 minutes by default.",
       "`response.setLocale()` sets the `warlock.locale-preference` cookie, which outranks a `locale` request header.",
       "`warlock grimoire approve api` may boot the app to read its routes, and fails in a CI step without the app's services instead of approving a stored list.",
-      "`scry` refuses unknown options (`GR9006`), and `--app` also returns hits that belong to no app."
+      "`scry` stops with an error on an option it does not know, and `--app` also returns hits that belong to no app."
     ],
     "featured": ["@warlock.js/web", "@warlock.js/core", "@warlock.js/auth"]
   },
@@ -28,12 +28,12 @@
     "highlights": [
       "Every file served from `public/` (fonts, images, `favicon.ico`) made 5.75.0 print `MaxListenersExceededWarning` once per request. A file response now carries 5 `close` listeners instead of 9, the warning is gone, and the request costs 202 us of CPU instead of 237 (5.74.0: 217), measured on the same app and machine at the default `info` log level. Other request types stay within 2% of 5.75.0.",
       "Fonts per site: `fonts` on a `web.sites` entry replaces `web.fonts` for that site, so each site links and preloads only its own faces, and `web.fontStylesheet.inlineMaxBytes` applies per site.",
-      "`responseSchema` takes any standard HTTP status (the new `HttpStatusCode` type), so 410, 502 and 504 no longer fail with TS2353, and the OpenAPI document gives each code its reason phrase. `ResponseStatus` gains 408, 410, 415, 501, 502 and 504.",
+      "`responseSchema` takes any standard HTTP status (the new `HttpStatusCode` type), so 410, 502 and 504 no longer fail to type-check, and the OpenAPI document gives each code its reason phrase. `ResponseStatus` gains 408, 410, 415, 501, 502 and 504.",
       "Browser e2e: sandboxed and cross-site iframes count toward network idle and receive `mockRequests()` and `setExtraHeaders()`; `waitFor({ selector, text })` passes when any visible match holds the text.",
-      "`warlock check` no longer reads a plain type named like a model as the model (WL9021, WL9025), and WL1010 prints one line per locale file instead of one per key."
+      "`warlock check` no longer mistakes a plain type for a model with the same name, and the warning about a language the app does not use prints one line per `locales.json` file instead of one per key."
     ],
     "upgradeNotes": [
-      "WL1010 is now one line per `locales.json` file; update log filters that matched the per-key \"Ignored locale\" line.",
+      "The \"Ignored locale\" warning is now one line per `locales.json` file; update log filters that matched one line per key.",
       "Rebuild after adding `fonts` to a site: until then that site gets `web.fonts` and the server logs one warning naming it.",
       "If you listed a sandboxed or cross-site iframe URL in `allowPendingRequests` for e2e runs, you can drop it."
     ],

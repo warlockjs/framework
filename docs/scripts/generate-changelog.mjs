@@ -16,7 +16,7 @@
  *
  * Run via `yarn sync:changelog` (also on predev/prebuild). Commit the JSON.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -26,6 +26,7 @@ const DOCS_ROOT = resolve(here, "..");
 const WORKSPACE_ROOT = resolve(DOCS_ROOT, "..");
 const PNPM_WORKSPACE = resolve(WORKSPACE_ROOT, "pnpm-workspace.yaml");
 const RELEASES_META = resolve(DOCS_ROOT, "src/data/releases.json");
+const LATEST_DOCS = resolve(DOCS_ROOT, "src/content/docs/v/latest");
 const OUT_DIR = resolve(DOCS_ROOT, "src/data");
 const OUT_FILE = resolve(OUT_DIR, "changelog.json");
 
@@ -77,6 +78,50 @@ function renderInline(/** @type {string} */ md) {
   s = s.replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, text, url) => `<a href="${url}">${text}</a>`);
   s = s.replace(/\*\*([^*]+)\*\*/g, (_m, b) => `<strong>${b}</strong>`);
   return s;
+}
+
+/** Where each family of error codes is explained: one heading per code. */
+const ERROR_CODE_PAGES = [
+  { file: "core/cli/error-codes.md", url: "/v/latest/core/cli/error-codes/" },
+  { file: "grimoire/guides/04-check.mdx", url: "/v/latest/grimoire/guides/04-check/" },
+];
+
+/** @type {Map<string, string> | null} */ let errorCodeUrls = null;
+
+/** Every error code that has its own heading in the docs, with the link to it. */
+function loadErrorCodeUrls() {
+  if (errorCodeUrls) return errorCodeUrls;
+  errorCodeUrls = new Map();
+  for (const { file, url } of ERROR_CODE_PAGES) {
+    const path = resolve(LATEST_DOCS, file);
+    if (!existsSync(path)) continue;
+    for (const [, code] of readFileSync(path, "utf8").matchAll(/^#+ `?((?:WL|GR)\d{4})`?\s*$/gm)) {
+      errorCodeUrls.set(code, `${url}#${code.toLowerCase()}`);
+    }
+  }
+  return errorCodeUrls;
+}
+
+/**
+ * Link each error code (`WL9031`, `GR9006`) in rendered HTML to its entry in
+ * the docs. Text that is already a link, a longer code sample such as
+ * `npx warlock explain WL9031`, and a code without an entry stay as they are.
+ */
+export function linkErrorCodes(
+  /** @type {string} */ html,
+  /** @type {Map<string, string>} */ urls = loadErrorCodeUrls(),
+) {
+  const link = (/** @type {string} */ code, /** @type {string} */ inner) => {
+    const url = urls.get(code);
+    return url ? `<a href="${url}">${inner}</a>` : inner;
+  };
+  return html.replace(
+    /<a [^>]*>.*?<\/a>|<code>(.*?)<\/code>|\b(?:WL|GR)\d{4}\b/gs,
+    (match, /** @type {string | undefined} */ sample) => {
+      if (match.startsWith("<a ")) return match;
+      return link(sample ?? match, match);
+    },
+  );
 }
 
 function parseVersionHeading(/** @type {string} */ raw) {
@@ -260,8 +305,8 @@ export function releaseEntryFields(/** @type {ReleaseMeta} */ meta, /** @type {s
   const headline = typeof meta.headline === "string" && meta.headline.trim() ? meta.headline : null;
   return {
     headlineHtml: headline ? renderInline(headline) : null,
-    highlights: stringList(meta.highlights).map(renderInline),
-    upgradeNotes: stringList(meta.upgradeNotes).map(renderInline),
+    highlights: stringList(meta.highlights).map((item) => linkErrorCodes(renderInline(item))),
+    upgradeNotes: stringList(meta.upgradeNotes).map((item) => linkErrorCodes(renderInline(item))),
     summaryHtml: !headline && meta.summary ? renderInline(withoutProcessNotes(meta.summary)) : null,
     notesUrl: /^\d+\.\d+\.\d+$/.test(version)
       ? `${RELEASE_NOTES_BASE}/${version}-summary.md`
@@ -395,7 +440,7 @@ async function main() {
         if (!byType.has(cat.title)) byType.set(cat.title, []);
         const arr = byType.get(cat.title);
         if (!arr) continue;
-        for (const item of cat.items) arr.push(renderInline(item));
+        for (const item of cat.items) arr.push(linkErrorCodes(renderInline(item)));
       }
     }
   }

@@ -5,8 +5,9 @@
 // generate-changelog.mjs itself — must never trigger the generator; see the
 // direct-execution guard at the bottom of generate-changelog.mjs.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
-import { cmpVersionDesc, releaseEntryFields } from "./generate-changelog.mjs";
+import { cmpVersionDesc, linkErrorCodes, releaseEntryFields } from "./generate-changelog.mjs";
 
 function assertDesc(
   /** @type {string} */ higher,
@@ -117,4 +118,40 @@ test("process sentences are cut from an older summary paragraph", () => {
     "5.39.0",
   );
   assert.equal(fields.summaryHtml, "Fixes <code>x</code>. No breaking changes.");
+});
+
+test("an error code links to its entry; links, longer samples and unknown codes stay as they are", () => {
+  const urls = new Map([["WL9031", "/codes/#wl9031"]]);
+  const linked = '<a href="/codes/#wl9031"><code>WL9031</code></a>';
+  assert.equal(linkErrorCodes("Warns (<code>WL9031</code>).", urls), `Warns (${linked}).`);
+  assert.equal(
+    linkErrorCodes("Warns (WL9031).", urls),
+    'Warns (<a href="/codes/#wl9031">WL9031</a>).',
+  );
+  for (const same of [
+    '<a href="/x"><code>WL9031</code></a>',
+    "<code>npx warlock explain WL9031</code>",
+    "<code>WL0000</code> and WL0001",
+  ]) {
+    assert.equal(linkErrorCodes(same, urls), same);
+  }
+});
+
+test("the codes of both tools are found in the docs", () => {
+  assert.match(linkErrorCodes("WL9031"), /href="\/v\/latest\/core\/cli\/error-codes\/#wl9031"/);
+  assert.match(linkErrorCodes("GR9006"), /href="\/v\/latest\/grimoire\/guides\/04-check\/#gr9006"/);
+});
+
+test("from 5.76.0 the headline, highlights and upgrade notes say it in words, without error codes", () => {
+  /** @type {Record<string, { headline?: string, highlights?: string[], upgradeNotes?: string[] }>} */
+  const releases = JSON.parse(
+    readFileSync(new URL("../src/data/releases.json", import.meta.url), "utf8"),
+  );
+  for (const [version, entry] of Object.entries(releases)) {
+    if (version.startsWith("_") || cmpVersionDesc(version, "5.76.0") > 0) continue;
+    const text = [entry.headline ?? "", ...(entry.highlights ?? []), ...(entry.upgradeNotes ?? [])];
+    for (const line of text) {
+      assert.doesNotMatch(line, /\b(?:WL|GR|TS)\d{4}\b/, `${version}: "${line}"`);
+    }
+  }
 });
