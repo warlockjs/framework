@@ -51,7 +51,8 @@ edits a file you wrote either.
 2. Read the `changes with` and `impact of` lines of that same answer: they are the files that usually change with the
    top hit (what it imports and what imports it, its routes, flows and tests). The search already includes them; run
    `scry --impact <top file>` only when you need the full lists (the `next:` line appears when the answer has no impact block).
-3. Use grep only for literal text, or when the answer says `weak match`.
+3. Use grep only for literal text, or when the answer says `weak match`. When written hits (flows, blocks, tasks)
+   fill the list, ask for files only: `scry --search "<the request>" --type file`.
 4. Read the feature's `README.md`, then the flow file. They say what the behaviour should be.
 5. Ask for the flow's book map. It lists the files behind each step, the tests that prove each
    criterion and the pages that show the flow.
@@ -83,7 +84,7 @@ build, then ask again. A project with no book stops with `GR9007`. A note
 
 Add `--json` for machine-readable output; a failed call then prints `{ "type": "error", "code", "message", "fix" }` on stdout and exits 1 (the scry MCP tools return the same JSON as their error text). `--impact` lists API routes, pages, flows and features,
 including features that only borrow the file; each list has a count and stops at 20 lines, and `--all`
-prints every line. `--search` takes the whole sentence (the commit title or the bug report, not two keywords): hits whose name or title holds the words come first, every other hit follows by score, and the list is printed in score order with the score in front. It also reads a flow's summary, story, cases and criteria (`AC-5` works); a hit found by written text shows the part that matched in brackets. Page, screen, block and file hits carry their app, and `--app <id>` keeps one app's hits. Specs, locale files and type files rank below code of an equal match. Search reads Arabic and accented Latin text too: accents, Arabic vowel marks, hamza forms and the leading article `ال` do not matter (`شحنة` finds `الشحنة`, `cafe` finds `café`). The answer's `alsoChanges` list (`changes with the top hits:`, at most 10 files) comes from the top three hits, and its `impact` block (`impact of <file>:`, the importers, routes, flows and tests that reach the top file, shortened) from the top file, so `--impact` is only for the full lists (its `next` line is printed when there is no impact block); `weak: true` (the line `weak match: …`) says no hit holds most of the request's words. Read the flows it names and run their tests after
+prints every line. `--search` takes the whole sentence (the commit title or the bug report, not two keywords): hits whose name or title holds the words come first, every other hit follows by score, and the list is printed in score order with the score in front. It also reads a flow's summary, story, cases and criteria (`AC-5` works); a hit found by written text shows the part that matched in brackets. Page, screen, block and file hits carry their app; `--app <id>` leaves out the hits of other apps (server code, routes and tasks stay, and a line says what was left out); `--type file` (or `flow`, `page` and so on) keeps one type of hit; the words of a file's whole header comment are searched; an unknown option is refused. Specs, locale files and type files rank below code of an equal match. Search reads Arabic and accented Latin text too: accents, Arabic vowel marks, hamza forms and the leading article `ال` do not matter (`شحنة` finds `الشحنة`, `cafe` finds `café`). The answer's `alsoChanges` list (`changes with the top hits:`, at most 10 files) comes from the top three hits (with the `@shows` browser tests of the flows they show), and its `impact` block (`impact of <file>:`, the importers, routes, flows and tests that reach the top file, shortened) from the top file, so `--impact` is only for the full lists (its `next` line is printed when there is no impact block); `weak: true` (the line `weak match: …`) says the best hit or the best file holds no more than half of the request's words. Read the flows it names and run their tests after
 your change.
 
 A file's entry is also at a fixed path: `src/app/auth/controllers/login.controller.ts` is described
@@ -187,6 +188,9 @@ From `@warlock.js/grimoire/vitest`: `grimoireReporter` records the last result o
 reads it, and the panel option `testResultsFile` and `openGrimoire` option `testResultsFile` point the tab at it.
 The check warns with `GR4009` when `@proves` lines exist and no results were found, and with `GR4010` when the
 reporter could not match a proving test.
+Test runs that end together take turns through `<results file>.lock` (taken over when its owner is gone or it is older
+than 30 s); a run that waits 60 s warns, naming the file, and records nothing. `shows()` guards its capture index the
+same way.
 
 From `@warlock.js/grimoire/devtools`: `grimoireDevtoolsPanel` (the default export) is the Grimoire
 tab for `@warlock.js/devtools`, listed in `panels` of `src/config/devtools.ts`;

@@ -33,7 +33,7 @@ It never boots the app. The change is the diff from the base (default: where you
 | `GR7012`           | A commit of `--commits` names no task (`T-12`), or a task that has no file. Merge commits are skipped.                                                        |
 | `GR7013`           | `grimoire check` warns when the routes differ from the approved API (the guard raises `GR7011` for `public-api`).                                             |
 | `GR3007`-`GR3010`  | The code rules, on the lines the change adds.                                                                                                                 |
-| `GR4011`, `GR4012` | An added `.only` or `.skip` (both errors in the guard).                                                                                                       |
+| `GR4011`, `GR4012` | An added `.only`, or `.skip` on a test or block (both errors in the guard). Playwright's `test.skip(condition, reason)` passes.                               |
 | `GR9008`           | No task: pass one, name it in a commit, or have exactly one task `in progress`.                                                                               |
 | `GR9009`           | Git could not answer: run in a repository, pass a base that exists, fetch the full history in CI.                                                             |
 
@@ -53,7 +53,7 @@ Add a line only when the owner agreed; otherwise change the code. A path with no
 
 ## Protected areas
 
-`migrations`, `auth`, `config`, `lockfile`, `dependencies` and `public-api` (`DEFAULT_PROTECTED_AREAS`). `dependencies` fires only when a `package.json` adds or changes a dependency entry, not for every edit of the file. `public-api` is the difference between the routes and `grimoire/approved/api.json`; approve a deliberate change with `npx warlock grimoire approve api` (it reads the cached route facts, so run `warlock grimoire build` first). Add or replace areas in `grimoire/settings.md`:
+`migrations`, `auth`, `config`, `lockfile`, `dependencies` and `public-api` (`DEFAULT_PROTECTED_AREAS`). `dependencies` fires only when a `package.json` adds or changes a dependency entry, not for every edit of the file. `public-api` is the difference between the routes and `grimoire/approved/api.json`; approve a deliberate change with `npx warlock grimoire approve api` (it reads the routes of the current code and writes nothing when it cannot; then run `warlock grimoire build --force`). Add or replace areas in `grimoire/settings.md`:
 
 ```md
 ---

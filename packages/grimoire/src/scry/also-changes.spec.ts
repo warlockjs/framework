@@ -246,7 +246,7 @@ describe("search: weak matches", () => {
     expect(weak.hits.length).toBeGreaterThan(0);
     expect(weak.weak).toBe(true);
     expect(formatScryResult(weak)).toContain(
-      "weak match: no hit holds most of the request's words; use grep for literal text",
+      "weak match: the best hit or the best file holds no more than half of the request's words; use grep for literal text",
     );
     expect(search(snapshot, "discount service").weak).toBe(false);
     expect(search(snapshot, "coupon").weak).toBe(false);

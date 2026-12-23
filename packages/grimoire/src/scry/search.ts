@@ -7,7 +7,9 @@
  * starts with it, or holds every query word as a whole word ranks above everything
  * else. Below them, a BM25F score ranks every candidate that shares words with the
  * query: whole words only, light stemming, no stop words, over four fields (id and
- * path words 3, export names 2, header sentence 1, written text 1).
+ * path words 3, export names 2, header sentence 1, written text 1). The words of the
+ * rest of a file's header comment count 0.5 once each, without lengthening the file,
+ * so they add matches and leave the order of the other ones alone.
  *
  * The index is built once per snapshot and kept in a `WeakMap`, so the MCP server
  * and the dev tab do not rebuild it for each query.
@@ -74,7 +76,7 @@ const K1 = 1.2;
 const B = 0.75;
 
 /** Field weights of the BM25F score. */
-const WEIGHT = { id: 3, exports: 2, about: 1, body: 1 } as const;
+const WEIGHT = { id: 3, exports: 2, about: 1, body: 1, header: 0.5 } as const;
 
 /** File types that rank below code on an equal match, and by how much. */
 const LOW_RANK_FILE_TYPES: ReadonlySet<string> = new Set(["spec", "locale", "type"]);
@@ -111,6 +113,8 @@ type Candidate = {
   idText: string;
   exportNames: string[];
   about: string;
+  /** The rest of a file's header comment: searchable, never shown. */
+  headerText: string;
   body: BodyPart[];
   /** Whether the BM25F score counts it (exports are found by name and through their file). */
   scored: boolean;
@@ -118,6 +122,8 @@ type Candidate = {
   pageFile: boolean;
   /** Multiplies the BM25F score: specs, locale files and type files rank below code. */
   factor: number;
+  /** The apps it belongs to; `undefined` for what every app shares (server code, routes, tasks). */
+  apps: readonly string[] | undefined;
 };
 
 type Doc = {
@@ -253,6 +259,8 @@ function candidates(snapshot: GrimoireSnapshot): Candidate[] {
       idText: extra.idText ?? hit.id,
       exportNames: extra.exportNames ?? [],
       about: extra.about ?? hit.detail ?? "",
+      headerText: extra.headerText ?? "",
+      apps: extra.apps ?? (hit.app === undefined ? undefined : [hit.app]),
       body: extra.body ?? [],
       scored: extra.scored ?? true,
       pageFile: extra.pageFile ?? false,
@@ -261,15 +269,18 @@ function candidates(snapshot: GrimoireSnapshot): Candidate[] {
   };
 
   for (const feature of snapshot.written.features) {
+    const named = (feature.readme?.apps ?? []).map((app) => app.value);
+    const apps = named.length === 0 ? undefined : named;
+
     add(
       { type: "feature", id: feature.id, detail: feature.readme?.title.value ?? null },
-      { body: featureBody(feature) },
+      { body: featureBody(feature), ...(apps === undefined ? {} : { apps }) },
     );
 
     for (const flow of feature.flows) {
       add(
         { type: "flow", id: flow.ref, detail: flow.heading?.value ?? null },
-        { body: flowBody(flow) },
+        { body: flowBody(flow), ...(apps === undefined ? {} : { apps }) },
       );
     }
   }
@@ -339,6 +350,7 @@ function candidates(snapshot: GrimoireSnapshot): Candidate[] {
           .map((entry) => entry.name),
         pageFile: pageFiles.has(file.file),
         factor: LOW_RANK_FILE_TYPES.has(file.type) ? LOW_RANK_FACTOR : 1,
+        ...(file.headerText === undefined ? {} : { headerText: file.headerText }),
       },
     );
 
@@ -347,7 +359,7 @@ function candidates(snapshot: GrimoireSnapshot): Candidate[] {
 
       add(
         { type: "export", id: `${file.file}#${entry.name}`, detail: entry.about },
-        { name: entry.name, scored: false },
+        { name: entry.name, scored: false, ...(app === undefined ? {} : { apps: [app] }) },
       );
     }
   }
@@ -410,6 +422,10 @@ function buildIndex(snapshot: GrimoireSnapshot): SearchIndex {
       count(tokensOf(candidate.about), WEIGHT.about);
 
       for (const tokens of bodyTokens) count(tokens, WEIGHT.body);
+
+      for (const token of tokensOf(candidate.headerText)) {
+        if (!frequency.has(token)) frequency.set(token, WEIGHT.header);
+      }
 
       for (const [token, weighted] of frequency) {
         const list = postings.get(token) ?? [];
@@ -500,8 +516,13 @@ export type SearchOutcome = {
   counts: Partial<Record<ScryHitType, number>>;
   /** Best first. */
   hits: ScryHit[];
-  /** The best hit is not a name match and holds fewer than half of the query's distinct words. */
+  /**
+   * The best hit, or the best file hit, is not a name match and holds no more than half of the
+   * query's distinct words.
+   */
   weak: boolean;
+  /** With `app`: matches left out because they belong to other apps, counted by app. */
+  leftOut: Record<string, number>;
 };
 
 /**
@@ -517,7 +538,7 @@ export function searchSnapshot(
   const words = wordsOf(query.text);
   const queryText = words.join(" ");
   const tokens = [...new Set(tokensOf(query.text))];
-  const outcome: SearchOutcome = { counts: {}, hits: [], weak: false };
+  const outcome: SearchOutcome = { counts: {}, hits: [], weak: false, leftOut: {} };
 
   if (tokens.length === 0) return outcome;
 
@@ -561,7 +582,16 @@ export function searchSnapshot(
     const doc = index.docs[position];
 
     if (doc === undefined) continue;
-    if (query.app !== undefined && doc.candidate.hit.app !== query.app) continue;
+    if (query.hitType !== undefined && doc.candidate.hit.type !== query.hitType) continue;
+
+    const { apps } = doc.candidate;
+
+    if (query.app !== undefined && apps !== undefined && !apps.includes(query.app)) {
+      const other = apps.join(", ");
+
+      outcome.leftOut[other] = (outcome.leftOut[other] ?? 0) + 1;
+      continue;
+    }
 
     const level = levels.get(position);
     const score = bm25.get(position) ?? 0;
@@ -583,16 +613,21 @@ export function searchSnapshot(
       byText(left.doc.candidate.hit.id, right.doc.candidate.hit.id),
   );
 
-  const best = ranked[0];
+  // Weak: no more than half of the words, unless the name itself was asked for. The best file
+  // is judged too: it is what gets opened, and a long written text can hide a poor one.
+  const isWeak = (item: (typeof ranked)[number] | undefined): boolean => {
+    if (item === undefined || item.named) return false;
 
-  if (best !== undefined && !best.named) {
-    const position = index.docs.indexOf(best.doc);
+    const position = index.docs.indexOf(item.doc);
     const held = tokens.filter((token) =>
       index.postings.get(token)?.some(([at]) => at === position),
     ).length;
 
-    outcome.weak = held * 2 < tokens.length;
-  }
+    return held * 2 <= tokens.length;
+  };
+
+  outcome.weak =
+    isWeak(ranked[0]) || isWeak(ranked.find((item) => item.doc.candidate.hit.type === "file"));
 
   for (const { doc } of ranked) {
     const type = doc.candidate.hit.type;

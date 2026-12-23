@@ -271,6 +271,7 @@ function toBookFile(file: InspectFile, mobile: readonly BookMobileApp[]): BookFi
     type: bookRole(file),
     lines: file.lines ?? 0,
     about: file.about ?? null,
+    ...(file.headerText === undefined ? {} : { headerText: file.headerText }),
     tags: file.tags ?? {},
     exports: file.exports.map((name) => ({ name, about: docs[name] ?? null })),
     imports: file.imports.map((entry) =>

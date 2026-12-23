@@ -15,6 +15,7 @@ export {
   parseApp,
   parseFeatureText,
   parseFlowText,
+  parseHitType,
   parseLimit,
   parseRouteText,
   parseScryQuery,

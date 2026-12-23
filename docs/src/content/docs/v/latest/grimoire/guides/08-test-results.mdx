@@ -74,6 +74,11 @@ At the end of each run the reporter writes `grimoire/book/test-results.json` (or
 run and adds no work while tests run. When it cannot write the file, it prints one warning and the run goes on.
 The reporter does not import `@warlock.js/core`.
 
+Test runs that end at the same moment take turns, so none writes over another's results. The reporter holds
+`<results file>.lock` while it reads, merges and writes. A lock left by a process that is gone, or older than 30
+seconds, is taken over. A run waits up to 60 seconds; after that it warns, naming the lock file, and does not record its
+results.
+
 ## What is recorded
 
 For each proving test: the feature, flow and criterion, the test file, the full test name, the line, the outcome

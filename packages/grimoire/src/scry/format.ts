@@ -463,10 +463,21 @@ function impactLines(result: ScrySearchResult): string[] {
   ];
 }
 
+/** What `--app` left out, by app, or nothing. */
+function leftOutLine(result: ScrySearchResult): string[] {
+  const parts = Object.entries(result.leftOut ?? {}).map(([app, count]) => `${count} of ${app}`);
+
+  return parts.length === 0 ? [] : [`left out by --app: ${parts.join(", ")}`];
+}
+
 /** Hits in score order, one line each: `score type id  detail  (app)  [matched]`. */
 function formatSearch(result: ScrySearchResult): string[] {
   if (result.hits.length === 0)
-    return [`no match for ${JSON.stringify(result.text)}`, ...notes(result)];
+    return [
+      `no match for ${JSON.stringify(result.text)}`,
+      ...leftOutLine(result),
+      ...notes(result),
+    ];
 
   const scoreWidth = Math.max(...result.hits.map((hit) => scoreText(hit.score).length));
   const idWidth = Math.min(32, Math.max(0, ...result.hits.map((hit) => hit.id.length)));
@@ -484,9 +495,12 @@ function formatSearch(result: ScrySearchResult): string[] {
       return line.trimEnd() + (hit.matched === undefined ? "" : `   [${hit.matched}]`);
     }),
     ...truncatedLine(result),
+    ...leftOutLine(result),
     ...alsoChangesLines(result),
     ...(result.weak === true
-      ? ["weak match: no hit holds most of the request's words; use grep for literal text"]
+      ? [
+          "weak match: the best hit or the best file holds no more than half of the request's words; use grep for literal text",
+        ]
       : []),
     ...impactLines(result),
     // The impact above is the same answer as `--impact`; the command is offered only when it is not in the output.

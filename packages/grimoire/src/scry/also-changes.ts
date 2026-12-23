@@ -2,7 +2,8 @@
  * The files that usually change with the top hits of a search: what the hits'
  * files import and what imports them inside the same owning feature (the same
  * module when the file has no owner), and the tests that import them or prove
- * the hits' flows. Pure: reads the snapshot only.
+ * the hits' flows, with the browser tests that show those flows (`@shows`).
+ * Pure: reads the snapshot only.
  */
 import type { ScryAlsoChange, ScryHit } from "../contracts/scry";
 import type { GrimoireSnapshot } from "../contracts/snapshot";
@@ -60,8 +61,35 @@ function provingTests(snapshot: GrimoireSnapshot, hit: ScryHit): string[] {
 }
 
 /**
+ * The flows a top hit shows on screen: a flow hit is its own; a page or screen
+ * file belongs to the flows whose steps start from it.
+ */
+function flowsShownBy(
+  snapshot: GrimoireSnapshot,
+  hit: ScryHit,
+  seeds: readonly string[],
+  screenFiles: ReadonlySet<string>,
+): string[] {
+  if (hit.type === "flow") return [hit.id];
+
+  const screens = seeds.filter((seed) => screenFiles.has(seed));
+
+  if (screens.length === 0) return [];
+
+  return Object.entries(snapshot.collected?.flows ?? {})
+    .filter(([, bookmap]) =>
+      bookmap.steps.some((step) => step.entries.some((entry) => screens.includes(entry))),
+    )
+    .map(([ref]) => ref)
+    .sort(byText);
+}
+
+/**
  * The files that change with the top hits, most shared first (then step, imports,
  * imported-by, test, then path), at most ten, none of them a hit's own file.
+ * A flow that starts from a routes file and from a controller it imports takes
+ * that route only, not the file's other imports. A browser test that shows a
+ * flow keeps one of the ten places.
  * `next` is the impact command for the file of the best top hit that is not a
  * flow (else the first step file of the top flow); `topFile` is that file.
  */
@@ -112,6 +140,13 @@ export function alsoChangesOf(
       existing.reason = reason;
   };
 
+  const screenFiles = new Set([
+    ...snapshot.book.facts.pages.map((page) => page.file),
+    ...snapshot.book.facts.mobile.flatMap((app) => app.screens.map((screen) => screen.file)),
+  ]);
+  const shows = snapshot.shots?.shows ?? [];
+  const showing = new Set<string>();
+
   for (const { hit, seeds } of top) {
     if (hit.type === "flow") {
       for (const seed of seeds) add(seed, "step", hit.id);
@@ -122,8 +157,15 @@ export function alsoChangesOf(
 
       if (book === undefined) continue;
 
+      // A routes file imports every controller of its module. When the flow already names the
+      // one its route leads to, the others do not change with it.
+      const routed =
+        hit.type === "flow" &&
+        book.type === "routes" &&
+        (book.imports ?? []).some((entry) => entry.file !== null && seeds.includes(entry.file));
+
       // Facts built by hand (an adapter's own, a spec's) may leave the import lists out.
-      for (const entry of book.imports ?? []) {
+      for (const entry of routed ? [] : (book.imports ?? [])) {
         if (entry.file === null || isSpec(entry.file) || !files.has(entry.file)) continue;
         if (sameGroup(seed, entry.file)) add(entry.file, "imported-by", hit.id);
       }
@@ -136,17 +178,32 @@ export function alsoChangesOf(
     }
 
     for (const test of provingTests(snapshot, hit)) add(test, "test", hit.id);
+
+    const flows = flowsShownBy(snapshot, hit, seeds, screenFiles);
+
+    for (const line of shows) {
+      if (!flows.includes(line.ref)) continue;
+
+      add(line.at.file, "test", hit.id);
+      showing.add(line.at.file);
+    }
   }
 
-  const alsoChanges = [...found]
+  const ranked = [...found]
     .map(([file, { reason, via }]) => ({ file, reason, via: [...via] }))
     .sort(
       (left, right) =>
         right.via.length - left.via.length ||
         REASON_ORDER.indexOf(left.reason) - REASON_ORDER.indexOf(right.reason) ||
         byText(left.file, right.file),
-    )
-    .slice(0, ALSO_CHANGES_LIMIT);
+    );
+  const alsoChanges = ranked.slice(0, ALSO_CHANGES_LIMIT);
+  const shown = ranked.find((change) => showing.has(change.file));
+
+  // Browser tests rank last by reason, so a long list would always cut them.
+  if (shown !== undefined && !alsoChanges.some((change) => showing.has(change.file))) {
+    alsoChanges[alsoChanges.length - 1] = shown;
+  }
   // The file of the best hit that is a file itself (a flow hit's step files have no order of their own).
   const first = (top.find((item) => item.hit.type !== "flow") ?? top[0])?.seeds[0];
 

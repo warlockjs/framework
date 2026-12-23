@@ -667,7 +667,7 @@ function scrySearch(
     );
   }
 
-  const { counts, hits, weak } = searchSnapshot(snapshot, query);
+  const { counts, hits, weak, leftOut } = searchSnapshot(snapshot, query);
   const { alsoChanges, next, topFile } = alsoChangesOf(snapshot, hits);
   const impact =
     topFile === undefined ? undefined : impactOfTop(snapshot, topFile, hits, alsoChanges);
@@ -681,6 +681,7 @@ function scrySearch(
     alsoChanges,
     ...(impact === undefined ? {} : { impact }),
     weak,
+    ...(Object.keys(leftOut).length === 0 ? {} : { leftOut }),
     ...(next === undefined ? {} : { next }),
   };
 }

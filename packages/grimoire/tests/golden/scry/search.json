@@ -133,13 +133,6 @@
         "GET /api/products/new-arrivals",
         "src/app/catalog/controllers/new-arrivals.controller.ts"
       ]
-    },
-    {
-      "file": "src/app/catalog/controllers/products.controller.ts",
-      "reason": "imported-by",
-      "via": [
-        "catalog/new-arrivals"
-      ]
     }
   ],
   "impact": {

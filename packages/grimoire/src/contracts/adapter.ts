@@ -79,6 +79,11 @@ export type BookFile = {
   lines: number;
   /** The header sentence (first sentence of the comment at the top of the file), or `null`. */
   about: string | null;
+  /**
+   * The whole description of the header comment, when it says more than `about` (at most 1000
+   * characters). Only search reads it.
+   */
+  headerText?: string;
   /** `@tag value` lines of the header comment, by tag name without `@` (`{ feature: ["auth"] }`). */
   tags: Record<string, string[]>;
   exports: BookExport[];

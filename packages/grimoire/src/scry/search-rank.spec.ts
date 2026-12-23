@@ -175,8 +175,9 @@ describe("scry search ranking", () => {
     const mobile = search(snapshot, "cart", { app: "mobile" }).hits;
 
     expect(all.length).toBeGreaterThan(1);
-    expect(mobile.map((hit) => hit.id)).toEqual(["mobile/src/cart.ts"]);
-    expect(mobile[0]?.app).toBe("mobile");
+    // The web block is another app's; the file that belongs to no app is shared and stays.
+    expect(mobile.map((hit) => hit.id).sort()).toEqual(["mobile/src/cart.ts", "src/cart.ts"]);
+    expect(mobile.find((hit) => hit.id === "mobile/src/cart.ts")?.app).toBe("mobile");
   });
 
   it("returns nothing for stop words alone", () => {

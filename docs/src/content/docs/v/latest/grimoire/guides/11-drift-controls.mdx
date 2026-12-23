@@ -111,7 +111,8 @@ npx warlock grimoire approve api
 ```
 
 writes `grimoire/approved/api.json`: the sorted `METHOD /path` lines of the HTTP routes, with ` [auth]` added to a
-route that needs a signed-in user. `warlock grimoire check` warns (`GR7013`) when the routes differ; the guard
+route that needs a signed-in user. `approve api` reads the routes of the current code, and writes nothing when it
+cannot. `warlock grimoire check` warns (`GR7013`) when the routes differ; the guard
 raises `GR7011` unless the task names `public-api` in `Touches:`. Nothing is compared while no API was approved or no
 route facts exist (the guard reads the cached facts and never boots the app).
 
@@ -154,8 +155,9 @@ these rules; they run in `grimoire check`, the guard, CI and the agent hook.
 ## `.only`, `.skip` and assertions
 
 `grimoire check` reports `.only` (`GR4011`, an error) and `.skip` (`GR4012`, a warning) in every test file. The guard
-raises both as errors when the change adds them. `it.skipIf(<condition>)` and calls inside comments or strings are
-not flagged. A changed test with fewer assertions than at the base is `GR7010`.
+raises both as errors when the change adds them. `.skip` counts where it declares a test (`it.skip("title", fn)`) or a
+block (`describe.skip`). `it.skipIf(<condition>)`, Playwright's conditional `test.skip(<condition>, "<reason>")` inside
+a test or a describe, and calls inside comments or strings are not flagged. A changed test with fewer assertions than at the base is `GR7010`.
 
 ## In CI and as an agent hook
 

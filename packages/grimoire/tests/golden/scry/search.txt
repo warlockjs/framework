@@ -16,8 +16,7 @@
  1.3  flow     orders/place-order                Place an order   [case duplicate: duplicate does not apply: each submit is a new order]
  1.2  flow     auth/sign-up                      Sign up   [AC-1: AC-1 a new account waits for email verification]
 changes with the top hits:
-  src/app/catalog/routes.ts                            step of catalog/new-arrivals +2
-  src/app/catalog/controllers/products.controller.ts   imported by new-arrivals
+  src/app/catalog/routes.ts   step of catalog/new-arrivals +2
 impact of src/app/catalog/controllers/new-arrivals.controller.ts:
   routes GET /api/products/new-arrivals
   flows  catalog/new-arrivals

@@ -574,7 +574,7 @@ export const GRIMOIRE_CODE_LIST = [
     "tests",
     "warning",
     "A test is skipped with `.skip`",
-    "Remove `.skip`, or use `.skipIf(<condition>)` with the reason the test cannot run there.",
+    'Remove `.skip`. To skip under a condition, use `it.skipIf(<condition>)` in Vitest, or `test.skip(<condition>, "<reason>")` inside the test in Playwright.',
     RECORD,
   ),
   define(

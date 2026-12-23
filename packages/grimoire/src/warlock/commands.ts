@@ -110,8 +110,11 @@ export function registerGrimoireCommands(options: WarlockAdapterOptions = {}): C
     preAction: async ({ args, options: flags }) => {
       grimoire.commandPreload = undefined;
 
+      // `approve api` reads the routes of the current code, so it boots like build does.
+      const approvesApi = args[0] === "approve" && args[1] === "api";
+
       // guard, approve and reject read the cached route facts: they never boot the app.
-      if (args[0] === "guard" || args[0] === "approve" || args[0] === "reject") {
+      if (!approvesApi && (args[0] === "guard" || args[0] === "approve" || args[0] === "reject")) {
         const preload = await preloadFor(async () => false);
 
         if (preload) grimoire.commandPreload = preload;
@@ -119,7 +122,7 @@ export function registerGrimoireCommands(options: WarlockAdapterOptions = {}): C
         return;
       }
 
-      if (args[0] !== "build" && args[0] !== "check") return;
+      if (args[0] !== "build" && args[0] !== "check" && !approvesApi) return;
 
       const preload = await preloadFor(async () =>
         (await import("./actions")).needsBoot(process.cwd(), flags.force === true),
@@ -248,7 +251,7 @@ export function registerGrimoireCommands(options: WarlockAdapterOptions = {}): C
   const scry: CLICommand = command({
     name: "scry [file]",
     description:
-      'Grimoire (experimental): ask the stored book about a file, --impact <file>, --route "<METHOD path>" (an API route or a page URL), --feature <id>, --flow <feature>/<flow> or --search "<text>" (pass the whole sentence; hits come in score order, --app limits to one app); --json for JSON. Reads only; run warlock grimoire build after editing',
+      'Grimoire (experimental): ask the stored book about a file, --impact <file>, --route "<METHOD path>" (an API route or a page URL), --feature <id>, --flow <feature>/<flow> or --search "<text>" (pass the whole sentence; hits come in score order, --app leaves out the hits of other apps, --type keeps one type); --json for JSON. Reads only; run warlock grimoire build after editing',
     preAction: async ({ options: flags }) => {
       scry.commandPreload = undefined;
 
@@ -279,7 +282,12 @@ export function registerGrimoireCommands(options: WarlockAdapterOptions = {}): C
           "Search by a sentence (a commit title, a bug report) or words; names first, then best match",
         type: "string",
       },
-      { text: "--app", description: "--search: only hits of this app", type: "string" },
+      { text: "--app", description: "--search: leave out the hits of other apps", type: "string" },
+      {
+        text: "--type",
+        description: "--search: only one type of hit (file, flow, page and so on)",
+        type: "string",
+      },
       { text: "--limit", description: "--search: most hits (default 20)", type: "number" },
       {
         text: "--all",

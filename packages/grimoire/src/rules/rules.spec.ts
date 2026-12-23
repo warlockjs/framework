@@ -214,4 +214,41 @@ describe("findFocusedTests", () => {
       "skip:7",
     ]);
   });
+
+  it("allows Playwright's conditional test.skip inside a test or a describe", () => {
+    const text = [
+      'test("drags", async ({ page }, info) => {',
+      '  test.skip(info.project.name === "phone", "desktop only");',
+      "  test.skip();",
+      "  test.skip(isMobile);",
+      '  test.skip("webkit" === browserName, "not on webkit");',
+      "  test.skip(",
+      "    isMobile,",
+      "    reason,",
+      "  );",
+      "});",
+      'test.skip(({ browserName }) => browserName === "webkit", "not on webkit");',
+      "const maybe = isCi ? it.skip : it;",
+    ].join("\n");
+
+    expect(findFocusedTests(text)).toEqual([]);
+  });
+
+  it("flags .skip that declares a test or a block", () => {
+    const text = [
+      'test.skip("declared skip", () => {});',
+      "it.skip(`template ${name}`, async () => {});",
+      "test.skip(title, async ({ page }) => {});",
+      "it.skip(title, { timeout: 100 }, function () {});",
+      'test.describe.skip("block", () => {});',
+      "describe.skip(name, suiteBody);",
+      'it.skip.each([1, 2])("case %s", () => {});',
+      "it.skip(",
+      '  "on its own line",',
+      "  () => {},",
+      ");",
+    ].join("\n");
+
+    expect(findFocusedTests(text).map((hit) => hit.line)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+  });
 });

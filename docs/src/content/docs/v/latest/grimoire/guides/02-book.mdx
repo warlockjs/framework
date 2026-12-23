@@ -109,7 +109,7 @@ Files of a mobile app go under `mobile/<app id>/`. Two cases keep the full file 
 | `module`          | `src/app/<module>` for application code, otherwise the top folder (`src/config`, `src/web`, `mobile/app`).                                                                  |
 | `type`            | The file's role from its name: `controller`, `service`, `repository`, `model`, `mail`, `job`, `page`, `setup`, `layout`, `routes`, `spec` and so on.                        |
 | `lines`           | Line count.                                                                                                                                                                 |
-| `about`           | The first sentence of the comment at the top of the file, or `null`.                                                                                                        |
+| `about`           | The first sentence of the comment at the top of the file, or `null`. Search reads the rest of that comment too.                                                             |
 | `feature`         | The feature that owns the file, or `null`. See [Features and book maps](/v/latest/grimoire/guides/03-features-and-book-maps/).                                              |
 | `borrowedBy`      | Features that import the file without owning it. Sorted.                                                                                                                    |
 | `flows`           | `<feature>/<flow>` of every flow whose steps reach the file. Sorted.                                                                                                        |

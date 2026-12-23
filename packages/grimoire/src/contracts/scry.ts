@@ -20,8 +20,11 @@ export type ScryQuery =
   | { type: "feature"; feature: string }
   /** `warlock scry --flow <feature>/<flow>` */
   | { type: "flow"; feature: string; flow: string }
-  /** `warlock scry --search "<text>"`; `limit` defaults to 20; `app` keeps the hits of one app. */
-  | { type: "search"; text: string; limit?: number; app?: string };
+  /**
+   * `warlock scry --search "<text>"`; `limit` defaults to 20; `app` leaves out the hits of other apps
+   * (what belongs to no app, such as server code, stays); `hitType` (`--type`) keeps one type of hit.
+   */
+  | { type: "search"; text: string; limit?: number; app?: string; hitType?: ScryHitType };
 
 /** Notes every result may carry (stale routes, a book rebuilt on the way). */
 export type ScryNotes = {
@@ -172,7 +175,8 @@ export type ScryAlsoChange = {
   file: string;
   /**
    * `imports`: the file imports a hit's file. `imported-by`: a hit's file imports it.
-   * `test`: a spec that imports a hit's file or proves a hit's flow. `step`: a file a hit's flow starts from.
+   * `test`: a spec that imports a hit's file or proves a hit's flow, or a browser test whose `@shows`
+   * line names a flow of a hit. `step`: a file a hit's flow starts from.
    */
   reason: "imports" | "imported-by" | "test" | "step";
   /** The ids of the top hits that brought the file in. */
@@ -214,8 +218,13 @@ export type ScrySearchResult = ScryNotes & {
    * hit maps to a file, or in stored answers from before it existed.
    */
   impact?: ScrySearchImpact;
-  /** The best hit is not a name match and holds fewer than half of the request's words: use grep for literal text. */
+  /**
+   * The best hit, or the best file hit, is not a name match and holds no more than half of the request's
+   * words: use grep for literal text.
+   */
   weak?: boolean;
+  /** With `app`: how many matching candidates were left out, by the app they belong to. Absent when none were. */
+  leftOut?: Record<string, number>;
   /** The full impact command for the top file (`warlock scry --impact <top file>`), for when `impact` is cut short. Absent when no top hit maps to a file. */
   next?: string;
 };

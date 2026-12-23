@@ -68,7 +68,9 @@ second argument is the same `<feature>/<flow> AC-<n>` (`GR4013` otherwise); a fl
   `options.viewport` sets a viewport first.
 
 A run replaces the entries of the scenes and languages it ran and keeps the others, so a `changed` run never forgets
-the rest. A mocked failure counts as a failed request in the run's evidence: list the URL under `allowNetworkFailures`.
+the rest. Runs that end at the same moment take turns through `captured/index.json.lock` (the same waits as the
+[test results file](/v/latest/grimoire/guides/08-test-results/)); a run that cannot get it warns and does not record its
+captures. A mocked failure counts as a failed request in the run's evidence: list the URL under `allowNetworkFailures`.
 
 Core's `page.mockRequests(rules)` answers a matching request with `{ status, body, headers }` or fails it with
 `{ fail: "unreachable" }`; `page.clearMocks()` stops it (`shows()` clears the mocks after each language).

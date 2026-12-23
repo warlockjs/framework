@@ -682,7 +682,7 @@ A test is focused with `.only`.
 A test is skipped with `.skip`.
 
 - **Severity:** warning
-- **What to do:** Remove `.skip`, or use `.skipIf(<condition>)` with the reason the test cannot run there.
+- **What to do:** Remove `.skip`. To skip under a condition, use `it.skipIf(<condition>)` in Vitest, or `test.skip(<condition>, "<reason>")` inside the test in Playwright.
 - **Skill:** `record-a-change`
 
 ### GR4013

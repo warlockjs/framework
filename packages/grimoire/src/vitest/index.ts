@@ -15,6 +15,7 @@
  */
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { retryBusy, withFileLock } from "../file-lock";
 import type {
   ProofLine,
   ProofResult,
@@ -24,7 +25,13 @@ import type {
 } from "../contracts/test-results";
 import { toPosixPath } from "../paths";
 import { scanProofsInText } from "../proves";
-import { hashTestFile, mergeTestResults, readTestResults, writeTestResults } from "../test-results";
+import {
+  hashTestFile,
+  mergeTestResults,
+  readTestResults,
+  resolveResultsFile,
+  writeTestResults,
+} from "../test-results";
 
 /** Options of `grimoireReporter()`. */
 export type GrimoireReporterOptions = {
@@ -96,34 +103,47 @@ export function grimoireReporter(options: GrimoireReporterOptions = {}): Grimoir
       try {
         const modules = (Array.isArray(args[0]) ? args[0] : []) as ReportedModule[];
         const root = options.root ?? configRoot ?? process.cwd();
-        const previous = await readTestResults(root, options.file);
-        const now = new Date();
-        const run: ProofResult[] = [];
-        const ranFiles: string[] = [];
-        const unmatched: UnmatchedProof[] = [];
 
-        for (const module of modules) {
-          const done = await recordModule(root, module, previous, now);
+        if (modules.length === 0) return;
 
-          if (!done) continue;
-
-          ranFiles.push(done.file);
-          run.push(...done.results);
-          unmatched.push(...done.unmatched);
-        }
-
-        if (ranFiles.length === 0) return;
-
-        await writeTestResults(
-          root,
-          mergeTestResults(previous, run, ranFiles, now, unmatched),
-          options.file,
+        // Runs that end together take turns, so none writes over another's results.
+        await withFileLock(resolveResultsFile(root, options.file), () =>
+          record(root, modules, options.file),
         );
       } catch (error) {
         warn(error);
       }
     },
   };
+}
+
+/** Merge this run into the stored results. Runs under the lock of the results file. */
+async function record(
+  root: string,
+  modules: readonly ReportedModule[],
+  file: string | undefined,
+): Promise<void> {
+  const previous = await readTestResults(root, file);
+  const now = new Date();
+  const run: ProofResult[] = [];
+  const ranFiles: string[] = [];
+  const unmatched: UnmatchedProof[] = [];
+
+  for (const module of modules) {
+    const done = await recordModule(root, module, previous, now);
+
+    if (!done) continue;
+
+    ranFiles.push(done.file);
+    run.push(...done.results);
+    unmatched.push(...done.unmatched);
+  }
+
+  if (ranFiles.length === 0) return;
+
+  const merged = mergeTestResults(previous, run, ranFiles, now, unmatched);
+
+  await retryBusy(() => writeTestResults(root, merged, file));
 }
 
 type ModuleRecord = { file: string; results: ProofResult[]; unmatched: UnmatchedProof[] };

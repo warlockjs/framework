@@ -148,6 +148,18 @@ describe("shows()", () => {
     ]);
   });
 
+  it("keeps every capture when two runs write the index at the same moment", async () => {
+    const root = project(SETTINGS("all"));
+
+    await Promise.all(
+      ["AC-1", "AC-2", "AC-3", "AC-4"].map((criterion) =>
+        shows(fakeContext(root).context, `contact/send-message ${criterion}`, async () => {}),
+      ),
+    );
+
+    expect(index(root).captures).toHaveLength(8);
+  });
+
   it("runs nothing when the mode is off, and GRIMOIRE_SHOTS overrides the settings", async () => {
     const root = project(SETTINGS("off"));
     const { context, calls } = fakeContext(root);

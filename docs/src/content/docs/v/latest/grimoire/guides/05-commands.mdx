@@ -233,8 +233,10 @@ comma when the commits name several.
 
 ### `warlock grimoire approve api`
 
-Writes the routes the book knows to `grimoire/approved/api.json`, the approved public API. It reads the route facts of
-the last `warlock grimoire build` and never boots the app. `warlock grimoire check` warns (`GR7013`) when the routes
+Writes the app's routes to `grimoire/approved/api.json`, the approved public API. It reads the routes of the current
+code first, booting the app when a file that shapes them changed since the last build. When they cannot be read (the
+app does not boot, or the read finds under half the routes the book holds), it writes nothing, exits with code 1 and
+names `warlock grimoire build --force`. `warlock grimoire check` warns (`GR7013`) when the routes
 differ, and the guard reports `GR7011` for a change that does not name `public-api` in `Touches:`.
 
 ## `warlock grimoire approve <target>` and `reject <target>`
@@ -451,6 +453,7 @@ changed since it ran), `not run` or `no test` (see [Test results](/v/latest/grim
 npx warlock scry --search "the change history screen needs a better ui"
 npx warlock scry --search "new arrivals"
 npx warlock scry --search "order" --limit 5 --app mobile
+npx warlock scry --search "the role pick must be mandatory" --type file
 ```
 
 ```
@@ -474,7 +477,8 @@ Search reads any language. One tokeniser serves the text and the index: accents 
 split at every character that is not a letter or digit, camel case splits in any script, and an Arabic word of five or
 more letters loses a leading article (`ال`, `وال`, `بال`, `لل`), so `شحنة` finds `الشحنة`. A few Arabic small words
 (`في`, `من`, `على`) are left out like the English ones. Stemming of plurals and `-ing`/`-ed` is for Latin words only.
-A text with no letters or digits in any script stops with `GR9006`.
+A text with no letters or digits in any script stops with `GR9006`. An option `scry` does not know stops with `GR9006` too;
+the message names it and lists the valid ones.
 
 Hits are ranked in two tiers and printed in score order, best first, with the score in front of each line:
 
@@ -484,15 +488,24 @@ Hits are ranked in two tiers and printed in score order, best first, with the sc
 2. **Everything else by BM25F score.** Candidates that share only some of the words are scored over four fields:
    the words of the id or path (weight 3), export names (2), the header sentence or title (1) and written text (1:
    a flow's summary, story, cases and criteria). Rare words count more than common ones. A block is found through
-   its `<app>/<page>` and its text, never through the slug of its whole text.
+   its `<app>/<page>` and its text, never through the slug of its whole text. The words of the rest of a file's header
+   comment are found too (the first 1000 characters of the description): each counts 0.5 once, so it never reorders
+   the matches the other fields make. The line printed for a file still shows only its first sentence.
 
 Name matches always rank above scored matches. On an equal score features and flows come first, then a page or screen
 file before its helper files. A flow found by its written text shows the part that matched, like
-`[AC-5: A receipt is emailed]`. Page, screen, block and file hits carry the `app` they belong to; `--app <id>` keeps
-only the hits of that app (features, flows, routes and tasks belong to none and are left out). When the limit cuts the
-list, a last line counts the matches per type (`showing 20 of 41 (2 flow, 39 file); raise --limit for more`), and
+`[AC-5: A receipt is emailed]`. Page, screen, block and file hits carry the `app` they belong to. When the limit cuts
+the list, a last line counts the matches per type (`showing 20 of 41 (2 flow, 39 file); raise --limit for more`), and
 `--json` carries the same `counts`. The index is built once for each opened book, so repeated searches in the MCP
 server stay fast. `--limit` defaults to 20.
+
+`--type <type>` keeps one type of hit: `feature`, `flow`, `block`, `page`, `screen`, `route`, `mail`, `job`, `file`,
+`export` or `task`. `--type file` searches files only, so long written texts cannot push the file you need off the list.
+
+`--app <id>` leaves out what belongs to another app: the files, exports, pages, screens and blocks of other apps, and
+the features and flows whose README `apps` does not name this one. What belongs to no app stays: server code, routes,
+mails, jobs, tasks and features that name no app. The answer says how much it left out (`left out by --app: 3 of mobile`,
+`leftOut` in `--json`).
 
 #### What changes with the top hits
 
@@ -503,6 +516,10 @@ and the files that import it when they belong to the same feature (the same modu
 specs, plus the spec files that import it and the tests that prove a hit flow's criteria. Files are ranked by how many
 of the top hits share them, then step files, importers, imports and tests, and the list stops at 10 files whatever the
 `--limit`. A file that is already a hit is left out.
+
+When a flow starts from a routes file and from a controller that file imports, only that route is followed: the
+module's other controllers are not listed. The browser tests whose `@shows` lines name a flow hit, or a flow that starts
+from a page or screen hit, are listed as `test`; at least one of them keeps a place among the 10.
 
 Below the block, the answer folds in the impact of the top hit's file, so one search answers "what changes with it"
 without `--impact`: the importers (transitively) that are not already listed above, at most 8 with a `+n more` count,
@@ -521,8 +538,9 @@ hit's file imports it), `test`, or `step of <flow>`. When there is no impact blo
 `alsoChanges` (`{ file, reason, via }`, `via` being the ids of the top hits that brought the file in), `impact`
 (`{ file, files, more, routes, flows, tests }`), `weak` and `next`.
 
-When the best hit is not a name match and holds fewer than half of the words of the text, the answer is marked weak
-(`"weak": true`) and ends with `weak match: no hit holds most of the request's words; use grep for literal text`.
+When the best hit, or the best file hit, is not a name match and holds no more than half of the words of the text, the
+answer is marked weak (`"weak": true`) and ends with
+`weak match: the best hit or the best file holds no more than half of the request's words; use grep for literal text`.
 Use grep for literal text and when the answer says this.
 
 Spec files, locale files and type files have their BM25F score multiplied by 0.6, so code wins a near tie and they are
@@ -559,7 +577,7 @@ on a project with no route facts stops with `GR9002` (pages and screens are stil
 | `grimoire_route`   | `{ method, path, site? }`          | the route answer                                       | no     |
 | `grimoire_feature` | `{ feature }`                      | the feature answer                                     | no     |
 | `grimoire_flow`    | `{ flow, files?, step?, offset? }` | the compact flow answer, or one page of a step's files | no     |
-| `grimoire_search`  | `{ text, limit?, app? }`           | the search answer                                      | no     |
+| `grimoire_search`  | `{ text, limit?, app?, type? }`    | the search answer                                      | no     |
 | `grimoire_check`   | `{}`                               | the check report (`note` when the book is behind)      | no     |
 | `grimoire_build`   | `{ force? }`                       | `{ rebuilt, written, removed, routes, note? }`         | no     |
 | `grimoire_release` | `{ release }`                      | the release file, its list and whether it changed      | yes    |

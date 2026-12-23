@@ -575,6 +575,13 @@ describe("Grimoire MCP tools", () => {
     expect(await run("grimoire_search", { text: "order", limit: 2 })).toMatchObject({
       type: "search",
     });
+
+    const files = (await run("grimoire_search", { text: "order", type: "file" })) as {
+      hits: { type: string }[];
+    };
+    expect(files.hits.length).toBeGreaterThan(0);
+    expect(new Set(files.hits.map((hit) => hit.type))).toEqual(new Set(["file"]));
+
     expect(await run("grimoire_check", {})).toMatchObject({ schemaVersion: 1, routes: "fresh" });
     expect(adapter.calls.routes).toBe(1);
     expect(await run("grimoire_route", { method: "post", path: "/api/orders" })).toMatchObject({
@@ -617,6 +624,9 @@ describe("Grimoire MCP tools", () => {
       code: "GR9006",
       message: expect.stringMatching(/^--limit must be a whole number above 0/),
     });
+    expect(
+      await scryErrorFrom(byName.get("grimoire_search")?.run({ text: "order", type: "nope" })),
+    ).toMatchObject({ code: "GR9006" });
     expect(
       await scryErrorFrom(byName.get("grimoire_route")?.run({ method: "DELETE", path: "/nope" })),
     ).toMatchObject({ code: "GR9002" });

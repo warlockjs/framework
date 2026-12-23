@@ -193,8 +193,11 @@ export async function shows(
   if (setup.touched !== null && !setup.touched.has(feature)) return;
   if (await optedOut(root, feature, flow)) return;
 
-  const [{ criterionShotName }, { mergeCaptures, readCaptureIndex, writeCaptureIndex }] =
-    await Promise.all([import("../paths"), import("../shots/store")]);
+  const [
+    { criterionShotName, GRIMOIRE_PATHS },
+    { mergeCaptures, readCaptureIndex, writeCaptureIndex },
+    { retryBusy, withFileLock },
+  ] = await Promise.all([import("../paths"), import("../shots/store"), import("../file-lock")]);
   const languages = setup.languages.length > 0 ? setup.languages : [""];
   const routing = await readLocaleRouting(root, setup.languages);
   const page = context.page;
@@ -277,7 +280,18 @@ export async function shows(
 
   const now = new Date().toISOString();
 
-  await writeCaptureIndex(root, mergeCaptures(await readCaptureIndex(root), captures, now));
+  try {
+    // Browser runs that end together take turns, so none writes over another's captures.
+    await withFileLock(path.join(root, ...GRIMOIRE_PATHS.captureIndex.split("/")), async () => {
+      const index = mergeCaptures(await readCaptureIndex(root), captures, now);
+
+      await retryBusy(() => writeCaptureIndex(root, index));
+    });
+  } catch (error) {
+    console.warn(
+      `[grimoire] shows ${ref}: the captures were not recorded in the capture index: ${message(error)}`,
+    );
+  }
 
   if (failures.length > 0) {
     throw new Error(

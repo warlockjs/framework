@@ -226,7 +226,7 @@ export function createGrimoireMcpTools(
     {
       name: "grimoire_search",
       description:
-        "Search the Grimoire with a sentence or words (pass the whole commit title or bug report, not two keywords): features, flows, blocks, pages, screens, routes, file paths, export names, header sentences, written text (summary, story, cases, criteria such as AC-5) and tasks. Hits whose name or title holds the words come first; every other hit follows by BM25F score. Hits are in score order and carry their score and app. Search first: the answer already holds what changes with the top hit, so you do not need grimoire_impact for it. Its alsoChanges list names the files that usually change with the top hits, `impact` lists the importers, routes, flows and tests that reach the top file, `next` is the full impact command (present when `impact` is not), and `weak: true` means no hit holds most of the request's words (use grep for literal text). Read-only.",
+        "Search the Grimoire with a sentence or words (pass the whole commit title or bug report, not two keywords): features, flows, blocks, pages, screens, routes, file paths, export names, header sentences, written text (summary, story, cases, criteria such as AC-5) and tasks. Hits whose name or title holds the words come first; every other hit follows by BM25F score. Hits are in score order and carry their score and app. Search first: the answer already holds what changes with the top hit, so you do not need grimoire_impact for it. Its alsoChanges list names the files that usually change with the top hits, `impact` lists the importers, routes, flows and tests that reach the top file, `next` is the full impact command (present when `impact` is not), and `weak: true` means the best hit or the best file holds half the request's words or fewer (use grep for literal text). Read-only.",
       input: inputSchema(
         {
           text: {
@@ -236,15 +236,20 @@ export function createGrimoireMcpTools(
           limit: { type: "integer", description: "Most hits to return (default 20).", minimum: 1 },
           app: {
             type: "string",
-            description: "Keep only the hits of this app (a page, screen, block or file of it).",
+            description: "Leave out the hits that belong to other apps.",
+          },
+          type: {
+            type: "string",
+            description:
+              "Only one type of hit: feature, flow, block, page, screen, route, mail, job, file, export or task.",
           },
         },
         ["text"],
       ),
       writes: false,
       run: ask(async (input) => {
-        const { limit, app } = input;
-        const { parseLimit, parseApp } = await scryParts();
+        const { limit, app, type } = input;
+        const { parseLimit, parseApp, parseHitType } = await scryParts();
 
         // A limit of 0, a negative or a fraction is refused with GR9006, as `--limit` is.
         return {
@@ -260,6 +265,9 @@ export function createGrimoireMcpTools(
           ...(app === undefined || app === null
             ? {}
             : { app: parseApp(typeof app === "string" ? app : true) }),
+          ...(type === undefined || type === null
+            ? {}
+            : { hitType: parseHitType(typeof type === "string" ? type : true) }),
         };
       }),
     },
