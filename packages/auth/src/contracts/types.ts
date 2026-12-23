@@ -226,6 +226,28 @@ export type RefreshTokenConfig = {
    * @default "revoke-all"
    */
   logoutWithoutToken?: LogoutWithoutTokenBehavior;
+  /**
+   * How a login renewal, refresh or logout is tried again when the database
+   * refuses it because another one ran at the same moment.
+   */
+  conflictRetry?: ConflictRetryConfig;
+};
+
+/**
+ * Retries for a token-family transaction the database refused because of a
+ * concurrent one (PostgreSQL serialization failure or deadlock). Before each
+ * retry it waits a random time between 0 and a limit that starts at
+ * `initialDelayMs` and doubles up to `maxDelayMs`. When every attempt
+ * conflicts, the request answers `503` and the session stays valid. Read once
+ * per process.
+ */
+export type ConflictRetryConfig = {
+  /** Attempts in total, the first one included; `1` turns retries off. @default 8 */
+  attempts?: number;
+  /** Longest wait before the first retry, in milliseconds. @default 10 */
+  initialDelayMs?: number;
+  /** Longest wait before any retry, in milliseconds. @default 250 */
+  maxDelayMs?: number;
 };
 
 /**
@@ -362,6 +384,19 @@ export type OneTimeTokenConfig = {
   model?: typeof OneTimeToken;
 };
 
+/**
+ * Browser session configuration (`auth.session`), read by `pageSession()` and
+ * `sessionMiddleware()`.
+ */
+export type SessionConfig = {
+  /**
+   * Absolute lifetime of a session, an `ms` string or milliseconds. Renewal
+   * never extends a session past it; a `maxAge` passed to the call wins.
+   * @default "30d"
+   */
+  maxAge?: string | number;
+};
+
 export type AuthConfigurations = {
   /**
    * Define all user types — maps a user-type slug to its `Auth` model class so
@@ -432,6 +467,10 @@ export type AuthConfigurations = {
    * defaults (`name: "access_token"`, `path: "/"`).
    */
   cookie?: CookieAuthConfig;
+  /**
+   * Browser session config: how long a renewed session may live in total.
+   */
+  session?: SessionConfig;
   /**
    * CSRF Origin-check config for cookie-authenticated unsafe-method requests.
    */

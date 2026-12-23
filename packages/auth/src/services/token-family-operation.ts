@@ -1,6 +1,8 @@
 import { databaseTransactionContext, transaction } from "@warlock.js/cascade";
+import { HttpError } from "@warlock.js/core";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { AuthTokenFamily } from "../models/auth-token-family";
+import { authConfig, type ConflictRetrySettings } from "./auth-config";
 
 const operationEffects = new AsyncLocalStorage<Array<() => void>>();
 
@@ -32,17 +34,53 @@ type TransactionError = {
   hasErrorLabel?: (label: string) => boolean;
 };
 
-const MAX_OWNED_TRANSACTION_ATTEMPTS = 3;
+/** PostgreSQL rolled the whole transaction back: serialization failure, deadlock. */
+const POSTGRES_CONFLICT_CODES = new Set<unknown>(["40001", "40P01"]);
 
-function isRetryableTransactionError(error: unknown): boolean {
-  if (!(error instanceof Error)) return false;
-
-  const transactionError = error as Error & TransactionError;
+/** Whether the database rolled the transaction back only because of a concurrent one. */
+function isConflict(error: unknown): boolean {
+  if (error instanceof TokenFamilyConflictError) return true;
 
   return (
-    transactionError.code === "40001" ||
-    transactionError.hasErrorLabel?.("TransientTransactionError") === true
+    error instanceof Error && POSTGRES_CONFLICT_CODES.has((error as Error & TransactionError).code)
   );
+}
+
+/**
+ * MongoDB's `withTransaction` retries transient errors itself, with its own
+ * waits, for up to 120 seconds. One that still escapes has used that budget:
+ * it is reported as a conflict but not tried again here.
+ */
+function isExhaustedDriverConflict(error: unknown): boolean {
+  return (
+    error instanceof Error &&
+    (error as Error & TransactionError).hasErrorLabel?.("TransientTransactionError") === true
+  );
+}
+
+/**
+ * Wait a random time between 0 and this retry's limit. Requests that collided
+ * once would collide again if they all came back after the same delay.
+ */
+function waitBeforeRetry(retry: number, settings: ConflictRetrySettings): Promise<void> {
+  const limit = Math.min(settings.maxDelayMs, settings.initialDelayMs * 2 ** retry);
+
+  return new Promise((resolve) => setTimeout(resolve, Math.random() * limit));
+}
+
+/**
+ * Every attempt was rolled back, so the family and its tokens are unchanged:
+ * the caller is still signed in and the same request can be sent again. A 503
+ * says that; a `null` (a rejected credential) would sign the user out.
+ */
+function conflictUnresolved(cause: unknown): HttpError {
+  const error = new HttpError(
+    503,
+    "The session could not be updated because the server is busy. Try again in a moment.",
+  );
+  error.cause = cause;
+
+  return error;
 }
 
 /**
@@ -51,7 +89,10 @@ function isRetryableTransactionError(error: unknown): boolean {
  * joined, never retried here: PostgreSQL marks an outer transaction aborted on
  * a serialization error, so only that transaction's owner can safely retry.
  *
- * The finite internal cap prevents request handlers from retrying forever.
+ * An owned transaction that conflicts is tried again after a short random wait
+ * (`auth.refreshToken.conflictRetry`). The wait starts once the transaction has
+ * ended and its connection is released. When every attempt conflicts the call
+ * fails with a 503 `HttpError` whose `cause` is the last database error.
  * Transaction setup failures are deliberately propagated; this auth boundary
  * has no non-transactional fallback.
  */
@@ -60,17 +101,20 @@ export async function runTokenFamilyOperation<T>(
   operation: (family: AuthTokenFamily) => Promise<T>,
 ): Promise<T> {
   const joinsExistingTransaction = databaseTransactionContext.hasActiveTransaction();
-  const attempts = joinsExistingTransaction ? 1 : MAX_OWNED_TRANSACTION_ATTEMPTS;
-  let lastError: unknown;
+  const settings = authConfig.refreshToken.conflictRetry();
+  const parentEffects = operationEffects.getStore();
 
-  for (let attempt = 0; attempt < attempts; attempt++) {
-    const parentEffects = operationEffects.getStore();
+  for (let attempt = 1; ; attempt++) {
     const effects: Array<() => void> = [];
     let result: { type: "unavailable" } | { type: "available"; value: T };
     try {
       result = await operationEffects.run(effects, () =>
         transaction(
           async () => {
+            // The MongoDB driver may run this callback more than once; only the
+            // run that commits may leave its effects behind.
+            effects.length = 0;
+
             const family = await AuthTokenFamily.findByFamilyId(familyId);
 
             if (!family || family.isRevoked) {
@@ -90,14 +134,13 @@ export async function runTokenFamilyOperation<T>(
         ),
       );
     } catch (error) {
-      lastError = error;
+      // The owner of a joined transaction needs the original error to retry.
+      if (joinsExistingTransaction) throw error;
+      if (isExhaustedDriverConflict(error)) throw conflictUnresolved(error);
+      if (!isConflict(error)) throw error;
+      if (attempt >= settings.attempts) throw conflictUnresolved(error);
 
-      if (
-        joinsExistingTransaction ||
-        (!isRetryableTransactionError(error) && !(error instanceof TokenFamilyConflictError))
-      ) {
-        throw error;
-      }
+      await waitBeforeRetry(attempt - 1, settings);
       continue;
     }
 
@@ -113,8 +156,6 @@ export async function runTokenFamilyOperation<T>(
     else for (const effect of effects) effect();
     return result.value;
   }
-
-  throw lastError;
 }
 
 export { TokenFamilyConflictError };

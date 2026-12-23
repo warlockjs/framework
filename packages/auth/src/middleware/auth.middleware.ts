@@ -1,4 +1,4 @@
-import { config, type HttpContext, markAuthGuard, t, type Middleware } from "@warlock.js/core";
+import { type HttpContext, markAuthGuard, t, type Middleware } from "@warlock.js/core";
 import { log } from "@warlock.js/logger";
 import type {
   AuthCredentialDescriptor,
@@ -99,14 +99,9 @@ function descriptorSource(tokenFrom: TokenFrom): AuthMiddlewareDescriptorSource 
 function resolveAllowedTypes(value: string | string[] | undefined): string[] {
   if (value !== undefined) return Array.isArray(value) ? value : [value];
 
-  const configuredDefault = config.key("auth.defaultUserType") as string | undefined;
+  const impliedUserType = authConfig.impliedUserType();
 
-  if (configuredDefault) return [configuredDefault];
-
-  const userTypes = config.key("auth.userType", {}) as Record<string, unknown>;
-  const configuredTypes = Object.keys(userTypes);
-
-  if (configuredTypes.length === 1) return configuredTypes;
+  if (impliedUserType) return [impliedUserType];
 
   throw new Error(
     "authMiddleware requires a user type when auth.defaultUserType is unset and multiple user types exist.",

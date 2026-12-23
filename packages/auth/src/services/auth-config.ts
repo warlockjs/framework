@@ -54,7 +54,7 @@ function warnOnceInProduction(key: string, message: string): void {
 }
 
 /** Log `message` once per process, in any environment. */
-function warnOnce(key: string, message: string): void {
+export function warnOnce(key: string, message: string): void {
   if (warnedProduction.has(key)) return;
 
   warnedProduction.add(key);
@@ -154,6 +154,76 @@ const DEFAULT_OTP_EXPIRES_IN = "5m";
 /** Access-token lifetime used when nothing is configured. */
 const DEFAULT_ACCESS_TOKEN_EXPIRES_IN = "1h";
 
+/** Tries for one token-family change, the first one included, when `conflictRetry.attempts` is unset. */
+export const DEFAULT_CONFLICT_RETRY_ATTEMPTS = 8;
+
+/** Longest wait in milliseconds before the second try, when `conflictRetry.initialDelayMs` is unset. */
+export const DEFAULT_CONFLICT_RETRY_INITIAL_DELAY_MS = 10;
+
+/** Longest wait in milliseconds before any later try, when `conflictRetry.maxDelayMs` is unset. */
+export const DEFAULT_CONFLICT_RETRY_MAX_DELAY_MS = 250;
+
+/** The `auth.refreshToken.conflictRetry` settings with their defaults filled in. */
+export type ConflictRetrySettings = {
+  attempts: number;
+  initialDelayMs: number;
+  maxDelayMs: number;
+};
+
+/** Describe a rejected value for an error message without ever throwing. */
+function describeValue(value: unknown): string {
+  if (typeof value === "string") return JSON.stringify(value);
+  if (value === null || typeof value !== "object") return String(value);
+
+  return Array.isArray(value) ? "an array" : "an object";
+}
+
+function readInteger(key: string, value: unknown, min: number, fallback: number): number {
+  if (value === undefined || value === null) return fallback;
+
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min) {
+    throw new TypeError(
+      `Invalid auth.${key}: expected an integer of ${min} or more. Received ${describeValue(value)}.`,
+    );
+  }
+
+  return value;
+}
+
+function resolveConflictRetry(): ConflictRetrySettings {
+  const key = "refreshToken.conflictRetry";
+  const raw = config.key<unknown>(`auth.${key}`);
+
+  if (raw !== undefined && raw !== null && (typeof raw !== "object" || Array.isArray(raw))) {
+    throw new TypeError(`Invalid auth.${key}: expected an object. Received ${describeValue(raw)}.`);
+  }
+
+  const configured = (raw ?? {}) as Partial<Record<keyof ConflictRetrySettings, unknown>>;
+
+  return {
+    attempts: readInteger(
+      `${key}.attempts`,
+      configured.attempts,
+      1,
+      DEFAULT_CONFLICT_RETRY_ATTEMPTS,
+    ),
+    initialDelayMs: readInteger(
+      `${key}.initialDelayMs`,
+      configured.initialDelayMs,
+      0,
+      DEFAULT_CONFLICT_RETRY_INITIAL_DELAY_MS,
+    ),
+    maxDelayMs: readInteger(
+      `${key}.maxDelayMs`,
+      configured.maxDelayMs,
+      0,
+      DEFAULT_CONFLICT_RETRY_MAX_DELAY_MS,
+    ),
+  };
+}
+
+let conflictRetry: ConflictRetrySettings | undefined;
+
 /**
  * Resolve an auth setting, preferring the new `auth.accessToken.*` /
  * `auth.refreshToken.*` key and falling back to the deprecated `auth.jwt.*`
@@ -193,6 +263,23 @@ function resolve<T>(newKey: string, legacyKey: string, fallback?: T): T {
  * config and the legacy `auth.jwt.*` shape both resolve the same way.
  */
 export const authConfig = {
+  /** Every configured user type, the keys of `auth.userType`. */
+  userTypes: (): string[] =>
+    Object.keys(config.key<Record<string, unknown> | undefined>("auth.userType") ?? {}),
+  /**
+   * The user type that applies when a call names none: `auth.defaultUserType`,
+   * else the only entry of `auth.userType`. `undefined` when several types are
+   * configured and none is chosen, or none is configured.
+   */
+  impliedUserType: (): string | undefined => {
+    const configuredDefault = config.key<string | undefined>("auth.defaultUserType");
+
+    if (configuredDefault) return configuredDefault;
+
+    const userTypes = authConfig.userTypes();
+
+    return userTypes.length === 1 ? userTypes[0] : undefined;
+  },
   canAuthenticate: async (user: Auth, context?: AuthenticationContext): Promise<boolean> => {
     const canAuthenticate = config.key<CanAuthenticate>(
       "auth.canAuthenticate",
@@ -479,5 +566,11 @@ export const authConfig = {
     /** Logout-without-token behavior (legacy: `auth.jwt.refresh.logoutWithoutToken`). */
     logoutWithoutToken: (): LogoutWithoutTokenBehavior =>
       resolve("refreshToken.logoutWithoutToken", "jwt.refresh.logoutWithoutToken", "revoke-all"),
+    /**
+     * Retry settings for a token-family change that conflicted with another
+     * one. Validated on first read, then kept for the life of the process; a
+     * bad value throws a `TypeError` naming the key.
+     */
+    conflictRetry: (): ConflictRetrySettings => (conflictRetry ??= resolveConflictRetry()),
   },
 };

@@ -110,7 +110,6 @@
     "packages/auth/src/providers/provider-state-cookie.ts PROVIDER_STATE_TTL_SECONDS",
     "packages/auth/src/services/auth-config.ts LONG_ACCESS_TOKEN_MS",
     "packages/auth/src/services/auth-config.ts MIN_SECRET_BYTES",
-    "packages/auth/src/services/token-family-operation.ts MAX_OWNED_TRANSACTION_ATTEMPTS",
     "packages/auth/src/test-support/software-authenticator.ts FLAG_ATTESTED_DATA",
     "packages/auth/src/test-support/software-authenticator.ts FLAG_USER_PRESENT",
     "packages/auth/src/test-support/software-authenticator.ts FLAG_USER_VERIFIED",

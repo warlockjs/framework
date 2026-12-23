@@ -334,4 +334,4 @@ router.group({ middleware: [sessionMiddleware({ userTypes: "user" })] }, () => {
 });
 ```
 
-When wiring `pageSession`, annotate the projection callback model parameter. An unspecified model type defaults to `unknown`. Refresh renewal needs an explicit user type; missing renewal types must not issue cookies.
+When wiring `pageSession`, annotate the projection callback model parameter. An unspecified model type defaults to `unknown`. Renewal signs in one user type: a single `userTypes` value, else `auth.defaultUserType`, else the only entry of `auth.userType`. With several types and none chosen it does not renew and the app logs one warning at boot: set `auth.defaultUserType`, pass one `userTypes`, or pass `renew: false`.

@@ -166,6 +166,14 @@ Behavior when `authService.logout(user)` is called without a refresh token:
 
 The default is right for most apps. If the client lost the refresh token, logout still works; the user has to log back in on every device.
 
+### `refreshToken.conflictRetry` — New in 5.77
+
+Default: `{ attempts: 8, initialDelayMs: 10, maxDelayMs: 250 }`. How a renewal, refresh or logout is tried again when the database refuses it because another one ran at the same moment. `attempts` counts the first try; the delays are in milliseconds. See [Many renewals at the same moment](../guides/sessions-for-pages.md#many-renewals-at-the-same-moment).
+
+### `session.maxAge`
+
+Default: `"30d"`. The total lifetime of a browser session read by `pageSession()` or `sessionMiddleware()`, as a `ms` string or milliseconds. Renewal never extends a session past it; a `maxAge` passed to the call wins.
+
 ### `password.salt`
 
 Default: `12`. The bcrypt cost factor for `hashPassword`. Higher = more secure but slower per login. The default is a sane balance for 2026 hardware.

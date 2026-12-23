@@ -1,4 +1,5 @@
 import {
+  Application,
   config,
   markAuthGuard,
   t,
@@ -14,7 +15,7 @@ import {
   CsrfOriginMismatchError,
   requiresCsrfOriginCheck,
 } from "../middleware/csrf-origin-check";
-import { authConfig } from "../services/auth-config";
+import { authConfig, warnOnce } from "../services/auth-config";
 import { readAuthCookie } from "../services/auth-cookie-names";
 import { resolveRequestUser } from "../services/resolve-request-user";
 import { AuthErrorCodes } from "../utils/auth-error-codes";
@@ -43,7 +44,12 @@ export type SessionResolverOptions = {
   sources?: SessionSource[];
   /** Renew an expired access cookie from the refresh cookie. Cookie source only. @default true */
   renew?: boolean;
-  /** Allowed user types. @default auth.defaultUserType */
+  /**
+   * Allowed user types. Renewal needs exactly one. When omitted,
+   * `auth.defaultUserType` applies; without it every type is accepted and an app
+   * with a single `auth.userType` entry renews for that type.
+   * @default auth.defaultUserType
+   */
   userTypes?: string | string[];
   /** Absolute family lifetime, an `ms` string or milliseconds. @default auth.session.maxAge, else "30d" */
   maxAge?: string | number;
@@ -84,6 +90,35 @@ function resolveUserTypes(value: string | string[] | undefined): string[] {
   return configured ? [configured as string] : [];
 }
 
+/** The one user type a renewal may mint a session for, if it is known. */
+function resolveRenewalUserType(
+  configured: string | string[] | undefined,
+  allowedTypes: string[],
+): string | undefined {
+  // The implied type only selects what to renew. It is not added to
+  // `allowedTypes`, so no session accepted without it is refused because of it.
+  if (configured === undefined) return authConfig.impliedUserType();
+
+  return allowedTypes.length === 1 ? allowedTypes[0] : undefined;
+}
+
+/** Say at boot that sessions will end with the access token, and which setting fixes it. */
+function warnWhenRenewalHasNoUserType(): void {
+  if (!authConfig.refreshToken.enabled() || authConfig.impliedUserType()) return;
+
+  const userTypes = authConfig.userTypes();
+
+  if (userTypes.length < 2) return;
+
+  warnOnce(
+    "session.renewalUserType",
+    `Sessions are not renewed: auth.userType has several types (${userTypes.join(", ")}) and none is ` +
+      "chosen, so users are signed out when the access token expires. Set auth.defaultUserType, or " +
+      "pass one type as `userTypes` to pageSession() / sessionMiddleware(). Pass `renew: false` if " +
+      "this is intended.",
+  );
+}
+
 /**
  * The shared "credential → model" step behind `pageSession` and
  * `sessionMiddleware`. Resolved once per request through
@@ -94,6 +129,11 @@ function createModelResolver(options: SessionResolverOptions) {
   const useHeader = sources.includes("header");
   const useCookie = sources.includes("cookie");
   const renew = options.renew ?? true;
+
+  // Resolvers are built inside config files, before every config file is loaded.
+  if (renew && useCookie && options.userTypes === undefined) {
+    Application.onceBooted(warnWhenRenewalHasNoUserType);
+  }
 
   const resolveModel = async (
     request: Request,
@@ -113,7 +153,7 @@ function createModelResolver(options: SessionResolverOptions) {
     if (!headerWins && !hasCookie) return null;
 
     const allowedTypes = resolveUserTypes(options.userTypes);
-    const renewalUserType = allowedTypes.length === 1 ? allowedTypes[0] : undefined;
+    const renewalUserType = resolveRenewalUserType(options.userTypes, allowedTypes);
     const canRenew = !headerWins && renew && Boolean(renewalUserType);
 
     const model = await resolveRequestUser(request, response, {

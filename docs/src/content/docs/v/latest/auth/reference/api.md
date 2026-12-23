@@ -352,4 +352,4 @@ Source: `@warlock.js/auth/src/utils/auth-error-codes.ts`.
 - [Manage tokens](../guides/manage-tokens.md) — what each service method actually does.
 - [The auth flow](../essentials/01-the-auth-flow.md) — how the pieces fit together.
 
-Session projection callbacks should declare their model parameter type; `pageSession` defaults an unspecified model to `unknown`. Automatic renewal requires an explicit renewal user type before refresh credentials can mint cookies.
+Session projection callbacks should declare their model parameter type; `pageSession` defaults an unspecified model to `unknown`. Automatic renewal signs in one user type: a single `userTypes` value, else `auth.defaultUserType`, else the only entry of `auth.userType`. With several types and none chosen it does not renew, and the app logs a warning at boot.

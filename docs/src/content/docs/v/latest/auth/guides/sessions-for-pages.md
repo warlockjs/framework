@@ -19,24 +19,61 @@ router.get("/me", handler, { middleware: [sessionMiddleware({ optional: true })]
 
 ## Options
 
-| Option                                   | Default                                           |
-| ---------------------------------------- | ------------------------------------------------- |
-| `project` (`pageSession` only, required) | none                                              |
-| `cookie`                                 | `auth.cookie.name` (`access_token`)               |
-| `refreshCookie`                          | `auth.cookie.refreshName` (`refresh_token`)       |
-| `sources`                                | `["cookie", "header"]`                            |
-| `renew`                                  | `true` (cookie source only)                       |
-| `userTypes`                              | `auth.defaultUserType`; renewal needs exactly one |
-| `maxAge`                                 | `auth.session.maxAge`, else `"30d"`               |
-| `overlapMs`                              | renewal default (5 s, capped at 10 s)             |
+| Option                                   | Default                                                                                              |
+| ---------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `project` (`pageSession` only, required) | none                                                                                                 |
+| `cookie`                                 | `auth.cookie.name` (`access_token`)                                                                  |
+| `refreshCookie`                          | `auth.cookie.refreshName` (`refresh_token`)                                                          |
+| `sources`                                | `["cookie", "header"]`                                                                               |
+| `renew`                                  | `true` (cookie source only)                                                                          |
+| `userTypes`                              | `auth.defaultUserType`, else any type; see [Which user type is renewed](#which-user-type-is-renewed) |
+| `maxAge`                                 | `auth.session.maxAge`, else `"30d"`                                                                  |
+| `overlapMs`                              | renewal default (5 s, capped at 10 s)                                                                |
 
 `sessionMiddleware` also takes `optional` (guests pass with no user instead of a 401) and puts the user on `request.locals.user`.
+
+### Which user type is renewed
+
+Renewal signs in one user type, so it has to know which one. It uses the first of these that is set:
+
+1. `userTypes` on the call, when it names exactly one type. A list of several types, or `[]`, reads sessions but never renews them.
+2. `auth.defaultUserType`.
+3. The only entry of `auth.userType`. An app with one user type needs no setting. This entry only selects what to renew; it does not restrict which sessions are accepted.
+
+With several entries in `auth.userType` and none chosen, sessions are not renewed and users are signed out when the access token expires (1 hour by default). The app logs one warning at boot that names the setting. Choose a type, or pass `renew: false` if this is intended:
+
+```ts title="src/config/web.ts"
+export default {
+  session: pageSession({
+    project: (user: User) => userSessionResource(user),
+    userTypes: "user", // or set auth.defaultUserType
+  }),
+};
+```
 
 ## Cookies and lifetime
 
 Set both cookies with `authService.setSessionCookies(response, tokens)` and clear them with `authService.clearSessionCookies(response)`. They are `HttpOnly`, `SameSite=Lax`, `Path=/` and `Secure` outside development. The refresh cookie must be `Path=/` so it reaches every page.
 
 `maxAge` caps the family's absolute age. Rotation never extends a family past it; an older family is revoked. Renewal is reactive (on an expired or missing access cookie), not proactive, and there is no remember-me switch.
+
+## Many renewals at the same moment
+
+A renewal, refresh or logout changes the session in one serializable transaction. PostgreSQL may refuse such a transaction because another one ran at the same moment, even for a different user. The change is then tried again after a short random wait, with no connection held while waiting.
+
+```ts title="src/config/auth.ts"
+refreshToken: {
+  conflictRetry: {
+    attempts: 8, // in total, the first one included; 1 turns retries off
+    initialDelayMs: 10, // longest wait before the first retry
+    maxDelayMs: 250, // longest wait before any retry
+  },
+},
+```
+
+These are the defaults. Each wait is random between 0 and a limit that starts at `initialDelayMs` and doubles up to `maxDelayMs`, so all waits together stay under 0.9 seconds. The values are read once per process, and an invalid one throws a `TypeError` that names the key. Keep the total wait well below the renewal overlap (5 seconds): a duplicate request that comes back later than that is read as a replay and signs the user out.
+
+When every attempt conflicts, the request answers `503`. The session is unchanged and the cookies stay valid, so the same request can be sent again. MongoDB retries conflicts in its own driver; `conflictRetry` then covers only two changes to the same session.
 
 ## Header over cookie
 

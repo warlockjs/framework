@@ -12,7 +12,12 @@ vi.mock("@warlock.js/logger", () => ({
 }));
 
 import { NO_EXPIRATION } from "../contracts/types";
-import { authConfig } from "./auth-config";
+import {
+  authConfig,
+  DEFAULT_CONFLICT_RETRY_ATTEMPTS,
+  DEFAULT_CONFLICT_RETRY_INITIAL_DELAY_MS,
+  DEFAULT_CONFLICT_RETRY_MAX_DELAY_MS,
+} from "./auth-config";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -231,5 +236,86 @@ describe("previous secrets", () => {
   it("is empty when nothing is configured", () => {
     expect(authConfig.accessToken.previousSecrets()).toEqual([]);
     expect(authConfig.refreshToken.previousSecrets()).toEqual([]);
+  });
+});
+
+describe("impliedUserType", () => {
+  function configure(values: Record<string, unknown>) {
+    configKey.mockImplementation((key: string) => values[key]);
+  }
+
+  it("is auth.defaultUserType when set, whatever else is configured", () => {
+    configure({ "auth.defaultUserType": "admin", "auth.userType": { user: {}, admin: {} } });
+
+    expect(authConfig.impliedUserType()).toBe("admin");
+  });
+
+  it("is the only configured user type when there is no default", () => {
+    configure({ "auth.userType": { client: {} } });
+
+    expect(authConfig.impliedUserType()).toBe("client");
+  });
+
+  it("is undefined with several types and no default, and with no types", () => {
+    configure({ "auth.userType": { user: {}, admin: {} } });
+    expect(authConfig.impliedUserType()).toBeUndefined();
+
+    configure({});
+    expect(authConfig.impliedUserType()).toBeUndefined();
+  });
+});
+
+describe("refreshToken.conflictRetry", () => {
+  /** The settings are read once per process, so each case needs a fresh module. */
+  async function read(value: unknown) {
+    configKey.mockImplementation((key: string) =>
+      key === "auth.refreshToken.conflictRetry" ? value : undefined,
+    );
+    vi.resetModules();
+
+    const { authConfig: fresh } = await import("./auth-config");
+
+    return fresh.refreshToken.conflictRetry();
+  }
+
+  it.each([undefined, null, {}])("uses the defaults for %s", async (value) => {
+    expect(await read(value)).toEqual({
+      attempts: DEFAULT_CONFLICT_RETRY_ATTEMPTS,
+      initialDelayMs: DEFAULT_CONFLICT_RETRY_INITIAL_DELAY_MS,
+      maxDelayMs: DEFAULT_CONFLICT_RETRY_MAX_DELAY_MS,
+    });
+  });
+
+  it("applies an override and keeps the other defaults", async () => {
+    expect(await read({ attempts: 3, initialDelayMs: 0 })).toEqual({
+      attempts: 3,
+      initialDelayMs: 0,
+      maxDelayMs: DEFAULT_CONFLICT_RETRY_MAX_DELAY_MS,
+    });
+  });
+
+  it("reads the config once per process", async () => {
+    vi.resetModules();
+    const { authConfig: fresh } = await import("./auth-config");
+
+    fresh.refreshToken.conflictRetry();
+    fresh.refreshToken.conflictRetry();
+
+    expect(configKey).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [{ attempts: 0 }, "auth.refreshToken.conflictRetry.attempts", "0"],
+    [{ attempts: 2.5 }, "auth.refreshToken.conflictRetry.attempts", "2.5"],
+    [{ initialDelayMs: -1 }, "auth.refreshToken.conflictRetry.initialDelayMs", "-1"],
+    [{ maxDelayMs: "250" }, "auth.refreshToken.conflictRetry.maxDelayMs", '"250"'],
+    [false, "auth.refreshToken.conflictRetry", "false"],
+    [[8], "auth.refreshToken.conflictRetry", "an array"],
+  ])("rejects %j", async (value, key, received) => {
+    const failure = await read(value).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(TypeError);
+    expect((failure as Error).message).toContain(`Invalid ${key}:`);
+    expect((failure as Error).message).toContain(`Received ${received}.`);
   });
 });

@@ -162,7 +162,7 @@ A guest render carries `session: { user: null }` and stays cacheable. A signed-i
 
 ## Renewal and logout
 
-Renewal is on by default and reactive: an expired or missing access cookie plus a valid refresh cookie mints a new pair before the response headers are written, so activity keeps the session alive. Do not call the resolver from streamed or deferred work; a late resolution throws in development and logs in production.
+Renewal is on by default and reactive: an expired or missing access cookie plus a valid refresh cookie mints a new pair before the response headers are written, so activity keeps the session alive. An app with several user types must choose the one to renew, see [Which user type is renewed](/v/latest/auth/guides/sessions-for-pages/#which-user-type-is-renewed). Do not call the resolver from streamed or deferred work; a late resolution throws in development and logs in production.
 
 Log out with a POST action: `authService.logout(user, accessToken, refreshToken)`, then `authService.clearSessionCookies(response)`. Call `clearPrefetchCache()` before `navigateTo`/`refresh()` after login or logout.
 

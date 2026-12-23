@@ -48,8 +48,13 @@ using the upgraded APIs. Transaction support is required: the service fails
 rather than falling back to uncoordinated writes. MongoDB deployments therefore
 need a transaction-capable topology.
 
-An operation that owns its transaction retries serialization conflicts at most
-three times. Inside an application-owned transaction it joins once and leaves
+An operation that owns its transaction retries serialization conflicts and
+deadlocks after a random wait, set by `auth.refreshToken.conflictRetry`:
+`{ attempts: 8, initialDelayMs: 10, maxDelayMs: 250 }` (the defaults; `attempts`
+includes the first one, the limit doubles from `initialDelayMs` up to
+`maxDelayMs`). Keep the total wait well below the 5 s renewal overlap. When every
+attempt conflicts the call throws a `503` `HttpError` with the database error as
+`cause`; the session is unchanged, so do not sign the user out. Inside an application-owned transaction it joins once and leaves
 retry/rollback to the caller. Auth notifications from owned attempts are emitted
 only after successful commit; notifications inside an application-owned outer
 transaction retain their existing timing before that outer commit. Keep external

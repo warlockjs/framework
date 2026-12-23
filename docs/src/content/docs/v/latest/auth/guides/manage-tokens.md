@@ -30,8 +30,11 @@ revocation coordinate through durable family revisions and serializable Cascade
 transactions; transaction setup errors propagate instead of falling back to
 uncoordinated writes. MongoDB requires a transaction-capable topology.
 
-Owned transactions retry serialization conflicts at most three times and emit
-their notifications after commit. An application-owned transaction is joined
+Owned transactions retry serialization conflicts after a short random wait, up to
+`auth.refreshToken.conflictRetry.attempts` times (default 8), and emit their
+notifications after commit. When every attempt conflicts, the call fails with a
+`503` `HttpError` and the session is unchanged; see
+[Many renewals at the same moment](./sessions-for-pages.md#many-renewals-at-the-same-moment). An application-owned transaction is joined
 without internal retries; its caller owns rollback, retries, and external side
 effects. Notifications in that case still precede the outer commit.
 

@@ -4,15 +4,18 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const configKey = vi.fn();
 const resolveRequestUser = vi.fn();
 const verdict = vi.fn();
+const onceBooted = vi.fn();
+const logWarn = vi.hoisted(() => vi.fn());
 
 vi.mock("@warlock.js/core", async () => ({
   markAuthGuard: (await import("@warlock.js/core/src/router/unguarded-route-diagnostics"))
     .markAuthGuard,
+  Application: { onceBooted: (...args: unknown[]) => onceBooted(...args) },
   config: { key: (...args: unknown[]) => configKey(...args) },
   t: (key: string) => key,
   resolveCsrfOriginVerdict: (...args: unknown[]) => verdict(...args),
 }));
-vi.mock("@warlock.js/logger", () => ({ log: { error: vi.fn(), debug: vi.fn() } }));
+vi.mock("@warlock.js/logger", () => ({ log: { error: vi.fn(), debug: vi.fn(), warn: logWarn } }));
 vi.mock("../services/resolve-request-user", () => ({
   resolveRequestUser: (...args: unknown[]) => resolveRequestUser(...args),
 }));
@@ -159,5 +162,122 @@ describe("sessionMiddleware", () => {
 
     expect(result).toBe("403");
     expect(resolveRequestUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("renewal user type", () => {
+  const project = (m: typeof model) => ({ id: m.id });
+
+  function configure(values: Record<string, unknown>) {
+    configKey.mockImplementation((key: string, fallback?: unknown) => values[key] ?? fallback);
+  }
+
+  /** What the resolver is asked for on a request whose access cookie is gone. */
+  async function resolverOptions(options: Partial<Parameters<typeof pageSession>[0]> = {}) {
+    resolveRequestUser.mockResolvedValue(model);
+    const session = pageSession({ project, ...options } as never);
+    await session.resolve(buildRequest({ refresh_token: "r" }), {} as never);
+
+    return resolveRequestUser.mock.calls[0]![2];
+  }
+
+  /** The warning is logged once per process, so each boot needs fresh modules. */
+  async function boot(build: (session: typeof import("./page-session")) => void) {
+    vi.resetModules();
+    build(await import("./page-session"));
+
+    for (const [listener] of onceBooted.mock.calls) listener();
+  }
+
+  it("renews for the sole configured type when nothing names one", async () => {
+    configure({ "auth.userType": { client: {} } });
+
+    expect(await resolverOptions()).toMatchObject({
+      refreshCredential: "cookie:refresh_token",
+      renewalUserType: "client",
+    });
+  });
+
+  it("does not narrow the accepted types to the sole one", async () => {
+    configure({ "auth.userType": { client: {} } });
+
+    expect(await resolverOptions()).toMatchObject({ allowedTypes: [] });
+    expect(
+      Reflect.get(sessionMiddleware(), Symbol.for("warlock.auth")) as { userTypes: string[] },
+    ).toMatchObject({ userTypes: [] });
+  });
+
+  it("renews for the sole type behind sessionMiddleware too", async () => {
+    configure({ "auth.userType": { client: {} } });
+    resolveRequestUser.mockResolvedValue(model);
+
+    await sessionMiddleware()({
+      request: buildRequest({ refresh_token: "r" }),
+      response: response(),
+    } as never);
+
+    expect(resolveRequestUser.mock.calls[0]![2]).toMatchObject({ renewalUserType: "client" });
+  });
+
+  it("lets an explicit type and auth.defaultUserType win over the configured types", async () => {
+    configure({ "auth.userType": { client: {} } });
+    expect(await resolverOptions({ userTypes: "admin" })).toMatchObject({
+      allowedTypes: ["admin"],
+      renewalUserType: "admin",
+    });
+
+    resolveRequestUser.mockClear();
+    configure({ "auth.userType": { user: {}, admin: {} }, "auth.defaultUserType": "admin" });
+    expect(await resolverOptions()).toMatchObject({
+      allowedTypes: ["admin"],
+      renewalUserType: "admin",
+    });
+  });
+
+  it("does not renew for an explicit list, even with a sole configured type", async () => {
+    configure({ "auth.userType": { client: {} } });
+
+    for (const userTypes of [[], ["client", "admin"]]) {
+      resolveRequestUser.mockClear();
+      expect(await resolverOptions({ userTypes })).toMatchObject({
+        allowedTypes: userTypes,
+        refreshCredential: undefined,
+        renewalUserType: undefined,
+      });
+    }
+  });
+
+  it("does not renew with several types and warns once at boot, naming the setting", async () => {
+    configure({ "auth.userType": { user: {}, admin: {} } });
+
+    expect(await resolverOptions()).toMatchObject({
+      allowedTypes: [],
+      refreshCredential: undefined,
+    });
+    expect(logWarn).not.toHaveBeenCalled();
+
+    onceBooted.mockClear();
+    await boot((session) => {
+      session.pageSession({ project });
+      session.sessionMiddleware();
+    });
+
+    expect(logWarn).toHaveBeenCalledOnce();
+    expect(String(logWarn.mock.calls[0]![2])).toMatch(/user, admin.*auth\.defaultUserType/);
+  });
+
+  it.each([
+    ["renew: false", { renew: false }, {}],
+    ["the header source only", { sources: ["header"] }, {}],
+    ["explicit user types", { userTypes: ["user", "admin"] }, {}],
+    ["a default user type", {}, { "auth.defaultUserType": "user" }],
+    ["a sole user type", {}, { "auth.userType": { user: {} } }],
+    ["refresh tokens turned off", {}, { "auth.refreshToken.enabled": false }],
+  ])("stays silent with %s", async (_name, options, values) => {
+    configure({ "auth.userType": { user: {}, admin: {} }, ...values });
+
+    await boot((session) => session.pageSession({ project, ...options } as never));
+
+    expect(logWarn).not.toHaveBeenCalled();
   });
 });
