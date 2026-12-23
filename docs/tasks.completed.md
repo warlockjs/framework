@@ -2,14 +2,6 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
-## Closed without a release (2026-12-23)
-
-### T-365 [bug] `@mongez/http`: `patch(path, body)` sends an empty body — CLOSED, no change
-
-- Source: https://shoof.mentoor.io/s/01a28997-756c-7165-a5ea-27c1d01eefe4 (F-1).
-- Closed: the owner had already decided on 2026-12-19 to leave it. The documented shape is `patch(path, { data })`, and
-  TypeScript rejects the other one. It was filed again on 2026-12-23 by mistake.
-
 ## 5.76.0 (2026-12-19)
 
 Shipped [v5.76.0](https://github.com/warlockjs/framework/tree/v5.76.0) at `9971c0503` (publish run 50422635585). Request-cost bench at the default `info` level (5.75.0 -> 5.76.0, CPU per request, mean of two sessions): `public/` file 237 -> 202 us (5.74.0: 217), JSON route 141 -> 143 us, 404 113 -> 114 us, page-cache hit 190 -> 190 us, hydrated uncached page 476 -> 471 us; new database-loader page 1,062 -> 1,043 us.

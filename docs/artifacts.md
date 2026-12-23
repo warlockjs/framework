@@ -50,7 +50,7 @@ finding (owner); the older findings pages are archived. An archived page keeps i
 | Shoof 0.5.0 | https://shoof.mentoor.io/s/01a28b5d-a163-7b9d-921d-0d90ce2435af | Archived, on the 5.77.0 page: T-351 |
 | e2e in parallel | https://shoof.mentoor.io/s/01a2a266-5c7e-7dd8-8f7f-a1f102f0e698 | Archived, on the 5.77.0 page: T-345, T-353, T-355 (F2 shipped in 5.69.0) |
 | Warlock 5.68 findings | https://shoof.mentoor.io/s/01a280d0-1574-79f8-a694-02924c2af704 | Archived, on the 5.77.0 page: T-354, T-266 (the other five shipped in 5.69.0) |
-| Shoof T-041 | https://shoof.mentoor.io/s/01a28997-756c-7165-a5ea-27c1d01eefe4 | Archived: F-2..F-6 shipped in 5.76.0; F-1 (`@mongez/http`): no change (owner) |
+| Shoof T-041 | https://shoof.mentoor.io/s/01a28997-756c-7165-a5ea-27c1d01eefe4 | Archived: F-2..F-6 shipped in 5.76.0; F-1 dropped by the owner |
 | Shoof 0.2.0 | https://shoof.mentoor.io/s/01a28a10-2fa6-7604-b8ff-44dab9300682 | Archived: shipped in 5.76.0 (T-334) |
 | Shoof 0.3.0 | https://shoof.mentoor.io/s/01a28adf-585a-7f30-9675-8a6f9ca31b66 | Archived: it held no findings |
 | mentoor v4.1 | https://shoof.mentoor.io/s/01a2a266-4c0c-7310-8df7-197a3cd19f61 | Archived: shipped in 5.67.0 (T-247..T-251); leftovers are T-252, T-253 |
