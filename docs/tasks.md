@@ -7,6 +7,7 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - Go-to-market (2026-11-27, `marketing/strategy/GTM-6-MONTH.md` sec 14): name of the starter repo (T-240); about $44/month
   for Postiz Cloud + Hashnode Pro from 2027-01-04; the Show HN slot (Mon 2027-01-25 02:05 Cairo or Tue 01-26 16:00);
   the owner's top 10 Facebook groups and a native Arabic reviewer by 2026-12-10.
+- T-357 (5.77.0): guards are recognised by name (`auth` or `guard`). Keep it? Recommendation: yes, close with no change.
 - T-278, T-279, T-280 (2026-12-14 dev-speed page, https://claude.ai/artifact/RbQDPkSeoGfLPapYCqhhHJ): the three
   largest numbers in the report (server save 1.2-1.7 s, dev start 22-25 s of 36 s, `generate.typings` 68 s of 72 s)
   are design work and were left out of 5.70.0. Each needs one timed run on the large app first (the step is named in
@@ -34,6 +35,7 @@ per-file `MaxListenersExceededWarning` gone, every other row within 2% of 5.75.0
 runs five SQLite reads (1,043 us, the loader 130 us of it) and its data request (758 us).
 
 - **Now: 5.77.0, one release for every open app finding (owner, 2026-12-23).** T-339..T-364 and T-366, plus T-252, T-253 and T-266.
+  Start with `docs/handoff.md`.
   Status page: https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a. T-339 first (a production start can crash).
   When a task's status changes, change it here and on that page: edit `findings/v5.77.0/tasks.mjs`, run `build.mjs`
   (`findings/v5.77.0/README.md`) and publish to the same page. New findings go on that page, not on a page of their own.
