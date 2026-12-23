@@ -39,18 +39,12 @@ The instance-method form is `request.locals.user!.activeSessions()`.
 ## Revoke one
 
 ```ts title="src/app/users/controllers/revoke-session.controller.ts"
-import { RefreshToken } from "@warlock.js/auth";
+import { authService } from "@warlock.js/auth";
 import type { RequestHandler } from "@warlock.js/core";
 
 export const revokeSessionController: RequestHandler = async ({ request, response }) => {
-  const user = request.locals.user!;
-  const sessionId = request.input("id");
-
-  const session = await RefreshToken.first({
-    id: sessionId,
-    user_id: user.id,
-    user_type: user.userType,
-  });
+  const sessions = await authService.getActiveSessions(request.locals.user!);
+  const session = sessions.find((item) => String(item.id) === String(request.input("id")));
 
   if (!session) {
     return response.notFound({ error: "Session not found" });
@@ -64,7 +58,7 @@ export const revokeSessionController: RequestHandler = async ({ request, respons
 
 Two things worth calling out:
 
-- **Scope the lookup by `user_id` + `user_type`.** Otherwise a user could revoke another user's session by guessing the ID. The framework's `Model.first({...})` filters all the conditions together.
+- **Look the session up among the user's own.** `getActiveSessions` returns only this user's sessions, so a guessed ID cannot revoke anyone else's.
 - **`.revoke()` is soft.** The row stays in the table with `revoked_at` stamped — the audit trail survives. The next refresh attempt with that token hits the revoke branch and returns `null`.
 
 ## Wire the routes

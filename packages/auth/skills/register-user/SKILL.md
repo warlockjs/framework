@@ -1,6 +1,6 @@
 ---
 name: register-user
-description: 'Sign up a new user and issue the initial token pair — User.create({...password: await hashPassword(plain)}) then authService.createTokenPair(user). Triggers: `User.create`, `hashPassword`, `verifyPassword`, `authService.createTokenPair`, `toJsonColumns`, `strongPassword`, `authEvents`; "build a register endpoint", "POST /register controller", "sign up a new user", "hash password on signup", "email verification flow"; typical import `import { authService } from "@warlock.js/auth"; import { hashPassword } from "@warlock.js/core"`. Skip: login — the `handle-login-and-logout` topic; token internals — the `manage-tokens` topic; competing libs `bcrypt`, `bcryptjs`, `argon2`.'
+description: 'Sign up a new user and issue the initial token pair — usersRepository.create({...password: await hashPassword(plain)}) then authService.createTokenPair(user). Triggers: `User.create`, `hashPassword`, `verifyPassword`, `authService.createTokenPair`, `toJsonColumns`, `strongPassword`, `authEvents`; "build a register endpoint", "POST /register controller", "sign up a new user", "hash password on signup", "email verification flow"; typical import `import { authService } from "@warlock.js/auth"; import { hashPassword } from "@warlock.js/core"`. Skip: login — the `handle-login-and-logout` topic; token internals — the `manage-tokens` topic; competing libs `bcrypt`, `bcryptjs`, `argon2`.'
 ---
 
 # Register-and-issue-tokens flow
@@ -23,42 +23,64 @@ export class User extends Auth {
 
 ## The minimal shape
 
-```ts
-import { authService } from "@warlock.js/auth";
-import { hashPassword, type RequestHandler } from "@warlock.js/core";
+```ts title="src/app/users/repositories/users.repository.ts"
+import { RepositoryManager } from "@warlock.js/core";
 import { User } from "app/users/models/user/user.model";
 
-export const registerController: RequestHandler = async ({ request, response }) => {
-  const { email, password, name } = request.all();
+class UsersRepository extends RepositoryManager<User> {
+  public source = User;
+}
 
+export const usersRepository = new UsersRepository();
+```
+
+```ts title="src/app/users/services/register-user.service.ts"
+import { authService, type DeviceInfo } from "@warlock.js/auth";
+import { hashPassword } from "@warlock.js/core";
+import { usersRepository } from "../repositories/users.repository";
+
+type RegisterInput = { email: string; name: string; password: string };
+
+export async function registerUserService(input: RegisterInput, device: DeviceInfo) {
   // 1. Check duplicates
-  const existing = await User.first({ email });
-  if (existing) {
-    return response.conflict({ error: "Email already registered" });
+  if (await usersRepository.findBy("email", input.email)) {
+    return null;
   }
 
-  // 2. Create the user with hashed password
-  const user = await User.create({
-    email,
-    name,
-    password: await hashPassword(password),
+  // 2. Create the user with a hashed password
+  const user = await usersRepository.create({
+    ...input,
+    password: await hashPassword(input.password),
   });
 
   // 3. Issue tokens
-  const tokens = await authService.createTokenPair(user, {
-    userAgent: request.header("user-agent"),
-    ip: request.ip,
-  });
+  const tokens = await authService.createTokenPair(user, device);
 
-  // 4. Respond
-  return response.successCreate({
-    user, // shape via static toJsonColumns / static resource
-    tokens,
-  });
+  return { user, tokens };
+}
+```
+
+```ts title="src/app/users/controllers/register.controller.ts"
+import type { RequestHandler } from "@warlock.js/core";
+import { registerUserService } from "../services/register-user.service";
+
+export const registerController: RequestHandler = async ({ request, response }) => {
+  const { email, name, password } = request.all();
+
+  const registered = await registerUserService(
+    { email, name, password },
+    { userAgent: request.header("user-agent"), ip: request.ip },
+  );
+
+  if (!registered) {
+    return response.conflict({ error: "Email already registered" });
+  }
+
+  return response.successCreate(registered);
 };
 ```
 
-That's the whole flow. `User.create({...})` runs the schema validation (including `.email()`, `.min()`, etc. on each field), so you don't need a separate validation pass — see the `handle-seal-errors` topic of the `warlock-js-seal` skill for catching validation failures.
+That's the whole flow. `usersRepository.create({...})` runs the schema validation (including `.email()`, `.min()`, etc. on each field), so you don't need a separate validation pass — see the `handle-seal-errors` topic of the `warlock-js-seal` skill for catching validation failures.
 
 ## Hash the password on the way in
 
@@ -106,7 +128,7 @@ Since 5.13 auth ships this. Declare `emailVerifiedAt: v.date().optional()` on th
 ```ts
 import { authService, sendEmailVerification } from "@warlock.js/auth";
 
-const user = await User.create({ ...data, password: await hashPassword(data.password) });
+const user = await usersRepository.create({ ...data, password: await hashPassword(data.password) });
 
 await sendEmailVerification(user); // hashed, single-use, 24h token via @warlock.js/notifications
 
@@ -131,11 +153,11 @@ authEvents.on("session.created", async (user, refreshToken, deviceInfo) => {
 });
 ```
 
-Cleaner alternative: emit your own `user.registered` event from the controller after `User.create`. Decouples auth-package events from your domain events.
+Cleaner alternative: emit your own `user.registered` event from the service after `usersRepository.create`. Decouples auth-package events from your domain events.
 
 ## Things NOT to do
 
-- Don't pass the plain password to `User.create()`. `await hashPassword(plain)` first.
+- Don't pass the plain password to `usersRepository.create()`. `await hashPassword(plain)` first.
 - Don't return the user without `toJsonColumns` / `resource` shaping — the password hash will leak otherwise.
 - Don't issue tokens before validating the user shape. `User.create` runs validation; let it throw on bad input before tokens get created.
 - Don't run "send welcome email" inline in the controller. Push it to a queue or run it after-commit via the outbox pattern — see the `manage-transactions` topic of the `warlock-js-cascade` skill.

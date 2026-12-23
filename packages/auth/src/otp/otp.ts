@@ -23,7 +23,17 @@ type NotifyModule = {
 
 const CODE_PATTERN = /^\d{6}$/;
 
-/** One error for every rejection: unknown phone, no code, wrong, expired, used, over the cap. */
+/** Which account attribute an identifier is matched against. */
+export type OtpIdentifierOptions = {
+  /**
+   * User attribute holding the identifier, when it is not the configured one.
+   * Set it in code (`"email"`), never from request input.
+   * @default auth.otp.phoneField
+   */
+  identifierField?: string;
+};
+
+/** One error for every rejection: unknown account, no code, wrong, expired, used, over the cap. */
 function invalidCode(): InvalidOneTimeTokenError {
   return new InvalidOneTimeTokenError("Invalid or expired code.");
 }
@@ -34,27 +44,45 @@ function invalidCode(): InvalidOneTimeTokenError {
  * secret) is what keeps a leaked table useless. `salt` makes each stored
  * value unique.
  */
-function macCode(user: Auth, salt: string, code: string): string {
+function macCode(user: Auth, identifier: string, salt: string, code: string): string {
   const key = createHmac("sha256", authConfig.accessToken.secret())
     .update("@warlock.js/auth:otp")
     .digest();
 
   return createHmac("sha256", key)
-    .update(`${salt}:${user.userType}:${user.id}:${code}`)
+    .update(`${salt}:${user.userType}:${user.id}:${identifier}:${code}`)
     .digest("base64url");
 }
 
 /** Stored form: `<salt>.<mac>` — 16 + 1 + 43 chars, inside the 64-char `token_hash` column. */
-function storedCodeHash(user: Auth, code: string): string {
+function storedCodeHash(user: Auth, identifier: string, code: string): string {
   const salt = randomBytes(12).toString("base64url");
 
-  return `${salt}.${macCode(user, salt, code)}`;
+  return `${salt}.${macCode(user, identifier, salt, code)}`;
 }
 
-function codeMatches(user: Auth, stored: string, code: string): boolean {
+function codeMatches(user: Auth, identifier: string, stored: string, code: string): boolean {
   const [salt, mac] = stored.split(".");
 
-  return !!salt && !!mac && safeEqual(mac, macCode(user, salt, code));
+  return !!salt && !!mac && safeEqual(mac, macCode(user, identifier, salt, code));
+}
+
+function findByIdentifier<T extends Auth>(
+  Model: ChildModel<T>,
+  identifier: string,
+  options: OtpIdentifierOptions,
+): Promise<T | null> {
+  const field = options.identifierField ?? authConfig.otp.phoneField();
+
+  return Model.first({ [field]: identifier }) as Promise<T | null>;
+}
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
 }
 
 /**
@@ -72,42 +100,57 @@ async function resolveDelivery(channel: string): Promise<OtpSender> {
     "notifications",
   );
 
-  return (phone, message, channelName) => notify.channel(channelName).send(phone, message);
+  return (to, message, channelName) =>
+    notify.channel(channelName).send(
+      to,
+      channelName === "mail"
+        ? {
+            ...message,
+            subject: "Your verification code",
+            text: message.body,
+            html: `<p>${escapeHtml(message.body)}</p>`,
+          }
+        : message,
+    );
 }
 
 /**
- * Send a 6-digit login code to the account whose `auth.otp.phoneField`
- * (default `phone`) equals `phone`, through the notifications channel named by
- * `options.channel` / `auth.otp.channel` (default `"sms"`). Auth ships no
- * SMS/WhatsApp driver — the app registers that channel.
+ * Send a 6-digit code to the account whose identifier field equals
+ * `identifier`, through the notifications channel named by `options.channel` /
+ * `auth.otp.channel` (default `"sms"`). The field is `options.identifierField`,
+ * else `auth.otp.phoneField` (default `phone`). The `mail` channel receives a
+ * subject, text and HTML; any other channel receives `{ body, code, expiresAt }`
+ * and the app registers it (auth ships no SMS/WhatsApp driver).
  *
  * The code is stored only as a keyed hash in `one_time_tokens` (purpose
  * `otp`), expires after `auth.otp.expiresIn` (default 5m), and replaces any
- * earlier unused code. **Anti-enumeration:** an unknown phone resolves the same
- * way and sends nothing, and the lookup, the code writes and the delivery run
- * in the background so the response time does not reveal a known phone. A
+ * earlier unused code. **Anti-enumeration:** an unknown identifier resolves the
+ * same way and sends nothing, and the lookup, the code writes and the delivery
+ * run in the background so the response time does not reveal a known account. A
  * failure is logged and emitted as `otp.deliveryFailed`; set
  * `auth.otp.awaitDelivery: true` to wait for all of it (and receive its error)
- * instead. Throttle the route with
- * `otpRequestThrottleMiddleware()`.
+ * instead. Throttle the route with `otpRequestThrottleMiddleware()`.
+ *
+ * @example
+ * await requestOtp(User, "person@example.com", { channel: "mail", identifierField: "email" });
  *
  * @throws AuthProviderSdkMissingError when `@warlock.js/notifications` is not
  *   installed and no `auth.otp.send` is configured.
  */
 export async function requestOtp<T extends Auth>(
   Model: ChildModel<T>,
-  phone: string,
-  options: { channel?: string } = {},
+  identifier: string,
+  options: OtpIdentifierOptions & { channel?: string } = {},
 ): Promise<void> {
   const channel = options.channel ?? authConfig.otp.channel();
   const deliver = await resolveDelivery(channel);
 
-  if (typeof phone !== "string" || phone.length === 0) return;
+  if (typeof identifier !== "string" || identifier.length === 0) return;
 
   let user: T | null = null;
 
   const issueAndDeliver = async (): Promise<void> => {
-    user = (await Model.first({ [authConfig.otp.phoneField()]: phone })) as T | null;
+    user = await findByIdentifier(Model, identifier, options);
 
     if (!user) return;
 
@@ -116,11 +159,11 @@ export async function requestOtp<T extends Auth>(
     const TokenModel = oneTimeTokenModel();
 
     await TokenModel.invalidateActiveFor(user, "otp");
-    await TokenModel.issue(user, "otp", storedCodeHash(user, code), expiresAt);
+    await TokenModel.issue(user, "otp", storedCodeHash(user, identifier, code), expiresAt);
 
     const message: OtpMessage = { body: authConfig.otp.message(code), code, expiresAt };
 
-    await deliver(phone, message, channel);
+    await deliver(identifier, message, channel);
   };
 
   if (authConfig.otp.awaitDelivery()) {
@@ -130,7 +173,7 @@ export async function requestOtp<T extends Auth>(
   }
 
   // The lookup, the code writes and the delivery all run after the response,
-  // so a known and an unknown phone answer in the same time.
+  // so a known and an unknown account answer in the same time.
   runInBackground(() =>
     issueAndDeliver().catch((error: unknown) => {
       log.error("auth", "otp", error);
@@ -141,30 +184,32 @@ export async function requestOtp<T extends Auth>(
 }
 
 /**
- * Verify a phone login code and log the user in through
- * `authService.completeLogin` — the same outcome as password login.
+ * Check a code and use it up WITHOUT signing anyone in: no tokens, no session,
+ * no login events, and `auth.canAuthenticate` is not asked. Resolves to the
+ * account. Use it to confirm an address or a sensitive action.
  *
- * Each check first counts an attempt atomically; once `auth.otp.maxAttempts`
- * (default 5) have been counted the code is invalidated, so it is compared at
- * most that many times even under concurrent guesses. A correct code is
- * consumed single-use. Throttle the route with `otpVerifyThrottleMiddleware()`.
+ * `identifier` must be the value the code was sent to. Each check first counts
+ * an attempt atomically; once `auth.otp.maxAttempts` (default 5) have been
+ * counted the code is invalidated, so it is compared at most that many times
+ * even under concurrent guesses. A correct code is consumed single-use.
+ * Throttle the route with `otpVerifyThrottleMiddleware()`.
  *
- * Pass the `request` so `auth.canAuthenticate` receives it.
+ * @example
+ * const user = await consumeOtp(User, email, code, { identifierField: "email" });
  *
  * @throws InvalidOneTimeTokenError (400, EC008) — the same for an unknown
- *   phone, a wrong, expired, used or exhausted code.
+ *   account, a wrong, expired, used or exhausted code.
  */
-export async function verifyOtp<T extends Auth>(
+export async function consumeOtp<T extends Auth>(
   Model: ChildModel<T>,
-  phone: string,
+  identifier: string,
   code: string,
-  deviceInfo?: DeviceInfo,
-  request?: Request,
-): Promise<LoginResult<T>> {
-  if (typeof phone !== "string" || phone.length === 0) throw invalidCode();
+  options: OtpIdentifierOptions = {},
+): Promise<T> {
+  if (typeof identifier !== "string" || identifier.length === 0) throw invalidCode();
   if (typeof code !== "string" || !CODE_PATTERN.test(code)) throw invalidCode();
 
-  const user = (await Model.first({ [authConfig.otp.phoneField()]: phone })) as T | null;
+  const user = await findByIdentifier(Model, identifier, options);
 
   if (!user) throw invalidCode();
 
@@ -178,9 +223,32 @@ export async function verifyOtp<T extends Auth>(
     throw invalidCode();
   }
 
-  if (!codeMatches(user, String(row.get("token_hash") ?? ""), code)) throw invalidCode();
+  if (!codeMatches(user, identifier, String(row.get("token_hash") ?? ""), code)) {
+    throw invalidCode();
+  }
 
   if (!(await row.consumeIfActive())) throw invalidCode();
+
+  return user;
+}
+
+/**
+ * {@link consumeOtp}, then log the user in through `authService.completeLogin` —
+ * the same outcome as password login.
+ *
+ * Pass the `request` so `auth.canAuthenticate` receives it.
+ *
+ * @throws InvalidOneTimeTokenError (400, EC008) — see {@link consumeOtp}.
+ */
+export async function verifyOtp<T extends Auth>(
+  Model: ChildModel<T>,
+  identifier: string,
+  code: string,
+  deviceInfo?: DeviceInfo,
+  request?: Request,
+  options: OtpIdentifierOptions = {},
+): Promise<LoginResult<T>> {
+  const user = await consumeOtp(Model, identifier, code, options);
 
   return authService.completeLogin(user, deviceInfo, { via: "otp", request });
 }

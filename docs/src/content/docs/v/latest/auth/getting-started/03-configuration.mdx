@@ -176,7 +176,7 @@ Default: `true`. After a correct password, `attemptLogin` replaces a stored hash
 
 ### `passwordReset.awaitDelivery` / `otp.awaitDelivery` — New in 5.54
 
-Default: `false`. `requestPasswordReset` and the phone one-time-code request send their notification in the background, so the response time does not reveal whether the account exists. A background failure is logged and emitted as `password.resetDeliveryFailed` / `otp.deliveryFailed`. Set `awaitDelivery: true` on `auth.passwordReset` or `auth.otp` to wait for the notification so a delivery error reaches the caller. See [Verify email and reset password](../guides/verify-email-and-reset-password.md) and [Login with providers](../guides/login-with-providers.md).
+Default: `false`. `requestPasswordReset` and the one-time-code request send their notification in the background, so the response time does not reveal whether the account exists. A background failure is logged and emitted as `password.resetDeliveryFailed` / `otp.deliveryFailed`. Set `awaitDelivery: true` on `auth.passwordReset` or `auth.otp` to wait for the notification so a delivery error reaches the caller. See [Verify email and reset password](../guides/verify-email-and-reset-password.md) and [Login with providers](../guides/login-with-providers.md).
 
 ### `encryption.previousKeys` and `encryption.password.driver` — New in 5.54
 

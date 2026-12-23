@@ -35,7 +35,7 @@ vi.mock("../services/auth.service", () => ({ authService: { completeLogin } }));
 
 import { InvalidOneTimeTokenError } from "../errors/invalid-one-time-token.error";
 import { InMemoryModel, resetTables, tables } from "../test-support/in-memory-cascade";
-import { requestOtp as requestOtpNow, verifyOtp } from "./otp";
+import { consumeOtp, requestOtp as requestOtpNow, verifyOtp } from "./otp";
 import { settleBackgroundWork } from "../services/background-work";
 import { defined } from "../test-support/defined";
 
@@ -248,5 +248,100 @@ describe("verifyOtp", () => {
     await expect(verifyOtp(User as never, "+202000000000", code)).rejects.toBeInstanceOf(
       InvalidOneTimeTokenError,
     );
+  });
+});
+
+describe("email codes", () => {
+  const EMAIL = "person@example.com";
+  const byEmail = { identifierField: "email" };
+
+  beforeEach(async () => {
+    await user.merge({ email: EMAIL }).save();
+  });
+
+  async function emailedCode(): Promise<string> {
+    await requestOtp(User as never, EMAIL, { channel: "mail", ...byEmail });
+
+    return defined(sent.at(-1), "sent message").payload.code;
+  }
+
+  const rejects = (promise: Promise<unknown>) =>
+    expect(promise).rejects.toBeInstanceOf(InvalidOneTimeTokenError);
+
+  it("sends a mail with a subject and a body through the mail channel, storing only a hash", async () => {
+    const code = await emailedCode();
+    const message = defined(sent[0], "sent message");
+
+    expect(message).toMatchObject({ channel: "mail", to: EMAIL });
+    expect(message.payload).toMatchObject({
+      subject: "Your verification code",
+      text: `Your verification code is ${code}`,
+      html: `<p>Your verification code is ${code}</p>`,
+    });
+    expect(JSON.stringify(otpRows())).not.toContain(code);
+  });
+
+  it("works as the configured default: phoneField email with channel mail", async () => {
+    configValues["auth.otp.phoneField"] = "email";
+    configValues["auth.otp.channel"] = "mail";
+
+    await requestOtp(User as never, EMAIL);
+    const code = defined(sent.at(-1), "sent message").payload.code;
+
+    await expect(verifyOtp(User as never, EMAIL, code)).resolves.toBeDefined();
+  });
+
+  it("logs in with the emailed code, once", async () => {
+    const code = await emailedCode();
+
+    await verifyOtp(User as never, EMAIL, code, undefined, undefined, byEmail);
+    await rejects(verifyOtp(User as never, EMAIL, code, undefined, undefined, byEmail));
+
+    expect(completeLogin).toHaveBeenCalledTimes(1);
+  });
+
+  it("consumeOtp resolves the account without signing it in, once", async () => {
+    const code = await emailedCode();
+
+    await expect(consumeOtp(User as never, EMAIL, code, byEmail)).resolves.toMatchObject({
+      id: user.id,
+    });
+    await rejects(consumeOtp(User as never, EMAIL, code, byEmail));
+
+    expect(completeLogin).not.toHaveBeenCalled();
+  });
+
+  it("answers an unknown address the same way and sends nothing", async () => {
+    await expect(
+      requestOtp(User as never, "nobody@example.com", { channel: "mail", ...byEmail }),
+    ).resolves.toBeUndefined();
+
+    expect(sent).toHaveLength(0);
+    await rejects(consumeOtp(User as never, "nobody@example.com", "123456", byEmail));
+  });
+
+  it("rejects an expired code", async () => {
+    const code = await emailedCode();
+    defined(otpRows()[0], "otp row").expires_at = new Date(Date.now() - 1);
+
+    await rejects(consumeOtp(User as never, EMAIL, code, byEmail));
+  });
+
+  it("invalidates the code after 5 wrong attempts", async () => {
+    const code = await emailedCode();
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+      await rejects(consumeOtp(User as never, EMAIL, wrongCode(code), byEmail));
+    }
+
+    await rejects(consumeOtp(User as never, EMAIL, code, byEmail));
+  });
+
+  it("a code texted to the phone does not prove the email address, and the reverse", async () => {
+    const texted = await issuedCode();
+    await rejects(consumeOtp(User as never, EMAIL, texted, byEmail));
+
+    const emailed = await emailedCode();
+    await rejects(consumeOtp(User as never, PHONE, emailed));
   });
 });

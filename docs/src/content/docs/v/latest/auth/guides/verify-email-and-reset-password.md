@@ -45,7 +45,7 @@ import {
 } from "@warlock.js/auth";
 import { type RequestHandler } from "@warlock.js/core";
 
-// right after User.create(...) in your register controller
+// right after usersRepository.create(...) in your register service
 await sendEmailVerification(user);
 
 export const verifyEmailController: RequestHandler = async ({ request, response }) => {

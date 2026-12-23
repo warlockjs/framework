@@ -8,34 +8,62 @@ sidebar:
 
 Sign-up is two steps on the server: persist the user with a hashed password, then issue tokens. Cascade handles step one; `authService` handles step two.
 
-## The minimal controller
+## The minimal flow
+
+```ts title="src/app/users/repositories/users.repository.ts"
+import { RepositoryManager } from "@warlock.js/core";
+import { User } from "../models/user.model";
+
+class UsersRepository extends RepositoryManager<User> {
+  public source = User;
+}
+
+export const usersRepository = new UsersRepository();
+```
+
+```ts title="src/app/users/services/register-user.service.ts"
+import { authService, type DeviceInfo } from "@warlock.js/auth";
+import { hashPassword } from "@warlock.js/core";
+import { usersRepository } from "../repositories/users.repository";
+
+type RegisterInput = { email: string; name: string; password: string };
+
+export async function registerUserService(input: RegisterInput, device: DeviceInfo) {
+  // 1. Check duplicates
+  if (await usersRepository.findBy("email", input.email)) {
+    return null;
+  }
+
+  // 2. Create the user with a hashed password
+  const user = await usersRepository.create({
+    ...input,
+    password: await hashPassword(input.password),
+  });
+
+  // 3. Issue tokens
+  const tokens = await authService.createTokenPair(user, device);
+
+  return { user, tokens };
+}
+```
 
 ```ts title="src/app/users/controllers/register.controller.ts"
-import { authService } from "@warlock.js/auth";
-import { hashPassword, type RequestHandler } from "@warlock.js/core";
-import { User } from "../models/user.model";
+import type { RequestHandler } from "@warlock.js/core";
+import { registerUserService } from "../services/register-user.service";
 
 export const registerController: RequestHandler = async ({ request, response }) => {
   const { email, name, password } = request.all();
 
-  const existing = await User.first({ email });
+  const registered = await registerUserService(
+    { email, name, password },
+    { userAgent: request.header("user-agent"), ip: request.ip },
+  );
 
-  if (existing) {
+  if (!registered) {
     return response.conflict({ error: "Email already registered" });
   }
 
-  const user = await User.create({
-    email,
-    name,
-    password: await hashPassword(password),
-  });
-
-  const tokens = await authService.createTokenPair(user, {
-    userAgent: request.header("user-agent"),
-    ip: request.ip,
-  });
-
-  return response.successCreate({ user, tokens });
+  return response.successCreate(registered);
 };
 ```
 
@@ -68,7 +96,7 @@ const userSchema = v.object({
 });
 ```
 
-`User.create({...})` validates against this schema before persisting. Bad passwords get rejected at the persistence boundary; your controller doesn't need to duplicate the check.
+`usersRepository.create({...})` validates against this schema before persisting. Bad passwords get rejected at the persistence boundary; your controller doesn't need to duplicate the check.
 
 ## Don't leak the hash
 
@@ -94,12 +122,12 @@ These land on `refresh_tokens.device_info` and surface later in `authService.get
 
 ## Email verification — new in 5.13
 
-As of 5.13, auth ships the verification flow itself — hashed, single-use, expiring tokens delivered through `@warlock.js/notifications`. Call it right after `User.create`:
+As of 5.13, auth ships the verification flow itself — hashed, single-use, expiring tokens delivered through `@warlock.js/notifications`. Call it in the register service, right after `usersRepository.create`:
 
 ```ts
 import { sendEmailVerification } from "@warlock.js/auth";
 
-const user = await User.create(data);
+const user = await usersRepository.create(data);
 
 await sendEmailVerification(user); // issues a token and sends it
 

@@ -1,7 +1,7 @@
 import { Random } from "@mongez/reinforcements";
 import { createCipheriv, createDecipheriv, createHmac, randomBytes, randomUUID } from "node:crypto";
 import { cache } from "@warlock.js/cache";
-import type { ChildModel } from "@warlock.js/cascade";
+import type { ChildModel, ModelId } from "@warlock.js/cascade";
 import {
   config,
   ForbiddenError,
@@ -403,14 +403,14 @@ class AuthService {
     deviceInfo?: DeviceInfo,
   ): Promise<TokenPair | null> {
     let decoded: {
-      userId: number;
+      userId: ModelId;
       userType: string;
       familyId: string;
     } | null;
 
     try {
       decoded = await jwt.verifyRefreshToken<{
-        userId: number;
+        userId: ModelId;
         userType: string;
         familyId: string;
       }>(refreshTokenString);
@@ -502,10 +502,10 @@ class AuthService {
       request?: Request;
     } = {},
   ): Promise<TokenPair | null> {
-    let decoded: { userId: number; userType: string; familyId: string } | null;
+    let decoded: { userId: ModelId; userType: string; familyId: string } | null;
     try {
       decoded = await jwt.verifyRefreshToken<{
-        userId: number;
+        userId: ModelId;
         userType: string;
         familyId: string;
       }>(refreshTokenString);
@@ -647,7 +647,7 @@ class AuthService {
 
   private refreshIdentityMatches(
     token: RefreshToken,
-    decoded: { userId: string | number; userType: string; familyId: string },
+    decoded: { userId: ModelId; userType: string; familyId: string },
   ): boolean {
     return (
       token.familyId === decoded.familyId &&
@@ -671,12 +671,12 @@ class AuthService {
 
   private async readAutomaticSuccessor(
     oldToken: RefreshToken,
-    decoded: { userId: number; userType: string; familyId: string },
+    decoded: { userId: ModelId; userType: string; familyId: string },
     overlapMs: number | undefined,
   ): Promise<TokenPair | null> {
     if (!this.isAutomaticOverlapOpen(oldToken, overlapMs)) return null;
-    const accessId = oldToken.get<string | undefined>("successor_access_token_id");
-    const refreshId = oldToken.get<string | undefined>("successor_refresh_token_id");
+    const accessId = oldToken.get<ModelId | undefined>("successor_access_token_id");
+    const refreshId = oldToken.get<ModelId | undefined>("successor_refresh_token_id");
     if (!accessId || !refreshId) return null;
     const [access, refresh] = await Promise.all([
       this.accessTokenModel.find(accessId),

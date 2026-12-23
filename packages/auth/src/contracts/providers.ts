@@ -235,18 +235,25 @@ export type OtpMessage = {
   expiresAt: Date;
 };
 
-/** Delivers an OTP. Replaces the default `notify.channel(channel).send(phone, message)`. */
-export type OtpSender = (phone: string, message: OtpMessage, channel: string) => unknown;
+/**
+ * Delivers an OTP to the identifier it was requested for (a phone number or an
+ * email address). Replaces the default `notify.channel(channel).send(identifier, message)`.
+ */
+export type OtpSender = (identifier: string, message: OtpMessage, channel: string) => unknown;
 
 /** `auth.otp`. */
 export type OtpConfig = {
   /**
    * Notifications channel the code is sent through. The app registers it
-   * (auth ships no SMS/WhatsApp driver).
+   * (auth ships no SMS/WhatsApp driver); `"mail"` sends an email.
    * @default "sms"
    */
   channel?: string;
-  /** User attribute holding the phone number. @default "phone" */
+  /**
+   * User attribute holding the phone number, or whatever identifier the codes go
+   * to (`"email"` for email codes). A call's `identifierField` overrides it.
+   * @default "phone"
+   */
   phoneField?: string;
   /** Code lifetime. @default "5m" */
   expiresIn?: string;
@@ -259,7 +266,7 @@ export type OtpConfig = {
   /**
    * Wait for the code delivery before `requestOtp` resolves, so a delivery
    * error reaches the caller. Off by default: the code is sent in the
-   * background, so the response time does not reveal whether the phone belongs
+   * background, so the response time does not reveal whether the identifier belongs
    * to an account. A background failure is logged and emitted as
    * `otp.deliveryFailed`.
    * @default false

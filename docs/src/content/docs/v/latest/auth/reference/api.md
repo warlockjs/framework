@@ -175,6 +175,20 @@ The action behind `warlock jwt.generate` — appends `JWT_SECRET` + `JWT_REFRESH
 
 Source: `@warlock.js/auth/src/services/generate-jwt-secret.ts`.
 
+### `requestOtp` / `verifyOtp` / `consumeOtp`
+
+One-time codes by phone or email.
+
+```ts
+requestOtp(Model, identifier, { channel?, identifierField? }): Promise<void>;
+consumeOtp(Model, identifier, code, { identifierField? }): Promise<user>;           // no sign-in
+verifyOtp(Model, identifier, code, deviceInfo?, request?, { identifierField? }): Promise<LoginResult>;
+```
+
+`identifierField` defaults to `auth.otp.phoneField`. See [Phone and email codes](../guides/login-with-providers.md#phone-code-otp).
+
+Source: `@warlock.js/auth/src/otp/otp.ts`.
+
 ## Middleware
 
 ### `authMiddleware`

@@ -413,9 +413,10 @@ router.post(
 - Every verify counts an attempt atomically first. After `maxAttempts` the
   code is invalidated even if the right code comes next, and even under
   concurrent guesses.
-- Delivery: `notify.channel(channel).send(phone, { body, code, expiresAt })`.
-  Register that channel in `config/notifications.ts`, or set
-  `auth.otp.send(phone, message, channel)`. `auth.otp.message(code)` changes
+- Delivery: `notify.channel(channel).send(identifier, { body, code, expiresAt })`;
+  the `mail` channel also receives `subject`, `text` and `html`. Register the
+  channel in `config/notifications.ts`, or set
+  `auth.otp.send(identifier, message, channel)`. `auth.otp.message(code)` changes
   the text. Auth ships no SMS/WhatsApp driver.
 - **Anti-enumeration:** an unknown phone gets the same `requestOtp` result
   (nothing sent) and the same `InvalidOneTimeTokenError` (400, `EC008`) from
@@ -427,6 +428,49 @@ router.post(
   check](./protect-routes.md#csrf-origin-check-for-cookie-auth) applies when
   the route is cookie-authenticated; otherwise there is no ambient credential
   to ride.
+
+### Codes by email
+
+Set the channel to `mail` and point `phoneField` at the attribute that holds the
+address:
+
+```ts
+otp: { channel: "mail", phoneField: "email" },
+```
+
+`requestOtp(User, email)` then mails the code (subject "Your verification code",
+the `auth.otp.message` text as the body) through the notifications `mail`
+channel, so register `mailChannel()` in `config/notifications.ts`. `verifyOtp`
+takes the address. The throttles read the `phone` input unless told otherwise:
+
+```ts
+otpRequestThrottleMiddleware({ identifierKey: "email" });
+otpVerifyThrottleMiddleware({ identifierKey: "email" });
+```
+
+An app that sends codes to both a phone and an email keeps `phoneField` for the
+phone and names the field on the email calls:
+
+```ts
+await requestOtp(User, email, { channel: "mail", identifierField: "email" });
+await verifyOtp(User, email, code, deviceInfo, request, { identifierField: "email" });
+```
+
+Write `identifierField` in code; never take it from the request. A code is bound
+to the value it was sent to, so a code texted to a phone does not verify the
+email address.
+
+### Check a code without signing in
+
+`consumeOtp` does every check `verifyOtp` does and resolves to the account. It
+issues no tokens, emits no login events and does not ask `auth.canAuthenticate`.
+Use it to confirm an address or a sensitive action. The code is used up.
+
+```ts
+const user = await consumeOtp(User, email, code, { identifierField: "email" });
+```
+
+It works with the configured field too: `consumeOtp(User, phone, code)`.
 
 ## Gotchas
 

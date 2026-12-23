@@ -65,32 +65,60 @@ Also write the matching Cascade migration for the `users` table — see [Cascade
 
 ## 2. The register controller
 
-```ts title="src/app/users/controllers/register.controller.ts"
-import { authService } from "@warlock.js/auth";
-import { hashPassword, type RequestHandler } from "@warlock.js/core";
+```ts title="src/app/users/repositories/users.repository.ts"
+import { RepositoryManager } from "@warlock.js/core";
 import { User } from "../models/user.model";
+
+class UsersRepository extends RepositoryManager<User> {
+  public source = User;
+}
+
+export const usersRepository = new UsersRepository();
+```
+
+```ts title="src/app/users/services/register-user.service.ts"
+import { authService, type DeviceInfo } from "@warlock.js/auth";
+import { hashPassword } from "@warlock.js/core";
+import { usersRepository } from "../repositories/users.repository";
+
+type RegisterInput = { email: string; name: string; password: string };
+
+export async function registerUserService(input: RegisterInput, device: DeviceInfo) {
+  // 1. Check duplicates
+  if (await usersRepository.findBy("email", input.email)) {
+    return null;
+  }
+
+  // 2. Create the user with a hashed password
+  const user = await usersRepository.create({
+    ...input,
+    password: await hashPassword(input.password),
+  });
+
+  // 3. Issue tokens
+  const tokens = await authService.createTokenPair(user, device);
+
+  return { user, tokens };
+}
+```
+
+```ts title="src/app/users/controllers/register.controller.ts"
+import type { RequestHandler } from "@warlock.js/core";
+import { registerUserService } from "../services/register-user.service";
 
 export const registerController: RequestHandler = async ({ request, response }) => {
   const { email, name, password } = request.all();
 
-  const existing = await User.first({ email });
+  const registered = await registerUserService(
+    { email, name, password },
+    { userAgent: request.header("user-agent"), ip: request.ip },
+  );
 
-  if (existing) {
+  if (!registered) {
     return response.badRequest({ error: "Email already registered" });
   }
 
-  const user = await User.create({
-    email,
-    name,
-    password: await hashPassword(password),
-  });
-
-  const tokens = await authService.createTokenPair(user, {
-    userAgent: request.header("user-agent"),
-    ip: request.ip,
-  });
-
-  return response.successCreate({ user, tokens });
+  return response.successCreate(registered);
 };
 ```
 

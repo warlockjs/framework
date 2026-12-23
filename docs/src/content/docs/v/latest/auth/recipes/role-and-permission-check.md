@@ -111,11 +111,11 @@ When the rule is finer than a route — "you can edit _this_ post only if you ow
 ```ts title="src/app/posts/controllers/update-post.controller.ts"
 import type { RequestHandler } from "@warlock.js/core";
 import type { User } from "@/app/users/models/user.model";
-import { Post } from "../models/post.model";
+import { postsRepository } from "../repositories/posts.repository";
 
 export const updatePostController: RequestHandler = async ({ request, response }) => {
   const user = request.locals.user as User;
-  const post = await Post.find(request.input("id"));
+  const post = await postsRepository.find(request.input("id"));
 
   if (!post) {
     return response.notFound({ error: "Post not found" });
