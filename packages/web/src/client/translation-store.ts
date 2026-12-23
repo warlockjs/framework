@@ -330,6 +330,7 @@ export function translationsForKeyword(
       `[warlock:web] Translation key "${keyword}" was not in the payload of page "${page}", ` +
         "so the page's client code reads a key the build did not ship. Declare it in the " +
         `page's setup file: export const config = { translations: ["${keyword}"] }. ` +
+        "That also delivers a key another route folder's locales.json owns. " +
         "The value is taken from the full development table.",
     );
     return full;
@@ -339,7 +340,8 @@ export function translationsForKeyword(
     `Translation key "${keyword}" was not delivered to page "${page}"`,
     new Error(
       `The page "${page}" rendered the translation key "${keyword}", which is not in its payload. ` +
-        "Declare the keys it uses with config.translations in the page's setup file.",
+        "Declare the keys it uses with config.translations in the page's setup file, " +
+        "including keys another route folder's locales.json owns.",
     ),
     { kind: "translations", routeName: page },
   );

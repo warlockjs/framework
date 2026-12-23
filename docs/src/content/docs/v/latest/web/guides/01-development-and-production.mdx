@@ -367,7 +367,7 @@ webConnector({ build: { chunks: "merged", precompress: false } });
 
 ### Tuning merged chunks
 
-`"merged"` packs every module that two or more chunks import into shared chunks of 20 KiB to 300 KiB. A merged chunk can hold a module that only some of the pages sharing it need, so a public page may download bytes that only member or admin pages use. The trade is fewer requests against more bytes on those pages. Tune the group with the object form (sizes in bytes):
+`"merged"` packs every module that two or more chunks import into shared chunks of 20 KiB to 300 KiB. A merged chunk can hold a module that only some of the pages sharing it need, so a public page may download bytes that only member or admin pages use. The trade is fewer requests against more bytes on those pages. To prevent it, [give pages a class](#keep-member-only-code-out-of-public-pages). Tune the group with the object form (sizes in bytes):
 
 ```ts title="warlock.config.ts"
 webConnector({
@@ -380,8 +380,37 @@ webConnector({
 | `minSize`       | `20480`  | A merged chunk grows to at least this size before a new one starts.                          |
 | `maxSize`       | `307200` | A merged chunk never grows past this size. Lower it for smaller chunks that load less extra. |
 | `minShareCount` | `2`      | Fewest chunks that must import a module before it is packed. Raise it to merge less.         |
+| `pageClass`     | not set  | The class of each page; see below.                                                           |
 
-All three must be positive (`minShareCount` a whole number) and `minSize` must not exceed `maxSize`; the string forms keep the defaults. `@warlock.js/web/vite` exports the defaults as `MERGED_CHUNK_MIN_SIZE`, `MERGED_CHUNK_MAX_SIZE` and `MERGED_CHUNK_MIN_SHARE_COUNT`, and the option types as `ClientChunksOption`, `MergedChunkOptions` and `ClientCodeSplitting`. For anything else, `build.codeSplitting` receives the Rolldown code-splitting options the chosen mode produces (`false` for `"single"`) and returns the options to use:
+The first three must be positive (`minShareCount` a whole number) and `minSize` must not exceed `maxSize`; the string forms keep the defaults. `@warlock.js/web/vite` exports the defaults as `MERGED_CHUNK_MIN_SIZE`, `MERGED_CHUNK_MAX_SIZE` and `MERGED_CHUNK_MIN_SHARE_COUNT`, and the option types as `ClientChunksOption`, `MergedChunkOptions`, `MergedChunkPage` and `ClientCodeSplitting`.
+
+#### Keep member-only code out of public pages
+
+`pageClass` names the class of each page, and a shared module is then packed only with modules that the same classes use. A public page never downloads a merged module that only member pages need:
+
+```ts title="warlock.config.ts"
+webConnector({
+  build: {
+    chunks: {
+      mode: "merged",
+      pageClass: (page) => {
+        if (page.path.startsWith("/admin")) return "admin";
+        return page.guard === "user" ? "member" : "public";
+      },
+    },
+  },
+});
+```
+
+The build calls it once per page with `name` (route name), `path` (route path), `file` (relative to the app root), `site` in a multi-site app, and `guard`. `guard` is `"user"` when the page, one of its layouts or the root lists `requireUser(...)` in a literal `config.middleware` array; the build does not run middleware, so class pages that are guarded in another way by path or file. Return a name of letters, digits, `-` and `_`; anything else stops the build with an error that names the page.
+
+- Modules every class uses go to `shared`. Modules one class uses go to `shared-<class>`, and modules some classes use go to a chunk named after them, such as `shared-admin-member`.
+- A page uses what it imports, including through its layouts, the root and dynamic imports. The error, forbidden and not-found pages belong to every class, because they can replace any page.
+- Few classes work best. Each one can add chunks, and a chunk that several classes share is written even when it is smaller than `minSize`.
+
+#### Adjust code splitting directly
+
+For anything else, `build.codeSplitting` receives the Rolldown code-splitting options the chosen mode produces (`false` for `"single"`) and returns the options to use:
 
 ```ts title="warlock.config.ts"
 webConnector({
@@ -392,9 +421,9 @@ webConnector({
         ? defaults
         : {
             ...defaults,
-            // Modules under src/admin go to their own "admin" chunk, never into a merged chunk.
+            // The chart library gets its own chunk, never part of a merged chunk.
             groups: [
-              { name: "admin", test: /src[\\/]admin[\\/]/, priority: 20 },
+              { name: "charts", test: /node_modules[\\/]chart\.js[\\/]/, priority: 5 },
               ...defaults.groups,
             ],
           },

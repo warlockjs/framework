@@ -167,7 +167,7 @@ consent banner) always gets a fresh render. Anonymous traffic without cookies
 ## The cache key
 
 ```
-(host) + (normalised path) + "?" + (sorted query) + "|" + locale + "|" + variant + "|vary=" + varyBy
+(host) + (normalised path) + "?" + (sorted query) + "|" + locale + "|" + variant + "|vary=" + varyBy + "|build=" + buildId
 ```
 
 - The key always includes the request `Host` (lower-cased). Before 5.13 the
@@ -194,6 +194,28 @@ consent banner) always gets a fresh render. Anonymous traffic without cookies
   defer.
 - `"|vary=" + varyBy` is appended only when the route declares
   `cache.varyBy(request)` (see above).
+- `"|build=" + buildId` is appended in a built application. See
+  [a new client build starts with a cold cache](#a-new-client-build-starts-with-a-cold-cache).
+
+## A new client build starts with a cold cache
+
+A cached document names the hashed scripts and stylesheets of the build that
+rendered it, and a deploy removes those files. So a production start derives a
+build id from the client build's manifest (`client/.vite/manifest.json`) and
+puts it in every page cache key. There is nothing to configure.
+
+- A deploy that changes client files starts with a cold page cache: the first
+  request for each page renders it again. Entries of the old build are not
+  deleted; they expire by their TTL.
+- Every process and host that runs the same build output derives the same id,
+  so they share entries, and a restart keeps them.
+- In a rolling deploy, old and new processes read and write their own entries
+  on the same store. The namespace and tags do not change, so
+  `invalidatePageCache()` reaches both.
+- A deploy that changes only server code leaves the client manifest, and so the
+  cached pages, as they were. Invalidate their tags when it changes what a page
+  renders.
+- `warlock dev` has no build id.
 
 ## Changed in 5.21
 

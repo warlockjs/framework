@@ -347,7 +347,8 @@ export const config: PageConfig = {
 
 A page whose resolved `robots` contains `noindex`, whether it sets it itself or
 is the not-found page, also emits no `hreflang` alternates, so search engines
-are never told that a page they must not index has translations.
+are never told that a page they must not index has translations. A site that
+serves one language emits none on any page.
 
 Metadata callbacks run only during server-side metadata resolution, after their
 own loader succeeds. They receive readonly `{ data, shared, child? }`; `child`

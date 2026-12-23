@@ -87,13 +87,125 @@ function unwrap(node: ValueNode): ValueNode {
   }
 }
 
-function stringLiteral(node: ValueNode): string | undefined {
-  const value = unwrap(node);
-  if (value.type === "StringLiteral") return value.value;
-  if (value.type === "TemplateLiteral" && value.expressions.length === 0) {
-    return value.quasis[0]?.value.cooked ?? value.quasis[0]?.value.raw;
+type ModuleBinding =
+  | { type: "const"; init: ValueNode; end: number }
+  | { type: "import"; from: string }
+  | { type: "other" };
+
+/** What static string reading needs from a module: its text and top-level bindings. */
+type StringScope = { source: string; bindings: ReadonlyMap<string, ModuleBinding> };
+
+type StringResolution = { value: string } | { reason: string };
+
+function createStringScope(
+  body: ReturnType<typeof parse>["program"]["body"],
+  source: string,
+): StringScope {
+  const bindings = new Map<string, ModuleBinding>();
+
+  for (const statement of body) {
+    if (statement.type === "ImportDeclaration") {
+      for (const specifier of statement.specifiers) {
+        bindings.set(specifier.local.name, { type: "import", from: statement.source.value });
+      }
+      continue;
+    }
+
+    const declaration: unknown =
+      statement.type === "ExportNamedDeclaration" ? statement.declaration : statement;
+    const node = declaration as Statement | null;
+
+    if (node?.type === "VariableDeclaration") {
+      for (const declarator of node.declarations) {
+        if (declarator.id.type !== "Identifier") continue;
+        bindings.set(
+          declarator.id.name,
+          node.kind === "const" && declarator.init
+            ? { type: "const", init: declarator.init as ValueNode, end: declarator.end ?? 0 }
+            : { type: "other" },
+        );
+      }
+    } else if (
+      (node?.type === "FunctionDeclaration" || node?.type === "ClassDeclaration") &&
+      node.id
+    ) {
+      bindings.set(node.id.name, { type: "other" });
+    }
   }
-  return undefined;
+
+  return { source, bindings };
+}
+
+/**
+ * Reads a string without running the module: a literal, a template literal, or
+ * a module-level `const` (declared above its use) built the same way.
+ */
+function resolveString(node: ValueNode, scope: StringScope): StringResolution {
+  const value = unwrap(node);
+  const text = scope.source.slice(value.start ?? 0, value.end ?? 0);
+
+  if (value.type === "StringLiteral") return { value: value.value };
+
+  if (value.type === "TemplateLiteral") {
+    let result = "";
+
+    for (const [index, quasi] of value.quasis.entries()) {
+      result += quasi.value.cooked ?? quasi.value.raw;
+      const expression = value.expressions[index];
+      if (expression === undefined) continue;
+
+      const part = resolveString(expression as ValueNode, scope);
+      if ("reason" in part) return part;
+      result += part.value;
+    }
+
+    return { value: result };
+  }
+
+  if (value.type === "Identifier") {
+    const binding = scope.bindings.get(value.name);
+
+    if (binding === undefined) return { reason: `\`${value.name}\` is not declared in this file` };
+    if (binding.type === "import") {
+      return { reason: `\`${value.name}\` is imported from "${binding.from}"` };
+    }
+    if (binding.type === "other") {
+      return { reason: `\`${value.name}\` is not a module-level \`const\` with a value` };
+    }
+    // Also rules out a constant that refers to itself.
+    if (binding.end > (value.start ?? 0)) {
+      return { reason: `\`${value.name}\` is declared after the place that uses it` };
+    }
+
+    return resolveString(binding.init, scope);
+  }
+
+  return { reason: `${quoted(text)} is computed at run time or is not a string` };
+}
+
+/** Source text in backticks; a template literal already brings its own. */
+function quoted(text: string): string {
+  return text.includes("`") ? text : `\`${text}\``;
+}
+
+function stringValue(node: ValueNode, scope: StringScope): string | undefined {
+  const resolution = resolveString(node, scope);
+  return "value" in resolution ? resolution.value : undefined;
+}
+
+/** The tail of a "must be a string" error: the expression, why, and what to do. */
+function explainString(node: ValueNode, scope: StringScope): string {
+  const resolution = resolveString(node, scope);
+  if ("value" in resolution) return "";
+
+  const expression = scope.source.slice(node.start ?? 0, node.end ?? 0);
+
+  return (
+    `. ${quoted(expression)} cannot be read without running the app: ${resolution.reason}. ` +
+    "Allowed: a string literal, or a template literal or module-level `const` in this file " +
+    "built only from string literals (`as const` and `satisfies` are fine). " +
+    "Fix: write the value out, or declare the constant in this file above `config`"
+  );
 }
 
 function booleanLiteral(node: ValueNode): boolean | undefined {
@@ -168,11 +280,21 @@ function directObject(node: ValueNode, sourceFile: string, name: string): Object
   return value;
 }
 
-function readRoute(value: ValueNode, sourceFile: string): { path: string; name?: string } {
-  const path = stringLiteral(value);
+function readRoute(
+  value: ValueNode,
+  sourceFile: string,
+  scope: StringScope,
+): { path: string; name?: string } {
+  const path = stringValue(value, scope);
   if (path !== undefined) return { path };
 
-  const object = directObject(value, sourceFile, "config.route");
+  const object = unwrap(value);
+  if (object.type !== "ObjectExpression") {
+    fail(
+      sourceFile,
+      `the \`config.route\` export must be a directly exported object literal or a path string${explainString(value, scope)}`,
+    );
+  }
   let routePath: string | undefined;
   let name: string | undefined;
   const seen = new Set<string>();
@@ -186,8 +308,13 @@ function readRoute(value: ValueNode, sourceFile: string): { path: string; name?:
       fail(sourceFile, `config.route has unknown key \`${key}\``);
     if (seen.has(key)) fail(sourceFile, `config.route declares \`${key}\` more than once`);
     seen.add(key);
-    const literal = stringLiteral(member.value);
-    if (literal === undefined) fail(sourceFile, `config.route.\`${key}\` must be a string literal`);
+    const literal = stringValue(member.value, scope);
+    if (literal === undefined) {
+      fail(
+        sourceFile,
+        `config.route.\`${key}\` must be a string literal${explainString(member.value, scope)}`,
+      );
+    }
     if (key === "path") routePath = literal;
     else name = literal;
   }
@@ -248,19 +375,21 @@ function middlewareGuardsUser(node: ValueNode, bindings: ReadonlySet<string>): b
 /** `config.apiRoutes` entries: a route name, or a `prefix.*` pattern (`"orders.*"`). */
 const API_ROUTE_DECLARATION = /^[^*\s]+(?:\.\*)?$/;
 
-/** Reads `config.apiRoutes` as an array of literal, well-formed route declarations. */
-function readApiRoutes(value: ValueNode, sourceFile: string): string[] {
+/** Reads `config.apiRoutes` as an array of static, well-formed route declarations. */
+function readApiRoutes(value: ValueNode, sourceFile: string, scope: StringScope): string[] {
   const array = unwrap(value);
   if (array.type !== "ArrayExpression") {
     fail(sourceFile, "config.apiRoutes must be an array literal of route names");
   }
   const names: string[] = [];
   for (const element of array.elements) {
-    const literal = element === null ? undefined : stringLiteral(element as ValueNode);
+    const literal = element === null ? undefined : stringValue(element as ValueNode, scope);
     if (literal === undefined || !API_ROUTE_DECLARATION.test(literal)) {
       fail(
         sourceFile,
-        'config.apiRoutes entries must be string literals: a route name such as "orders.show", or a prefix pattern such as "orders.*"',
+        `config.apiRoutes entries must be string literals: a route name such as "orders.show", or a prefix pattern such as "orders.*"${
+          element === null ? "" : explainString(element as ValueNode, scope)
+        }`,
       );
     }
     if (!names.includes(literal)) names.push(literal);
@@ -273,6 +402,7 @@ function inspectConfig(
   sourceFile: string,
   kind: ModuleKind,
   bindings: ReadonlySet<string>,
+  scope: StringScope,
 ): Pick<
   ModuleConfigRead,
   | "route"
@@ -329,13 +459,16 @@ function inspectConfig(
       guardsUser = middlewareGuardsUser(member.value, bindings);
     }
     if (key === "actions") actionKeys.push(...literalKeys(member.value));
-    if (key === "route") route = readRoute(member.value, sourceFile);
-    if (key === "apiRoutes") apiRoutes = readApiRoutes(member.value, sourceFile);
+    if (key === "route") route = readRoute(member.value, sourceFile, scope);
+    if (key === "apiRoutes") apiRoutes = readApiRoutes(member.value, sourceFile, scope);
     if (key === "uploads") uploads = readUploads(member.value, sourceFile);
     if (key === "loaders") {
-      const mode = stringLiteral(member.value);
+      const mode = stringValue(member.value, scope);
       if (mode !== "serial" && mode !== "parallel")
-        fail(sourceFile, 'config.loaders must be a "serial" or "parallel" literal');
+        fail(
+          sourceFile,
+          `config.loaders must be a "serial" or "parallel" literal${explainString(member.value, scope)}`,
+        );
       loaders = mode;
     }
     if (key === "islands") {
@@ -349,8 +482,13 @@ function inspectConfig(
       if (value === false) hydrate = false;
     }
     if (key === "prefix") {
-      const value = stringLiteral(member.value);
-      if (value === undefined) fail(sourceFile, "config.prefix must be a string literal");
+      const value = stringValue(member.value, scope);
+      if (value === undefined) {
+        fail(
+          sourceFile,
+          `config.prefix must be a string literal${explainString(member.value, scope)}`,
+        );
+      }
       prefix = value;
     }
     if (key === "strictMode") {
@@ -437,6 +575,7 @@ export function readModuleConfig(
   const actionNames = new Set<string>();
   let configSeen = false;
   const bindings = requireUserBindings(program.body);
+  const strings = createStringScope(program.body, source);
 
   for (const statement of program.body) {
     if (statement.type === "ExportAllDeclaration") {
@@ -501,7 +640,7 @@ export function readModuleConfig(
         fail(sourceFile, "the `config` export must be declared with `const`");
       }
       configSeen = true;
-      const read = inspectConfig(declarator, sourceFile, kind, bindings);
+      const read = inspectConfig(declarator, sourceFile, kind, bindings, strings);
       route = read.route;
       hydrate = read.hydrate;
       islands = read.islands;

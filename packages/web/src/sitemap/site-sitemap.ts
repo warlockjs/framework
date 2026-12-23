@@ -4,7 +4,7 @@ import { Sitemap, type SitemapEntry } from "@warlock.js/sitemap";
 import { createSiteSelector, type SiteSelection } from "../sites/site-selector";
 import type { SitesConfig } from "../sites/site-config.types";
 import { collectSitemapEntries, type CollectedSitemapEntries } from "./collect-sitemap-entries";
-import { resolveSitemapConfig } from "./resolve-sitemap-config";
+import { resolveSitemapConfig, resolveSiteSitemapLocales } from "./resolve-sitemap-config";
 import type { SitemapPageSource } from "./sitemap-page-source";
 
 type MultiSiteWebConfig = {
@@ -141,7 +141,7 @@ export async function collectSiteSitemapEntries({
   return collectSitemapEntries({
     appRoot: appRoot ?? process.cwd(),
     sites: web.sites,
-    locales: resolveSitemapConfig().locales,
+    locales: resolveSiteSitemapLocales(site.site, web.sites[site.site]?.localeRouting),
     site: site.site,
     pageSource,
     supplierContext: {

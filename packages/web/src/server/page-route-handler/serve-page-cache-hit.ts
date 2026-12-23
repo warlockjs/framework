@@ -135,6 +135,8 @@ export async function resolvePageCacheHitOrMiss(options: {
   crawler?: boolean;
   refresh?: PageCacheRefresh;
   translationsRevision?: string;
+  /** Identity of the client build, absent in development. */
+  clientBuildId?: string;
   /** Runs app, layout and page middleware; called only when a HIT was found. */
   middlewareGate?: () => Promise<"passed" | "sent" | "blocked">;
 }): Promise<PageCacheLookupOutcome> {
@@ -228,6 +230,7 @@ export async function resolvePageCacheHitOrMiss(options: {
     variant: pageCacheVariant,
     htmlOnly: options.htmlOnly,
     translationsRevision: options.translationsRevision,
+    buildId: options.clientBuildId,
     site: site?.key,
     tenantKey: site?.tenantKey,
   });

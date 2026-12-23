@@ -26,6 +26,7 @@
  * handler is a lookup over the same table, not an evaluation step.
  */
 import { notePageCacheRoute } from "./page-cache-boot-check";
+import { clientBuildIdOf } from "./page-cache-build-id";
 import { composeRoutePath } from "../routing/compose-route-path";
 import {
   ambiguousMixedRoutePathMessage,
@@ -58,6 +59,7 @@ import { createPageModuleLoader } from "./create-page-module-loader";
 import { resolveLocaleRouting } from "./locale-routing/resolve-locale-routing";
 import { notFoundLocaleCodes, restrictToSiteLocales } from "./locale-routing/site-locale-guard";
 import type { SiteLocaleRouting } from "../sites/site-config.types";
+import { siteLocaleCodesOf, type SiteLocaleCodes } from "../build/site-locale-codes";
 import { stableRouteNames } from "./named-api-routes";
 import { resolvePayloadBudget } from "./payload-budget";
 import {
@@ -98,6 +100,11 @@ import {
 type SiteSlice = {
   readonly site: string;
   readonly localeRouting?: SiteLocaleRouting;
+  /**
+   * Every site's own locale codes. A slice reads the whole manifest's
+   * dictionaries, so each file is checked against its own site's set.
+   */
+  readonly siteLocaleCodes?: SiteLocaleCodes;
 };
 
 function clientModuleIds(entry: { sourceFile: string; setupSourceFile?: string }): string[] {
@@ -251,7 +258,7 @@ function installSitePagesFromManifest(
           pages: manifest.pages.filter((page) => page.site === site),
         },
       },
-      { site, localeRouting: siteConfig.localeRouting },
+      { site, localeRouting: siteConfig.localeRouting, siteLocaleCodes: siteLocaleCodesOf(sites) },
     );
     installed.push(...siteInstalled);
     registerSiteRoutes(site, siteInstalled, sites, "installPageRoutesFromManifest (production)");
@@ -492,13 +499,7 @@ export function installPageRoutesFromManifest(
     {
       localeCodes: config.key<readonly string[] | undefined>("app.localeCodes"),
       localeCode: config.key<string | undefined>("app.localeCode"),
-      // Each site installs on its own (the multi-site split above recurses with
-      // its slice), so only this site's own locales apply here.
-      siteLocaleCodes:
-        siteSlice?.localeRouting?.locales !== undefined &&
-        siteSlice.localeRouting.locales.length > 0
-          ? { [siteSlice.site]: [...siteSlice.localeRouting.locales] }
-          : undefined,
+      siteLocaleCodes: siteSlice?.siteLocaleCodes,
       readSource: (sourceFile) => {
         const source = localeSourceByFile.get(sourceFile);
         if (source === undefined) {
@@ -575,6 +576,7 @@ export function installPageRoutesFromManifest(
   };
 
   const entryPreloads = new Set(hydrationClientModulePreloadUrls);
+  const clientBuildId = clientDir === undefined ? undefined : clientBuildIdOf(clientDir);
   const app = manifest.app;
   // Resolved at build time by the generated barrel; the default applies to a
   // manifest from a build that predates the budget.
@@ -788,6 +790,7 @@ export function installPageRoutesFromManifest(
       clientApiRouteNames: stableRouteNames(page.apiRouteNames ?? []),
       payloadBudget,
       cache,
+      ...(clientBuildId === undefined ? {} : { clientBuildId }),
       renderNotFound,
     };
     const pageHandler = createHandler(handlerOptions);

@@ -1,7 +1,13 @@
 import { transform } from "esbuild";
 import { describe, expect, it } from "vitest";
 import { installHydrationSite } from "../client/hydrate-site";
-import { isHtmlOnlyRoute, publishRouteTable, resetRouteTable } from "../routing/route-table";
+import {
+  href,
+  isHtmlOnlyRoute,
+  knownRouteNames,
+  publishRouteTable,
+  resetRouteTable,
+} from "../routing/route-table";
 import type { ClientPageEntry, ClientRouteComposition } from "../client/runtime/types";
 import { validateClientRouteManifest } from "../client/runtime/manifest";
 import type { DiscoveredPage, DiscoveredRoutablePage } from "./discover-pages";
@@ -303,6 +309,57 @@ describe("generateClientRegistry", () => {
     } finally {
       resetRouteTable();
     }
+  });
+
+  it("writes each route once when the registry already says everything", async () => {
+    const contents = generate([
+      aPage({ routeName: "main.pricing", routePath: "/plans-and-pricing" }),
+      aPage({ routeName: "main.about", routePath: "/about" }),
+    ]);
+
+    expect(contents.split("/plans-and-pricing")).toHaveLength(2);
+
+    const { code } = await transform(contents, { loader: "ts", format: "esm" });
+    const namespace = await importModule(toDataUrl(code));
+    const pages = validateClientRouteManifest(namespace[CLIENT_REGISTRY_EXPORT_NAME]);
+
+    // The table published from the registry stays in place.
+    publishRouteTable(pages, "hydration client entry");
+    try {
+      installHydrationSite({} as Document);
+      expect(href("main.pricing")).toBe("/plans-and-pricing");
+      expect(knownRouteNames()).toEqual(["main.pricing", "main.about"]);
+    } finally {
+      resetRouteTable();
+    }
+  });
+
+  it("adds the site and HTML-only pages to one site's rows and writes out only other sites' rows", async () => {
+    const landing = [
+      aPage({ routeName: "landing.home", routePath: "/landing-home", site: "landing" }),
+      aPage({ routeName: "landing.guide", routePath: "/guide", site: "landing", hydrate: false }),
+    ];
+    const contents = generateClientRegistry({
+      pages: landing,
+      routeTablePages: [
+        ...landing,
+        aPage({ routeName: "platform.home", routePath: "/dashboard", site: "platform" }),
+      ],
+      sites: { landing: { hosts: ["landing.test"] }, platform: { hosts: ["app.test"] } },
+      toImportSpecifier: stubSpecifier,
+    });
+    const { code } = await transform(contents, { loader: "ts", format: "esm" });
+    const namespace = await importModule(toDataUrl(code));
+
+    expect(contents.split("/landing-home")).toHaveLength(2);
+    expect(namespace[CLIENT_ROUTE_TABLE_EXPORT_NAME]).toEqual({
+      entries: [
+        { name: "landing.home", path: "/landing-home", site: "landing" },
+        { name: "landing.guide", path: "/guide", hydrate: false, site: "landing" },
+        { name: "platform.home", path: "/dashboard", site: "platform" },
+      ],
+      sites: { landing: { hosts: ["landing.test"] }, platform: { hosts: ["app.test"] } },
+    });
   });
 
   it("emits a valid, empty registry for zero pages", async () => {

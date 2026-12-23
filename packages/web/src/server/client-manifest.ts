@@ -8,6 +8,7 @@
  * running process, so it is read and parsed once; a cheap `stat` per lookup
  * still notices a file that was rewritten, which then reads again.
  */
+import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 
@@ -35,12 +36,23 @@ export function combinedStylesheetKey(manifest: ClientManifest): string | undefi
 type CachedManifest = {
   readonly version: string;
   readonly manifest: ClientManifest | undefined;
+  /** SHA-256 of the file's bytes, in hex; `undefined` when it cannot be read. */
+  readonly hash: string | undefined;
 };
 
 const manifests = new Map<string, CachedManifest>();
 
 /** The parsed manifest of `clientDir`; `undefined` when it is missing or malformed. */
 export function readClientManifest(clientDir: string): ClientManifest | undefined {
+  return loadManifest(clientDir)?.manifest;
+}
+
+/** A hash of the manifest's bytes, equal wherever the same build output is served. */
+export function clientManifestHash(clientDir: string): string | undefined {
+  return loadManifest(clientDir)?.hash;
+}
+
+function loadManifest(clientDir: string): CachedManifest | undefined {
   const manifestPath = path.join(clientDir, ".vite", "manifest.json");
   let version: string;
 
@@ -53,23 +65,37 @@ export function readClientManifest(clientDir: string): ClientManifest | undefine
   }
 
   const known = manifests.get(manifestPath);
-  if (known !== undefined && known.version === version) return known.manifest;
+  if (known !== undefined && known.version === version) return known;
 
-  const manifest = parseManifest(manifestPath);
-  manifests.set(manifestPath, { version, manifest });
+  const loaded: CachedManifest = { version, ...parseManifest(manifestPath) };
+  manifests.set(manifestPath, loaded);
 
-  return manifest;
+  return loaded;
 }
 
-function parseManifest(manifestPath: string): ClientManifest | undefined {
-  try {
-    const manifest = JSON.parse(readFileSync(manifestPath, "utf-8")) as unknown;
+function parseManifest(manifestPath: string): Pick<CachedManifest, "manifest" | "hash"> {
+  let source: Buffer;
 
-    return typeof manifest === "object" && manifest !== null
-      ? (manifest as ClientManifest)
-      : undefined;
+  try {
+    source = readFileSync(manifestPath);
   } catch {
-    return undefined;
+    return { manifest: undefined, hash: undefined };
+  }
+
+  const hash = createHash("sha256").update(source).digest("hex");
+
+  try {
+    const manifest = JSON.parse(source.toString("utf-8")) as unknown;
+
+    return {
+      manifest:
+        typeof manifest === "object" && manifest !== null
+          ? (manifest as ClientManifest)
+          : undefined,
+      hash,
+    };
+  } catch {
+    return { manifest: undefined, hash };
   }
 }
 

@@ -59,7 +59,8 @@ export default function AboutPage() {
 }
 ```
 
-An explicit route always wins over filesystem derivation. Keep it literal;
+An explicit route always wins over filesystem derivation. Keep it static
+(a literal, or a `const` string from the same file);
 Warlock reads it during discovery without executing application code.
 
 ## Link between pages

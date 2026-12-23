@@ -11,13 +11,19 @@
  */
 import fs from "node:fs";
 import { analyzePageTranslationUsage, type TranslationUsage } from "@warlock.js/core";
+import { formatBytes, serializedBytes } from "../server/payload-budget";
+import { applies } from "./build-route-locale-manifest";
 import { isDiscoveredRoutablePage, type DiscoveredPage } from "./discover-pages";
 import { parseRouteLocaleFile } from "./parse-route-locales";
 import { localeCodesForFile, type SiteLocaleCodes } from "./site-locale-codes";
 import {
-  EVERYTHING_USAGE,
+  borrowKeywords,
+  fullTableFor,
+  localeCodesOf,
+  pruneKeywords,
   serializeUsage,
   sharedTranslationAssets,
+  unprunedUsage,
   type SharedTranslationAsset,
   type TranslationSourceEntries,
 } from "../translations/delivery";
@@ -54,8 +60,12 @@ export type TranslationBuildResult = {
   readonly assets: readonly SharedTranslationAsset[];
   /** The parsed route-locale sources the tables derive from, for build-time payload estimates. */
   readonly sources: readonly TranslationSourceEntries[];
-  /** Every lookup the analyzer could not resolve, once each, as `file:line  text` lines for the build log. */
-  readonly dynamicSites: readonly string[];
+  /**
+   * One build-log line per page that a computed lookup makes ship every group:
+   * the page, the size of its inline translations and the `file:line  text` of
+   * each cause.
+   */
+  readonly dynamicPages: readonly string[];
 };
 
 export type TranslationBuildInput = {
@@ -96,13 +106,43 @@ function localeSources(
   localeFiles: TranslationBuildInput["localeFiles"],
   localeCodes: readonly string[] | undefined,
   siteLocaleCodes: SiteLocaleCodes | undefined,
-): TranslationSourceEntries[] {
+): ReturnType<typeof parseRouteLocaleFile>[] {
   return localeFiles.map((file) =>
     parseRouteLocaleFile({
       sourceFile: file.sourceFile,
       webRoot: file.webRoot,
       source: fs.readFileSync(file.sourceFile, "utf8"),
       localeCodes: localeCodesForFile(file.sourceFile, localeCodes, siteLocaleCodes),
+    }),
+  );
+}
+
+/**
+ * The bytes of translations a page inlines when it ships every group, for its
+ * largest locale: its folder chain's files and the keys it names from others.
+ */
+function inlineBytes(
+  sources: ReturnType<typeof localeSources>,
+  page: { readonly pageFile: string; readonly webRoot: string },
+  usage: TranslationUsage,
+  sharedGroups: readonly string[],
+): number {
+  const chain = sources.filter((source) => applies(source, page));
+
+  return Math.max(
+    0,
+    ...localeCodesOf(sources).map((locale) => {
+      const keywords = borrowKeywords(fullTableFor(chain, locale), {
+        sources,
+        pageFile: page.pageFile,
+        locale,
+        usage,
+        sharedGroups,
+      });
+
+      return serializedBytes(
+        pruneKeywords(keywords as Parameters<typeof pruneKeywords>[0], usage, sharedGroups),
+      );
     }),
   );
 }
@@ -130,15 +170,34 @@ export function buildTranslationManifest(input: TranslationBuildInput): Translat
   ]);
   const errorSetups = errorPages.flatMap((page) => definedOf([page.setupFile, page.appSetupFile]));
 
-  const dynamicSites = new Map<string, string>();
+  const dynamicPages = new Map<string, string>();
 
-  const record = (pageFile: string, analyzed: TranslationUsage): void => {
-    for (const site of analyzed.dynamicSites) {
-      const where = `${input.relativeTo(site.file)}:${site.line}`;
-      dynamicSites.set(`${where}\0${site.text}`, `${where}  ${site.text}`);
-    }
+  const analyze = (graph: Parameters<typeof analyzePageTranslationUsage>[0]): TranslationUsage =>
+    prune
+      ? analyzePageTranslationUsage(graph).usage
+      : unprunedUsage(() => analyzePageTranslationUsage(graph).usage);
 
-    usage[input.relativeTo(pageFile)] = serializeUsage(analyzed);
+  const record = (
+    page: { readonly pageFile: string; readonly webRoot: string },
+    analyzed: TranslationUsage,
+  ): void => {
+    const name = input.relativeTo(page.pageFile);
+
+    usage[name] = serializeUsage(analyzed);
+
+    if (!prune || analyzed.dynamicSites.length === 0) return;
+
+    const causes = new Set(
+      analyzed.dynamicSites.map(
+        (site) => `${input.relativeTo(site.file)}:${site.line}  ${site.text}`,
+      ),
+    );
+    const size =
+      sources.length === 0
+        ? ""
+        : ` ${formatBytes(inlineBytes(sources, page, analyzed, sharedGroups))} of translations inline,`;
+
+    dynamicPages.set(name, `${name}:${size} caused by ${[...causes].join(", ")}`);
   };
 
   for (const page of routable) {
@@ -156,31 +215,27 @@ export function buildTranslationManifest(input: TranslationBuildInput): Translat
       ...definedOf(page.layoutSetupFiles ?? []),
     ];
 
-    const analyzed = prune
-      ? analyzePageTranslationUsage({
-          appSrcRoot: input.srcRoot,
-          entries,
-          setupFiles,
-          keysOnlySetupFiles: errorSetups,
-        }).usage
-      : EVERYTHING_USAGE;
+    const analyzed = analyze({
+      appSrcRoot: input.srcRoot,
+      entries,
+      setupFiles,
+      keysOnlySetupFiles: errorSetups,
+    });
 
-    record(page.pageFile, analyzed);
+    record(page, analyzed);
   }
 
   for (const page of errorPages) {
     record(
-      page.pageFile,
-      prune
-        ? analyzePageTranslationUsage({
-            appSrcRoot: input.srcRoot,
-            // The error and forbidden pages share one analysis: the route
-            // translations a failure binds come from whichever file the
-            // request binds, and either can render for the same failure.
-            entries: errorEntries,
-            setupFiles: errorSetups,
-          }).usage
-        : EVERYTHING_USAGE,
+      page,
+      analyze({
+        appSrcRoot: input.srcRoot,
+        // The error and forbidden pages share one analysis: the route
+        // translations a failure binds come from whichever file the
+        // request binds, and either can render for the same failure.
+        entries: errorEntries,
+        setupFiles: errorSetups,
+      }),
     );
   }
 
@@ -188,7 +243,7 @@ export function buildTranslationManifest(input: TranslationBuildInput): Translat
     manifest: { sharedGroups, prune, usage },
     assets: sharedTranslationAssets(sources, sharedGroups),
     sources,
-    dynamicSites: [...dynamicSites.values()],
+    dynamicPages: [...dynamicPages.values()],
   };
 }
 

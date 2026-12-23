@@ -99,6 +99,20 @@ describe("resolveLocaleAlternates — strategy none, no :locale route", () => {
   });
 });
 
+describe("resolveLocaleAlternates — one language", () => {
+  const single: LocaleRouting = { strategy: "prefix", codes: ["en"], defaultLocale: "en" };
+
+  it("emits no alternates on a prefixed page", () => {
+    expect(resolveLocaleAlternates("/en/posts/x", "/en/posts/:id", single, ORIGIN)).toBeUndefined();
+  });
+
+  it("emits no alternates on a :locale page", () => {
+    const folder: LocaleRouting = { ...single, strategy: "none" };
+
+    expect(resolveLocaleAlternates("/en/about", "/:locale/about", folder, ORIGIN)).toBeUndefined();
+  });
+});
+
 describe("resolveLocaleAlternates — missing origin", () => {
   it("emits nothing when there is no configured public URL", () => {
     const alternates = resolveLocaleAlternates(

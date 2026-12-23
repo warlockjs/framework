@@ -58,7 +58,7 @@ export type GenerateClientRegistryOptions = {
 /** The name of the array the generated module exports. */
 export const CLIENT_REGISTRY_EXPORT_NAME = "pages";
 
-/** Compact name/path/site seed consumed by the hydration entry's route publisher. */
+/** What the hydration entry's route publisher needs beyond the registry's own names and paths. */
 export const CLIENT_ROUTE_TABLE_EXPORT_NAME = "routeTable";
 
 /** Shared with the hydration boot; carries the complete table without importing other-site pages. */
@@ -281,6 +281,63 @@ function entrySource(
   return `  createEntry(${args.join(", ")}),`;
 }
 
+function routeTableEntry(page: DiscoveredRoutablePage): RouteTableEntry {
+  return {
+    name: page.routeName,
+    path: page.routePath,
+    ...(page.hydrate === false ? { hydrate: false as const } : {}),
+    ...(page.site === undefined ? {} : { site: page.site }),
+  };
+}
+
+/**
+ * The table `installHydrationSite` publishes over the registry's own names and
+ * paths. Every document downloads this module, so a row the registry already
+ * holds is read from it in the browser instead of being written a second time:
+ *
+ * - One site with no HTML-only page: the registry says everything, so the table
+ *   is empty and is never published.
+ * - Otherwise the registry's rows are extended with what it lacks (the site and
+ *   the HTML-only names), and only other sites' rows are written out.
+ */
+function routeTableSource(
+  registryPages: readonly DiscoveredRoutablePage[],
+  tablePages: readonly DiscoveredRoutablePage[],
+  sites: RegisteredSites | undefined,
+): string {
+  const htmlOnlyNames = registryPages
+    .filter((page) => page.hydrate === false)
+    .map((page) => page.routeName);
+
+  if (sites === undefined && htmlOnlyNames.length === 0) return JSON.stringify({ entries: [] });
+
+  const site = registryPages[0]?.site;
+
+  // A registry that spans sites has no one site to add to its rows.
+  if (registryPages.some((page) => page.site !== site)) {
+    return JSON.stringify({ entries: tablePages.map(routeTableEntry), sites });
+  }
+
+  const registryNames = new Set(registryPages.map((page) => page.routeName));
+  const otherEntries = tablePages
+    .filter((page) => page.site !== site || !registryNames.has(page.routeName))
+    .map(routeTableEntry);
+  const row = [
+    "name",
+    "path",
+    ...(htmlOnlyNames.length === 0
+      ? []
+      : [`...(${JSON.stringify(htmlOnlyNames)}.includes(name) ? { hydrate: false } : {})`]),
+    ...(site === undefined ? [] : [`site: ${quote(site)}`]),
+  ].join(", ");
+  const entries = [
+    `...${CLIENT_REGISTRY_EXPORT_NAME}.map(({ name, path }) => ({ ${row} }))`,
+    ...otherEntries.map((entry) => JSON.stringify(entry)),
+  ].join(", ");
+
+  return `{ entries: [${entries}]${sites === undefined ? "" : `, sites: ${JSON.stringify(sites)}`} }`;
+}
+
 /**
  * Returns the SOURCE of the client page registry module. Writes nothing.
  *
@@ -302,16 +359,8 @@ export function generateClientRegistry(options: GenerateClientRegistryOptions): 
 
   const declaration = `export const ${CLIENT_REGISTRY_EXPORT_NAME}: readonly ClientPageEntry[] =`;
 
-  const tableEntries: RouteTableEntry[] = routeTablePages
-    .filter(isDiscoveredRoutablePage)
-    .map((page) => ({
-      name: page.routeName,
-      path: page.routePath,
-      ...(page.hydrate === false ? { hydrate: false as const } : {}),
-      ...(page.site === undefined ? {} : { site: page.site }),
-    }));
   const routeTable = [
-    `export const ${CLIENT_ROUTE_TABLE_EXPORT_NAME} = ${JSON.stringify({ entries: tableEntries, sites })};`,
+    `export const ${CLIENT_ROUTE_TABLE_EXPORT_NAME} = ${routeTableSource(routablePages, routeTablePages.filter(isDiscoveredRoutablePage), sites)};`,
     `globalThis[Symbol.for(${quote(CLIENT_ROUTE_TABLE_SLOT)})] = ${CLIENT_ROUTE_TABLE_EXPORT_NAME};`,
   ].join("\n");
   const registry =

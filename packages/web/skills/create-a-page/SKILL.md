@@ -147,7 +147,15 @@ Prefer an explicit stable `name` for links. Without one, Warlock derives a name 
 
 Every segment of a page's URL is written down somewhere: `config.route.path` (or the derived filesystem path), prefixed by positional layouts' `config.prefix` (see the `use-layouts` topic).
 
-The server validates `config` at module ingress without invoking loaders or helpers. Use plain objects and literal route strings; unknown config keys and `route.cache` are refused.
+The server validates `config` at module ingress without invoking loaders or helpers. Use plain inline objects; unknown config keys and `route.cache` are refused.
+
+`route` strings (bare, `path`, `name`), `prefix`, `loaders` and `apiRoutes` entries are read without running the file. Each is a string literal, or a template literal or module-level `const` of the **same file**, declared above `config` and built only from string literals (`as const` / `satisfies` are fine). Imported or computed values fail the build with the file, the expression and the fix:
+
+```ts
+const PREFIX = "/catalog";
+
+export const config = { route: { path: `${PREFIX}/:id`, name: "products.details" } } as const;
+```
 
 ### Validate the page's input — `config.validation`
 
@@ -346,6 +354,14 @@ otherwise read each other's pages. Set `pageCache.namespace` (or
 `PAGE_CACHE_NAMESPACE`) to something unique per deployment, such as `"shop-production"` or `"shop-staging"`. The
 app name alone is not enough to tell staging from production. New apps ship
 `src/config/pageCache.ts` with a namespace already set.
+
+**A new client build**: a built application puts an id of its client build
+(read from `client/.vite/manifest.json`) in every page cache key, so a deploy
+that changes client files starts with a cold page cache and never serves HTML
+that names deleted assets. Old entries expire by their TTL. Processes running
+the same build share entries. Tags and `invalidatePageCache()` work across
+builds. A server-only change keeps the cached pages: invalidate their tags.
+There is no option, and `warlock dev` has no build id.
 
 **Invalidation**:
 
@@ -662,7 +678,7 @@ Keep `route` as a literal object inside `config`. Moving it into its own const a
   `PageFileSegmentNotSupportedError`; use an explicit terminal `*` route
   instead — see [Catch-all segments are refused](#catch-all-segments-are-refused).
 - **`process.env` is refused in the client/universal graph, `PUBLIC_` prefix included.** Read env values in a loader and return them as page data; see the `load-page-data` topic.
-- **Keep `config.route` literal.** A computed route is refused.
+- **Keep `config.route` static.** Same-file `const` strings work; an imported or computed route is refused.
 - **Do not annotate the loader with `: PageLoader`.** That erases the return type `PageProps` needs.
 - **Components receive data, not HTTP objects.** `request` and `response` belong to loaders; the component also renders in the browser.
 - **A default component is synchronous.** Fetch in the loader, then render its result.

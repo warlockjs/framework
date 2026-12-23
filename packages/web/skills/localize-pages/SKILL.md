@@ -51,11 +51,14 @@ modules (dotted words, no spaces) that equals a key also ships, wherever it is
 written: a constant, an object mapping names to keys, a prop or an argument to a
 helper. Such a literal names one key, never a group: `export const site = "client"`
 does not ship `client.*`. A literal that ends in a dot (`"statuses."`) is a prefix.
+A key that another route folder's `locales.json` owns ships to a page whose code names it (a literal, a static prefix or a `config.translations` entry); only the named keys are added, and a computed key must be declared.
 A key used with `count` is stored as variants
 (`items_one`, `items_other`, ...) and the call names the base, `t("cart.items",
 { count })`; naming the base ships every variant. A key built at run time that
 no literal names falls back to every group, and `warlock check` reports it as
-`WL9104` with the file, line and key text; the build log lists the same sites.
+`WL9104` with the file, line and key text; the build log prints one line per
+affected page with its inline translation size and each cause (a translator
+passed to a helper included).
 A plain `config.translations` array only adds keys; it does not resolve a computed
 lookup. The key is accepted in the `config` of a page, a layout and the root (in the module or its setup file). One dynamic site anywhere in the page's graph (page, layouts, root, error
 pages) still ships every group, so fix the site itself (a literal key or a

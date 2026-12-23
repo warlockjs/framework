@@ -91,8 +91,8 @@ function pathForCode(
  * `undefined` when the page is not locale-routed at all (strategy `"none"`
  * and not a `:locale` route — design note bullet "Strategy none → today's
  * behaviour unchanged", mirrored here for `<head>`), when there is no
- * configured origin to build an absolute URL from, or when no locale codes
- * are configured.
+ * configured origin to build an absolute URL from, or when fewer than two
+ * locale codes are configured: one language has no alternates.
  */
 export function resolveLocaleAlternates(
   requestPath: string,
@@ -101,7 +101,7 @@ export function resolveLocaleAlternates(
   origin: string | undefined,
 ): LocaleAlternate[] | undefined {
   if (!origin) return undefined;
-  if (routing.codes.length === 0) return undefined;
+  if (routing.codes.length < 2) return undefined;
 
   const localeFolder = isLocaleFolderRoute(routeEntryPath);
 

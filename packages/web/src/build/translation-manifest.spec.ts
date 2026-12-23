@@ -190,21 +190,38 @@ describe("buildTranslationManifest", () => {
     expect(JSON.parse(assets[0]?.body ?? "{}")).toEqual({ members: { title: expect.any(String) } });
   });
 
-  it("lists each dynamic lookup once with its file, line and key text", () => {
+  it("names each page once with its inline size and the file and line of the cause", () => {
+    write("src/web/dyn/locales.json", JSON.stringify({ label: { en: "Label" } }));
     write(
       "src/web/dyn/index.page.tsx",
-      `export default function P({ k }: { k: string }) {\n  return <p>{trans(k)}</p>;\n}`,
+      `import { useTrans } from "@warlock.js/web";
+import { format } from "web/dyn/format";
+export default function P() {
+  const t = useTrans();
+  return <p>{format(t)}</p>;
+}`,
     );
+    write("src/web/dyn/format.ts", "export const format = (translate) => translate('dyn.label');");
     const base = input();
-    const { dynamicSites } = buildTranslationManifest({
+    const { dynamicPages } = buildTranslationManifest({
       ...base,
+      localeFiles: [
+        {
+          sourceFile: path.join(srcRoot, "web/dyn/locales.json"),
+          webRoot: path.join(srcRoot, "web"),
+        },
+      ],
       pages: [
         routable(path.join(srcRoot, "web/dyn/index.page.tsx"), { routeName: "dyn" }),
         routable(path.join(srcRoot, "web/dyn/index.page.tsx"), { routeName: "dyn-again" }),
       ],
     });
 
-    expect(dynamicSites).toEqual(["src/web/dyn/index.page.tsx:2  k"]);
+    expect(dynamicPages).toEqual([
+      expect.stringMatching(
+        /^src\/web\/dyn\/index\.page\.tsx: .+ of translations inline, caused by src\/web\/dyn\/index\.page\.tsx:5  t$/,
+      ),
+    ]);
   });
 
   it("refuses a shared group that is not a plain group name", () => {

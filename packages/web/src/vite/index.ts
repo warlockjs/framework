@@ -25,6 +25,9 @@ import {
   type SsrBoundaryState,
 } from "./ssr-client-view";
 import type { SitesConfig } from "../sites/site-config.types";
+import { discoverPages } from "../build/discover-pages";
+import { resolveClientChunks } from "./client-chunk-mode";
+import { classifyPages } from "./merged-chunk-classes";
 
 export {
   buildHydrationClient,
@@ -41,6 +44,7 @@ export type {
   ClientCodeSplitting,
   HydrationClientBuildOutput,
   MergedChunkOptions,
+  MergedChunkPage,
 } from "./build-client";
 export { ChunkIntegrityError, CHUNK_INTEGRITY_FILE, readChunkIntegrity } from "./chunk-integrity";
 export type { ChunkIntegrityConflict, ChunkIntegrityRecord } from "./chunk-integrity";
@@ -241,6 +245,19 @@ export async function buildWarlockHydrationClient(
   options: BuildWarlockHydrationClientOptions,
 ): Promise<BuildHydrationClientResult> {
   const islands = path.resolve(options.appRoot, options.srcDir ?? "src", ISLANDS_CLIENT_SOURCE);
+  const { pageClass } = resolveClientChunks(options.chunks).merged;
+  const pageClasses =
+    pageClass === undefined
+      ? undefined
+      : classifyPages(
+          discoverPages({
+            appRoot: options.appRoot,
+            srcDir: options.srcDir,
+            sites: options.sites,
+          }),
+          options.appRoot,
+          pageClass,
+        );
   return buildHydrationClient({
     ...(existsSync(islands) ? { islands } : {}),
     webRoot: options.webRoot,
@@ -250,6 +267,7 @@ export async function buildWarlockHydrationClient(
     cssModulesRoot: options.appRoot,
     previousIntegrity: options.previousIntegrity,
     chunks: options.chunks,
+    ...(pageClasses === undefined ? {} : { pageClasses }),
     codeSplitting: options.codeSplitting,
     // Build logs list output paths relative to the app, not to the installed
     // `@warlock.js/web` package Vite runs from.

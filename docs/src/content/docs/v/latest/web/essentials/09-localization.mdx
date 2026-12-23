@@ -314,6 +314,14 @@ a key are considered: dotted words with no spaces, so prose, class lists and
 import paths are ignored. A literal that matches no key ships nothing. So keys
 you pass around as strings need no declaration; only keys built at run time do.
 
+A page's own dictionary comes from the `locales.json` files of its folder chain.
+When its client code names a key that a file in another route folder owns, such as
+a shared component showing `me.back.title`, the page ships that key too: the
+literal, the keys under a static prefix, and the keys a `config.translations`
+entry names. Only those keys are added, not the rest of the other folder. A
+computed key names nothing, so declare it in `config.translations`; `"*"` covers
+the page's own folder chain only.
+
 ### Count variants
 
 A key used with a `count` is stored as suffixed variants
@@ -344,7 +352,13 @@ The `translations` key is accepted in the `config` of a page, a layout and the r
 one key, and a plain group name declares the group with its subtree. A
 declaration may name a key the page reads only through a helper. `warlock check`
 reports each computed lookup in `src/web` as `WL9104` with its file, line and key
-text, and the build log lists the same sites.
+text. The build log prints one line per page that such a lookup makes ship every
+group, with the size of the page's inline translations and the file and line of
+each cause, including the line where a translator is passed to a helper:
+
+```
+src/web/orders/index.page.tsx: 12.4 kB of translations inline, caused by src/web/orders/index.page.tsx:8  t
+```
 
 When the keys a computed lookup can reach are a closed set, declare the list
 exhaustive:

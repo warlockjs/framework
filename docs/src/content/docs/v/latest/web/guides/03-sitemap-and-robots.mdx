@@ -123,6 +123,21 @@ text and control characters in a path become `%XX` escapes, so a slug with an
 unusual character can never make the file invalid XML. A path you already
 encoded (`encodeURIComponent(slug)`) is left as it is.
 
+## Locales
+
+Each URL is listed once per locale in `app.localeCodes` (or
+`web.sitemap.locales.codes`), with `hreflang` alternates and an `x-default`. A URL
+is `?locale=<code>` unless `web.localeRouting.strategy` prefixes it or
+`web.sitemap.localeUrl` builds it.
+
+A site that serves one language gets one entry per page, with no `?locale=` and no
+alternates: an app with one locale code, or a site whose `localeRouting.locales`
+holds one code. A prefix strategy, a `[locale]` folder, `localePaths` and
+`localeUrl` still shape the path.
+
+In a multi-site app each site's sitemap lists the locales that site serves and
+follows its own routing strategy.
+
 ## HTTP behavior
 
 A small sitemap is served at `path`. Larger or locale-split outputs publish

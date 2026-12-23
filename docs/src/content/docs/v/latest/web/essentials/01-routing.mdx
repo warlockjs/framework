@@ -60,9 +60,23 @@ import type { PageConfig } from "@warlock.js/web";
 export const config: PageConfig = { route: "/products" };
 ```
 
-Warlock reads `config.route` without executing application code. Route
-variables, function calls, computed keys, spreads, and indirect config aliases
-are refused.
+Warlock reads `config.route` without executing application code. The object
+itself must be written inline, but `path`, `name` and a bare route string may
+come from a module-level `const` in the same file:
+
+```ts title="src/web/products/[id].setup.ts"
+const PREFIX = "/catalog";
+
+export const config: PageConfig = {
+  route: { path: `${PREFIX}/:id`, name: "products.show" },
+};
+```
+
+The constant must be declared above `config` and hold a string literal, or a
+template literal whose parts resolve the same way (`as const` and `satisfies`
+are fine). `config.prefix`, `config.loaders` and `config.apiRoutes` entries
+follow the same rule. Imported values, function calls, a route object held in a
+variable, computed keys, spreads and indirect config aliases are refused.
 
 Two pages that resolve to the same effective path or name fail discovery and
 name both files, instead of leaving one page silently unreachable.

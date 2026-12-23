@@ -62,6 +62,33 @@ describe("submitPageAction", () => {
     });
   });
 
+  it.each([400, 401, 403, 409, 422, 429, 503])(
+    "returns actionOnly for a %i { actionData } body and keeps the status",
+    async (status) => {
+      respond(status, stringify({ actionData: { ok: false, formErrors: ["taken"] } }));
+
+      expect(await submitPageAction("/contact", new FormData())).toEqual({
+        type: "actionOnly",
+        actionData: { ok: false, formErrors: ["taken"] },
+        status,
+      });
+    },
+  );
+
+  it.each([
+    [401, JSON.stringify({ error: "Unauthenticated" })],
+    [403, stringify({ other: 1 })],
+    [429, "Too Many Requests"],
+    [500, stringify({ actionData: { ok: false } })],
+  ])("hard-fails a %i that is not the action's own answer", async (status, body) => {
+    respond(status, body);
+
+    expect(await submitPageAction("/contact", new FormData())).toEqual({
+      type: "hard-fail",
+      reason: `status ${status}`,
+    });
+  });
+
   it("returns redirect for 204 with x-warlock-redirect", async () => {
     respond(204, "", { "x-warlock-redirect": "/thanks" });
 

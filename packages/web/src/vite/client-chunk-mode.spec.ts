@@ -45,6 +45,19 @@ describe("resolveClientChunks", () => {
     expect(resolveClientChunkMode({ mode: "merged" })).toBe("merged");
   });
 
+  it("accepts a pageClass function", () => {
+    const pageClass = () => "public";
+
+    expect(resolveClientChunks({ mode: "merged", pageClass }).merged.pageClass).toBe(pageClass);
+    expect(resolveClientChunks({ mode: "merged" }).merged).not.toHaveProperty("pageClass");
+  });
+
+  it("names pageClass when it is not a function", () => {
+    expect(() => resolveClientChunks({ mode: "merged", pageClass: "member" })).toThrow(
+      /pageClass must be a function/,
+    );
+  });
+
   it.each([
     { mode: "split" },
     { mode: "merged", minSize: 0 },

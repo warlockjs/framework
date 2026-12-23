@@ -89,7 +89,9 @@ export type WebBuildOptions = {
    * loading with small shared chunks packed together, far fewer files) or `"single"` (one
    * JavaScript entry and one stylesheet, dynamic imports inlined; single-site apps only).
    * `{ mode: "merged", minSize?, maxSize?, minShareCount? }` tunes the merged group (bytes;
-   * defaults 20 KiB, 300 KiB and 2).
+   * defaults 20 KiB, 300 KiB and 2). Its `pageClass: (page) => string` names the class of each
+   * page, such as `"public"` or `"member"`: modules are then packed per set of classes, and a
+   * public page never downloads a merged module that only member pages need.
    * Chunk names still follow their final bytes, and the integrity check, preload lists and
    * payload budgets work in every mode.
    *
@@ -99,10 +101,9 @@ export type WebBuildOptions = {
   chunks?: ClientChunksOption;
   /**
    * Adjust the Rolldown code-splitting options of the client build. Receives the options the
-   * `chunks` mode produces (`false` for `"single"`) and returns the options to use. A merged
-   * chunk can hold modules only some of its importing pages need; use this (or the `chunks`
-   * object form's `minShareCount` / `maxSize`) to keep member- or admin-only modules out of
-   * chunks that public pages download. A Vite plugin's `outputOptions` hook can change the same
+   * `chunks` mode produces (`false` for `"single"`) and returns the options to use. To keep
+   * member- or admin-only modules out of the chunks public pages download, use `pageClass` in
+   * the `chunks` object form instead. A Vite plugin's `outputOptions` hook can change the same
    * options and runs after this.
    */
   codeSplitting?: (defaults: ClientCodeSplitting) => ClientCodeSplitting;

@@ -90,7 +90,7 @@ function isWithin(directory: string, candidate: string): boolean {
  * (`src/web/locales.json`, `src/web/$sites/locales.json`). Another site's
  * dictionary never matches, because its folder is not above this root.
  */
-function applies(
+export function applies(
   source: { sourceFile: string; webRoot: string },
   page: { pageFile: string; webRoot: string },
 ): boolean {

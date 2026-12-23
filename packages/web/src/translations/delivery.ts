@@ -8,6 +8,7 @@
  * the browser: the browser only reads the URL and the shapes in `./types`.
  */
 import { createHash } from "node:crypto";
+import path from "node:path";
 import type { Keywords } from "@mongez/localization";
 import { isTranslationKeyUsed, usageOf, type TranslationUsage } from "@warlock.js/core";
 import { CLIENT_ASSET_URL_PREFIX } from "../server/client-asset-url-prefix";
@@ -24,6 +25,31 @@ export type TranslationSourceEntries = {
 
 /** A usage that reaches every key: what an unknown page, or a page with pruning turned off, gets. */
 export const EVERYTHING_USAGE: TranslationUsage = usageOf({ dynamic: true });
+
+const warnedDeclarations = new Set<string>();
+
+/**
+ * The usage of a page with `translations.prune: false`: it ships everything,
+ * and the keys it names still say what to borrow from other route folders. A
+ * `config.translations` that cannot be read only costs the borrowed keys here,
+ * so it warns (once) instead of failing the page.
+ */
+export function unprunedUsage(analyze: () => TranslationUsage): TranslationUsage {
+  try {
+    return usageOf({ ...analyze(), dynamic: true });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+
+    if (!warnedDeclarations.has(reason)) {
+      warnedDeclarations.add(reason);
+      console.warn(
+        `[warlock:web] ${reason} The page ships its own folder's translations, but no key of another route folder until this is fixed.`,
+      );
+    }
+
+    return EVERYTHING_USAGE;
+  }
+}
 
 /** The top-level group a flattened key belongs to. */
 export function groupOf(key: string): string {
@@ -203,6 +229,79 @@ function pruneBranch(value: unknown, key: string, usage: TranslationUsage): unkn
   }
 
   return Object.keys(branch).length === 0 ? undefined : branch;
+}
+
+/** A route-locale file with the web root that bounds the pages it may lend keys to. */
+export type RouteTranslationSource = TranslationSourceEntries & { readonly webRoot: string };
+
+function isInside(directory: string, file: string): boolean {
+  const relative = path.relative(directory, file);
+  return relative !== ".." && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
+}
+
+/**
+ * A page's dictionary holds the locale files of its own folder chain. A shared
+ * component may name a key another route folder owns, so every key the usage
+ * names (a literal, a static prefix or a `config.translations` entry) is added
+ * from the other files of the same web root. A computed lookup names nothing
+ * and `"*"` covers the page's own chain only, so neither borrows. Shared groups
+ * are left to the shared table. Returns `keywords` itself when nothing is added.
+ */
+export function borrowKeywords(
+  keywords: Record<string, unknown>,
+  input: {
+    readonly sources: readonly RouteTranslationSource[];
+    readonly pageFile: string;
+    readonly locale: string;
+    readonly usage: TranslationUsage;
+    readonly sharedGroups: readonly string[];
+  },
+): Record<string, unknown> {
+  const isNamed = translationKeyMatcher(
+    usageOf({
+      keys: input.usage.keys,
+      prefixes: input.usage.prefixes.filter((prefix) => prefix !== ""),
+      literals: input.usage.literals,
+      literalPrefixes: input.usage.literalPrefixes,
+    }),
+  );
+  const shared = new Set(input.sharedGroups);
+  let borrowed: Record<string, unknown> | undefined;
+
+  for (const source of input.sources) {
+    if (!isInside(source.webRoot, input.pageFile)) continue;
+
+    for (const [key, perLocale] of Object.entries(source.entries)) {
+      const text = perLocale[input.locale];
+      if (text === undefined || shared.has(groupOf(key)) || !isNamed(key)) continue;
+
+      borrowed ??= copyTree(keywords);
+      const segments = key.split(".");
+      const leaf = segments.pop() as string;
+      let cursor = borrowed;
+
+      for (const segment of segments) {
+        cursor = (cursor[segment] ??= Object.create(null)) as Record<string, unknown>;
+      }
+
+      cursor[leaf] = text;
+    }
+  }
+
+  return borrowed ?? keywords;
+}
+
+function copyTree(tree: Readonly<Record<string, unknown>>): Record<string, unknown> {
+  const copy: Record<string, unknown> = Object.create(null);
+
+  for (const [key, value] of Object.entries(tree)) {
+    copy[key] =
+      typeof value === "object" && value !== null
+        ? copyTree(value as Record<string, unknown>)
+        : value;
+  }
+
+  return copy;
 }
 
 /** The serialized form a production manifest stores for one page's usage. */

@@ -25,6 +25,7 @@ import {
   pruneKeywords,
   sharedTranslationAssets,
   translationLatestUrl,
+  unprunedUsage,
   usageFromRecord,
   type TranslationSourceEntries,
 } from "../translations/delivery";
@@ -185,8 +186,9 @@ export function developmentTranslationDelivery(input: {
     sharedGroups,
     usageFor(sourceFile) {
       const page = pages.get(sourceFile);
-      if (page === undefined || input.prune === false) return EVERYTHING_USAGE;
-      return analyze(page);
+      if (page === undefined) return EVERYTHING_USAGE;
+
+      return input.prune === false ? unprunedUsage(() => analyze(page)) : analyze(page);
     },
     assetFor: (locale) => assets.get(locale),
   };

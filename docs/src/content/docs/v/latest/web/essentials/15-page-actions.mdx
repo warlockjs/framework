@@ -180,6 +180,12 @@ browser-safe schema.
 | `formErrors`   | A helper's `message`, plus messages for inputs without a field |
 | `values`       | Submitted strings, echoed on failure only                      |
 
+`data` is typed by `ok`. When `ok` is `true` it is what the action returns, with
+failure helpers and redirects left out. When `ok` is `false` it holds the
+helper's payload, which has no type of its own: read `errors` and `formErrors`
+instead. An action that calls no failure helper reads `result?.data` without
+checking `ok`.
+
 `values` never includes files, and never includes a field whose name looks secret. The built-in patterns are `*password*`, `*passwd*`, `*passcode*`, `*token*`, `*secret*`, `*otp*`, `cvv`, `cvc`, `*card*number*` and `pin`, matched case-insensitively (`*` matches any run of characters), so `current_password`, `newPassword`, `card_number` and `otp_code` are never echoed. Add your own names with `web.forms.redactValues`; they are added to the built-in list, never replace it. Set `web.forms.echoValues: false` to echo no submitted value at all.
 
 ```ts title="src/config/web.ts"
@@ -209,6 +215,8 @@ The action's `response` is buffered like a loader's, so `header()` and `cookie()
 | Returns data                | Loaders re-run, page renders `200` with `actionData`                                | Page data swaps in place, same URL                                                       |
 | Validation / failure helper | Page renders at `422` (or the helper's status) with `actionData` including `values` | `422`/4xx body of `actionData` only; the page tree is not swapped                        |
 | Throws                      | Error page through the normal boundary                                              | Page stays; `routerEvents.onNavigationError` fires                                       |
+
+Any 4xx the action answers with, and the 503 of `serviceUnavailable`, reaches `useActionData()` with its real status. A reply with no `actionData` body, such as a 401 or 429 sent by middleware, is a failed submission instead: the page stays and `routerEvents.onNavigationError` fires.
 
 The JS replies in the right-hand column are web's own data format. An app-wide `http.errorResponse` formatter never rewrites them: core leaves every reply to a request carrying the `x-warlock-data` header untouched, so a failed action's 422 `{ actionData }` reaches `useActionData()` as the action produced it.
 

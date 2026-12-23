@@ -163,6 +163,10 @@ Locale codes/defaults come from `app.localeCodes` and `app.localeCode`,
 unless overridden under `sitemap.locales`. Each URL expands once per configured
 locale with hreflang alternates. Active locale routing determines prefixed
 URLs; `localeUrl` overrides that convention and a page's `localePaths` wins.
+A site that serves one language (one `app.localeCodes` entry, or a site whose
+`localeRouting.locales` has one) gets one entry per page with no `?locale=` and
+no alternates. A multi-site sitemap lists each site's own locales and follows
+its routing strategy.
 
 Above 50,000 collected entries, or with `locales.splitByLocale`, the main
 endpoint serves an index. Shards use generation-specific URLs under

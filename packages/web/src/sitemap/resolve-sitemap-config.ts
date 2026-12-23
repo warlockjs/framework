@@ -6,6 +6,10 @@
  * declared, not where every namespace's defaults are folded in.
  */
 import { config, getPublicUrl, storagePath } from "@warlock.js/core";
+import {
+  resolveLocaleRouting,
+  type LocaleRoutingConfig,
+} from "../server/locale-routing/resolve-locale-routing";
 import { isPrefixedLocale, readLocaleRouting, type LocaleRouting } from "../routing/locale-routing";
 import { withLocalePrefix } from "../routing/locale-prefixed-paths";
 import { MissingPublicUrlError } from "./errors";
@@ -159,8 +163,12 @@ export function resolveSitemapConfig(): ResolvedSitemapConfig {
   const codes = localesConfig?.codes ?? config.key<string[]>("app.localeCodes", []) ?? [];
   // Mirrors `resolveLocaleConfiguration()` (`core/src/config/locale-configuration.ts`):
   // `app.localeCode` is the ONE place the app's default locale is declared.
-  const defaultLocale =
-    localesConfig?.defaultLocale ?? config.key<string>("app.localeCode") ?? undefined;
+  const appCodes = config.key<string[]>("app.localeCodes", []) ?? [];
+  // An app with one locale code serves one language, whatever `app.localeCode` says.
+  const singleLanguage = appCodes.length === 1 && codes.length === 1 && codes[0] === appCodes[0];
+  const defaultLocale = singleLanguage
+    ? appCodes[0]
+    : (localesConfig?.defaultLocale ?? config.key<string>("app.localeCode") ?? undefined);
 
   // Design note §D.1: "the codes/default are the same as the routing's" —
   // `readLocaleRouting()` reads the SAME `app.localeCodes`/`app.localeCode`
@@ -230,6 +238,42 @@ export function resolveSitemapConfig(): ResolvedSitemapConfig {
     regenerate: {
       onBoot: sitemapConfig?.regenerate?.onBoot ?? true,
     },
+  };
+}
+
+/**
+ * The locale matrix of one site's sitemap: the sitemap's codes narrowed to the
+ * ones the site serves, and URLs following the site's own routing strategy.
+ */
+export function resolveSiteSitemapLocales(
+  siteKey: string,
+  localeRouting: LocaleRoutingConfig | undefined,
+): ResolvedSitemapConfig["locales"] {
+  const locales = resolveSitemapConfig().locales;
+  const routing = resolveLocaleRouting(localeRouting, siteKey);
+
+  // Without `app.localeCodes` there is no per-site set to narrow to.
+  if (routing.codes.length === 0) return locales;
+
+  const served = locales.codes.filter((code) => routing.codes.includes(code));
+  const singleLanguage = routing.codes.length === 1;
+  const codes = singleLanguage || served.length === 0 ? routing.codes : served;
+  const narrowed =
+    localeRouting?.locales !== undefined || localeRouting?.defaultLocale !== undefined;
+  const active = routing.strategy !== "none";
+
+  return {
+    ...locales,
+    codes,
+    defaultLocale: singleLanguage
+      ? codes[0]
+      : narrowed
+        ? routing.defaultLocale
+        : locales.defaultLocale,
+    localeUrl:
+      config.get("web", {}).sitemap?.localeUrl ??
+      (active ? routingAwareLocaleUrl(routing) : undefined),
+    localeRoutingActive: active,
   };
 }
 

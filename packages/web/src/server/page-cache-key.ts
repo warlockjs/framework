@@ -39,6 +39,8 @@ export type PageCacheKeyInput = {
   queryAllowlist?: readonly string[];
   /** Content identity of route-owned translations, absent for legacy registration. */
   translationsRevision?: string;
+  /** Identity of the client build (`page-cache-build-id.ts`), absent in development. */
+  buildId?: string;
   /** Selected multi-site identity, absent in single-site applications. */
   site?: string;
   /** Resolver identity within a selected site, when applicable. */
@@ -150,7 +152,8 @@ function normaliseQuery(
 /**
  * Composes the server-side page cache key:
  * `host + (normalised path) + "?" + (sorted query) + "|" + locale + "|" + variant`,
- * plus `"|vary=" + varyBy` when the route declares one.
+ * plus `"|vary=" + varyBy` when the route declares one and `"|build=" + buildId`
+ * in a built application.
  *
  * The `variant` is decided by the CALLER from `wantsData` alone — a request
  * that asks for NDJSON on a cache-eligible route still resolves to the
@@ -167,6 +170,7 @@ export function computePageCacheKey(input: PageCacheKeyInput): string {
     input.translationsRevision === undefined
       ? ""
       : `|translations=${encodeURIComponent(input.translationsRevision)}`;
+  const build = input.buildId === undefined ? "" : `|build=${encodeURIComponent(input.buildId)}`;
   const site = input.site === undefined ? "" : `|site=${encodeURIComponent(input.site)}`;
   const htmlOnly = input.htmlOnly === true ? "|hydrate=0" : "";
   const tenantKey =
@@ -174,5 +178,5 @@ export function computePageCacheKey(input: PageCacheKeyInput): string {
 
   // The host is URI-component encoded so no host value can forge the path
   // part of another entry's key.
-  return `${encodeURIComponent(host)}${pathname}?${query}|${input.locale}|${input.variant}${vary}${translations}${site}${tenantKey}${htmlOnly}`;
+  return `${encodeURIComponent(host)}${pathname}?${query}|${input.locale}|${input.variant}${vary}${translations}${build}${site}${tenantKey}${htmlOnly}`;
 }

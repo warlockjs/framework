@@ -365,22 +365,94 @@ function isServerExportDeclaration(stmt: any): boolean {
   return false;
 }
 
+/** Nodes that are pure types: nothing under them is read at run time. */
+const TYPE_ONLY_NODE_TYPES = new Set([
+  "TSTypeAnnotation",
+  "TSTypeParameterDeclaration",
+  "TSTypeParameterInstantiation",
+  "TSInterfaceDeclaration",
+  "TSTypeAliasDeclaration",
+  "TSDeclareFunction",
+  "TSExpressionWithTypeArguments",
+  "TSClassImplements",
+]);
+
+/** TS wrappers around a runtime expression: only the expression is a value. */
+const TYPE_WRAPPER_NODE_TYPES = new Set([
+  "TSAsExpression",
+  "TSSatisfiesExpression",
+  "TSNonNullExpression",
+  "TSTypeAssertion",
+  "TSInstantiationExpression",
+]);
+
 /**
- * Generic duck-typed AST walk for local declaration attribution.
- * Collects every `Identifier`/`JSXIdentifier` name reachable from `node`,
- * used to retain local declarations referenced after server exports are
- * removed. Import liveness is resolved separately through Babel bindings.
- * Over-collecting a property key can retain an unnecessary local declaration,
- * but cannot remove one that is still needed.
+ * Whether `record[key]` only NAMES something (a property, member, label or
+ * re-exported name) rather than reading a binding. Computed keys and members
+ * are reads; a shorthand property is read through its `value` node.
  */
-function collectIdentifierNames(node: unknown, names: Set<string>): void {
+function isNameOnlyChild(record: any, key: string): boolean {
+  switch (record.type) {
+    case "ObjectProperty":
+    case "ObjectMethod":
+    case "ClassProperty":
+    case "ClassMethod":
+    case "ClassAccessorProperty":
+      return key === "key" && !record.computed;
+    case "MemberExpression":
+    case "OptionalMemberExpression":
+      return key === "property" && !record.computed;
+    case "JSXMemberExpression":
+      return key === "property";
+    case "JSXAttribute":
+      return key === "name";
+    case "LabeledStatement":
+    case "BreakStatement":
+    case "ContinueStatement":
+      return key === "label";
+    case "TSEnumMember":
+      return key === "id";
+    case "ExportSpecifier":
+      return key === "exported";
+    default:
+      return false;
+  }
+}
+
+/** A node with no run-time read of a binding of this file anywhere under it. */
+function isNeverRead(record: Record<string, unknown>): boolean {
+  if (TYPE_ONLY_NODE_TYPES.has(record.type as string)) return true;
+  // `import.meta`, `new.target` and `#name` never refer to a module binding.
+  if (record.type === "MetaProperty" || record.type === "PrivateName") return true;
+  // `export { a } from "m"` names bindings of "m", not of this file.
+  return record.type === "ExportNamedDeclaration" && Boolean(record.source);
+}
+
+/**
+ * Generic duck-typed AST walk for local declaration attribution. Collects
+ * every `Identifier`/`JSXIdentifier` that can read a binding at run time,
+ * used to retain local declarations referenced after server exports are
+ * removed. Types, property keys and member names are not reads. Anything not
+ * listed as such counts as one: keeping an unused declaration is safer than
+ * removing a needed one. Import liveness is resolved separately through Babel
+ * bindings.
+ *
+ * `everyName` collects types, keys and member names too, for the one decision
+ * where a bare mention is enough (the refusal of an unread initializer).
+ */
+function collectIdentifierNames(node: unknown, names: Set<string>, everyName = false): void {
   if (!node || typeof node !== "object") return;
   if (Array.isArray(node)) {
-    for (const item of node) collectIdentifierNames(item, names);
+    for (const item of node) collectIdentifierNames(item, names, everyName);
     return;
   }
   const record = node as Record<string, unknown>;
   if (typeof record.type !== "string") return;
+  if (!everyName && isNeverRead(record)) return;
+  if (!everyName && TYPE_WRAPPER_NODE_TYPES.has(record.type)) {
+    collectIdentifierNames(record.expression, names);
+    return;
+  }
   if (record.type === "Identifier" || record.type === "JSXIdentifier") {
     names.add((record as any).name);
   }
@@ -395,7 +467,8 @@ function collectIdentifierNames(node: unknown, names: Set<string>): void {
     ) {
       continue;
     }
-    collectIdentifierNames(record[key], names);
+    if (!everyName && isNameOnlyChild(record, key)) continue;
+    collectIdentifierNames(record[key], names, everyName);
   }
 }
 
@@ -805,12 +878,12 @@ export function projectModule(code: string, filePath: string): ProjectionResult 
    * declaration does not count as a use of ITSELF either — otherwise a
    * self-recursive server-only helper would pin its own binding alive forever.
    *
-   * Over-collecting (an object property key, a shadowing parameter) only ever
+   * Over-collecting (a shadowing parameter or binding) only ever
    * biases toward KEEPING, never toward dropping something still needed — the
    * safe direction for a heuristic that must not guess in the removal
    * direction.
    */
-  function collectSurvivingNames(): Set<string> {
+  function collectSurvivingNames(everyName = false): Set<string> {
     const names = new Set<string>();
     for (const stmt of body) {
       if (stmt.type === "ImportDeclaration") continue;
@@ -823,7 +896,7 @@ export function projectModule(code: string, filePath: string): ProjectionResult 
         // import or local alive. Reading the removed config declarator here
         // would falsely retain its server-only dependency graph.
         for (const declarator of variableExport.keep) {
-          collectIdentifierNames(declarator, own);
+          collectIdentifierNames(declarator, own, everyName);
           const declared = new Set<string>();
           collectPatternNames(declarator.id, declared);
           for (const name of declared) own.delete(name);
@@ -839,7 +912,7 @@ export function projectModule(code: string, filePath: string): ProjectionResult 
           }
         }
       } else {
-        collectIdentifierNames(stmt, own);
+        collectIdentifierNames(stmt, own, everyName);
         if (DECLARATION_STATEMENT_TYPES.has(stmt.type)) {
           for (const name of declaredNames(stmt)) own.delete(name);
         }
@@ -869,8 +942,13 @@ export function projectModule(code: string, filePath: string): ProjectionResult 
     if (changed) survivingNames = collectSurvivingNames();
   }
 
+  const mentionedNames = collectSurvivingNames(true);
+
   for (const local of localDeclarations) {
     if (local.removed || hasSurvivingReader(local, survivingNames)) continue;
+    // A type or property that mentions it says the client side knows this name,
+    // so it ships as declared instead of failing the build.
+    if (hasSurvivingReader(local, mentionedNames)) continue;
 
     // Nothing the client keeps reads it, so it belongs to the server exports
     // being removed — but its initializer can RUN, and a side effect is not

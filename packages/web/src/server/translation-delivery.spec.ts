@@ -149,6 +149,35 @@ describe("development translation delivery", () => {
     expect(delivery.usageFor(page).keys).toEqual(["members.title"]);
   });
 
+  it("with pruning off, ships everything and warns about an unreadable config.translations", () => {
+    const root = tempRoot();
+    const page = path.join(root, "src/web/index.page.tsx");
+    const setup = path.join(root, "src/web/index.setup.ts");
+    fs.mkdirSync(path.dirname(page), { recursive: true });
+    fs.writeFileSync(page, `export default () => trans("orders.title");`, "utf8");
+    fs.writeFileSync(setup, "export const config = {};", "utf8");
+
+    const usage = () =>
+      developmentTranslationDelivery({
+        sources,
+        appSrcRoot: path.join(root, "src"),
+        pages: [{ pageFile: page, entries: [page], setupFiles: [setup] }],
+        prune: false,
+      }).usageFor(page);
+
+    expect(usage()).toMatchObject({ dynamic: true, keys: ["orders.title"] });
+
+    fs.writeFileSync(setup, "export const config = { translations: ownKeys };", "utf8");
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => undefined);
+
+    try {
+      expect(usage()).toMatchObject({ dynamic: true });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("config.translations"));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it("re-reads only the changed file for each page after a shared file is saved", () => {
     const root = tempRoot();
     const src = path.join(root, "src");

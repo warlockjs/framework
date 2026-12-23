@@ -111,6 +111,11 @@ function toEntry(
  * With no locales configured (`matrix.codes` empty) this degrades to a
  * single, alternate-free entry at the page's own path — the single-locale
  * app that never opted into locale expansion at all.
+ *
+ * One configured locale that is also the default is a single-language site:
+ * one entry, no alternates and no `?locale=`. A `localePaths` slug, a
+ * `:locale` segment and `localeUrl` (which carries the routing prefix) still
+ * shape the path.
  */
 export function expandLocaleEntries(
   url: SitemapPageUrl,
@@ -119,6 +124,18 @@ export function expandLocaleEntries(
 ): CollectedEntry[] {
   if (matrix.codes.length === 0) {
     return [{ entry: toEntry(url.path, url, route) }];
+  }
+
+  const [only] = matrix.codes as [string];
+
+  if (matrix.codes.length === 1 && matrix.defaultLocale === only) {
+    const path =
+      url.localePaths?.[only] ??
+      (hasLocaleParam(url.path)
+        ? substituteLocaleParam(url.path, only)
+        : (matrix.localeUrl?.(url.path, only) ?? url.path));
+
+    return [{ localeCode: only, entry: toEntry(path, url, route) }];
   }
 
   const alternates: SitemapAlternate[] = matrix.codes.map((code) => ({

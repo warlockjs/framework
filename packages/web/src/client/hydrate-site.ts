@@ -27,7 +27,7 @@ export function installHydrationSite(document: Document): void {
   if (routeTable === undefined) return;
 
   // The loader registry published by the bootstrap has no HTML-only policy.
-  // Reuse it for single-site apps that have no HTML-only pages.
+  // Reuse it for single-site apps that have no HTML-only pages; their table is empty.
   if (routeTable.sites === undefined) {
     if (routeTable.entries.some((entry) => entry.hydrate === false)) {
       publishRouteTable(routeTable.entries, "hydration client entry");

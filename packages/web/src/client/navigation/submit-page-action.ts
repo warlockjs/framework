@@ -30,7 +30,7 @@ export type SubmitPageActionResult =
       url: string;
     }
   | {
-      /** 4xx with `{ actionData }` only: apply the errors, keep the tree. */
+      /** A failure status with `{ actionData }` only: apply the errors, keep the tree. */
       type: "actionOnly";
       actionData: Readonly<Record<string, unknown>>;
       status: number;
@@ -52,6 +52,14 @@ export type SubmitPageActionResult =
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * The statuses an action failure helper can answer with: every 4xx, plus the
+ * 503 of `serviceUnavailable`.
+ */
+function carriesActionData(status: number): boolean {
+  return (status >= 400 && status < 500) || status === 503;
 }
 
 export async function submitPageAction(
@@ -105,7 +113,7 @@ export async function submitPageAction(
     return { type: "hard-fail", reason: result.reason };
   }
 
-  if (response.status === 422) {
+  if (carriesActionData(response.status)) {
     try {
       const body: unknown = parse(await response.text());
 
@@ -113,9 +121,11 @@ export async function submitPageAction(
         return { type: "actionOnly", actionData: body.actionData, status: response.status };
       }
     } catch {
-      // Falls through to the hard failure below.
+      // Not the action's own answer (middleware, proxy): the hard failure below.
     }
+  }
 
+  if (response.status === 422) {
     return { type: "hard-fail", reason: "status 422 without an actionData body" };
   }
 

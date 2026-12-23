@@ -27,6 +27,12 @@ import {
   ISLANDS_CLIENT_ENTRY_NAME,
   type HydrationClientEntry,
 } from "./hydration-entries";
+import {
+  mergedClassGroups,
+  type ChunkingContext,
+  type MergedChunkClasses,
+  type MergedClassGroupsOptions,
+} from "./merged-chunk-classes";
 
 export interface BuildHydrationClientOptions {
   /** Absolute path to the optional island registry entry. */
@@ -69,8 +75,10 @@ export interface BuildHydrationClientOptions {
    * file name that maps to different bytes than the record fails the build.
    */
   previousIntegrity?: ChunkIntegrityRecord;
-  /** How the bundle is split into files. Default `"split"`. A mode name, or `{ mode: "merged", minSize?, maxSize?, minShareCount? }`. */
+  /** How the bundle is split into files. Default `"split"`. A mode name, or `{ mode: "merged", minSize?, maxSize?, minShareCount?, pageClass? }`. */
   chunks?: ClientChunksOption;
+  /** The app's pages by class. Required when `chunks.pageClass` is set; see `classifyPages`. */
+  pageClasses?: MergedChunkClasses;
   /**
    * Adjust Rolldown code splitting. Receives the options this build would use
    * for the chosen `chunks` mode (`false` for `"single"`) and returns the options
@@ -128,6 +136,7 @@ export {
   type ClientChunkMode,
   type ClientChunksOption,
   type MergedChunkOptions,
+  type MergedChunkPage,
 } from "./client-chunk-mode";
 
 /** The Rolldown `codeSplitting` value of a client build (`false` turns splitting off). */
@@ -135,7 +144,7 @@ export type ClientCodeSplitting =
   | false
   | {
       groups: Array<{
-        name: string | ((id: string) => string | undefined);
+        name: string | ((id: string, context?: ChunkingContext) => string | undefined);
         priority?: number;
         minShareCount?: number;
         minSize?: number;
@@ -155,6 +164,7 @@ export function clientCodeSplitting(
   },
   runtimeModuleId?: string,
   hasIslands = false,
+  pageClasses?: Omit<MergedClassGroupsOptions, "merged">,
 ): ClientCodeSplitting {
   if (mode === "single") return false;
 
@@ -176,7 +186,9 @@ export function clientCodeSplitting(
     });
   }
 
-  if (mode === "merged") {
+  if (mode === "merged" && pageClasses !== undefined && pageClasses.classes.names.length > 0) {
+    groups.push(...mergedClassGroups({ ...pageClasses, merged }));
+  } else if (mode === "merged") {
     groups.push({
       name: "shared",
       minShareCount: merged.minShareCount,
@@ -305,10 +317,19 @@ export async function buildHydrationClient(
         'hydration entry, and one file cannot hold more than one. Use "merged", or build one site per app.',
     );
   }
+  if (mergedChunks.pageClass !== undefined && options.pageClasses === undefined) {
+    throw new TypeError(
+      "Cannot build the hydration client: chunks.pageClass needs the pageClasses build option.",
+    );
+  }
   const entryPath = realpathSync(entry.sourcePath);
   const runtimeModuleId = toPosix(
     path.join(path.dirname(entryPath), `start-hydration${path.extname(entryPath)}`),
   );
+  const hydrationInputs =
+    siteNames === undefined
+      ? { [entry.name]: entry.sourcePath }
+      : createHydrationSiteInputs(entry, siteNames);
   const viteResult = await build({
     root: viteRoot,
     customLogger,
@@ -340,9 +361,7 @@ export async function buildHydrationClient(
       rolldownOptions: {
         external: options.external,
         input: {
-          ...(siteNames === undefined
-            ? { [entry.name]: entry.sourcePath }
-            : createHydrationSiteInputs(entry, siteNames)),
+          ...hydrationInputs,
           ...(options.islands === undefined
             ? {}
             : { [ISLANDS_CLIENT_ENTRY_NAME]: options.islands }),
@@ -366,6 +385,20 @@ export async function buildHydrationClient(
               mergedChunks,
               runtimeModuleId,
               options.islands !== undefined,
+              options.pageClasses === undefined
+                ? undefined
+                : {
+                    classes: options.pageClasses,
+                    entryModules: Object.values(hydrationInputs).map((input) =>
+                      input.replace(entry.sourcePath, toPosix(entryPath)),
+                    ),
+                    everyClassModules: [
+                      runtimeModuleId,
+                      ...(options.islands === undefined
+                        ? []
+                        : [toPosix(realpathSync(options.islands))]),
+                    ],
+                  },
             ),
           ),
         },

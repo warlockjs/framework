@@ -2,6 +2,7 @@ import type { Keywords } from "@mongez/localization";
 import { createHash } from "node:crypto";
 
 import type { RouteLocaleManifest } from "../build/build-route-locale-manifest";
+import { borrowKeywords } from "../translations/delivery";
 import {
   deliverTranslations,
   type DeliveredTranslations,
@@ -58,8 +59,8 @@ export function createRouteTranslationsResolver(
       );
     }
 
-    const keywords = page.translationsByLocale[locale];
-    if (keywords === undefined) {
+    const own = page.translationsByLocale[locale];
+    if (own === undefined) {
       throw new Error(
         `Route translations for source ${JSON.stringify(sourceFile)} have no locale ${JSON.stringify(locale)}.`,
       );
@@ -68,6 +69,17 @@ export function createRouteTranslationsResolver(
     const key = `${sourceFile}\u0000${locale}`;
     const existing = snapshots.get(key);
     if (existing !== undefined) return existing;
+
+    const keywords =
+      delivery === undefined
+        ? own
+        : borrowKeywords(own, {
+            sources: manifest.sources,
+            pageFile: sourceFile,
+            locale,
+            usage: delivery.usageFor(sourceFile),
+            sharedGroups: delivery.sharedGroups,
+          });
 
     const frozen = copyAndFreeze(keywords) as Readonly<Keywords>;
     const snapshot: RouteTranslations = Object.freeze({

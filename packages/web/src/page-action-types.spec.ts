@@ -1,6 +1,13 @@
 import { v } from "@warlock.js/seal";
 import { describe, expectTypeOf, it } from "vitest";
-import type { PageActionConfig, PageActionContext, PageConfig } from "./index";
+import type {
+  ActionData,
+  ActionState,
+  PageActionConfig,
+  PageActionContext,
+  PageConfig,
+  useActionData,
+} from "./index";
 
 /** The docs' own example (web/essentials/15-page-actions), verbatim in shape. */
 const config = {
@@ -95,5 +102,46 @@ describe("page action public types", () => {
   it("rejects an unknown key inside an action config", () => {
     // @ts-expect-error `schema` is the page validation shape, not an action's
     const _wrong = { action: { schema: v.object({}) } } satisfies PageConfig;
+  });
+
+  it("leaves failure and redirect signals out of an action's success data", () => {
+    async function save({ response }: PageActionContext) {
+      if (Math.random() > 0.5) return response.forbidden({ message: "no" });
+      if (Math.random() > 0.5) return response.redirect("/");
+      return { id: "1" };
+    }
+    async function rename() {
+      return { name: "new" };
+    }
+
+    function page(
+      saved: NonNullable<ReturnType<typeof useActionData<typeof save>>>,
+      renamed: NonNullable<ReturnType<typeof useActionData<typeof rename>>>,
+    ) {
+      if (saved.ok) expectTypeOf(saved.data).toEqualTypeOf<{ id: string } | undefined>();
+      else expectTypeOf(saved.data).toEqualTypeOf<ActionData<typeof save> | undefined>();
+
+      // No failure helper, so `data` reads without narrowing on `ok`.
+      expectTypeOf(renamed.data).toEqualTypeOf<{ name: string } | undefined>();
+    }
+
+    expectTypeOf(page).toBeFunction();
+  });
+
+  it("keeps the reads that do not check `ok`", () => {
+    async function save({ response }: PageActionContext) {
+      if (Math.random() > 0.5) return response.conflict({ message: "no" });
+      return { id: "1" };
+    }
+
+    function page(saved: ReturnType<typeof useActionData<typeof save>>) {
+      const annotated: ActionState<ActionData<typeof save>> | undefined = saved;
+      const id: string | undefined = saved?.data && "id" in saved.data ? saved.data.id : undefined;
+      const fieldError: string | undefined = saved?.errors["id"];
+
+      return [annotated, id, fieldError, saved?.ok === false && saved.formErrors[0]];
+    }
+
+    expectTypeOf(page).toBeFunction();
   });
 });

@@ -859,11 +859,11 @@ export async function generatePagesBarrel(
     options: options.translations,
   });
 
-  if (translations.dynamicSites.length > 0) {
+  if (translations.dynamicPages.length > 0) {
     console.warn(
       [
-        "Translation lookups computed at runtime make the pages that render them ship every translation group:",
-        ...translations.dynamicSites.map((site) => `  ${site}`),
+        "Translation lookups computed at runtime make these pages ship every translation group:",
+        ...translations.dynamicPages.map((page) => `  ${page}`),
         "A plain config.translations array only adds keys; remove the computed lookup (use a static prefix such as `statuses.${status}`), or declare config.translations = { keys: [...], exhaustive: true } on the page to cover it.",
       ].join("\n"),
     );

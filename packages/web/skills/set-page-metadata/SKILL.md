@@ -243,7 +243,7 @@ export default function PricingPage() {
 What the framework does per locale without being asked:
 
 - `openGraph.locale` becomes the request locale and `openGraph.alternateLocales` the other locales of the page, when you do not set them.
-- On a locale-routed page (a `[locale]` folder or a configured `web.localeRouting` strategy) it emits a `<link rel="alternate" hreflang>` set built by swapping the locale prefix of the current path, and a self-canonical.
+- On a locale-routed page (a `[locale]` folder or a configured `web.localeRouting` strategy) it emits a `<link rel="alternate" hreflang>` set built by swapping the locale prefix of the current path, and a self-canonical. A site that serves one language gets no `hreflang` links.
 
 ### Slugs that differ per locale: `alternates`
 

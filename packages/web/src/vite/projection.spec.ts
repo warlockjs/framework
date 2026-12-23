@@ -1101,3 +1101,73 @@ describe("projection page actions", () => {
     expect(out).not.toMatch(/function action\b/);
   });
 });
+
+describe("projection counts only run-time reads of a module binding", () => {
+  const setup = (helper: string, extra: string, clientBody = "") =>
+    [
+      `import { readItem } from "./data.server";`,
+      `const ${helper} = (id: string) => readItem(id);`,
+      extra,
+      `export const config = { route: { path: "/x" } };`,
+      `export async function loader() { return { first: ${helper}("a") }; }`,
+      `export function register() { ${clientBody} }`,
+    ].join("\n");
+
+  const keepsServerImport = (extra: string, clientBody = "") =>
+    projectSource(setup("step", extra, clientBody), "example.page.tsx").includes("data.server");
+
+  it("drops the helper of a setup file whose exported type shares its name", () => {
+    const { code } = projectSetupRegisterModule(
+      setup("step", `export type Retry = { kind: "retry"; step: string };`),
+      path.join(FIXTURE_DIR, "example.setup.ts"),
+    );
+
+    expect(code).not.toContain("data.server");
+  });
+
+  it.each([
+    `export type Retry = { kind: "retry"; step: string };`,
+    `export interface Retry { step(): void; other: { step: string } }`,
+    `export type Run = (step: string) => void;`,
+    `export type Kind = typeof step;`,
+    `export const retry = (value: { step: string }): { step: number } => value as { step: number };`,
+    `export const options = { step: 1, "other": 2 };`,
+    `export const handlers = { step() { return 1; } };`,
+    `export const read = (value: any) => value.step ?? value?.step;`,
+    `export class Flow { step = 1; #other = 2; }`,
+    `export const view = () => <div step="1" />;`,
+    `export const value = 1; export { value as step };`,
+    `export { step } from "./steps";`,
+  ])("drops a helper that is only named, not read: %s", (extra) => {
+    expect(keepsServerImport(extra)).toBe(false);
+  });
+
+  it.each([
+    `export const options = { step };`,
+    `export const options = { [step("a")]: 1 };`,
+    `export const read = (value: any) => value[step("a")];`,
+    `export const view = () => <step.Item />;`,
+    `export const kind = typeof step;`,
+    `export const run = step as unknown;`,
+    `export const run = step satisfies unknown;`,
+    `export const run = step!;`,
+    `export enum Flow { First = step("a") as any }`,
+    `export { step };`,
+  ])("keeps a helper a surviving export reads: %s", (extra) => {
+    expect(keepsServerImport(extra)).toBe(true);
+  });
+
+  it("ships an unread computed declaration that a type mentions instead of refusing the page", () => {
+    const code = projectSource(
+      [
+        `const limit = Number("5");`,
+        `export type Props = { limit: number };`,
+        `export async function loader() { return { limit }; }`,
+        `export default function Page() { return null; }`,
+      ].join("\n"),
+      "example.page.tsx",
+    );
+
+    expect(code).toContain(`const limit = Number("5");`);
+  });
+});

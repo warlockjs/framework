@@ -546,3 +546,55 @@ describe("readModuleConfig — guardsUser", () => {
     ).toBeUndefined();
   });
 });
+
+describe("readModuleConfig — strings built from module constants", () => {
+  const read = (declarations: string, config: string) =>
+    page(`${declarations} export const config = ${config}; ${component} export default Page;`);
+
+  it.each([
+    ['const PATH = "/s/:id";', "{ route: PATH }"],
+    ['const PATH = "/s/:id";', "{ route: { path: PATH } }"],
+    ['const PREFIX = "/s";', "{ route: { path: `${PREFIX}/:id` } }"],
+    ['const PREFIX = "/s" as const;', "{ route: { path: `${PREFIX}/${`:id`}` } }"],
+    [
+      'const PREFIX = "/s" satisfies string; const PATH = `${PREFIX}/:id` as const;',
+      "{ route: { path: PATH } }",
+    ],
+  ])("reads %s %s", (declarations, config) => {
+    expect(read(declarations, config).route).toEqual({ path: "/s/:id" });
+  });
+
+  it("reads the route name, prefix, loaders and apiRoutes the same way", () => {
+    const result = read(
+      'const NAME = "items"; const PREFIX = "/admin"; const MODE = "serial";',
+      "{ route: { path: PREFIX, name: `${NAME}.view` }, loaders: MODE, apiRoutes: [`${NAME}.*`] }",
+    );
+
+    expect(result.route).toEqual({ path: "/admin", name: "items.view" });
+    expect(result.loaders).toBe("serial");
+    expect(result.apiRoutes).toEqual(["items.*"]);
+    expect(
+      readModuleConfig(
+        "layout.tsx",
+        'const PREFIX = "/admin"; export const config = { prefix: PREFIX };',
+        "layout",
+      ).prefix,
+    ).toBe("/admin");
+  });
+
+  it.each([
+    ['import { PREFIX } from "./naming";', 'is imported from "./naming"'],
+    ["const PREFIX = makePrefix();", "is computed at run time or is not a string"],
+    ["const PREFIX = 1;", "is computed at run time or is not a string"],
+    ['let PREFIX = "/s";', "is not a module-level `const`"],
+    ["const PREFIX = PREFIX;", "is declared after the place that uses it"],
+    ["", "is not declared in this file"],
+  ])("refuses a path it cannot resolve (%s)", (declarations, reason) => {
+    const run = () => read(declarations, "{ route: { path: `${PREFIX}/:id` } }");
+
+    expect(run).toThrow(pageFile);
+    expect(run).toThrow("`${PREFIX}/:id` cannot be read without running the app");
+    expect(run).toThrow(reason);
+    expect(run).toThrow("Fix: ");
+  });
+});

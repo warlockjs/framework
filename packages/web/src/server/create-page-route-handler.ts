@@ -316,6 +316,11 @@ export type PageRouteHandlerOptions = {
    */
   cache?: PageCacheOptIn;
   /**
+   * Identity of the built client this handler serves, part of its page cache
+   * keys. The production installer sets it; development has none.
+   */
+  clientBuildId?: string;
+  /**
    * `"action"` builds the POST handler for a page that declares an `action`
    * (5.21 page actions). Omitted means the ordinary GET page handler. The
    * branch itself is implemented by card A9.
@@ -450,6 +455,7 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
     renderNotFound,
     applyBufferedCookie = defaultApplyBufferedCookie,
     cache: routeCache,
+    clientBuildId,
     mode,
     clientApiRouteNames,
     namedRouteRegistry,
@@ -795,6 +801,7 @@ export function createPageRouteHandler(options: PageRouteHandlerOptions): PageRo
           pageCacheVariant,
           htmlOnly,
           translationsRevision: routeTranslations?.revision,
+          clientBuildId,
           middlewareGate: () =>
             runPageMiddlewareGate({
               triple,
