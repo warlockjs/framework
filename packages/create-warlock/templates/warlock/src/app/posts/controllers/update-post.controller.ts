@@ -3,7 +3,7 @@ import { ForbiddenError, ResourceNotFoundError } from "@warlock.js/core";
 import { v } from "@warlock.js/seal";
 import { type GuardedRequestHandler } from "app/auth/requests/guarded.request";
 import { PostResource } from "app/posts/resources/post.resource";
-import { Post } from "../models/post/post.model";
+import { postsRepository } from "../repositories/posts.repository";
 import { updatePostSchema, type UpdatePostSchema } from "../schema/update-post.schema";
 
 export const updatePostController: GuardedRequestHandler<UpdatePostSchema> = async ({
@@ -11,7 +11,7 @@ export const updatePostController: GuardedRequestHandler<UpdatePostSchema> = asy
   response,
 }) => {
   const { id, image, ...input } = request.validated();
-  const post = await Post.first({ publicId: id });
+  const post = await postsRepository.findBy("publicId", id);
 
   if (!post) {
     throw new ResourceNotFoundError("Post not found.");

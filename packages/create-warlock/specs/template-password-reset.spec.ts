@@ -27,7 +27,7 @@ const state = vi.hoisted(() => ({
   rows: [] as Row[],
   secret: "test-access-secret" as string | undefined,
   users: [] as { id: number; userType: string; email: string }[],
-  /** When set, `User.first` waits for this promise before answering. */
+  /** When set, the user lookup waits for this promise before answering. */
   lookupGate: undefined as Promise<void> | undefined,
   logged: [] as unknown[][],
 }));
@@ -51,8 +51,28 @@ vi.mock("@warlock.js/core", () => {
     }
   }
 
+  type Filter = Record<string, unknown>;
+  type Source = {
+    create(data: Filter): Promise<unknown>;
+    first(filter: Filter): Promise<unknown>;
+  };
+
+  /** The repository calls the starter makes, answered by the model fake. */
+  abstract class RepositoryManager {
+    public abstract source: Source;
+
+    public create(data: Filter) {
+      return this.source.create(data);
+    }
+
+    public newQuery() {
+      return { where: (filter: Filter) => ({ first: () => this.source.first(filter) }) };
+    }
+  }
+
   return {
     BadRequestError,
+    RepositoryManager,
     config: {
       key: (key: string) => (key === "auth.accessToken.secret" ? state.secret : undefined),
     },
@@ -113,11 +133,11 @@ vi.mock("../templates/warlock/src/app/auth/models/otp", () => {
   return { OTP };
 });
 
-vi.mock("app/users/models/user", () => ({
-  User: {
-    first: async (filter: { email: string }) => {
+vi.mock("app/users/repositories/users.repository", () => ({
+  usersRepository: {
+    findBy: async (column: "email", value: string) => {
       await state.lookupGate;
-      return state.users.find((user) => user.email === filter.email) ?? null;
+      return state.users.find((user) => user[column] === value) ?? null;
     },
   },
 }));

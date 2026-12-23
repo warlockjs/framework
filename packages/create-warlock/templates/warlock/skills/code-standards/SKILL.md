@@ -350,6 +350,32 @@ const key = response.idempotencyKey ?? order.id;
 
 If a function doesn't touch the class's state and isn't part of the class's interface, it's not a method. Move it to the module’s `utils/<name>.util.ts`. Methods are for behaviour that operates on the instance.
 
+### 4.8 Data access goes through a repository
+
+Services and controllers never call a model (`Post.find()`, `Post.create()`, `Post.query()`). Each model has a repository in `repositories/<name>.repository.ts` that extends `RepositoryManager`, and data is read and written through its instance. Calls on a record you already hold (`post.save()`, `user.set()`) stay as they are. Tests, seeds, migrations and commands may use models directly.
+
+A controller may call a repository for one plain read or write; anything with more than one step (a transaction, an event, a mail, a second model) lives in a service.
+
+| To get                       | Call                                                               |
+| ---------------------------- | ------------------------------------------------------------------ |
+| One record by id             | `find(id)`                                                         |
+| One record by a field        | `findBy(column, value)`, or `first({ ...filters })`                |
+| A list                       | `list(filters)`, with the accepted filters declared in `filterBy`  |
+| Totals                       | `count(filters)`, `sum(field, filters)`, `groupBy(fields, aggregates, filters)` |
+| A write                      | `create(data)`, `update(id, data)`, `delete(id)`                   |
+
+Add a method of your own only for what these cannot express, and keep its query inside the repository (`this.newQuery()`). A method that only repeats a built-in, such as `findById(id)` returning `find(id)`, is not needed.
+
+```typescript
+// ❌ a model call in a service
+const post = await Post.first({ publicId: id });
+
+// ✅ the repository
+const post = await postsRepository.findBy("publicId", id);
+```
+
+`warlock check` warns about a model call in a service or controller (`WL9028`), a repository that does not extend `RepositoryManager` (`WL9029`) and a method that repeats a built-in (`WL9030`).
+
 ---
 
 ## 5. Errors
@@ -641,6 +667,7 @@ Before any change ships:
 - [ ] No `any`
 - [ ] No inline-duplicated unions or literal sets
 - [ ] `interface` for contracts, `type` for data
+- [ ] No model call in a service or controller; data access goes through a repository.
 - [ ] Service and schema filenames match their exports. Standalone helpers and constants live in `utils/*.util.ts`.
 - [ ] Imports use project path aliases, not deep relatives
 - [ ] No module-root barrels or single-file wrapper folders

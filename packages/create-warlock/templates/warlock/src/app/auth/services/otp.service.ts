@@ -1,7 +1,8 @@
 /** Creates, checks and removes the one-time codes used to reset passwords. */
 import { createHmac } from "node:crypto";
 import { BadRequestError, config, t } from "@warlock.js/core";
-import { OTP } from "../models/otp";
+import type { OTP } from "../models/otp";
+import { otpsRepository } from "../repositories/otps.repository";
 import { AuthErrorCode } from "../utils/auth-error-code";
 import { generateOtpCode, hashOtpCode, otpCodeMatches } from "../utils/otp-code";
 import type { OTPChannel, OTPType } from "../utils/types";
@@ -113,7 +114,7 @@ export async function createOtpService(options: CreateOTPOptions): Promise<Creat
   const code = generateOtpCode(length, alphanumeric);
   const expiresAt = new Date(Date.now() + parseDurationToMs(expiresIn));
 
-  const otp = await OTP.create({
+  const otp = await otpsRepository.create({
     codeHash: hashOtpCode(key, target, type, code),
     type,
     target,
@@ -143,11 +144,7 @@ export async function verifyOtpService(
 ): Promise<OTP | never> {
   const key = otpHashKey();
 
-  const otp = await OTP.first({
-    target,
-    type,
-    usedAt: null,
-  });
+  const otp = await otpsRepository.findUnused(target, type);
 
   if (!otp || otp.isExpired) {
     throw invalidCodeError();
@@ -172,11 +169,7 @@ export async function verifyOtpService(
 }
 
 export async function cleanupOtpService(target: string, type: OTPType): Promise<void> {
-  await OTP.delete({
-    target,
-    type,
-    usedAt: null,
-  });
+  await otpsRepository.deleteUnused(target, type);
 }
 
 /**
@@ -201,7 +194,7 @@ export async function resendOtpService(
  * Cleanup expired OTPs
  */
 export async function cleanupExpiredOtpsService(): Promise<number> {
-  const expiredOtps = await OTP.query().where("expiresAt", "<", new Date()).get();
+  const expiredOtps = await otpsRepository.listExpired();
 
   await Promise.all(expiredOtps.map((otp) => otp.destroy()));
 

@@ -1,14 +1,14 @@
 /** Creates a post from the validated payload. */
 import { type GuardedRequestHandler } from "app/auth/requests/guarded.request";
 import { PostResource } from "app/posts/resources/post.resource";
-import { Post } from "../models/post/post.model";
+import { postsRepository } from "../repositories/posts.repository";
 import { createPostSchema, type CreatePostSchema } from "../schema/create-post.schema";
 
 export const createNewPostController: GuardedRequestHandler<CreatePostSchema> = async ({
   request,
   response,
 }) => {
-  const post = await Post.create({
+  const post = await postsRepository.create({
     ...request.validated(),
     authorId: request.locals.user.id,
   });

@@ -163,6 +163,7 @@ Under `src/app/<module>/`, use kebab-case filenames and match the export to the 
 - `services/create-order.service.ts` exports `createOrderService`. Every service function ends in `Service`.
 - `utils/calculate-tax.util.ts` exports `calculateTax`. Put standalone helpers and constants in `utils/*.util.ts`, including `utils/max-order-lines.util.ts` for `MAX_ORDER_LINES`.
 - `schema/create-order.schema.ts` exports `createOrderSchema` and its inferred type `CreateOrderSchema`.
+- **Data access goes through a repository** (`repositories/orders.repository.ts`, extending `RepositoryManager`): services and controllers never call a model directly. See "Data access" in `code-standards`.
 
 When testing is enabled, put new module tests in `src/app/<module>/tests/`.
 For example, test `services/create-order.service.ts` in `tests/create-order.service.unit.spec.ts`

@@ -33,9 +33,9 @@ vi.mock("../templates/warlock/src/app/posts/schema/update-post.schema", () => ({
   updatePostSchema: {},
 }));
 
-vi.mock("../templates/warlock/src/app/posts/models/post/post.model", () => ({
-  Post: {
-    first: async () => {
+vi.mock("../templates/warlock/src/app/posts/repositories/posts.repository", () => ({
+  postsRepository: {
+    findBy: async () => {
       const post = state.post;
 
       if (!post) return null;

@@ -1,7 +1,7 @@
 /** Creates a user from the validated payload. */
 import { type GuardedRequestHandler } from "app/auth/requests/guarded.request";
 import { UserResource } from "app/users/resources/user.resource";
-import { User } from "../models/user";
+import { usersRepository } from "../repositories/users.repository";
 import { createUserSchema, type CreateUserSchema } from "../schema/create-user.schema";
 
 export const createNewUserController: GuardedRequestHandler<CreateUserSchema> = async ({
@@ -16,7 +16,7 @@ export const createNewUserController: GuardedRequestHandler<CreateUserSchema> = 
 
   const output = await file.save("images");
 
-  const user = await User.create({
+  const user = await usersRepository.create({
     ...request.validated(["name", "email", "password"]),
     image: output.path,
     imageMetadata: await file.metadata(),

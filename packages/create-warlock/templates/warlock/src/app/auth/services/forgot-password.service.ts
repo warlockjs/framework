@@ -1,6 +1,7 @@
 /** Creates a one-time code for an account and emails it to the owner of that account. */
 import { log } from "@warlock.js/logger";
-import { User } from "app/users/models/user";
+import type { User } from "app/users/models/user";
+import { usersRepository } from "app/users/repositories/users.repository";
 import { createOtpService, otpHashKey } from "./otp.service";
 
 /**
@@ -36,7 +37,7 @@ export async function forgotPasswordService(email: string): Promise<void> {
  * deliver it. Unknown emails do nothing.
  */
 export async function issuePasswordResetCode(email: string): Promise<void> {
-  const user = await User.first({ email });
+  const user = await usersRepository.findBy("email", email);
 
   if (!user) {
     return;

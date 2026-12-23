@@ -1,7 +1,8 @@
 /** Replaces a user's password after the one-time code is confirmed. */
 import { authService } from "@warlock.js/auth";
 import { BadRequestError, t } from "@warlock.js/core";
-import { User } from "app/users/models/user";
+import type { User } from "app/users/models/user";
+import { usersRepository } from "app/users/repositories/users.repository";
 import { AuthErrorCode } from "../utils/auth-error-code";
 import { verifyOtpService } from "./otp.service";
 
@@ -21,7 +22,7 @@ export async function resetPasswordService(options: ResetPasswordOptions): Promi
   const otp = await verifyOtpService(code, email, "password-reset");
 
   // Find user
-  const user = await User.find(otp.get("userId"));
+  const user = await usersRepository.find(otp.get("userId"));
 
   if (!user) {
     throw new BadRequestError(t("auth.otpInvalid"), {
