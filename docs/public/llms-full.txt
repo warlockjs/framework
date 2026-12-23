@@ -2807,7 +2807,6 @@ For values you need to read back: API keys you'll later send to a third party, O
 
 ```ts title="src/app/ai-api-keys/services/create-ai-api-key.service.ts"
 import { ConflictError, encrypt, hmacHash } from "@warlock.js/core";
-import { AiApiKey } from "../models/ai-api-key";
 import { aiApiKeysRepository } from "../repositories/ai-api-keys.repository";
 
 export async function createAiApiKeyService(data: { key: string; organization_id: string }) {
@@ -2820,7 +2819,7 @@ export async function createAiApiKeyService(data: { key: string; organization_id
     throw new ConflictError("API key already exists");
   }
 
-  return AiApiKey.create({
+  return aiApiKeysRepository.create({
     ...data,
     key: encrypt(data.key), // the secret, recoverable
     hash: hmacHash(data.key), // the fingerprint, lookup-able
@@ -2833,8 +2832,9 @@ This is the canonical pattern: **encrypt the secret, hmacHash the same value for
 
 ```ts title="reading it back"
 import { decrypt } from "@warlock.js/core";
+import { aiApiKeysRepository } from "../repositories/ai-api-keys.repository";
 
-const apiKey = await aiApiKeysRepository.first({ id });
+const apiKey = await aiApiKeysRepository.find(id);
 const plainKey = decrypt(apiKey.get("key"));
 ```
 
@@ -2883,7 +2883,7 @@ log.info("api-key", "used", { fingerprint: hmacHash(apiKey).slice(0, 8) });
 ### Encrypt + fingerprint together (the canonical pattern)
 
 ```ts
-await Model.create({
+await apiKeysRepository.create({
   key: encrypt(plain),
   hash: hmacHash(plain), // for lookups
   last_four_chars: plain.slice(-4), // for UI display ("ending in 1234")
@@ -3295,10 +3295,10 @@ The `salt` knob is bcrypt's **work factor** — `2^salt` iterations per hash. Ea
 
 ```ts title="src/app/users/services/register-user.service.ts"
 import { hashPassword } from "@warlock.js/core";
-import { User } from "../models/user";
+import { usersRepository } from "../repositories/users.repository";
 
 export async function registerUserService(input: { email: string; password: string }) {
-  const user = await User.create({
+  const user = await usersRepository.create({
     email: input.email,
     password: await hashPassword(input.password),
   });
@@ -3344,7 +3344,7 @@ What it does:
 - **Existing row** → only re-hashes when the field actually changes; leaves the stored hash alone otherwise.
 - **Empty / undefined value** → returns the value untouched (won't double-hash, won't overwrite with `undefined`).
 
-Internally it calls `authService.hashPassword(value)`, which is the same bcryptjs path as the standalone helper — just attached to the schema so controllers and services never deal with plaintext storage. Pass `request.validated().password` straight into `User.create({...})` and the transformer handles the hashing.
+Internally it calls `authService.hashPassword(value)`, which is the same bcryptjs path as the standalone helper — just attached to the schema so controllers and services never deal with plaintext storage. Pass `request.validated().password` straight into `usersRepository.create({...})` and the transformer handles the hashing.
 
 This is the **recommended pattern** for user models. The standalone helper is for non-schema contexts (CLI tools generating users, one-off scripts, custom auth services).
 
@@ -3355,19 +3355,19 @@ This is the **recommended pattern** for user models. The standalone helper is fo
 ```ts
 import { hashPassword, verifyPassword } from "@warlock.js/core";
 
-const user = await usersRepository.findById(id);
+const user = await usersRepository.find(id);
 
 if (!(await verifyPassword(oldPassword, user.get("password")))) {
   throw new BadRequestError("Current password incorrect");
 }
 
-await user.save({ password: await hashPassword(newPassword) });
+await user.save({ merge: { password: await hashPassword(newPassword) } });
 ```
 
 If the model uses `useHashedPassword()`, you can skip the explicit `hashPassword` call:
 
 ```ts
-await user.save({ password: newPassword }); // transformer hashes on save
+await user.save({ merge: { password: newPassword } }); // transformer hashes on save
 ```
 
 The transformer detects that the field is changing and re-hashes.
@@ -6161,6 +6161,8 @@ const mailConfigurations: MailConfigurations = {
 export default mailConfigurations;
 ```
 
+Outside production, mail is logged, not sent. `sendInDevelopment: true` (default `false`) sends it for real; set it at the top level of the config (also with `MailersConfig`), not on a named mailer. `setMailMode()` overrides it.
+
 For named mailers (multi-provider apps), export a `MailersConfig` instead:
 
 ```ts
@@ -7847,6 +7849,18 @@ exclude production data directories with `exclude: ["storage", "data"]`.
 By default the fixture supplies an OS-assigned `PORT`/`HTTP_PORT`. Prefer the
 port-file handshake above when the app supports binding `0` itself.
 
+## Env per run and parallel workers
+
+`--app-env-file <path>` replaces `app.envFile` and the `.env.e2e`/`.env` lookup (relative to and
+inside the app directory, missing file fails; `--env-file` is Node's own option). `--env KEY=VALUE` (repeatable) wins over the file and
+`app.env`; `HOST`, `HTTP_HOST`, `PORT`, `HTTP_PORT`, `WARLOCK_E2E*`, `PATH`, `HOME` and the
+temp/config/cache variables are refused.
+
+`--workers <n>` (default 1) runs n specs at once. `{worker}` in an `--env` value is the worker
+number (1..n), also `WARLOCK_E2E_WORKER` in the app and `worker` on the fixture context:
+`npx warlock e2e --workers 4 --env DB_NAME=app_e2e_{worker}`. Specs sharing one database must not
+run with more than one worker unless each worker has its own, already provisioned.
+
 ## Interaction and evidence
 
 - Use `page.click` for scrolling, settled boxes and hit testing, including a fresh
@@ -7864,10 +7878,9 @@ port-file handshake above when the app supports binding `0` itself.
   original viewport. `viewports` overrides the list. Final captures are automatic except on an
   empty `about:blank` when no scene navigated. Keep Grimoire scene filtering enabled
   for focused runs. Check evidence for real failures even when it has zero screenshots.
-  A mobile
-  viewport whose document still reports a wider layout width after the switch fails the step: a
-  document loaded before the switch, or one without a viewport meta tag (a JSON response or
-  `about:blank`), keeps its old layout width, so navigate or reload after switching.
+  Final captures are also skipped on a document that is not HTML (JSON, text, an image). A mobile
+  viewport whose document reports a wider layout width fails the step: a document without a viewport
+  meta tag lays out 980 px wide on a phone, so add the tag to the page.
 - Overflow compares document/body scrollWidth **and innerWidth** against the
   requested width, so a phone that expands to 448 px fails. Keep the viewport meta
   tag; inspect the reported widest element IDs, classes and dimensions.
@@ -7877,7 +7890,8 @@ port-file handshake above when the app supports binding `0` itself.
   `allowNetworkFailures: [{ url: "/missing", status: 404 }]`. Canceled-request rules
   can match `errorText`. Strings match substrings; regexps are also accepted.
 - `allowPendingRequests: ["/events"]` exempts an intentional stream from network
-  idle, without allowing its errors. `waitForNetworkIdle()` remains available.
+  idle, without allowing its errors. `waitForNetworkIdle()` remains available. It does not wait for a
+  request left behind by a navigation or a removed frame, nor for a worker's own script.
 - `page.mockRequests(rules)` fakes the server for a failure screen: a rule is `{ url, status?, body?,
   headers? }` or `{ url, fail: "unreachable" }`, the first matching rule wins and other requests go
   through; `page.clearMocks()` stops it. A faked failure still counts in the evidence, so list the URL
@@ -7899,7 +7913,7 @@ through `process.execPath`, avoiding `.cmd` executables that require a shell.
 Read `.warlock/e2e/run-*/evidence.json` and the PNGs/logs on failure. Evidence keeps
 allowed errors, step timings, viewport dimensions and recorded process identities.
 `--out` changes the evidence parent; `--path ./fake-bin,./engine-bin` prepends fake
-binary paths. `runE2E(spec, { outputDirectory, browser, path, signal })` is the
+binary paths. `runE2E(spec, { outputDirectory, browser, path, signal, envFile, env, worker })` is the
 programmatic runner; `E2ERunError.result` exposes evidence on failure.
 
 Cleanup verifies the unique supervisor command line before stopping only its
@@ -8394,7 +8408,16 @@ await testPatch("/products/42", { price: 10 });
 await testDelete("/products/42");
 ```
 
-All accept a relative path (leading `/` optional) and a standard `RequestInit`. The body, if passed, is JSON-stringified automatically; the `Content-Type: application/json` header is set unless you override.
+All accept a relative path (leading `/` optional) and a standard `RequestInit`.
+
+`post`, `put` and `patch` send their body as JSON. `FormData`, `Blob`, `URLSearchParams`, `ArrayBuffer`, typed arrays and streams are sent unchanged, with the content type `fetch` gives them, so a file upload arrives as `multipart/form-data`. A `Content-Type` you set in `headers` always wins.
+
+```ts
+const form = new FormData();
+form.append("file", new Blob(["id,name"], { type: "text/csv" }), "products.csv");
+
+await testPost("/products/import", form);
+```
 
 ### Multi-site apps — the `host` option
 
@@ -9418,6 +9441,26 @@ module differently, stub env and globals, use fake timers and spy): the connecto
 once, and no file saw another file's mock, spy, stub, timer or module cache, in shuffled file
 order across several seeds. A second fixture with four files and `loadAppModules: true`
 gave each file its own mock of the use case behind a route.
+
+#### Coverage runs and main-process memory
+
+With `--coverage`, `"worker-isolated"` needs much more memory in Vitest's main process
+than the other lifetimes. Vitest's coverage provider writes one result per test file and
+merges them all in the main process at the end of the run, and with a fresh module graph per
+file those results are far larger. On a suite
+of 200 small files that import `@warlock.js/core` from source, the results added up to 182 MB
+(about 0.9 MB per file, against 2 MB for the whole run with `"worker"` or `"file"`) and the
+main process peaked near 580 MB instead of about 340 MB. The cost grows with the number of
+files and the size of the graph, and a large suite can end with `JavaScript heap out of memory`.
+Without `--coverage` the main process stayed flat.
+
+Give the main process a larger heap for the coverage run:
+
+```bash
+NODE_OPTIONS=--max-old-space-size=8192 npx vitest run --coverage
+```
+
+Or collect coverage with `lifetime: "file"` and `isolate: true`, which is slower.
 
 ### Measure and size CI workers
 
@@ -11295,6 +11338,14 @@ request.setLocaleCode("ar");
 
 After this, every `t(...)` and `getLocalized(...)` in the same request returns Arabic. Useful for user-preference overrides (e.g. "this user has set their language to ar in their profile — switch the request's locale on auth").
 
+### Remembering the visitor's choice — `response.setLocale()`
+
+```ts
+response.setLocale("ar"); // every later request from this browser
+```
+
+Writes the `locale` cookie (`HttpOnly`, `http.cookies.options` applies) and the `warlock.locale-preference` cookie (the one `changeLocaleCode()` writes), both on `Path=/` for `web.localePreference.maxAge` seconds (default one year). The preference outranks the `locale` header and cookie. Never write or clear these cookies by name. A locale outside `app.localeCodes` throws `UnknownLocaleError`.
+
 ## Localized columns — `getLocalized`
 
 When a column stores per-locale values as an array:
@@ -12060,7 +12111,7 @@ description: 'Subclass `RepositoryManager` for data access — declare `source`,
 
 # Warlock — use a repository
 
-A repository is a thin wrapper around a Cascade model that centralizes filtering, pagination, and caching. You subclass `RepositoryManager<TModel, TFilter>`, declare `source`/`filterBy`/`defaultOptions`, export a singleton, and call its methods from services. Controllers never touch repositories directly.
+A repository is a thin wrapper around a Cascade model that centralizes filtering, pagination, and caching. You subclass `RepositoryManager<TModel, TFilter>`, declare `source`/`filterBy`/`defaultOptions`, export a singleton, and call its methods from services. A controller may call a repository for one plain read or write; anything with more than one step (a transaction, an event, a mail, a second model) lives in a service.
 
 ## The shape
 
@@ -12355,42 +12406,40 @@ class CategoriesRepository extends RepositoryManager<Category> {
 }
 ```
 
-## When to drop to `Model.query()`
+## Data access goes through the repository
 
-Repositories are for the 90% case: filter, paginate, cache. For anything beyond — joins, aggregates, raw expressions, complex `OR` trees — drop to the model's query builder inside a service:
+Services and controllers never call a model (`Order.find()`, `Order.create()`, `Order.query()`). Use what `RepositoryManager` already has:
 
-```ts title="src/app/orders/services/order-stats.service.ts"
-import { Order } from "../models/order";
+| To get           | Call                                                                            |
+| ---------------- | ------------------------------------------------------------------------------- |
+| One record by id | `find(id)`                                                                      |
+| One by a field   | `findBy(column, value)`, or `first({ ...filters })`                             |
+| A list           | `list(filters)`, with the accepted filters declared in `filterBy`               |
+| Totals           | `count(filters)`, `sum(field, filters)`, `groupBy(fields, aggregates, filters)` |
+| A write          | `create(data)`, `update(id, data)`, `delete(id)`                                |
 
-export async function orderStatsByMonth(organizationId: string) {
-  return Order.query()
-    .where("organization_id", organizationId)
-    .groupBy(Order.query().raw("DATE_TRUNC('month', created_at)"))
-    .select([
-      Order.query().raw("DATE_TRUNC('month', created_at) as month"),
-      Order.query().raw("COUNT(*) as count"),
-      Order.query().raw("SUM(total) as revenue"),
-    ])
-    .get();
-}
-```
+Do not write a method that only repeats one of these: `findById(id)` returning `find(id)` adds nothing.
 
-A repository method exposing `query()` is also fine for service-level shaping:
+## A method of your own
 
-```ts
+Only for what the built-ins cannot express: joins, raw expressions, complex `OR` trees, several conditions they cannot combine. The query stays inside the repository:
+
+```ts title="src/app/orders/repositories/orders.repository.ts"
 class OrdersRepository extends RepositoryManager<Order> {
   public source = Order;
 
-  public async paidLastWeek(organizationId: string) {
+  public paidSince(organizationId: string, since: Date): Promise<Order[]> {
     return this.newQuery()
       .where({ organization_id: organizationId, status: "paid" })
-      .where("created_at", ">", new Date(Date.now() - 7 * 86_400_000))
+      .where("created_at", ">", since)
       .get();
   }
 }
 ```
 
-`this.newQuery()` returns a fresh `QueryBuilderContract` for the underlying source — no cache, no filter rules, just SQL.
+`this.newQuery()` returns a fresh `QueryBuilderContract` for the underlying source, with no cache and no filter rules.
+
+`warlock check` warns about a model called from a service or controller (`WL9028`), a repository that does not extend `RepositoryManager` (`WL9029`) and a method that only repeats a built-in (`WL9030`).
 
 ## Repository lifecycle hooks
 
@@ -12414,7 +12463,7 @@ class ProductsRepository extends RepositoryManager<Product> {
 }
 ```
 
-Available hooks: `beforeListing`, `onList`, `onCreating`, `onCreate`, `onUpdating`, `onUpdate`, `onSaving`, `onSave`, `onDeleting`, `onDelete`. They run inside the repository's adapter — no need to wire events manually.
+Available hooks: `onCreating`, `onCreate`, `onUpdating`, `onUpdate`, `onSaving`, `onSave`, `onDeleting`, `onDelete`. They run on the repository's `create()`, `update()` and `delete()`, not on `record.save()` or bulk writes. `beforeListing` and `onList` are never called; override `list()` instead.
 
 ## Common patterns
 
@@ -12482,7 +12531,7 @@ The third arg is a context object — `{ allValues, dateFormat, ... }` — for f
 - **`cursor` pagination owns its sort key.** If you pass `paginationMode: "cursor"` _and_ an `orderBy: { id: "asc" }` that conflicts with the cursor column, the framework warns and ignores your `orderBy`. Use cursor pagination's `direction` and `cursorColumn` options instead.
 - **`listCached` only supports page-based pagination.** Cursor mode bypasses the cache.
 - **`findCached` is an alias of `getCached`.** Both look up by `id` through the cache. There is no `findCachedBy` — use `getCachedBy(column, value)`.
-- **`create`/`update`/`delete` clear cache on every write.** That's why `listCached` is usually safe. If you write outside the repository (raw query, bulk insert), the cache won't invalidate — call `repo.clearCache()` manually.
+- **`create`/`update`/`delete`, and `Model.restore()`, clear cache on every write.** That's why `listCached` is usually safe. If you write outside the repository (raw query, bulk insert), the cache won't invalidate — call `repo.clearCache()` manually.
 - **The repository owns `clearCache` per repo + per model.** It doesn't reach into other repositories. If a write in one module affects another's cache, invalidate explicitly from a service.
 - **Adapter init is `setTimeout(0)` delayed.** Don't call repository methods synchronously inside the constructor — they'll fire before the adapter is ready.
 - Cache invalidation cost: by default a write removes the repository namespace (a keyspace scan on Redis). Set `repository.cacheInvalidation: "generation"` (or the protected `cacheInvalidation` property) so a write replaces a generation id instead (constant cost, one extra read per cache lookup); entries then expire after `repository.cacheGenerationTtl` (default `"1d"`).
@@ -13432,6 +13481,10 @@ They parse real TypeScript/JSX syntax with the same oxc-parser adapter as the ex
 | `WL9025` | `merge()` on an object column of a Cascade model keeps the keys the new value omits (warning)      | Use `model.set({ column: value })` or `model.set("column", value)`; there is no automatic fix.                                                                     |
 | `WL9026` | A convention rule used more than its time budget and was skipped for the rest of the run (warning) | Use `--changed`, raise `ruleBudgetMs` in `.warlock-check.json` (0 turns it off), or turn the rule off.                                                             |
 | `WL9024` | Integration spec imports nothing that needs the app (warning)                                      | Use `<name>.unit.spec.ts` under `src/`, for example in `src/app/<module>/tests/`.                                                                                  |
+| `WL9028` | A service or controller calls a data method on a model (warning)                                   | Call the model's repository.                                                                                                                                       |
+| `WL9029` | A `*.repository.ts` class or object over a model does not extend `RepositoryManager` (warning)     | Extend `RepositoryManager`, set `source`, export one instance.                                                                                                     |
+| `WL9030` | A repository method only passes its own arguments to a built-in (warning)                          | Remove it and call the built-in.                                                                                                                                   |
+| `WL9031` | A routes, main, worker, listener, locale or command file sits where nothing loads it (warning)     | Move it to the folder that loads, or import it from a loaded file.                                                                                                 |
 | `WL9104` | Translation key computed at runtime in `src/web` (the page ships every group)                      | Use a literal key or a static-prefix template, or declare `config.translations = { keys, exhaustive: true }` on the page.                                          |
 
 Web rules apply to `src/web/**/*.tsx`. Components are top-level JSX-returning functions
@@ -13464,6 +13517,8 @@ name (`auth`/`guard`) or as a `markAuthGuard()` constant initialised in the same
 file; an imported guard with another name must be renamed or the route ignored. A
 route whose options object is only a spread (`{ ...opts }`) is a `WL9006` warning,
 not silently accepted; write `middleware` or `public: true` in the literal.
+
+`WL9028`-`WL9030` each list their first 10 findings, then one summary line; set `maxRuleFindings` in `.warlock-check.json` to change the number (`0` lists all). A rule you raise to `error` always lists every finding. Silence one place with `// warlock-check-ignore WL9028 -- reason`, or a rule with `"rules": { "WL9028": "off" }`. A model is a class that resolves to `Model` or `Auth` through the imports; instance calls, tests, seeds, migrations and commands are not reported. `WL9031` is silenced on the file's first line.
 
 ### Progress and the per-rule time budget
 
@@ -14887,10 +14942,10 @@ Socket middleware runs once at handshake — if it errors, the connection is rej
 
 ```ts title="src/app/messages/services/post-message.service.ts"
 import { app } from "@warlock.js/core";
-import { Message } from "../models/message";
+import { messagesRepository } from "../repositories/messages.repository";
 
 export async function postMessageService(input: { channel_id: string; body: string; user: User }) {
-  const message = await Message.create({
+  const message = await messagesRepository.create({
     channel_id: input.channel_id,
     body: input.body,
     author_id: input.user.id,
@@ -15011,6 +15066,7 @@ Each entry in the `options` array:
   text: "--fresh, -f",            // "--key", "-k", "--key, -k", or "-k, --key"
   description: "Drop tables first",
   type: "boolean",                // "string" (default) | "boolean" | "number"
+  repeatable: false,              // true: every value of a repeated flag arrives in `data.repeated[name]`
   defaultValue: false,            // applied if flag missing
   required: false,                // 1 missing required → command refuses to run
 }
@@ -17426,8 +17482,19 @@ export type UserSchema = Infer<typeof userSchema>;
 
 ## Step 2 — Define the model class
 
+Add the class to the same file, which then reads:
+
 ```ts
 import { Model, RegisterModel } from "@warlock.js/cascade";
+import { v, type Infer } from "@warlock.js/seal";
+
+export const userSchema = v.object({
+  name: v.string(),
+  email: v.string().email(),
+  status: v.literal("active", "inactive").default("active"),
+});
+
+export type UserSchema = Infer<typeof userSchema>;
 
 @RegisterModel()
 export class User extends Model<UserSchema> {
@@ -17454,14 +17521,30 @@ Use the direct `.id` property; use `.get("field")` for everything else. Add a ty
 
 **Null contract.** A column never set reads back as `null` on PostgreSQL (the key exists, value SQL `NULL`) and is absent (`undefined`) on MongoDB; Cascade returns what the database stored. Never test "was this set" with `=== undefined`: on PostgreSQL it passes for an unset column. Use `model.isFilled("field")` (false for `null` and missing; `""`, `0`, `false` count as filled) or `model.get("field") == null`. `model.has("field")` is true for a `null` column. The default in `get(field, fallback)` applies only to a missing key, not to `null`; use `get(field) ?? fallback`. A schema `.optional()` types the key as `T | undefined`, though a PostgreSQL row holds `null`.
 
+### One id type for the whole app
+
+When every id in the app has one type, declare it once. `model.id`, `generateNextId()` and the ids taken by `find`, `update` and `restore` then use it (`ModelId` is exported for your own signatures). Types only; with no declaration nothing changes.
+
+```ts title="src/types/model-id.ts"
+declare module "@warlock.js/cascade" {
+  interface ModelIdRegistry {
+    id: string; // or number
+  }
+}
+
+export {};
+```
+
+The declaration is app-wide: it covers every model, so use it only when they all agree.
+
 ### `.id` vs `.uuid` — a TypeScript convenience, same value
 
 Both getters return the model's primary id (`this.get("id")`); the only difference is the **static type**:
 
-| Accessor     | Return type        | Use when                                                                                                                          |
-| ------------ | ------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| `model.id`   | `string \| number` | You want the real id type — SQL auto-increment is `number`, MongoDB's ObjectId is `string`.                                       |
-| `model.uuid` | `string`           | You want to pass the id to code typed for a single `string` id, without leaking the engine's `string \| number` union everywhere. |
+| Accessor     | Return type | Use when                                                                                                                          |
+| ------------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `model.id`   | `ModelId`   | You want the real id type. `ModelId` is `string \| number` until the app declares one (above).                                    |
+| `model.uuid` | `string`    | You want to pass the id to code typed for a single `string` id, without leaking the engine's `string \| number` union everywhere. |
 
 `uuid` does **not** validate or coerce the value to a UUID — the name is historical. It simply returns the same id, typed as `string`, so a helper typed for a string id accepts it on either engine:
 
@@ -17522,6 +17605,24 @@ Quick reference:
 | After spread mutations | `user.save()`             |
 
 **Unique violations.** When two writes race past a `unique` rule and the database's unique index rejects one, `save()`/`create()` throw `DatabaseWriterValidationError` (never the raw driver error) with `errors: [{ type: "unique", input: "tenantId, receiptFileId", … }]`, `columns` (every column of the index, unquoted), `constraint` (index name when the driver reports it) and `cause` (the driver error).
+
+**Lost races.** `isUniqueViolation(error)` is `true` for a duplicate refused by a unique index or primary key (PostgreSQL `23505`, MongoDB `11000`), on the error `save()`/`create()` throw, on a raw driver error (`insertMany`, `createMany`), and through any `cause` chain. Never match message text.
+
+```ts
+import { isUniqueViolation, type ChildModel, type Model } from "@warlock.js/cascade";
+
+export async function subscribe(Subscriber: ChildModel<Model>, email: string) {
+  try {
+    return await Subscriber.create({ email });
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+
+    return await Subscriber.first({ email }); // another request created it first
+  }
+}
+```
+
+On PostgreSQL a failed statement aborts its transaction, so read the existing row outside the transaction that tried the insert.
 
 **Write-heavy MongoDB model?** `public static idReservationBlockSize = 100;` reserves 100 generated ids per counter round-trip instead of one per insert (default `1`). Ids stay unique but are not strictly increasing across processes, and unused ids in a block are lost on restart.
 
@@ -22818,7 +22919,7 @@ Seven production drivers + a mock driver ship in-box. Pick by durability, scope,
 
 ## Multi-server: use redis or pg
 
-Memory, memoryExtended, lru and file caches are **per-process** (file: per host). With more than one server, use `redis` or `pg` for counters, throttles, one-time tokens (`pull`), shared `update`, `lock()` and tag invalidation; on memory each server counts and invalidates alone. `remember()`/`swr()`/`cached()` stampede protection is per process even on redis. Redis Cluster is unsupported.
+Memory, memoryExtended, lru and file caches are **per-process** (file: per host). With more than one server, use `redis` or `pg` for counters, throttles, one-time tokens (`pull`), shared `update`, `lock()` and tag invalidation; on memory each server counts and invalidates alone. `remember()`/`swr()`/`cached()` stampede protection is per process even on redis. Redis Cluster is unsupported. The redis driver needs **Redis server 5.0 or newer** (signing in with a `username` needs 6.0, for ACLs) and node-redis 4.6.10+ or 5.
 
 Driver storage notes: `memory` stores flat keys (`get("users")` after `set("users.1")` is a miss) and `maxSize` counts entries in LRU order (default `10000`, `Infinity` for no limit); redis `flush()` without a `globalPrefix` runs `FLUSHDB` (whole database), so set a prefix.
 
@@ -23173,7 +23274,7 @@ const left = await cache.decrement(`stock.${sku}`, 3); // -3
 
 | Driver                                       | `increment` / `decrement` | `pull`                              | `update` / `merge`                          |
 | -------------------------------------------- | ------------------------- | ----------------------------------- | ------------------------------------------- |
-| `redis`                                      | cross-server (`INCRBY`)   | cross-server (`GETDEL`)             | cross-server (Lua compare-and-set, retries) |
+| `redis`                                      | cross-server (`INCRBY`)   | cross-server (Lua script)           | cross-server (Lua compare-and-set, retries) |
 | `pg`                                         | cross-server (one upsert) | cross-server (`DELETE … RETURNING`) | cross-server (compare-and-set, retries)     |
 | `memory` / `memoryExtended` / `lru` / `mock` | one process               | one process                         | one process                                 |
 | `file`                                       | one process               | one process                         | not supported (throws)                      |
@@ -28911,14 +29012,14 @@ Full event list: `login.attempt`, `login.success`, `login.failed`, `logout`, `lo
 
 ## Browser sessions for Web pages
 
-For cookie sessions read by `@warlock.js/web` pages, log in with `authService.loginWithSessionCookies(request, response, Model, credentials)`. It requires a same-origin `Origin`/`Referer` even without cookies (login CSRF) and sets the access and refresh cookies (`auth.cookie.name`, `auth.cookie.refreshName`, `Path=/`). To share a session across subdomains, configure `auth.cookie.cookieDomain(request)` to return (for example) `".example.com"`; return `undefined` for host-only cookies. With `cookieDomain` configured, always pass the request to cookie helpers so they select the same Domain: `authService.setSessionCookies(response, tokens, request)`, `authService.clearSessionCookies(response, request)`, and `authService.clearAuthCookie(response, options, request)`. Omitting it throws `CookieDomainRequestRequiredError`. Domain clears also remove the legacy host-only names. Resolve pages with `pageSession({ project })` (`web.session`); header beats cookie; `auth.session.maxAge` defaults to `"30d"`. A page session with multiple `userTypes` cannot renew its cookie: the resolver only supplies a renewal user type when exactly one type is allowed, so it reads the session but skips automatic renewal. Multi-instance: share the JWT secret and the cache store, keep clocks in sync.
+For cookie sessions read by `@warlock.js/web` pages, log in with `authService.loginWithSessionCookies(request, response, Model, credentials)`. It requires a same-origin `Origin`/`Referer` even without cookies (login CSRF) and sets the access and refresh cookies (`auth.cookie.name`, `auth.cookie.refreshName`, `Path=/`). To share a session across subdomains, configure `auth.cookie.cookieDomain(request)` to return (for example) `".example.com"`; return `undefined` for host-only cookies. With `cookieDomain` configured, always pass the request to cookie helpers so they select the same Domain: `authService.setSessionCookies(response, tokens, request)`, `authService.clearSessionCookies(response, request)`, and `authService.clearAuthCookie(response, options, request)`. Omitting it throws `CookieDomainRequestRequiredError`. Domain clears also remove the legacy host-only names. Resolve pages with `pageSession({ project })` (`web.session`); header beats cookie; `auth.session.maxAge` defaults to `"30d"`. A page session renews one user type: a single `userTypes` value, else `auth.defaultUserType`, else the only entry of `auth.userType`. With several `userTypes`, or several configured types and none chosen, it reads the session but skips automatic renewal (the second case logs one warning at boot). Multi-instance: share the JWT secret and the cache store, keep clocks in sync.
 
 
 ## login-with-providers  `@warlock.js/auth/skills/login-with-providers/SKILL.md`
 
 ---
 name: login-with-providers
-description: 'Log in without a password — Google (OIDC code + PKCE + state + nonce, id_token verified with `jose`), GitHub, Discord, LinkedIn, Apple (`form_post` callback), Facebook and X, passkeys (WebAuthn via `@simplewebauthn/server`) and phone one-time codes (delivered through a `@warlock.js/notifications` channel). Every method ends in `authService.completeLogin(user)`, the same tokens, rows and events as password login. `startProviderLogin`, `completeProviderLogin`, `generatePasskeyRegistrationOptions`, `verifyPasskeyRegistration`, `generatePasskeyAuthenticationOptions`, `verifyPasskeyAuthentication`, `requestOtp`, `verifyOtp`, `otpRequestThrottleMiddleware`, `otpVerifyThrottleMiddleware`, `AuthProvider`. Triggers: "login with Google", "sign in with Google", "login with GitHub", "Sign in with Apple", "login with Discord", "login with LinkedIn", "login with Facebook", "login with X", `auth.providers.github`, "OAuth", "OIDC", "passkeys", "WebAuthn", "passwordless", "SMS code login", "WhatsApp OTP", "phone login", `warlock add auth-google`, `warlock add auth-passkeys`, `AuthProviderSdkMissingError`, `InvalidProviderCallbackError`, `ProviderEmailNotVerifiedError`, `ProviderAccountLinkBlockedError`, `ProviderLinkExisting`, `InvalidPasskeyError`, `EC009`, `EC010`, `EC011`, `EC012`, `auth.providers`, `auth.passkeys`, `auth.otp`; typical import `import { completeProviderLogin, verifyOtp } from "@warlock.js/auth"`. Skip: password login — the `handle-login-and-logout` topic; email tokens — the `verify-email-and-reset-password` topic; defining an SMS channel — the `define-channel` topic of the `warlock-js-notifications` skill.'
+description: 'Log in without a password — Google (OIDC code + PKCE + state + nonce, id_token verified with `jose`), GitHub, Discord, LinkedIn, Apple (`form_post` callback), Facebook and X, passkeys (WebAuthn via `@simplewebauthn/server`) and one-time codes by phone or email (delivered through a `@warlock.js/notifications` channel). Every method ends in `authService.completeLogin(user)`, the same tokens, rows and events as password login. `startProviderLogin`, `completeProviderLogin`, `generatePasskeyRegistrationOptions`, `verifyPasskeyRegistration`, `generatePasskeyAuthenticationOptions`, `verifyPasskeyAuthentication`, `requestOtp`, `verifyOtp`, `consumeOtp`, `otpRequestThrottleMiddleware`, `otpVerifyThrottleMiddleware`, `AuthProvider`. Triggers: "login with Google", "sign in with Google", "login with GitHub", "Sign in with Apple", "login with Discord", "login with LinkedIn", "login with Facebook", "login with X", `auth.providers.github`, "OAuth", "OIDC", "passkeys", "WebAuthn", "passwordless", "SMS code login", "WhatsApp OTP", "phone login", "email code", "email OTP", `identifierField`, `warlock add auth-google`, `warlock add auth-passkeys`, `AuthProviderSdkMissingError`, `InvalidProviderCallbackError`, `ProviderEmailNotVerifiedError`, `ProviderAccountLinkBlockedError`, `ProviderLinkExisting`, `InvalidPasskeyError`, `EC009`, `EC010`, `EC011`, `EC012`, `auth.providers`, `auth.passkeys`, `auth.otp`; typical import `import { completeProviderLogin, verifyOtp } from "@warlock.js/auth"`. Skip: password login — the `handle-login-and-logout` topic; email tokens — the `verify-email-and-reset-password` topic; defining an SMS channel — the `define-channel` topic of the `warlock-js-notifications` skill.'
 ---
 
 # Login with an OAuth provider, passkeys, or a phone code
@@ -29250,9 +29351,52 @@ router.post(
 
 - Codes have 6 digits and are stored in `one_time_tokens` (purpose `otp`) as a salted HMAC keyed from your access-token secret, never as plain SHA-256, which is trivially reversible for 6 digits. A new request invalidates the previous code.
 - Every verify counts an attempt atomically first. After `maxAttempts` the code is invalidated, even if the right code comes next, and even under concurrent guesses.
-- Delivery: `notify.channel(channel).send(phone, { body, code, expiresAt })`. Register that channel in `config/notifications.ts`, or set `auth.otp.send(phone, message, channel)`. `auth.otp.message(code)` changes the text.
+- Delivery: `notify.channel(channel).send(identifier, { body, code, expiresAt })`; the `mail` channel also receives `subject`, `text` and `html`. Register the channel in `config/notifications.ts`, or set `auth.otp.send(identifier, message, channel)`. `auth.otp.message(code)` changes the text.
 - **Anti-enumeration:** an unknown phone gets the same `requestOtp` result (nothing sent) and the same `InvalidOneTimeTokenError` (400, `EC008`) from `verifyOtp`. The lookup, the code writes and the delivery run in the background (failures: log + `otp.deliveryFailed` event); `auth.otp.awaitDelivery: true` awaits it instead.
 - CSRF: `verifyOtp` is a POST. If the route uses cookie auth, the 5.12 Origin check applies. Otherwise there is no ambient credential to ride.
+
+### Codes by email
+
+Set the channel to `mail` and point `phoneField` at the attribute that holds the
+address:
+
+```ts
+otp: { channel: "mail", phoneField: "email" },
+```
+
+`requestOtp(User, email)` then mails the code (subject "Your verification code",
+the `auth.otp.message` text as the body) through the notifications `mail`
+channel, so register `mailChannel()` in `config/notifications.ts`. `verifyOtp`
+takes the address. The throttles read the `phone` input unless told otherwise:
+
+```ts
+otpRequestThrottleMiddleware({ identifierKey: "email" });
+otpVerifyThrottleMiddleware({ identifierKey: "email" });
+```
+
+An app that sends codes to both a phone and an email keeps `phoneField` for the
+phone and names the field on the email calls:
+
+```ts
+await requestOtp(User, email, { channel: "mail", identifierField: "email" });
+await verifyOtp(User, email, code, deviceInfo, request, { identifierField: "email" });
+```
+
+Write `identifierField` in code; never take it from the request. A code is bound
+to the value it was sent to, so a code texted to a phone does not verify the
+email address.
+
+### Check a code without signing in
+
+`consumeOtp` does every check `verifyOtp` does and resolves to the account. It
+issues no tokens, emits no login events and does not ask `auth.canAuthenticate`.
+Use it to confirm an address or a sensitive action. The code is used up.
+
+```ts
+const user = await consumeOtp(User, email, code, { identifierField: "email" });
+```
+
+It works with the configured field too: `consumeOtp(User, phone, code)`.
 
 ## Gotchas
 
@@ -29321,8 +29465,13 @@ using the upgraded APIs. Transaction support is required: the service fails
 rather than falling back to uncoordinated writes. MongoDB deployments therefore
 need a transaction-capable topology.
 
-An operation that owns its transaction retries serialization conflicts at most
-three times. Inside an application-owned transaction it joins once and leaves
+An operation that owns its transaction retries serialization conflicts and
+deadlocks after a random wait, set by `auth.refreshToken.conflictRetry`:
+`{ attempts: 8, initialDelayMs: 10, maxDelayMs: 250 }` (the defaults; `attempts`
+includes the first one, the limit doubles from `initialDelayMs` up to
+`maxDelayMs`). Keep the total wait well below the 5 s renewal overlap. When every
+attempt conflicts the call throws a `503` `HttpError` with the database error as
+`cause`; the session is unchanged, so do not sign the user out. Inside an application-owned transaction it joins once and leaves
 retry/rollback to the caller. Auth notifications from owned attempts are emitted
 only after successful commit; notifications inside an application-owned outer
 transaction retain their existing timing before that outer commit. Keep external
@@ -29832,14 +29981,14 @@ router.group({ middleware: [sessionMiddleware({ userTypes: "user" })] }, () => {
 });
 ```
 
-When wiring `pageSession`, annotate the projection callback model parameter. An unspecified model type defaults to `unknown`. Refresh renewal needs an explicit user type; missing renewal types must not issue cookies.
+When wiring `pageSession`, annotate the projection callback model parameter. An unspecified model type defaults to `unknown`. Renewal signs in one user type: a single `userTypes` value, else `auth.defaultUserType`, else the only entry of `auth.userType`. With several types and none chosen it does not renew and the app logs one warning at boot: set `auth.defaultUserType`, pass one `userTypes`, or pass `renew: false`.
 
 
 ## register-user  `@warlock.js/auth/skills/register-user/SKILL.md`
 
 ---
 name: register-user
-description: 'Sign up a new user and issue the initial token pair — User.create({...password: await hashPassword(plain)}) then authService.createTokenPair(user). Triggers: `User.create`, `hashPassword`, `verifyPassword`, `authService.createTokenPair`, `toJsonColumns`, `strongPassword`, `authEvents`; "build a register endpoint", "POST /register controller", "sign up a new user", "hash password on signup", "email verification flow"; typical import `import { authService } from "@warlock.js/auth"; import { hashPassword } from "@warlock.js/core"`. Skip: login — the `handle-login-and-logout` topic; token internals — the `manage-tokens` topic; competing libs `bcrypt`, `bcryptjs`, `argon2`.'
+description: 'Sign up a new user and issue the initial token pair — usersRepository.create({...password: await hashPassword(plain)}) then authService.createTokenPair(user). Triggers: `User.create`, `hashPassword`, `verifyPassword`, `authService.createTokenPair`, `toJsonColumns`, `strongPassword`, `authEvents`; "build a register endpoint", "POST /register controller", "sign up a new user", "hash password on signup", "email verification flow"; typical import `import { authService } from "@warlock.js/auth"; import { hashPassword } from "@warlock.js/core"`. Skip: login — the `handle-login-and-logout` topic; token internals — the `manage-tokens` topic; competing libs `bcrypt`, `bcryptjs`, `argon2`.'
 ---
 
 # Register-and-issue-tokens flow
@@ -29862,42 +30011,64 @@ export class User extends Auth {
 
 ## The minimal shape
 
-```ts
-import { authService } from "@warlock.js/auth";
-import { hashPassword, type RequestHandler } from "@warlock.js/core";
+```ts title="src/app/users/repositories/users.repository.ts"
+import { RepositoryManager } from "@warlock.js/core";
 import { User } from "app/users/models/user/user.model";
 
-export const registerController: RequestHandler = async ({ request, response }) => {
-  const { email, password, name } = request.all();
+class UsersRepository extends RepositoryManager<User> {
+  public source = User;
+}
 
+export const usersRepository = new UsersRepository();
+```
+
+```ts title="src/app/users/services/register-user.service.ts"
+import { authService, type DeviceInfo } from "@warlock.js/auth";
+import { hashPassword } from "@warlock.js/core";
+import { usersRepository } from "../repositories/users.repository";
+
+type RegisterInput = { email: string; name: string; password: string };
+
+export async function registerUserService(input: RegisterInput, device: DeviceInfo) {
   // 1. Check duplicates
-  const existing = await User.first({ email });
-  if (existing) {
-    return response.conflict({ error: "Email already registered" });
+  if (await usersRepository.findBy("email", input.email)) {
+    return null;
   }
 
-  // 2. Create the user with hashed password
-  const user = await User.create({
-    email,
-    name,
-    password: await hashPassword(password),
+  // 2. Create the user with a hashed password
+  const user = await usersRepository.create({
+    ...input,
+    password: await hashPassword(input.password),
   });
 
   // 3. Issue tokens
-  const tokens = await authService.createTokenPair(user, {
-    userAgent: request.header("user-agent"),
-    ip: request.ip,
-  });
+  const tokens = await authService.createTokenPair(user, device);
 
-  // 4. Respond
-  return response.successCreate({
-    user, // shape via static toJsonColumns / static resource
-    tokens,
-  });
+  return { user, tokens };
+}
+```
+
+```ts title="src/app/users/controllers/register.controller.ts"
+import type { RequestHandler } from "@warlock.js/core";
+import { registerUserService } from "../services/register-user.service";
+
+export const registerController: RequestHandler = async ({ request, response }) => {
+  const { email, name, password } = request.all();
+
+  const registered = await registerUserService(
+    { email, name, password },
+    { userAgent: request.header("user-agent"), ip: request.ip },
+  );
+
+  if (!registered) {
+    return response.conflict({ error: "Email already registered" });
+  }
+
+  return response.successCreate(registered);
 };
 ```
 
-That's the whole flow. `User.create({...})` runs the schema validation (including `.email()`, `.min()`, etc. on each field), so you don't need a separate validation pass — see the `handle-seal-errors` topic of the `warlock-js-seal` skill for catching validation failures.
+That's the whole flow. `usersRepository.create({...})` runs the schema validation (including `.email()`, `.min()`, etc. on each field), so you don't need a separate validation pass — see the `handle-seal-errors` topic of the `warlock-js-seal` skill for catching validation failures.
 
 ## Hash the password on the way in
 
@@ -29945,7 +30116,7 @@ Since 5.13 auth ships this. Declare `emailVerifiedAt: v.date().optional()` on th
 ```ts
 import { authService, sendEmailVerification } from "@warlock.js/auth";
 
-const user = await User.create({ ...data, password: await hashPassword(data.password) });
+const user = await usersRepository.create({ ...data, password: await hashPassword(data.password) });
 
 await sendEmailVerification(user); // hashed, single-use, 24h token via @warlock.js/notifications
 
@@ -29970,11 +30141,11 @@ authEvents.on("session.created", async (user, refreshToken, deviceInfo) => {
 });
 ```
 
-Cleaner alternative: emit your own `user.registered` event from the controller after `User.create`. Decouples auth-package events from your domain events.
+Cleaner alternative: emit your own `user.registered` event from the service after `usersRepository.create`. Decouples auth-package events from your domain events.
 
 ## Things NOT to do
 
-- Don't pass the plain password to `User.create()`. `await hashPassword(plain)` first.
+- Don't pass the plain password to `usersRepository.create()`. `await hashPassword(plain)` first.
 - Don't return the user without `toJsonColumns` / `resource` shaping — the password hash will leak otherwise.
 - Don't issue tokens before validating the user shape. `User.create` runs validation; let it throw on bad input before tokens get created.
 - Don't run "send welcome email" inline in the controller. Push it to a queue or run it after-commit via the outbox pattern — see the `manage-transactions` topic of the `warlock-js-cascade` skill.
@@ -33423,7 +33594,7 @@ The desired result is one page route at `/` and, when the stock JSON route exist
 
 ## Fewer client files for a desktop or offline app
 
-`webConnector({ build: { chunks, precompress } })` shapes the browser bundle: `chunks: "split"` (default), `"merged"` (small shared chunks packed together, pages still lazy; `{ mode: "merged", minSize?, maxSize?, minShareCount? }` tunes the group (defaults `MERGED_CHUNK_MIN_SIZE`, `MERGED_CHUNK_MAX_SIZE`, `MERGED_CHUNK_MIN_SHARE_COUNT` from `@warlock.js/web/vite`), and `build.codeSplitting: (defaults) => options` adjusts Rolldown code splitting, for example to keep member-only modules out of chunks public pages load) or `"single"` (one JavaScript entry and one stylesheet; single-site apps only), and `precompress: false` to skip the `.br` and `.gz` copies. Pair it with `build: { singleBundle: true }` in core's config for a server that runs with `node dist/app.js` and no `node_modules`; `singleBundle` does not change these options. Run the server with the `client/` folder next to `app.js`. A failure while the app boots under `warlock start` exits non-zero after it is logged, so a process manager shows the app as errored.
+`webConnector({ build: { chunks, precompress } })` shapes the browser bundle: `chunks: "split"` (default), `"merged"` (small shared chunks packed together, pages still lazy; `{ mode: "merged", minSize?, maxSize?, minShareCount?, pageClass? }` tunes the group (defaults `MERGED_CHUNK_MIN_SIZE`, `MERGED_CHUNK_MAX_SIZE`, `MERGED_CHUNK_MIN_SHARE_COUNT` from `@warlock.js/web/vite`); `pageClass: (page) => page.guard === "user" ? "member" : "public"` keeps member-only modules out of the merged chunks public pages load, from `{ name, path, file, guard?, site? }`, where `guard` only sees `requireUser(...)` in a literal `config.middleware` array; `build.codeSplitting: (defaults) => options` adjusts Rolldown code splitting for anything else) or `"single"` (one JavaScript entry and one stylesheet; single-site apps only), and `precompress: false` to skip the `.br` and `.gz` copies. Pair it with `build: { singleBundle: true }` in core's config for a server that runs with `node dist/app.js` and no `node_modules`; `singleBundle` does not change these options. Run the server with the `client/` folder next to `app.js`. A failure while the app boots under `warlock start` exits non-zero after it is logged, so a process manager shows the app as errored.
 
 ## Gotchas
 
@@ -33773,7 +33944,15 @@ Prefer an explicit stable `name` for links. Without one, Warlock derives a name 
 
 Every segment of a page's URL is written down somewhere: `config.route.path` (or the derived filesystem path), prefixed by positional layouts' `config.prefix` (see the `use-layouts` topic).
 
-The server validates `config` at module ingress without invoking loaders or helpers. Use plain objects and literal route strings; unknown config keys and `route.cache` are refused.
+The server validates `config` at module ingress without invoking loaders or helpers. Use plain inline objects; unknown config keys and `route.cache` are refused.
+
+`route` strings (bare, `path`, `name`), `prefix`, `loaders` and `apiRoutes` entries are read without running the file. Each is a string literal, or a template literal or module-level `const` of the **same file**, declared above `config` and built only from string literals (`as const` / `satisfies` are fine). Imported or computed values fail the build with the file, the expression and the fix:
+
+```ts
+const PREFIX = "/catalog";
+
+export const config = { route: { path: `${PREFIX}/:id`, name: "products.details" } } as const;
+```
 
 ### Validate the page's input — `config.validation`
 
@@ -33972,6 +34151,14 @@ otherwise read each other's pages. Set `pageCache.namespace` (or
 `PAGE_CACHE_NAMESPACE`) to something unique per deployment, such as `"shop-production"` or `"shop-staging"`. The
 app name alone is not enough to tell staging from production. New apps ship
 `src/config/pageCache.ts` with a namespace already set.
+
+**A new client build**: a built application puts an id of its client build
+(read from `client/.vite/manifest.json`) in every page cache key, so a deploy
+that changes client files starts with a cold page cache and never serves HTML
+that names deleted assets. Old entries expire by their TTL. Processes running
+the same build share entries. Tags and `invalidatePageCache()` work across
+builds. A server-only change keeps the cached pages: invalidate their tags.
+There is no option, and `warlock dev` has no build id.
 
 **Invalidation**:
 
@@ -34288,7 +34475,7 @@ Keep `route` as a literal object inside `config`. Moving it into its own const a
   `PageFileSegmentNotSupportedError`; use an explicit terminal `*` route
   instead — see [Catch-all segments are refused](#catch-all-segments-are-refused).
 - **`process.env` is refused in the client/universal graph, `PUBLIC_` prefix included.** Read env values in a loader and return them as page data; see the `load-page-data` topic.
-- **Keep `config.route` literal.** A computed route is refused.
+- **Keep `config.route` static.** Same-file `const` strings work; an imported or computed route is refused.
 - **Do not annotate the loader with `: PageLoader`.** That erases the return type `PageProps` needs.
 - **Components receive data, not HTTP objects.** `request` and `response` belong to loaders; the component also renders in the browser.
 - **A default component is synchronous.** Fetch in the loader, then render its result.
@@ -34499,6 +34686,10 @@ Locale codes/defaults come from `app.localeCodes` and `app.localeCode`,
 unless overridden under `sitemap.locales`. Each URL expands once per configured
 locale with hreflang alternates. Active locale routing determines prefixed
 URLs; `localeUrl` overrides that convention and a page's `localePaths` wins.
+A site that serves one language (one `app.localeCodes` entry, or a site whose
+`localeRouting.locales` has one) gets one entry per page with no `?locale=` and
+no alternates. A multi-site sitemap lists each site's own locales and follows
+its routing strategy.
 
 Above 50,000 collected entries, or with `locales.splitByLocale`, the main
 endpoint serves an index. Shards use generation-specific URLs under
@@ -34599,7 +34790,9 @@ export default function Contact() {
 - Export `action` OR `actions` (a record), never both; page modules only. Policy goes in `config.action` / `config.actions.<name>` (`validation`, `middleware`), and the key must match an export.
 - Several forms: `actions = { save, remove }`, `<Form action="remove">`. The name travels as the body field `_action`; names match `/^[a-z][a-zA-Z0-9]*$/`; `default` is reserved.
 - Validation runs on the body only (files included); use `request.validated()`. Failure is a 422 `ActionState`, the action does not run.
-- Return `response.redirect(url)` (relative or `http(s)` only; other schemes throw), data, or a failure helper: `badRequest`, `unauthorized`, `forbidden`, `conflict`, `unprocessableEntity`, `tooManyRequests`, each with optional `{ message, errors }`.
+- Return `response.redirect(url)` (relative or `http(s)` only; other schemes throw), data, or a failure helper: `badRequest`, `unauthorized`, `forbidden`, `conflict`, `unprocessableEntity`, `tooManyRequests`, `serviceUnavailable`, each with optional `{ message, errors }`.
+- `useActionData<typeof action>()` types `data` by `ok`: `true` is the action's returned value (no failure or redirect signal in the type), `false` holds a helper's payload, which has no type of its own (read `errors` and `formErrors`). An action with no failure helper reads `data` without checking `ok`.
+- A helper's status (400, 401, 403, 409, 422, 429, 503) reaches `useActionData()` as `status`, with and without JS. A reply without `actionData` (a middleware 401 or 429, for example) is a failed submission: the page stays and `routerEvents.onNavigationError` fires.
 - Outcomes: no JS redirect is 303; JS redirect is 204 + `x-warlock-redirect`; failure is 422/4xx (page rendered at that status without JS, `actionData` body only with JS). An app `http.errorResponse` formatter never rewrites these JS replies: core skips every request carrying `x-warlock-data`, so the 422 `{ actionData }` reaches `useActionData()` untouched.
 - `values` is echoed on failure only, never files, and never secret-looking names: built-in `*password*`, `*passwd*`, `*passcode*`, `*token*`, `*secret*`, `*otp*`, `cvv`, `cvc`, `*card*number*`, `pin` (case-insensitive, `*` wildcard). `web.forms.redactValues` (`readonly string[]`) ADDS patterns to that list, never replaces it. `web.forms.echoValues: false` echoes nothing (default `true`).
 - Same-origin `Origin`/`Referer` is always required (403 otherwise); no opt-out.
@@ -35588,11 +35781,14 @@ modules (dotted words, no spaces) that equals a key also ships, wherever it is
 written: a constant, an object mapping names to keys, a prop or an argument to a
 helper. Such a literal names one key, never a group: `export const site = "client"`
 does not ship `client.*`. A literal that ends in a dot (`"statuses."`) is a prefix.
+A key that another route folder's `locales.json` owns ships to a page whose code names it (a literal, a static prefix or a `config.translations` entry); only the named keys are added, and a computed key must be declared.
 A key used with `count` is stored as variants
 (`items_one`, `items_other`, ...) and the call names the base, `t("cart.items",
 { count })`; naming the base ships every variant. A key built at run time that
 no literal names falls back to every group, and `warlock check` reports it as
-`WL9104` with the file, line and key text; the build log lists the same sites.
+`WL9104` with the file, line and key text; the build log prints one line per
+affected page with its inline translation size and each cause (a translator
+passed to a helper included).
 A plain `config.translations` array only adds keys; it does not resolve a computed
 lookup. The key is accepted in the `config` of a page, a layout and the root (in the module or its setup file). One dynamic site anywhere in the page's graph (page, layouts, root, error
 pages) still ships every group, so fix the site itself (a literal key or a
@@ -36297,7 +36493,7 @@ Upgrade: move each `src/web/(group)` site folder to `src/web/$sites/<key>` and d
 
 `basePath` selects a site below a path prefix; the longest matching prefix wins. `unknownHost` is `"not-found"` by default, or may name a configured fallback site. During development use hosts such as `acme.localhost:2030`. `warlock dev` answers only `localhost`, `*.localhost`, IP addresses, fixed sites' `hosts` and `web.devAllowedHosts` (default none; `".tenant.test"` also matches subdomains) — list dynamic tenants' dev hosts there, or they get a 403 "Blocked request" whose text names `web.devAllowedHosts`. `devAllowedHosts: true` disables the host check (DNS-rebinding exposure; avoid).
 
-`localeRouting` on a site replaces global `web.localeRouting`; omit it to inherit, and use `{}` to disable it for one site. Locale codes and the default locale still come from `app.localeCodes` and `app.localeCode`, unless the site narrows them: `localeRouting: { strategy, locales: ["en", "ar"], defaultLocale: "en" }` (type `SiteLocaleRouting`) makes the site serve only that subset of `app.localeCodes`. Prefix routes, the not-found locale pin and route `locales.json` checks use the site's set, and a `?locale=`, cookie or header value outside it is answered in the site's default. A code outside `app.localeCodes`, or a `defaultLocale` outside `locales`, stops boot with an error naming the site; without the options a site behaves as before.
+`localeRouting` on a site replaces global `web.localeRouting`; omit it to inherit, and use `{}` to disable it for one site. Locale codes and the default locale still come from `app.localeCodes` and `app.localeCode`, unless the site narrows them: `localeRouting: { strategy, locales: ["en", "ar"], defaultLocale: "en" }` (type `SiteLocaleRouting`) makes the site serve only that subset of `app.localeCodes`. Prefix routes, the not-found locale pin and route `locales.json` checks (in development, the build and the production start) use the site's set, and a `?locale=`, cookie or header value outside it is answered in the site's default. A code outside `app.localeCodes`, or a `defaultLocale` outside `locales`, stops boot with an error naming the site; without the options a site behaves as before.
 
 ## 4. Read the result in a page handler
 
@@ -38472,7 +38668,7 @@ export default function PricingPage() {
 What the framework does per locale without being asked:
 
 - `openGraph.locale` becomes the request locale and `openGraph.alternateLocales` the other locales of the page, when you do not set them.
-- On a locale-routed page (a `[locale]` folder or a configured `web.localeRouting` strategy) it emits a `<link rel="alternate" hreflang>` set built by swapping the locale prefix of the current path, and a self-canonical.
+- On a locale-routed page (a `[locale]` folder or a configured `web.localeRouting` strategy) it emits a `<link rel="alternate" hreflang>` set built by swapping the locale prefix of the current path, and a self-canonical. A site that serves one language gets no `hreflang` links.
 
 ### Slugs that differ per locale: `alternates`
 
@@ -53808,7 +54004,7 @@ It never boots the app. The change is the diff from the base (default: where you
 | `GR7012`           | A commit of `--commits` names no task (`T-12`), or a task that has no file. Merge commits are skipped.                                                        |
 | `GR7013`           | `grimoire check` warns when the routes differ from the approved API (the guard raises `GR7011` for `public-api`).                                             |
 | `GR3007`-`GR3010`  | The code rules, on the lines the change adds.                                                                                                                 |
-| `GR4011`, `GR4012` | An added `.only` or `.skip` (both errors in the guard).                                                                                                       |
+| `GR4011`, `GR4012` | An added `.only`, or `.skip` on a test or block (both errors in the guard). Playwright's `test.skip(condition, reason)` passes.                               |
 | `GR9008`           | No task: pass one, name it in a commit, or have exactly one task `in progress`.                                                                               |
 | `GR9009`           | Git could not answer: run in a repository, pass a base that exists, fetch the full history in CI.                                                             |
 
@@ -53828,7 +54024,7 @@ Add a line only when the owner agreed; otherwise change the code. A path with no
 
 ## Protected areas
 
-`migrations`, `auth`, `config`, `lockfile`, `dependencies` and `public-api` (`DEFAULT_PROTECTED_AREAS`). `dependencies` fires only when a `package.json` adds or changes a dependency entry, not for every edit of the file. `public-api` is the difference between the routes and `grimoire/approved/api.json`; approve a deliberate change with `npx warlock grimoire approve api` (it reads the cached route facts, so run `warlock grimoire build` first). Add or replace areas in `grimoire/settings.md`:
+`migrations`, `auth`, `config`, `lockfile`, `dependencies` and `public-api` (`DEFAULT_PROTECTED_AREAS`). `dependencies` fires only when a `package.json` adds or changes a dependency entry, not for every edit of the file. `public-api` is the difference between the routes and `grimoire/approved/api.json`; approve a deliberate change with `npx warlock grimoire approve api` (it reads the routes of the current code and writes nothing when it cannot; then run `warlock grimoire build --force`). Add or replace areas in `grimoire/settings.md`:
 
 ```md
 ---
@@ -54161,7 +54357,8 @@ edits a file you wrote either.
 2. Read the `changes with` and `impact of` lines of that same answer: they are the files that usually change with the
    top hit (what it imports and what imports it, its routes, flows and tests). The search already includes them; run
    `scry --impact <top file>` only when you need the full lists (the `next:` line appears when the answer has no impact block).
-3. Use grep only for literal text, or when the answer says `weak match`.
+3. Use grep only for literal text, or when the answer says `weak match`. When written hits (flows, blocks, tasks)
+   fill the list, ask for files only: `scry --search "<the request>" --type file`.
 4. Read the feature's `README.md`, then the flow file. They say what the behaviour should be.
 5. Ask for the flow's book map. It lists the files behind each step, the tests that prove each
    criterion and the pages that show the flow.
@@ -54193,7 +54390,7 @@ build, then ask again. A project with no book stops with `GR9007`. A note
 
 Add `--json` for machine-readable output; a failed call then prints `{ "type": "error", "code", "message", "fix" }` on stdout and exits 1 (the scry MCP tools return the same JSON as their error text). `--impact` lists API routes, pages, flows and features,
 including features that only borrow the file; each list has a count and stops at 20 lines, and `--all`
-prints every line. `--search` takes the whole sentence (the commit title or the bug report, not two keywords): hits whose name or title holds the words come first, every other hit follows by score, and the list is printed in score order with the score in front. It also reads a flow's summary, story, cases and criteria (`AC-5` works); a hit found by written text shows the part that matched in brackets. Page, screen, block and file hits carry their app, and `--app <id>` keeps one app's hits. Specs, locale files and type files rank below code of an equal match. Search reads Arabic and accented Latin text too: accents, Arabic vowel marks, hamza forms and the leading article `ال` do not matter (`شحنة` finds `الشحنة`, `cafe` finds `café`). The answer's `alsoChanges` list (`changes with the top hits:`, at most 10 files) comes from the top three hits, and its `impact` block (`impact of <file>:`, the importers, routes, flows and tests that reach the top file, shortened) from the top file, so `--impact` is only for the full lists (its `next` line is printed when there is no impact block); `weak: true` (the line `weak match: …`) says no hit holds most of the request's words. Read the flows it names and run their tests after
+prints every line. `--search` takes the whole sentence (the commit title or the bug report, not two keywords): hits whose name or title holds the words come first, every other hit follows by score, and the list is printed in score order with the score in front. It also reads a flow's summary, story, cases and criteria (`AC-5` works); a hit found by written text shows the part that matched in brackets. Page, screen, block and file hits carry their app; `--app <id>` leaves out the hits of other apps (server code, routes and tasks stay, and a line says what was left out); `--type file` (or `flow`, `page` and so on) keeps one type of hit; the words of a file's whole header comment are searched; an unknown option is refused. Specs, locale files and type files rank below code of an equal match. Search reads Arabic and accented Latin text too: accents, Arabic vowel marks, hamza forms and the leading article `ال` do not matter (`شحنة` finds `الشحنة`, `cafe` finds `café`). The answer's `alsoChanges` list (`changes with the top hits:`, at most 10 files) comes from the top three hits (with the `@shows` browser tests of the flows they show), and its `impact` block (`impact of <file>:`, the importers, routes, flows and tests that reach the top file, shortened) from the top file, so `--impact` is only for the full lists (its `next` line is printed when there is no impact block); `weak: true` (the line `weak match: …`) says the best hit or the best file holds no more than half of the request's words. Read the flows it names and run their tests after
 your change.
 
 A file's entry is also at a fixed path: `src/app/auth/controllers/login.controller.ts` is described
@@ -54297,6 +54494,9 @@ From `@warlock.js/grimoire/vitest`: `grimoireReporter` records the last result o
 reads it, and the panel option `testResultsFile` and `openGrimoire` option `testResultsFile` point the tab at it.
 The check warns with `GR4009` when `@proves` lines exist and no results were found, and with `GR4010` when the
 reporter could not match a proving test.
+Test runs that end together take turns through `<results file>.lock` (taken over when its owner is gone or it is older
+than 30 s); a run that waits 60 s warns, naming the file, and records nothing. `shows()` guards its capture index the
+same way.
 
 From `@warlock.js/grimoire/devtools`: `grimoireDevtoolsPanel` (the default export) is the Grimoire
 tab for `@warlock.js/devtools`, listed in `panels` of `src/config/devtools.ts`;

@@ -2,6 +2,33 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
+## 5.77.0 - 2026-12-23
+
+### Upgrading
+
+- A deploy that changes client files, including the first one onto this version, starts with a cold server page cache. Entries of the old build expire by their TTL. A deploy that changes only server code keeps the cached pages.
+
+### Added
+
+- `pageClass` in the `chunks: { mode: "merged" }` build option names the class of each page (such as `"public"` or `"member"`). Shared modules are then packed only with modules the same classes use, so a public page never downloads a merged module that only member pages need. It receives the page's `name`, `path`, `file`, `site` and `guard`; without it the merged chunks are unchanged. `@warlock.js/web/vite` exports the `MergedChunkPage` type.
+- `config.route` (bare, `path` and `name`), `config.prefix`, `config.loaders` and `config.apiRoutes` entries accept a module-level `const` string, or a template literal of such constants, declared above `config` in the same file. An imported or computed value is still refused, and the error now names the expression, the reason and the fix.
+
+### Changed
+
+- The client page registry writes each route's name and path once instead of twice, so every page downloads less JavaScript as an app grows.
+- The build's warning about computed translation lookups, including a translator passed to a helper, now prints one line per affected page with the size of its inline translations and the file and line of each cause.
+
+### Fixed
+
+- A built app with two or more sites no longer stops at start with `WL1007` when a site serves fewer languages than the app. The production start now checks each site's `locales.json` against that site's languages, as development and the build do.
+- The server page cache no longer serves a previous build's HTML after a deploy. On a shared driver such as Redis, cached pages kept naming hashed scripts and styles that no longer existed. A built app now puts an id of its client build in every page cache key; tags and `invalidatePageCache()` work as before.
+- A page action's `badRequest()`, `unauthorized()`, `forbidden()`, `conflict()`, `tooManyRequests()` or `serviceUnavailable()` answer now reaches `useActionData()` with its real status on an enhanced submit. Before, only a 422 did and every other status was reported as a failed submission. A reply without an `actionData` body, such as one sent by middleware, behaves as before.
+- A server-only helper is now removed from the browser build when its name matches a type property, an object key, a member name or an exported alias. Before, the helper and its `.server` import were kept and the build failed on the import.
+- A translation key that another route folder's `locales.json` owns, such as `me.back.title` named by a shared component, is now in the page's payload instead of rendering as the raw key in production. A page borrows only the keys its code names: a literal, a static template prefix or a `config.translations` entry. This also holds with `translations.prune: false`.
+- The sitemap of a site that serves one language no longer lists `?locale=` URLs or `hreflang` alternates. This covers an app with one entry in `app.localeCodes` and a site whose `localeRouting.locales` has one code. The `hreflang` links in such a page's `<head>` are gone too.
+- A multi-site sitemap now lists the locales each site serves and follows the site's routing strategy, so a prefixed site lists prefixed URLs instead of `?locale=`.
+- `useActionData()` no longer types an action's success data as possibly a failure or redirect signal: once `result.ok` is `true`, `result.data` is what the action returned.
+
 ## 5.76.0 - 2026-12-19
 
 ### Added

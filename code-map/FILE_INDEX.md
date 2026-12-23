@@ -111,6 +111,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `docs/README.md`
 - `docs/artifacts.md`
 - `docs/astro.config.mjs` - docsRoot, groupedSectionItems, pkgTopic, fullSections, grimoireSections, sitemapSections, coreSections, cascadeSections
+- `docs/handoff.md`
 - `docs/tasks.completed.md`
 - `docs/tasks.md`
 
@@ -1780,7 +1781,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/ai-xai/src/known-pricing.ts` - ai-xai/src/known-pricing.ts, longPrompt, XAI_MODEL_PRICING, XAI_MODEL_PRICING_AS_OF, xaiPricingFor
 - `packages/ai-xai/src/sdk.ts` - XaiSDK, ai-xai/src/sdk.ts, requestsNativeSearch
 
-## packages/auth (53 test files not listed)
+## packages/auth (54 test files not listed)
 
 - `packages/auth/README.md`
 - `packages/auth/domains/backlog.md`
@@ -1794,7 +1795,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/auth/skills/login-with-providers/SKILL.md` - login-with-providers - Log in without a password — Google (OIDC code + PKCE + state + nonce, id_token verified w…
 - `packages/auth/skills/manage-tokens/SKILL.md` - manage-tokens - Token lifecycle — generateAccessToken, createRefreshToken, createTokenPair, refreshTokens…
 - `packages/auth/skills/protect-routes/SKILL.md` - protect-routes - Gate HTTP routes via authMiddleware(allowedUserType) — the argument is required and a val…
-- `packages/auth/skills/register-user/SKILL.md` - register-user - Sign up a new user and issue the initial token pair — User.create({...password: await has…
+- `packages/auth/skills/register-user/SKILL.md` - register-user - Sign up a new user and issue the initial token pair — usersRepository.create({...password…
 - `packages/auth/skills/run-auth-commands/SKILL.md` - run-auth-commands - Three bundled CLI commands — warlock jwt.generate (creates strong JWT secret + writes to …
 - `packages/auth/skills/throttle-login-attempts/SKILL.md` - throttle-login-attempts - Brute-force / credential-stuffing protection via `loginThrottleMiddleware` — a failure-aw…
 - `packages/auth/skills/verify-email-and-reset-password/SKILL.md` - verify-email-and-reset-password - Email verification and password reset with hashed, single-use, expiring, purpose-bound to…
@@ -1855,7 +1856,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/auth/src/models/refresh-token/refresh-token.model.ts` - RefreshTokenIssueOptions, RefreshToken, refreshTokenSchema
 - `packages/auth/src/models/refresh-token/successor-association.migration.ts` - RefreshTokenSuccessorAssociationMigration
 - `packages/auth/src/otp/index.ts` - src/otp/index.ts
-- `packages/auth/src/otp/otp.ts` - NotifyModule, invalidCode, macCode, storedCodeHash, codeMatches, resolveDelivery, requestOtp, verifyOtp
+- `packages/auth/src/otp/otp.ts` - NotifyModule, OtpIdentifierOptions, invalidCode, macCode, storedCodeHash, codeMatches, findByIdentifier, escapeHtml
 - `packages/auth/src/passkeys/index.ts` - passkeys/index.ts
 - `packages/auth/src/passkeys/passkey-authentication.ts` - counterRegressed, presentedCounter, generatePasskeyAuthenticationOptions, verifyPasskeyAuthentication
 - `packages/auth/src/passkeys/passkey-challenges.ts` - PasskeyCeremony, storePasskeyChallenge, signedChallenge, takePasskeyChallenge, assertPasskeyOrigin
@@ -1873,7 +1874,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/auth/src/providers/provider-timeout.ts` - DEFAULT_PROVIDER_TIMEOUT_MS, providerTimeoutMs
 - `packages/auth/src/providers/resolve-provider-user.ts` - tracksVerification, mayLinkExisting, createUserFor, resolveProviderUser
 - `packages/auth/src/providers/x-provider.ts` - XUser, XProvider, DEFAULT_SCOPES
-- `packages/auth/src/services/auth-config.ts` - warnedLegacyKeys, warnedProduction, isProduction, warnOnceInProduction, warnOnce, checkSecretStrength, readPreviousSecrets, permitAuthentication
+- `packages/auth/src/services/auth-config.ts` - ConflictRetrySettings, warnedLegacyKeys, warnedProduction, isProduction, warnOnceInProduction, warnOnce, checkSecretStrength, readPreviousSecrets
 - `packages/auth/src/services/auth-cookie-names.ts` - HOST_COOKIE_PREFIX, hostPrefixEnabled, authCookieWriteName, authCookieNames, readAuthCookie, assertHostPrefixAllowed
 - `packages/auth/src/services/auth-events.ts` - AuthEventPayloads, AuthEventName, AuthEventCallback, authEvents
 - `packages/auth/src/services/auth.service.ts` - CookieDomainRequestRequiredError, AuthService, src/services/auth.service.ts, dummyHash, storedToken, storesToken, successorKey, sealSuccessor
@@ -1887,10 +1888,10 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/auth/src/services/optional-peer.ts` - isPackageMissing, loadOptionalPeer
 - `packages/auth/src/services/password-reset.ts` - writePassword, requestPasswordReset, resetPassword
 - `packages/auth/src/services/resolve-request-user.ts` - DecodedAccessToken, ResolveRequestUserOptions, RequestUserFailure, RequestUserOutcome, accessTokenRowIsExpired, claimsMatchRow, readCredential, resolveRequestUserOutcome
-- `packages/auth/src/services/token-family-operation.ts` - TokenFamilyConflictError, TokenFamilyUnavailableError, TransactionError, operationEffects, afterTokenFamilyOperation, isRetryableTransactionError, runTokenFamilyOperation
+- `packages/auth/src/services/token-family-operation.ts` - TokenFamilyConflictError, TokenFamilyUnavailableError, TransactionError, operationEffects, afterTokenFamilyOperation, POSTGRES_CONFLICT_CODES, isConflict, isExhaustedDriverConflict
 - `packages/auth/src/services/token-notifications.ts` - TokenNotificationType, NotificationsModule, defaults, isPackageMissing, loadNotifications, escapeHtml, mailBody, defineDefault
 - `packages/auth/src/session/index.ts` - auth/src/session/index.ts
-- `packages/auth/src/session/page-session.ts` - SessionSource, PageSessionResolver, SessionResolverOptions, PageSessionOptions, SessionMiddlewareOptions, resolveMaxAgeMs, resolveUserTypes, createModelResolver
+- `packages/auth/src/session/page-session.ts` - SessionSource, PageSessionResolver, SessionResolverOptions, PageSessionOptions, SessionMiddlewareOptions, resolveMaxAgeMs, resolveUserTypes, resolveRenewalUserType
 - `packages/auth/src/test-support/defined.ts` - defined
 - `packages/auth/src/test-support/fake-core.ts` - fakeCoreModule
 - `packages/auth/src/test-support/in-memory-cascade.ts` - Row, Filter, AtomicOperations, ModelClass, InMemoryModel, tables, tick, rowsOf
@@ -1905,6 +1906,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/auth/tests/integration/helpers/mongodb-harness.ts` - MongodbHarness, auth/tests/integration/helpers/mongodb-harness.ts, startMongodbHarness
 - `packages/auth/tests/integration/helpers/postgres-harness.ts` - RawQueryResult, PostgresHarness, auth/tests/integration/helpers/postgres-harness.ts, startPostgresHarness
 - `packages/auth/tests/integration/local/hardening-suite.ts` - ItestUser, HardeningSuiteOptions, requestOtp, ItestUserMigration, TABLES, request, defineAuthHardeningSuite
+- `packages/auth/tests/integration/local/renewal-concurrency-suite.ts` - ItestUser, ItestUserMigration, TABLES, defineRenewalConcurrencySuite, signIn
 - `packages/auth/vitest.config.ts` - auth/vitest.config.ts
 - `packages/auth/vitest.integration.config.ts` - auth/vitest.integration.config.ts
 
@@ -1966,7 +1968,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/cache/src/drivers/mock-cache-driver.ts` - MockCacheDriver
 - `packages/cache/src/drivers/null-cache-driver.ts` - NullCacheDriver
 - `packages/cache/src/drivers/pg-cache-driver.ts` - PgCacheDriver
-- `packages/cache/src/drivers/redis-cache-driver.ts` - RedisCacheDriver, REDIS_INSTALL_INSTRUCTIONS, loadRedis, REDIS_COMPARE_DELETE_SCRIPT, REDIS_CAS_SET_SCRIPT, REDIS_GET_DEL_SCRIPT, REDIS_INCREMENT_SCRIPT
+- `packages/cache/src/drivers/redis-cache-driver.ts` - RedisCacheDriver, REDIS_INSTALL_INSTRUCTIONS, loadRedis, redisModuleLoading, REDIS_COMPARE_DELETE_SCRIPT, REDIS_CAS_SET_SCRIPT, REDIS_GET_DEL_SCRIPT, REDIS_INCREMENT_SCRIPT
 - `packages/cache/src/idempotent.ts` - IdempotentOptions, StoredResult, IdempotentFlights, sleep, readStored, store, runIdempotent, runDistributed
 - `packages/cache/src/index.ts` - cache/src/index.ts
 - `packages/cache/src/list/index.ts` - list/index.ts
@@ -1992,7 +1994,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/cache/src/utils.ts` - CACHE_FOR, cache/src/utils.ts, escapeCacheKeySegment, escapeKeyObject, parseCacheKey, parseTtl, expiresAtToTtl, normalizeToOptions
 - `packages/cache/vitest.config.ts` - cache/vitest.config.ts
 
-## packages/cascade (164 test files not listed)
+## packages/cascade (168 test files not listed)
 
 - `packages/cascade/README.md`
 - `packages/cascade/bin/cascade.js`
@@ -2021,6 +2023,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/cascade/domains/plans/2026-05-16-pivot-accessor-api.md`
 - `packages/cascade/domains/plans/2026-05-22-operations-api-and-cli.md`
 - `packages/cascade/scripts/generate-llms.mjs` - cascade/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
+- `packages/cascade/scripts/typecheck.mjs` - cascade/scripts/typecheck.mjs, root, tsc, projects
 - `packages/cascade/skills/aggregate-data/SKILL.md` - aggregate-data - Compute aggregates over a query — scalar `.count()` / `.sum(field)` / `.avg` / `.min` / `…
 - `packages/cascade/skills/alter-migration/SKILL.md` - alter-migration - Evolve an existing table with `Migration.alter(Model, schema, options?)` — add/drop/renam…
 - `packages/cascade/skills/cascade-basics/SKILL.md` - cascade-basics - Start here for @warlock.js/cascade models, data sources, migrations, and query workflows.
@@ -2097,6 +2100,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/cascade/src/drivers/sql/index.ts` - sql/index.ts
 - `packages/cascade/src/drivers/sql/sql-dialect.contract.ts` - SqlDialectContract
 - `packages/cascade/src/drivers/sql/sql-types.ts` - SqlQueryResult, SqlJoinType, SqlJoinClause, SqlOrderClause, SqlGroupClause, SqlHavingClause, SqlWhereType, SqlWhereOperation
+- `packages/cascade/src/errors/is-unique-violation.ts` - DriverError, isDuplicateCode, isUniqueViolation
 - `packages/cascade/src/errors/missing-data-source.error.ts` - MissingDataSourceError
 - `packages/cascade/src/errors/transaction-rollback.error.ts` - TransactionRollbackError
 - `packages/cascade/src/errors/undefined-where-value.error.ts` - UndefinedWhereValueError
@@ -2141,6 +2145,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/cascade/src/model/methods/serialization-methods.ts` - warnedModelClasses, warnUndeclaredSensitiveFields, stripHiddenFields, modelToDataSnapshot, modelToJSON
 - `packages/cascade/src/model/methods/static-event-methods.ts` - modelEventsRegistry, getModelEvents, emitStaticEvent, hasStaticEventListeners, cleanupModelEvents, onStaticEvent, onceStaticEvent, offStaticEvent
 - `packages/cascade/src/model/methods/write-methods.ts` - CreateManyOptions, DEFAULT_CREATE_MANY_BATCH_SIZE, saveModel, createRecord, newGuardedModel, chunkArray, createManyRecords, assignIdBlock
+- `packages/cascade/src/model/model-id.ts` - ModelIdRegistry, ModelId
 - `packages/cascade/src/model/model.ts` - Model, model/model.ts
 - `packages/cascade/src/model/model.types.ts` - ScopeTiming, GlobalScopeDefinition, ScopeStamp, LocalScopeCallback, GlobalScopeOptions, ModelSchema, IsLooseModelSchema, ModelSystemColumns
 - `packages/cascade/src/model/register-model.ts` - ModelRef, RegisterModelOptions, ModelSilencer, modelsRegistry, RegisterModel, registerModelInRegistry, getModelFromRegistry, getAllModelsFromRegistry
@@ -2235,7 +2240,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/context/src/shared-storage.ts` - ContextFrame, ContextStorage, ContextSlot, sharedStorage, NO_SCOPE, currentContextScope, runWithSlots, withSlots
 - `packages/context/vitest.config.ts` - context/vitest.config.ts
 
-## packages/core (716 test files not listed)
+## packages/core (721 test files not listed)
 
 - `packages/core/README.md`
 - `packages/core/TODO.md`
@@ -2404,7 +2409,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/cli/commands/doctor/format-report.ts` - DoctorJsonResult, DoctorJsonReport, STATUS_SYMBOL, colorizeSymbol, formatReportLines, printReport, toDoctorJson
 - `packages/core/src/cli/commands/doctor/run-checks.ts` - runOne, runChecks
 - `packages/core/src/cli/commands/drop-tables.command.ts` - dropTablesCommand
-- `packages/core/src/cli/commands/e2e.command.ts` - readE2EOptions, e2eCommandAction, e2eCommand
+- `packages/core/src/cli/commands/e2e.command.ts` - readE2EOptions, readEnvFileOption, readWorkers, readEnvOverrides, e2eCommandAction, e2eCommand
 - `packages/core/src/cli/commands/explain.command.ts` - explainCommand
 - `packages/core/src/cli/commands/explain/explain-command.action.ts` - ExplainedErrorCode, withDocs, formatExplanation, formatRegisteredExplanation, explainPackageCode, formatCodeList, explainCommandAction
 - `packages/core/src/cli/commands/generate/generate.command.ts` - generators, recorded, commonOptions, endpointOptions, dispatchGenerator, generatorOptionsForDispatch, generateCommand, makeCommand
@@ -2474,7 +2479,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/cli/framework-cli-commands.ts` - frameworkCommands
 - `packages/core/src/cli/index.ts` - core/src/cli/index.ts
 - `packages/core/src/cli/migration-renames.ts` - MigrationRename, migrationRenames
-- `packages/core/src/cli/parse-cli-args.ts` - ParsedCliArgs, CliOptionSchema, CliOptionValueError, TRUE_VALUES, FALSE_VALUES, collectBooleanKeys, collectMultiCharAliases, toBoolean
+- `packages/core/src/cli/parse-cli-args.ts` - ParsedCliArgs, CliOptionSchema, CliOptionValueError, TRUE_VALUES, FALSE_VALUES, collectBooleanKeys, collectRepeatableKeys, collectMultiCharAliases
 - `packages/core/src/cli/start.ts` - commandsManager
 - `packages/core/src/cli/string-similarity.ts` - Suggestion, levenshteinDistance, findSimilar, startsWithAny
 - `packages/core/src/commands/cli-command.ts` - CLICommandEntry, CLICommand, command
@@ -2622,12 +2627,12 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/e2e/browser.ts` - OwnedBrowser, browserCandidates, findBrowserBinary, browserFlags
 - `packages/core/src/e2e/cdp.ts` - RemoteObject, ExceptionDetails, CdpMethods, CdpEvents, Pending, CdpTimeoutError, CdpConnection
 - `packages/core/src/e2e/fake-cdp.test-support.ts` - FakeCommand, Reply, fakeCdp
-- `packages/core/src/e2e/fixture.ts` - AppFixture, WINDOWS_SYSTEM_VARIABLES, isolatedEnvironment, parseEnvFile, readAppEnvFile, reservePort, linkDependencies, linkModules
+- `packages/core/src/e2e/fixture.ts` - AppFixture, WINDOWS_SYSTEM_VARIABLES, isolatedEnvironment, assertOverridableVariables, parseEnvFile, readAppEnvFile, claimedPorts, reservePort
 - `packages/core/src/e2e/index.ts` - src/e2e/index.ts
 - `packages/core/src/e2e/owned-process.ts` - OwnedProcess, utility, commandLineOwns
 - `packages/core/src/e2e/page-connection.ts` - pageConnections
 - `packages/core/src/e2e/page.ts` - WaitOptions, ClickBox, ViewportReport, BrowserPage, clickProbe, boxesStable, probeReason, AUTO_ATTACH
-- `packages/core/src/e2e/run-e2e.ts` - E2EResult, E2ERunError, runE2E
+- `packages/core/src/e2e/run-e2e.ts` - E2EResult, ProcessSignalHandler, E2ERunError, signalHandlers, dispatchSignal, onProcessSignal, runE2E
 - `packages/core/src/e2e/types.ts` - Command, Pattern, Viewport, FixtureContext, AppFixtureOptions, BrowserOptions, NetworkFailure, ConsoleEntry
 - `packages/core/src/e2e/webauthn.ts` - VirtualCredential, VirtualAuthenticator, addVirtualAuthenticator
 - `packages/core/src/encryption/encrypt.ts` - getEncryptionKey, getPreviousKeys, ALGORITHM_KEY_BYTES, getAlgorithm, encrypt, decrypt
@@ -3044,7 +3049,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/tests/snapshot-response.ts` - ResponseSnapshot, SnapshotResponseOptions, REDACTED, redactPath, snapshotResponse
 - `packages/core/src/tests/start-http-development-server.ts` - StartHttpTestServerOptions, startTestServerPhase, applyTestServerPort, publishEphemeralPort, startHttpTestServer, reportServerBootProfile, unwindPartialStartup, warnAboutConnectorsLeftActive
 - `packages/core/src/tests/test-connectors-selection.ts` - TestConnectorsSelection, RequestedTestConnectors, readRequestedConnectors, readConfiguredConnectors, resolveEffectiveConnectors, normalizeConnectorNames, isSameConnectorsSelection, describeConnectorsSelection
-- `packages/core/src/tests/test-helpers.ts` - TestRequestInit, TestRequestClient, tests/test-helpers.ts, getTestServerUrl, testRequest, sendRequest, sendWithHost, jsonBody
+- `packages/core/src/tests/test-helpers.ts` - TestRequestInit, TestRequestClient, tests/test-helpers.ts, getTestServerUrl, testRequest, sendRequest, sendWithHost, isStreamBody
 - `packages/core/src/tests/test-http-server.ts` - CreateTestHttpServerOptions, TestHttpServer, boundPort, createTestHttpServer
 - `packages/core/src/tests/test-lifecycle-state.ts` - TestLifecycleState, TestSetupAttempt, TestLifecycleRegistry, TestLifecycleHost, TEST_LIFECYCLE_REGISTRY_KEY, getTestLifecycleRegistry
 - `packages/core/src/tests/test-locales.ts` - loadTestLocales
@@ -3072,7 +3077,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/tooling/check/check-report.types.ts` - CheckStepName, CheckStepStatus, CheckStep, CheckExitCode, CheckReport, CHECK_STEPS, CHECK_EXIT_CODES, checkExitCode
 - `packages/core/src/tooling/check/client-boundary-conventions.ts` - ClientBoundaryCache, RESOLVE_EXTENSIONS, isClientModule, isServerOnlyFile, isWebFile, toPosix, resolveLocal, isTypeOnly
 - `packages/core/src/tooling/check/code-style-conventions.ts` - AWAITED_LOGGER_NAMES, SYNC_LOG_METHODS, checkAwaitLog, hasHandlerType, controllerIdentifiers, ordinal, checkOneControllerPerFile, isLiteralType
-- `packages/core/src/tooling/check/conventions-step.ts` - ConventionRun, RunConventionsOptions, RULES, RESOLVE_EXTENSIONS, isAutoLoadedFile, moduleOf, toPosix, resolveSpecifier
+- `packages/core/src/tooling/check/conventions-step.ts` - ConventionRun, RunConventionsOptions, RULES, CAPPED_CODES, RESOLVE_EXTENSIONS, isAutoLoadedFile, moduleOf, toPosix
 - `packages/core/src/tooling/check/environment-step.ts` - MIN_NODE_VERSION, parseVersion, compareVersions, minimumOfRange, appEnginesRange, checkNodeVersion
 - `packages/core/src/tooling/check/family-versions-step.ts` - InstalledFamilyPackage, SCOPE_DIRECTORY, findScopeDirectory, listInstalledFamilyPackages, versionParts, compare, checkFamilyVersions
 - `packages/core/src/tooling/check/fixes.ts` - ProblemFix, importFixes, applyFixes, applyConventionFixes
@@ -3081,8 +3086,9 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/tooling/check/lint-step.ts` - LintOutcome, errorMessage, toolFailure, runOxlint, runLint
 - `packages/core/src/tooling/check/locale-conventions.ts` - configuredLocaleCodes, moduleLocaleFiles, localeCoverageProblems
 - `packages/core/src/tooling/check/model-property-reads.ts` - ModelFact, ModelFacts, Resolved, NameKind, ParsedFiles, EMPTY_MODEL_FACTS, MODEL_MEMBERS, FRAMEWORK_MODELS
+- `packages/core/src/tooling/check/repository-conventions.ts` - Lineage, RepositoryCache, Binding, createRepositoryCache, FRAMEWORK_BASES, MODEL_DATA_METHODS, BUILT_INS, MODEL_BUILT_INS
 - `packages/core/src/tooling/check/request-input.ts` - TaintOptions, REQUEST_NAMES, REQUEST_INPUT_MEMBERS, REQUEST_BODY_MEMBERS, requestMemberAccess, isRequestInputExpression, isSanitizerCall, containsRequestInput
-- `packages/core/src/tooling/check/rule-budget.ts` - RuleBudget, DEFAULT_RULE_BUDGET_MS, createRuleBudget, withinBudget
+- `packages/core/src/tooling/check/rule-budget.ts` - RuleBudget, DEFAULT_RULE_BUDGET_MS, DEFAULT_MAX_RULE_FINDINGS, capRuleFindings, createRuleBudget, withinBudget
 - `packages/core/src/tooling/check/run-check.ts` - TypecheckRunner, CheckOptions, StepOutcome, errorMessage, statusOf, runCheck
 - `packages/core/src/tooling/check/run-tests.ts` - RunTestsOptions, TestRunReport, check/run-tests.ts, testRunArguments, count, normalize, runTests
 - `packages/core/src/tooling/check/security-conventions.ts` - LogFinding, UNFILTERED_METHODS, IGNORED_RECEIVERS, displayCallee, isIgnoredReceiver, callReceiving, receivingCall, checkRequestAll
@@ -3092,6 +3098,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/tooling/check/test-reuse.ts` - TestRecord, TreeHash, ReusableResult, DEFAULT_TEST_REPORT, TEST_REPORT_ENV, recordFile, linkedPackages, treeHash
 - `packages/core/src/tooling/check/tests-step.ts` - VitestRun, VitestRunner, TEST_TIMEOUT_ENV, testTimeoutMs, findVitest, runVitest, vitestArguments, secondsText
 - `packages/core/src/tooling/check/translation-conventions.ts` - translationProblems
+- `packages/core/src/tooling/check/unloaded-files.ts` - Candidate, SpecialFileType, LOADED_FROM, candidateOf, importedFrom, topLevelCalls, registersRoutes, callsFramework
 - `packages/core/src/tooling/check/web-conventions.ts` - ConventionOptions, webFindings, responseSchemaFindings
 - `packages/core/src/tooling/dev-state/dev-server-state.ts` - DevServerState, DEV_SERVER_STATE_FILE, isRecord, statePath, parseDevServerState, readDevServerState, writeDevServerState, updateDevServerState
 - `packages/core/src/tooling/devtools/devtools-client.ts` - DevtoolsFetch, DevtoolsPhaseRecord, DevtoolsRequestSummaryRecord, DevtoolsRequestRecord, DevtoolsEndpoint, ConnectDevtoolsOptions, DevtoolsClient, DEFAULT_DEVTOOLS_PATH
@@ -3112,7 +3119,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/tooling/inspect/collect-wiring.ts` - WiringSourceFile, wiringFilesFromScan, collectWiring
 - `packages/core/src/tooling/inspect/event-recorder.ts` - RecordedListener, EventBus, EventRecorder, isEventBus, listenerName, currentModuleFile, groupListeners
 - `packages/core/src/tooling/inspect/explain-file.ts` - ExplainedFile, explainFile, formatFileExplanation
-- `packages/core/src/tooling/inspect/file-comments.ts` - FileHeader, SUMMARY_TAGS, onlyWhitespace, commentLines, firstSentence, splitTags, readFileHeader, createDocLookup
+- `packages/core/src/tooling/inspect/file-comments.ts` - FileHeader, SUMMARY_TAGS, onlyWhitespace, commentLines, firstSentence, wholeText, splitTags, readFileHeader
 - `packages/core/src/tooling/inspect/index.ts` - inspect/index.ts
 - `packages/core/src/tooling/inspect/inspect-app.ts` - InspectOptions, isInspectSection, parseInspectSections, inspectApp
 - `packages/core/src/tooling/inspect/inspect-report.schema.ts` - nullableString, stringArray, jsonSchema, authSource, route, model, resource, configKey
@@ -3294,7 +3301,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/tests/integration/http/harness.ts` - HttpHarness, integration/http/harness.ts, bootHarness
 - `packages/core/tests/integration/runtimes/fixtures/serve-on-runtime.ts` - runtimeName, router, server, address
 - `packages/core/tests/integration/web/single-bundle-app.ts` - SingleBundleAppOptions, SINGLE_BUNDLE_ROUTE, SINGLE_BUNDLE_MARKERS, writeSingleBundleApp
-- `packages/core/tests/integration/web/two-site-app.ts` - workspace, SITE_HOSTS, NAMED_ROUTE, page, linkWorkspaceDependencies, writeTwoSiteApp
+- `packages/core/tests/integration/web/two-site-app.ts` - TwoSiteAppOptions, workspace, SITE_HOSTS, NAMED_ROUTE, SITE_LOCALES, page, linkWorkspaceDependencies, writeTwoSiteApp
 - `packages/core/tests/integration/web/widget`
 - `packages/core/tests/test-support/link-node-modules.ts` - test-support/link-node-modules.ts, linkNodeModules
 - `packages/core/tests/test-support/make-ctx.ts` - tests/test-support/make-ctx.ts, makeCtx
@@ -3473,6 +3480,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/create-warlock/templates/warlock/src/app/auth/models/otp/index.ts` - models/otp/index.ts
 - `packages/create-warlock/templates/warlock/src/app/auth/models/otp/migrations/22-12-2025_10-30-20.otp-migration.ts`
 - `packages/create-warlock/templates/warlock/src/app/auth/models/otp/otp.model.ts` - OTPSchema, OTP, otpSchema
+- `packages/create-warlock/templates/warlock/src/app/auth/repositories/otps.repository.ts` - OtpsRepository, otpsRepository
 - `packages/create-warlock/templates/warlock/src/app/auth/requests/guarded.request.ts` - GuardedRequest, GuardedRequestHandler
 - `packages/create-warlock/templates/warlock/src/app/auth/routes.ts` - warlock/src/app/auth/routes.ts
 - `packages/create-warlock/templates/warlock/src/app/auth/schema/login.schema.ts` - LoginSchema, loginSchema
@@ -3495,6 +3503,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/create-warlock/templates/warlock/src/app/posts/controllers/update-post.controller.ts` - updatePostController
 - `packages/create-warlock/templates/warlock/src/app/posts/models/post/migrations/09-01-2026_02-07-51-post.migration.ts`
 - `packages/create-warlock/templates/warlock/src/app/posts/models/post/post.model.ts` - PostSchema, Post, postSchema
+- `packages/create-warlock/templates/warlock/src/app/posts/repositories/posts.repository.ts` - PostFilter, PostsRepository, postsRepository
 - `packages/create-warlock/templates/warlock/src/app/posts/resources/post.resource.ts` - PostResource
 - `packages/create-warlock/templates/warlock/src/app/posts/routes.ts` - posts/routes.ts
 - `packages/create-warlock/templates/warlock/src/app/posts/schema/create-post.schema.ts` - CreatePostSchema, createPostSchema
@@ -3868,7 +3877,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - pe, we, i, be, ce, me, ve, xe
+- `packages/devtools/ui/dashboard/assets/app.js` - pe, we, be, C, me, ve, xe, ye
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
@@ -3920,7 +3929,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/fs/tests/helpers.ts` - tests/helpers.ts, withTempDir
 - `packages/fs/vitest.config.ts` - fs/vitest.config.ts
 
-## packages/grimoire (88 test files not listed)
+## packages/grimoire (92 test files not listed)
 
 - `packages/grimoire/README.md`
 - `packages/grimoire/scripts/generate-llms.mjs` - grimoire/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
@@ -3988,6 +3997,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/grimoire/src/devtools/product-map.ts` - ProductErrorSummary, ProductMapOptions, ErrorCount, Context, addCount, captureErrors, reports, reportOf
 - `packages/grimoire/src/devtools/site.ts` - ExportGrimoireSiteOptions, GrimoireSiteExport, SearchItem, SITE_FILE_LIMIT, flowSearchText, uiFolder, buildSiteData, buildProductSiteData
 - `packages/grimoire/src/devtools/snapshot-source.ts` - SnapshotSourceOptions, SnapshotSource, STAMPED, timesOf, changeStamp, routeInputsOf, loadAdapter, createSnapshotSource
+- `packages/grimoire/src/file-lock.ts` - FileLockOptions, FileLockTimeoutError, LockRecord, Held, codeOf, isBusy, sleep, retryBusy
 - `packages/grimoire/src/front-matter/index.ts` - FrontMatterValue, FrontMatterField, FrontMatterResult, front-matter/index.ts, unquote, inlineList, readFrontMatter, frontMatterString
 - `packages/grimoire/src/git/index.ts` - ChangedFileStatus, ChangedFile, CommitInfo, GitResult, git/index.ts, runGit, gitError, git
 - `packages/grimoire/src/graph/index.ts` - FileGraph, ImportClosureOptions, graph/index.ts, fileGraph, walk, importClosure, importerClosure, packageNameOf
@@ -4005,7 +4015,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/grimoire/src/proves/index.ts` - proves/index.ts
 - `packages/grimoire/src/proves/scan-proofs.ts` - ScanProofsResult, ParsedProof, scanProofsInText, scanProofs, malformed, withoutBlockComments, testName, closingQuote
 - `packages/grimoire/src/proves/scan-shows.ts` - ScanShowsResult, KnownCriteria, knownCriteria, scanShowsInText, scanShows, callRef, malformed
-- `packages/grimoire/src/rules/focused.ts` - FocusedHit, findFocusedTests
+- `packages/grimoire/src/rules/focused.ts` - FocusedHit, argumentsAt, isFunction, declaresSkipped, findFocusedTests
 - `packages/grimoire/src/rules/index.ts` - grimoire/src/rules/index.ts, RULE_CODES, isRuleFile, modeOf, allowedLines, runCodeRules
 - `packages/grimoire/src/rules/logical-css.ts` - PHYSICAL_PROPERTY, PHYSICAL_PROPERTY_DECLARATION, VARIANTS, LENGTH, CLASS_TOKEN, LOGICAL, suggestion, classSuggestion
 - `packages/grimoire/src/rules/no-js-imports.ts` - noJsImports
@@ -4014,12 +4024,12 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/grimoire/src/rules/type-discriminator.ts` - typeDiscriminator
 - `packages/grimoire/src/rules/types.ts` - RuleHit, RuleFinding, rules/types.ts
 - `packages/grimoire/src/rules/z.cjs`
-- `packages/grimoire/src/scry/also-changes.ts` - ALSO_CHANGES_LIMIT, REASON_ORDER, byText, filesOfHit, provingTests, alsoChangesOf
+- `packages/grimoire/src/scry/also-changes.ts` - ALSO_CHANGES_LIMIT, REASON_ORDER, byText, filesOfHit, provingTests, flowsShownBy, alsoChangesOf
 - `packages/grimoire/src/scry/compact.ts` - STEP_FILE_SETS, byText, featureFiles, stepCounts, flowOrder, neighbour, neighboursOf, flowHealth
 - `packages/grimoire/src/scry/error.ts` - scry/error.ts, scryErrorOf
 - `packages/grimoire/src/scry/format.ts` - FormatScryOptions, scry/format.ts, section, countedSection, plural, shorten, notes, countsLine
 - `packages/grimoire/src/scry/index.ts` - scry/index.ts
-- `packages/grimoire/src/scry/parse.ts` - QUERY_OPTIONS, malformed, textOf, parseRouteText, parseFlowText, parseFeatureText, parseLimit, parseApp
+- `packages/grimoire/src/scry/parse.ts` - QUERY_OPTIONS, KNOWN_OPTIONS, HIT_TYPES, malformed, textOf, parseRouteText, parseFlowText, parseFeatureText
 - `packages/grimoire/src/scry/query.ts` - byText, sortedUnique, routeFactsIncomplete, notesOf, fileOf, bookFile, siteApp, mobileApp
 - `packages/grimoire/src/scry/search.ts` - BodyPart, Candidate, Doc, SearchIndex, SearchOutcome, foldText, wordsOf, SCRY_STOP_WORDS
 - `packages/grimoire/src/shots/approve.ts` - ApprovalRequest, shotsRoot, sha256, selectDrift, baselineFromCurrent, currentProofs, approveImage, upsertFlow
@@ -4036,7 +4046,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/grimoire/src/vitest/index.ts` - GrimoireReporterOptions, GrimoireReporter, ReportedCase, ReportedModule, VitestContext, ModuleRecord, vitest/index.ts, OUTCOMES
 - `packages/grimoire/src/warlock/actions.ts` - CommandIO, CommandContext, Options, warlock/actions.ts, plural, reportError, printJson, withFreshRoutes
 - `packages/grimoire/src/warlock/adapter.ts` - WarlockInspect, WarlockAdapterOptions, LiveInspectTooling, ExportIndex, warlock/adapter.ts, versionIn, installedVersion, coreVersion
-- `packages/grimoire/src/warlock/api-command.ts` - runApproveApi
+- `packages/grimoire/src/warlock/api-command.ts` - openWithFreshRoutes, runApproveApi
 - `packages/grimoire/src/warlock/approve-command.ts` - openFor, targetsOf, print, runApprove, runReject
 - `packages/grimoire/src/warlock/collect-off-thread.ts` - OffThreadScan, collectOffThread
 - `packages/grimoire/src/warlock/commands.ts` - warlock/commands.ts, BOOT, WEB_CONFIG, preloadFor, GRIMOIRE_ACTIONS, io, exitWith, explainCode
@@ -4574,7 +4584,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/sitemap/src/xml.ts` - XML_ESCAPES, escapeXml, XHTML_NAMESPACE_ATTR, IMAGE_NAMESPACE_ATTR, renderUrlBlock, buildSitemapXml, buildSitemapXmlFromBlocks
 - `packages/sitemap/vitest.config.ts` - sitemap/vitest.config.ts
 
-## packages/web (530 test files not listed)
+## packages/web (535 test files not listed)
 
 - `packages/web/README.md`
 - `packages/web/scripts/generate-llms.mjs` - web/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
@@ -4642,7 +4652,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/client/navigation/scroll-positions.ts` - ScrollPosition, positions, isScrollPosition, readSessionStorage, toRecord, persist, hydrateScrollPositions, saveScrollPosition
 - `packages/web/src/client/navigation/scroll-restoration.ts` - ScrollDecision, ScrollRestorationHistory, decideNewNavigationScroll, decidePopStateScroll, installManualScrollRestoration, resetManualScrollRestorationInstalled, captureScrollPosition, scrollToTop
 - `packages/web/src/client/navigation/scroll-to-fragment.ts` - FragmentScrollDocument, scrollToFragment, namedAnchor
-- `packages/web/src/client/navigation/submit-page-action.ts` - SubmitPageActionResult, ACTION_REDIRECT_HEADER, isPlainRecord, submitPageAction
+- `packages/web/src/client/navigation/submit-page-action.ts` - SubmitPageActionResult, ACTION_REDIRECT_HEADER, isPlainRecord, carriesActionData, submitPageAction
 - `packages/web/src/client/navigation/submitting-store.ts` - Listener, activeTickets, listeners, notify, subscribeSubmitting, readSubmitting, readSubmittingOnServer, beginSubmitting
 - `packages/web/src/client/navigation/sync-document-locale.ts` - syncDocumentLocale
 - `packages/web/src/client/navigation/use-blocker.ts` - BlockerConfirm, UseBlockerOptions, useBlocker
@@ -4682,7 +4692,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/components/scripts-config.ts` - ModulePreloadPriority, WebScriptsConfig, PRIORITIES, assertModulePreloadPriority, resolveScriptsPreloadPriority
 - `packages/web/src/components/scripts.ts` - ScriptsProps, OMITTED_SLOTS, Scripts, contextDocumentSlots
 - `packages/web/src/components/translation-preload.ts` - translationPreloadLinks
-- `packages/web/src/components/use-action-data.ts` - Awaitable, ActionData, useActionData
+- `packages/web/src/components/use-action-data.ts` - Awaitable, ActionData, ActionOutcome, useActionData
 - `packages/web/src/components/use-is-client.ts` - subscribe, getClientSnapshot, getServerSnapshot, useIsClient
 - `packages/web/src/configurations.ts` - CrawlerDetectionOptions, WebStreamingConfigurations, WebFormsConfigurations, PrerenderOptions, WebConfigurations
 - `packages/web/src/connector/index.ts` - connector/index.ts
@@ -4778,7 +4788,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/built-client-dir.ts` - CLIENT_FOLDER_MARKERS, resolveBuiltClientDir
 - `packages/web/src/server/client-asset-url-prefix.ts` - CLIENT_ASSET_URL_PREFIX
 - `packages/web/src/server/client-disconnected-error.ts` - ClientDisconnectedError
-- `packages/web/src/server/client-manifest.ts` - ClientManifestEntry, ClientManifest, CachedManifest, isStylesheetFile, combinedStylesheetKey, manifests, readClientManifest, parseManifest
+- `packages/web/src/server/client-manifest.ts` - ClientManifestEntry, ClientManifest, CachedManifest, isStylesheetFile, combinedStylesheetKey, manifests, readClientManifest, clientManifestHash
 - `packages/web/src/server/client-runtime-config.ts` - resolveClientRuntimeConfig, resetClientRuntimeConfig
 - `packages/web/src/server/collect-pipeable-stream.ts` - CollectablePipeableStream, collectPipeableStream
 - `packages/web/src/server/compose-layout-modules.ts` - composeLayoutModules
@@ -4833,6 +4843,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/server/not-found-handler-options.ts` - NotFoundPageHandlerInput, notFoundPageHandlerOptions
 - `packages/web/src/server/not-found-page.ts` - DuplicateNotFoundPageError, NotFoundPageDeclaresRouteError, RegisteredRouteShape, UnmatchedRequestKind, NotFoundRouteHandlerOptions, NOT_FOUND_PAGE_FILENAME, NOT_FOUND_ROUTE_PATH, NOT_FOUND_ROUTE_NAME
 - `packages/web/src/server/page-cache-boot-check.ts` - PageCacheBootState, PageCacheBootHost, PAGE_CACHE_BOOT_SLOT, bootState, notePageCacheRoute, isInProcessDriverClass, findPageCacheNamespaceProblem, reportPageCacheNamespaceAtBoot
+- `packages/web/src/server/page-cache-build-id.ts` - clientBuildIdOf
 - `packages/web/src/server/page-cache-config.ts` - DEFAULT_PAGE_CACHE_RENDER_WAIT_TIMEOUT_MS, resolvePageCacheRenderWaitTimeout, DEFAULT_PAGE_CACHE_MAX_BACKGROUND_REFRESHES, resolvePageCacheMaxBackgroundRefreshes, DEFAULT_PAGE_CACHE_FAILURE_LOG_INTERVAL_MS, resolvePageCacheFailureLogInterval, readPageCacheRenderWaitTimeout, readPageCacheMaxBackgroundRefreshes
 - `packages/web/src/server/page-cache-cookie-bypass.ts` - LOCALE_COOKIE_NAME, parseCookieHeaderStrict, hasCookieRequiringPageCacheBypass
 - `packages/web/src/server/page-cache-deployment.ts` - InvalidPageCacheNamespaceError, PageCacheNamespaceRequiredError, resolvePageCacheDeployment
@@ -4937,7 +4948,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/sitemap/register-web-http-routes.ts` - RegisterWebHttpRoutesOptions, registerWebHttpRoutes, regenerateSitemapOnStartup
 - `packages/web/src/sitemap/resolve-layout-sitemap.ts` - LayoutSitemapDeclaration, LayoutSitemapSource, CHANGE_FREQS, isPlainObject, isLastmod, SITEMAP_OPTION_VALIDATORS, SITEMAP_OPTION_KEYS, readLayoutSitemapDeclaration
 - `packages/web/src/sitemap/resolve-robots-config.ts` - resolveRobotsConfig, resolveSiteRobotsConfig, resolveSitemapReferenceUrl
-- `packages/web/src/sitemap/resolve-sitemap-config.ts` - ResolvedSitemapStorage, ResolvedSitemapConfig, resolveDuration, resolveStorage, routingAwareLocaleUrl, resolveSitemapConfig, requireSitemapOrigin
+- `packages/web/src/sitemap/resolve-sitemap-config.ts` - ResolvedSitemapStorage, ResolvedSitemapConfig, resolveDuration, resolveStorage, routingAwareLocaleUrl, resolveSitemapConfig, resolveSiteSitemapLocales, requireSitemapOrigin
 - `packages/web/src/sitemap/robots-config-types.ts` - RobotsGroup, RobotsConfig
 - `packages/web/src/sitemap/site-sitemap.ts` - MultiSiteWebConfig, SelectedSitemapSite, SiteSitemapSource, BuiltSiteSitemap, Expiring, multiSiteConfig, createSitemapSiteSelector, createRootSiteSelector
 - `packages/web/src/sitemap/sitemap-artifact-store.ts` - SitemapArtifactStoreConfig, SitemapArtifactWrite, SitemapManifestReadOptions, SitemapArtifactStoreDiagnostics, SitemapRetentionResult, SitemapSharedClaimsUnsupportedError, SitemapFenceClaimContentionError, SitemapStorage
@@ -4958,7 +4969,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/sites/site-selector.ts` - SiteSelectionInput, SiteSelection, ResolveCacheOptions, SiteSelectorOptions, CacheEntry, DEFAULT_RESOLVE_CACHE_MAX_ENTRIES, prefixes, createSiteSelector
 - `packages/web/src/sites/validate-sites-config.ts` - SiteConfigErrorCode, SiteConfigError, normalizeHost, siteLocaleProblems, validateSitesConfig, assertResolvedSite
 - `packages/web/src/text-direction.ts` - TextDirection, RTL_SCRIPTS, RTL_LANGUAGES, readIntlTextDirection, readTableDirection, localeDirection, directionByLocale, resolveLocaleDirection
-- `packages/web/src/translations/delivery.ts` - TranslationSourceEntries, SharedTranslationAsset, TranslationKeyMatcher, EVERYTHING_USAGE, groupOf, localeCodesOf, setLeaf, sharedTableFor
+- `packages/web/src/translations/delivery.ts` - TranslationSourceEntries, SharedTranslationAsset, RouteTranslationSource, TranslationKeyMatcher, EVERYTHING_USAGE, warnedDeclarations, unprunedUsage, groupOf
 - `packages/web/src/translations/types.ts` - HydrationTranslationAssets, SerializedTranslationUsage, PageManifestTranslations, translations/types.ts, DEFAULT_SHARED_TRANSLATION_GROUPS, TRANSLATION_TABLE_ROUTE_PREFIX, TRANSLATION_ASSET_DIRECTORY
 - `packages/web/src/use-text-direction.ts` - useTextDirection
 - `packages/web/src/validation.ts` - PageValidation, ValidatedPart, ValidatedOutput, src/validation.ts
@@ -4967,7 +4978,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/vite/assert-vite-version.ts` - REQUIRED_VITE_MAJOR, viteMajorOf, assertViteVersion
 - `packages/web/src/vite/build-client.ts` - BuildHydrationClientOptions, HydrationClientBuildOutput, ClientCodeSplitting, BuildHydrationClientResult, formatBuildLogMessage, VENDOR_REACT_CHUNK_NAME, WARLOCK_RUNTIME_CHUNK_NAME, warlockHydrationManualChunks
 - `packages/web/src/vite/chunk-integrity.ts` - ChunkIntegrityRecord, ChunkIntegrityConflict, ChunkIntegrityError, CHUNK_INTEGRITY_FILE, digestOf, recordChunkIntegrity, readChunkIntegrity, findChunkIntegrityConflicts
-- `packages/web/src/vite/client-chunk-mode.ts` - ClientChunkMode, MergedChunkOptions, ClientChunksOption, ResolvedClientChunks, CLIENT_CHUNK_MODES, MERGED_CHUNK_MIN_SIZE, MERGED_CHUNK_MAX_SIZE, MERGED_CHUNK_MIN_SHARE_COUNT
+- `packages/web/src/vite/client-chunk-mode.ts` - ClientChunkMode, MergedChunkPage, MergedChunkOptions, ClientChunksOption, ResolvedClientChunks, CLIENT_CHUNK_MODES, MERGED_CHUNK_MIN_SIZE, MERGED_CHUNK_MAX_SIZE
 - `packages/web/src/vite/client-module-ssr-warning.ts` - BrowserGlobalAccess, BROWSER_GLOBALS, isFunctionBoundary, testsForGlobal, topLevelBrowserGlobals, clientModuleSsrWarning, clientModuleSsrWarningPlugin
 - `packages/web/src/vite/core-app-modules.ts` - NativeNamespace, NativeImport, CoreAppModulesOptions, requiresViteToEvaluate, nativeImportOfNode, isInsideDirectory, coreAppModules, hasDefaultExport
 - `packages/web/src/vite/core-model-modules.ts` - coreModelModules
@@ -4984,6 +4995,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/web/src/vite/hydration-entries.ts` - HydrationClientEntry, ClientManifestEntry, HYDRATION_CLIENT_ENTRY_NAME, ISLANDS_CLIENT_ENTRY_NAME, ISLANDS_CLIENT_SOURCE, createHydrationClientEntry, HYDRATION_SITE_QUERY, hydrationSiteEntryName
 - `packages/web/src/vite/index.ts` - WarlockClientBoundaryOptions, BuildWarlockHydrationClientOptions, web/src/vite/index.ts, warlockClientBoundary, buildWarlockHydrationClient
 - `packages/web/src/vite/lazy-LLLLLLLL.js`
+- `packages/web/src/vite/merged-chunk-classes.ts` - ChunkingContext, MergedChunkClasses, MergedClassGroupsOptions, bundledId, pageModules, describePage, classifyPages, mergedClassGroups
 - `packages/web/src/vite/page-registry-plugin.ts` - ClientPageRegistryPluginOptions, SkeletonCache, CLIENT_PAGE_REGISTRY_ID, RESOLVED_CLIENT_PAGE_REGISTRY_ID, siteRegistryId, resolvedSiteRegistryId, CLIENT_STRICT_MODE_EXPORT_NAME, invalidateClientPageRegistry
 - `packages/web/src/vite/projection.ts` - BabelTraverse, ProjectableModuleKind, ProjectionAmbiguityError, ProjectionResult, LocalDeclaration, ReexportEdit, VariableExportEdit, SERVER_EXPORT_NAMES
 - `packages/web/src/vite/react-refresh-preamble.ts` - ReactPluginFactory, normalizeModuleId, resolveReactFastRefreshPlugins

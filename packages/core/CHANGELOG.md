@@ -6,6 +6,39 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > ⚠ **Versioning: `@warlock.js/*` does not follow SemVer strictly — breaking changes may ship in a minor.** This is a deliberate decision, not an oversight: the framework is pre-adoption and the cost of a major per behaviour fix currently outweighs the benefit. **Pin an exact version or a tilde range (`~4.13.0`) if you need to opt into changes rather than receive them.** Every breaking change is marked **BREAKING** in its entry and summarised in an _Upgrading_ section at the top of the release. **This policy will change once the framework has consumers beyond its author.**
 
+## 5.77.0 - 2026-12-23
+
+### Upgrading
+
+- After `response.setLocale()`, the `warlock.locale-preference` cookie holds the chosen language, and it outranks a `locale` request header. A client that keeps cookies and also sends that header gets the cookie's language; `?locale=` still wins over both.
+- `FixtureContext` now has a required `worker` number. Code that builds this type by hand must add it.
+
+### Added
+
+- `warlock check` warns (`WL9031`) about a `routes.ts`, `main.ts`, `worker.ts`, event listener, locale or command file that sits where the framework never loads it and that no file imports, and names the folder that loads.
+- `warlock e2e --app-env-file <path>` and the repeatable `--env KEY=VALUE` choose the env file or single variables (the database, say) for one run.
+- `warlock e2e --workers <n>` runs that many specs at once. `{worker}` in an `--env` value becomes the worker number, which the app also receives as `WARLOCK_E2E_WORKER` and the fixture context as `worker`. Specs that share one database need one worker, or a database per worker.
+- A CLI command option can be declared `repeatable: true`; every value arrives in the action's `repeated`.
+- `warlock check` warns when a service or controller calls a model directly (`WL9028`), when a repository does not extend `RepositoryManager` (`WL9029`) and when a repository method only repeats a built-in (`WL9030`). Warnings only: the exit code does not change. Each rule lists its first 10 warnings and sums up the rest; set `maxRuleFindings` in `.warlock-check.json` to change that (`0` lists all), and `rules` to turn a code off.
+
+### Changed
+
+- **Testing docs: coverage with `tests.lifetime: "worker-isolated"`.** It now says why Vitest's main process needs more memory on such a run and which settings avoid running out of heap.
+- Examples in the `use-repository`, `encrypt-data`, `hash-password` and `wire-socket` skills and in the core recipe and guide pages read and write through a repository. A controller may call a repository for one plain read or write; anything with more than one step lives in a service.
+- The password-rotation example calls `user.save({ merge: { password } })`, and the CRUD recipe's repository examples use `filterBy` and `defaultOptions` as plain objects.
+
+### Fixed
+
+- `warlock e2e` no longer fails the final phone capture of a run that ends on a JSON, text or image response. The message for a page that lays out too wide on a phone now says to add a viewport meta tag.
+- `response.setLocale()` now keeps the language on the next page. The `locale` cookie is written for the whole site (`Path=/`) instead of the request's folder, lasts one year (`web.localePreference.maxAge` changes it), and the `warlock.locale-preference` cookie is set to the new language instead of being cleared. `http.cookies.options` still wins for the `locale` cookie.
+- The test request helpers (`testPost`, `testPut`, `testPatch` and the clients) send `FormData`, `Blob`, `URLSearchParams`, `ArrayBuffer`, typed arrays and streams unchanged, instead of turning them into JSON. A file upload now arrives as `multipart/form-data`.
+- `MailConfigurations` and `MailersConfig` accept `sendInDevelopment`, and SMTP configurations accept `pool`. Both already worked but did not type-check.
+- The description of `request.authorizationValue` now says what it returns: the credential without its `Bearer` or `Key` scheme.
+- `warlock e2e`: `page.waitForNetworkIdle()` no longer times out on a request still in flight when the page navigated to another document, on a frame removed while loading, or on a web worker's script. The browser never reports those as finished to the page.
+- `warlock generate.module` writes a create service that calls the module's repository instead of the model, so a generated module raises no `warlock check` repository warning.
+- The `use-repository` skill and the repositories docs page no longer send services to `Model.query()`; a query the built-ins cannot express goes in a repository method. They also say when the repository hooks run: on its own `create()`, `update()` and `delete()`.
+- Restoring a soft-deleted record (`Model.restore()`, `restoreAll()`) now clears the repository cache, so cached reads that hid the row no longer keep it hidden.
+
 ## 5.76.0 - 2026-12-19
 
 ### Added

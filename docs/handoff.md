@@ -13,11 +13,11 @@ One release with all 28 tasks (owner, 2026-12-23). Nothing is started. No packag
 
 ## Tasks
 
-| Group | Tasks |
-| --- | --- |
-| Bugs | T-339 (first: a production start can crash), T-340..T-347, T-349, T-350 |
-| Improvements | T-348, T-351..T-354, T-361, T-364, T-366, T-253 |
-| Not confirmed yet | T-266, T-355, T-356, T-358, T-359, T-360, T-362, T-363 |
+| Group             | Tasks                                                                   |
+| ----------------- | ----------------------------------------------------------------------- |
+| Bugs              | T-339 (first: a production start can crash), T-340..T-347, T-349, T-350 |
+| Improvements      | T-348, T-351..T-354, T-361, T-364, T-366, T-253                         |
+| Not confirmed yet | T-266, T-355, T-356, T-358, T-359, T-360, T-362, T-363                  |
 
 - **Not confirmed:** reproduce each one first (its next step is in the task). If it can't be reproduced, leave it out of
   the release and tell the owner.

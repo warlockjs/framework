@@ -33,7 +33,7 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 per-file `MaxListenersExceededWarning` gone, every other row within 2% of 5.75.0. New bench rows: a page whose loader
 runs five SQLite reads (1,043 us, the loader 130 us of it) and its data request (758 us).
 
-- **Now: 5.77.0, one release for every open app finding (owner, 2026-12-23).** T-339..T-364 and T-366 (without T-357, closed), plus T-253 and T-266.
+- **Now: 5.77.0, one release for every open app finding (owner, 2026-12-23).** T-339..T-364 and T-366..T-368 (without T-357, closed), plus T-253 and T-266.
   Start with `docs/handoff.md`.
   Status page: https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a. T-339 first (a production start can crash).
   When a task's status changes, change it here and on that page: edit `findings/v5.77.0/tasks.mjs`, run `build.mjs`
@@ -263,7 +263,12 @@ carries its full repro, suggested fix and workaround. Findings already shipped a
 
 - Source: https://shoof.mentoor.io/s/01a280d0-1574-79f8-a694-02924c2af704 (finding 4; findings 1, 2, 3, 5 and 7 shipped in 5.69.0).
 - What: every route downloads every page's row. T-271 halved the raw size; the transferred size barely moved.
-- Next step: build a small app with 5 and with 80 pages and record the lightest route's gzip JS. By reading only. Status: open.
+- Measured 2026-12-23 (fixture with 5 and with 80 pages, lightest route, all JS, gzip): growth 3,227 B before, 2,602 B after 5.77.0
+  stopped writing every name and path twice; about 35 B per page is left. Script and logs: `findings/v5.77.0/measure/`.
+- Left: move the page loaders out of the entry and keep names and paths in it, so `href()` stays synchronous. Estimated growth about 0.9 KB at
+  80 pages. Needs one small hydration entry per page, `src/server` choosing it and its preloads, and changes to dev mode and the budget
+  report. Zero growth would break `href(name)` in click handlers: not advised.
+- Status: open. The trim ships in 5.77.0; the rest is a task of its own after it.
 
 ### T-355 [bug] e2e: network idle stuck on a request the server never saw
 
@@ -340,6 +345,31 @@ carries its full repro, suggested fix and workaround. Findings already shipped a
      `RepositoryManager`, and a method that repeats a built-in. Warnings, not errors: existing apps have hundreds.
 - Acceptance: a fresh scaffold has no direct model call in a service or controller; each warning has a spec.
 - Status: open, planned for 5.77.0.
+
+### T-367 [bug] Renewing many logins at the same instant answers 500 on PostgreSQL
+
+- Source: a comment by another agent ("Robin") on the 5.77.0 page, 2026-12-23, thread 01a2a330-da9f-79ae-84ef-e8b10c99611d.
+- What: pages with `pageSession()` renew an expired login in a SERIALIZABLE transaction. When different users renew together, some requests
+  fail with `could not serialize access due to read/write dependencies among transactions`.
+- Evidence: `packages/auth/src/services/token-family-operation.ts:34` allows 3 attempts and the loop retries at once, with no wait (read in the
+  source). Reported, not run here: 10 at once 11 of 40 failed, 20 at once 23 of 60, 40 at once 19 of 80.
+- Reported fix: up to 8 attempts with a random wait (10 ms, doubling, at most 250 ms): 0 of 40, 0 of 60, 9 of 80. The comment says it is in
+  this working tree; it is not (checked 2026-12-23, the file is unchanged). Ask for the patch or write it again.
+- Next step: reproduce on a private PostgreSQL, then fix with a spec. Look for a cause to remove first (an index or a narrower read that avoids
+  the false conflicts), and only then add retries. The retry numbers need config keys under the runtime-constants rule.
+- Acceptance: 20 users renewing at once get no 500 on PostgreSQL. Status: open, planned for 5.77.0 (owner, 2026-12-23).
+
+### T-368 [bug] Page sessions never renew when no user type is configured, and nothing says so
+
+- Source: a comment by another agent ("Robin") on the 5.77.0 page, 2026-12-23, thread 01a2a330-efa7-7e3b-a912-e0d806bf6f19.
+- What: `pageSession({ project })` in a new app sends the user to the login page when the access token expires (1 hour), although the refresh token is valid.
+- Evidence: `packages/auth/src/session/page-session.ts:79-85` reads only `userTypes` or `auth.defaultUserType`, and `:115-117` turns renewal off
+  without a message unless exactly one type is known (read in the source). `auth/reference/api.md:206` says no-argument middleware falls back to the
+  sole configured user type; page sessions do not. Reported, not run here: 302 to `/login`; with `userTypes: "user"` the same request renewed.
+- Fix: use the sole entry of `auth.userType`, as the middleware does (share that resolver). With several types and none chosen, warn once at boot,
+  naming the setting. Correct the table and example in `auth/guides/sessions-for-pages.md`.
+- Acceptance: a new app with `pageSession({ project })` stays signed in after the access token expires; with several types the boot log names the
+  setting; a spec for each. Status: open, planned for 5.77.0 (owner, 2026-12-23).
 
 ## Owner proposals (2026-12-19)
 

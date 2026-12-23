@@ -4,6 +4,13 @@ All notable changes to `@warlock.js/cascade` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.77.0 - 2026-12-23
+
+### Added
+
+- `isUniqueViolation(error)`: true when a unique index or primary key refused the write (PostgreSQL `23505`, MongoDB `11000`), for raw driver errors, for the error `save()` and `create()` throw, and through any `cause` chain. It reads error codes, never the message.
+- An app whose ids are all of one type can declare it through `ModelIdRegistry`; `model.id`, `generateNextId()` and the ids taken by `find`, `update` and `restore` then use it. The new `ModelId` type names it. Without a declaration the types stay `number | string`.
+
 ## 5.74.0 - 2026-12-18
 
 ### Fixed

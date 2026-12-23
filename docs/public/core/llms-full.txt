@@ -2798,7 +2798,6 @@ For values you need to read back: API keys you'll later send to a third party, O
 
 ```ts title="src/app/ai-api-keys/services/create-ai-api-key.service.ts"
 import { ConflictError, encrypt, hmacHash } from "@warlock.js/core";
-import { AiApiKey } from "../models/ai-api-key";
 import { aiApiKeysRepository } from "../repositories/ai-api-keys.repository";
 
 export async function createAiApiKeyService(data: { key: string; organization_id: string }) {
@@ -2811,7 +2810,7 @@ export async function createAiApiKeyService(data: { key: string; organization_id
     throw new ConflictError("API key already exists");
   }
 
-  return AiApiKey.create({
+  return aiApiKeysRepository.create({
     ...data,
     key: encrypt(data.key), // the secret, recoverable
     hash: hmacHash(data.key), // the fingerprint, lookup-able
@@ -2824,8 +2823,9 @@ This is the canonical pattern: **encrypt the secret, hmacHash the same value for
 
 ```ts title="reading it back"
 import { decrypt } from "@warlock.js/core";
+import { aiApiKeysRepository } from "../repositories/ai-api-keys.repository";
 
-const apiKey = await aiApiKeysRepository.first({ id });
+const apiKey = await aiApiKeysRepository.find(id);
 const plainKey = decrypt(apiKey.get("key"));
 ```
 
@@ -2874,7 +2874,7 @@ log.info("api-key", "used", { fingerprint: hmacHash(apiKey).slice(0, 8) });
 ### Encrypt + fingerprint together (the canonical pattern)
 
 ```ts
-await Model.create({
+await apiKeysRepository.create({
   key: encrypt(plain),
   hash: hmacHash(plain), // for lookups
   last_four_chars: plain.slice(-4), // for UI display ("ending in 1234")
@@ -3286,10 +3286,10 @@ The `salt` knob is bcrypt's **work factor** — `2^salt` iterations per hash. Ea
 
 ```ts title="src/app/users/services/register-user.service.ts"
 import { hashPassword } from "@warlock.js/core";
-import { User } from "../models/user";
+import { usersRepository } from "../repositories/users.repository";
 
 export async function registerUserService(input: { email: string; password: string }) {
-  const user = await User.create({
+  const user = await usersRepository.create({
     email: input.email,
     password: await hashPassword(input.password),
   });
@@ -3335,7 +3335,7 @@ What it does:
 - **Existing row** → only re-hashes when the field actually changes; leaves the stored hash alone otherwise.
 - **Empty / undefined value** → returns the value untouched (won't double-hash, won't overwrite with `undefined`).
 
-Internally it calls `authService.hashPassword(value)`, which is the same bcryptjs path as the standalone helper — just attached to the schema so controllers and services never deal with plaintext storage. Pass `request.validated().password` straight into `User.create({...})` and the transformer handles the hashing.
+Internally it calls `authService.hashPassword(value)`, which is the same bcryptjs path as the standalone helper — just attached to the schema so controllers and services never deal with plaintext storage. Pass `request.validated().password` straight into `usersRepository.create({...})` and the transformer handles the hashing.
 
 This is the **recommended pattern** for user models. The standalone helper is for non-schema contexts (CLI tools generating users, one-off scripts, custom auth services).
 
@@ -3346,19 +3346,19 @@ This is the **recommended pattern** for user models. The standalone helper is fo
 ```ts
 import { hashPassword, verifyPassword } from "@warlock.js/core";
 
-const user = await usersRepository.findById(id);
+const user = await usersRepository.find(id);
 
 if (!(await verifyPassword(oldPassword, user.get("password")))) {
   throw new BadRequestError("Current password incorrect");
 }
 
-await user.save({ password: await hashPassword(newPassword) });
+await user.save({ merge: { password: await hashPassword(newPassword) } });
 ```
 
 If the model uses `useHashedPassword()`, you can skip the explicit `hashPassword` call:
 
 ```ts
-await user.save({ password: newPassword }); // transformer hashes on save
+await user.save({ merge: { password: newPassword } }); // transformer hashes on save
 ```
 
 The transformer detects that the field is changing and re-hashes.
@@ -6152,6 +6152,8 @@ const mailConfigurations: MailConfigurations = {
 export default mailConfigurations;
 ```
 
+Outside production, mail is logged, not sent. `sendInDevelopment: true` (default `false`) sends it for real; set it at the top level of the config (also with `MailersConfig`), not on a named mailer. `setMailMode()` overrides it.
+
 For named mailers (multi-provider apps), export a `MailersConfig` instead:
 
 ```ts
@@ -7838,6 +7840,18 @@ exclude production data directories with `exclude: ["storage", "data"]`.
 By default the fixture supplies an OS-assigned `PORT`/`HTTP_PORT`. Prefer the
 port-file handshake above when the app supports binding `0` itself.
 
+## Env per run and parallel workers
+
+`--app-env-file <path>` replaces `app.envFile` and the `.env.e2e`/`.env` lookup (relative to and
+inside the app directory, missing file fails; `--env-file` is Node's own option). `--env KEY=VALUE` (repeatable) wins over the file and
+`app.env`; `HOST`, `HTTP_HOST`, `PORT`, `HTTP_PORT`, `WARLOCK_E2E*`, `PATH`, `HOME` and the
+temp/config/cache variables are refused.
+
+`--workers <n>` (default 1) runs n specs at once. `{worker}` in an `--env` value is the worker
+number (1..n), also `WARLOCK_E2E_WORKER` in the app and `worker` on the fixture context:
+`npx warlock e2e --workers 4 --env DB_NAME=app_e2e_{worker}`. Specs sharing one database must not
+run with more than one worker unless each worker has its own, already provisioned.
+
 ## Interaction and evidence
 
 - Use `page.click` for scrolling, settled boxes and hit testing, including a fresh
@@ -7855,10 +7869,9 @@ port-file handshake above when the app supports binding `0` itself.
   original viewport. `viewports` overrides the list. Final captures are automatic except on an
   empty `about:blank` when no scene navigated. Keep Grimoire scene filtering enabled
   for focused runs. Check evidence for real failures even when it has zero screenshots.
-  A mobile
-  viewport whose document still reports a wider layout width after the switch fails the step: a
-  document loaded before the switch, or one without a viewport meta tag (a JSON response or
-  `about:blank`), keeps its old layout width, so navigate or reload after switching.
+  Final captures are also skipped on a document that is not HTML (JSON, text, an image). A mobile
+  viewport whose document reports a wider layout width fails the step: a document without a viewport
+  meta tag lays out 980 px wide on a phone, so add the tag to the page.
 - Overflow compares document/body scrollWidth **and innerWidth** against the
   requested width, so a phone that expands to 448 px fails. Keep the viewport meta
   tag; inspect the reported widest element IDs, classes and dimensions.
@@ -7868,7 +7881,8 @@ port-file handshake above when the app supports binding `0` itself.
   `allowNetworkFailures: [{ url: "/missing", status: 404 }]`. Canceled-request rules
   can match `errorText`. Strings match substrings; regexps are also accepted.
 - `allowPendingRequests: ["/events"]` exempts an intentional stream from network
-  idle, without allowing its errors. `waitForNetworkIdle()` remains available.
+  idle, without allowing its errors. `waitForNetworkIdle()` remains available. It does not wait for a
+  request left behind by a navigation or a removed frame, nor for a worker's own script.
 - `page.mockRequests(rules)` fakes the server for a failure screen: a rule is `{ url, status?, body?,
   headers? }` or `{ url, fail: "unreachable" }`, the first matching rule wins and other requests go
   through; `page.clearMocks()` stops it. A faked failure still counts in the evidence, so list the URL
@@ -7890,7 +7904,7 @@ through `process.execPath`, avoiding `.cmd` executables that require a shell.
 Read `.warlock/e2e/run-*/evidence.json` and the PNGs/logs on failure. Evidence keeps
 allowed errors, step timings, viewport dimensions and recorded process identities.
 `--out` changes the evidence parent; `--path ./fake-bin,./engine-bin` prepends fake
-binary paths. `runE2E(spec, { outputDirectory, browser, path, signal })` is the
+binary paths. `runE2E(spec, { outputDirectory, browser, path, signal, envFile, env, worker })` is the
 programmatic runner; `E2ERunError.result` exposes evidence on failure.
 
 Cleanup verifies the unique supervisor command line before stopping only its
@@ -8385,7 +8399,16 @@ await testPatch("/products/42", { price: 10 });
 await testDelete("/products/42");
 ```
 
-All accept a relative path (leading `/` optional) and a standard `RequestInit`. The body, if passed, is JSON-stringified automatically; the `Content-Type: application/json` header is set unless you override.
+All accept a relative path (leading `/` optional) and a standard `RequestInit`.
+
+`post`, `put` and `patch` send their body as JSON. `FormData`, `Blob`, `URLSearchParams`, `ArrayBuffer`, typed arrays and streams are sent unchanged, with the content type `fetch` gives them, so a file upload arrives as `multipart/form-data`. A `Content-Type` you set in `headers` always wins.
+
+```ts
+const form = new FormData();
+form.append("file", new Blob(["id,name"], { type: "text/csv" }), "products.csv");
+
+await testPost("/products/import", form);
+```
 
 ### Multi-site apps — the `host` option
 
@@ -9409,6 +9432,26 @@ module differently, stub env and globals, use fake timers and spy): the connecto
 once, and no file saw another file's mock, spy, stub, timer or module cache, in shuffled file
 order across several seeds. A second fixture with four files and `loadAppModules: true`
 gave each file its own mock of the use case behind a route.
+
+#### Coverage runs and main-process memory
+
+With `--coverage`, `"worker-isolated"` needs much more memory in Vitest's main process
+than the other lifetimes. Vitest's coverage provider writes one result per test file and
+merges them all in the main process at the end of the run, and with a fresh module graph per
+file those results are far larger. On a suite
+of 200 small files that import `@warlock.js/core` from source, the results added up to 182 MB
+(about 0.9 MB per file, against 2 MB for the whole run with `"worker"` or `"file"`) and the
+main process peaked near 580 MB instead of about 340 MB. The cost grows with the number of
+files and the size of the graph, and a large suite can end with `JavaScript heap out of memory`.
+Without `--coverage` the main process stayed flat.
+
+Give the main process a larger heap for the coverage run:
+
+```bash
+NODE_OPTIONS=--max-old-space-size=8192 npx vitest run --coverage
+```
+
+Or collect coverage with `lifetime: "file"` and `isolate: true`, which is slower.
 
 ### Measure and size CI workers
 
@@ -11286,6 +11329,14 @@ request.setLocaleCode("ar");
 
 After this, every `t(...)` and `getLocalized(...)` in the same request returns Arabic. Useful for user-preference overrides (e.g. "this user has set their language to ar in their profile — switch the request's locale on auth").
 
+### Remembering the visitor's choice — `response.setLocale()`
+
+```ts
+response.setLocale("ar"); // every later request from this browser
+```
+
+Writes the `locale` cookie (`HttpOnly`, `http.cookies.options` applies) and the `warlock.locale-preference` cookie (the one `changeLocaleCode()` writes), both on `Path=/` for `web.localePreference.maxAge` seconds (default one year). The preference outranks the `locale` header and cookie. Never write or clear these cookies by name. A locale outside `app.localeCodes` throws `UnknownLocaleError`.
+
 ## Localized columns — `getLocalized`
 
 When a column stores per-locale values as an array:
@@ -12051,7 +12102,7 @@ description: 'Subclass `RepositoryManager` for data access — declare `source`,
 
 # Warlock — use a repository
 
-A repository is a thin wrapper around a Cascade model that centralizes filtering, pagination, and caching. You subclass `RepositoryManager<TModel, TFilter>`, declare `source`/`filterBy`/`defaultOptions`, export a singleton, and call its methods from services. Controllers never touch repositories directly.
+A repository is a thin wrapper around a Cascade model that centralizes filtering, pagination, and caching. You subclass `RepositoryManager<TModel, TFilter>`, declare `source`/`filterBy`/`defaultOptions`, export a singleton, and call its methods from services. A controller may call a repository for one plain read or write; anything with more than one step (a transaction, an event, a mail, a second model) lives in a service.
 
 ## The shape
 
@@ -12346,42 +12397,40 @@ class CategoriesRepository extends RepositoryManager<Category> {
 }
 ```
 
-## When to drop to `Model.query()`
+## Data access goes through the repository
 
-Repositories are for the 90% case: filter, paginate, cache. For anything beyond — joins, aggregates, raw expressions, complex `OR` trees — drop to the model's query builder inside a service:
+Services and controllers never call a model (`Order.find()`, `Order.create()`, `Order.query()`). Use what `RepositoryManager` already has:
 
-```ts title="src/app/orders/services/order-stats.service.ts"
-import { Order } from "../models/order";
+| To get           | Call                                                                            |
+| ---------------- | ------------------------------------------------------------------------------- |
+| One record by id | `find(id)`                                                                      |
+| One by a field   | `findBy(column, value)`, or `first({ ...filters })`                             |
+| A list           | `list(filters)`, with the accepted filters declared in `filterBy`               |
+| Totals           | `count(filters)`, `sum(field, filters)`, `groupBy(fields, aggregates, filters)` |
+| A write          | `create(data)`, `update(id, data)`, `delete(id)`                                |
 
-export async function orderStatsByMonth(organizationId: string) {
-  return Order.query()
-    .where("organization_id", organizationId)
-    .groupBy(Order.query().raw("DATE_TRUNC('month', created_at)"))
-    .select([
-      Order.query().raw("DATE_TRUNC('month', created_at) as month"),
-      Order.query().raw("COUNT(*) as count"),
-      Order.query().raw("SUM(total) as revenue"),
-    ])
-    .get();
-}
-```
+Do not write a method that only repeats one of these: `findById(id)` returning `find(id)` adds nothing.
 
-A repository method exposing `query()` is also fine for service-level shaping:
+## A method of your own
 
-```ts
+Only for what the built-ins cannot express: joins, raw expressions, complex `OR` trees, several conditions they cannot combine. The query stays inside the repository:
+
+```ts title="src/app/orders/repositories/orders.repository.ts"
 class OrdersRepository extends RepositoryManager<Order> {
   public source = Order;
 
-  public async paidLastWeek(organizationId: string) {
+  public paidSince(organizationId: string, since: Date): Promise<Order[]> {
     return this.newQuery()
       .where({ organization_id: organizationId, status: "paid" })
-      .where("created_at", ">", new Date(Date.now() - 7 * 86_400_000))
+      .where("created_at", ">", since)
       .get();
   }
 }
 ```
 
-`this.newQuery()` returns a fresh `QueryBuilderContract` for the underlying source — no cache, no filter rules, just SQL.
+`this.newQuery()` returns a fresh `QueryBuilderContract` for the underlying source, with no cache and no filter rules.
+
+`warlock check` warns about a model called from a service or controller (`WL9028`), a repository that does not extend `RepositoryManager` (`WL9029`) and a method that only repeats a built-in (`WL9030`).
 
 ## Repository lifecycle hooks
 
@@ -12405,7 +12454,7 @@ class ProductsRepository extends RepositoryManager<Product> {
 }
 ```
 
-Available hooks: `beforeListing`, `onList`, `onCreating`, `onCreate`, `onUpdating`, `onUpdate`, `onSaving`, `onSave`, `onDeleting`, `onDelete`. They run inside the repository's adapter — no need to wire events manually.
+Available hooks: `onCreating`, `onCreate`, `onUpdating`, `onUpdate`, `onSaving`, `onSave`, `onDeleting`, `onDelete`. They run on the repository's `create()`, `update()` and `delete()`, not on `record.save()` or bulk writes. `beforeListing` and `onList` are never called; override `list()` instead.
 
 ## Common patterns
 
@@ -12473,7 +12522,7 @@ The third arg is a context object — `{ allValues, dateFormat, ... }` — for f
 - **`cursor` pagination owns its sort key.** If you pass `paginationMode: "cursor"` _and_ an `orderBy: { id: "asc" }` that conflicts with the cursor column, the framework warns and ignores your `orderBy`. Use cursor pagination's `direction` and `cursorColumn` options instead.
 - **`listCached` only supports page-based pagination.** Cursor mode bypasses the cache.
 - **`findCached` is an alias of `getCached`.** Both look up by `id` through the cache. There is no `findCachedBy` — use `getCachedBy(column, value)`.
-- **`create`/`update`/`delete` clear cache on every write.** That's why `listCached` is usually safe. If you write outside the repository (raw query, bulk insert), the cache won't invalidate — call `repo.clearCache()` manually.
+- **`create`/`update`/`delete`, and `Model.restore()`, clear cache on every write.** That's why `listCached` is usually safe. If you write outside the repository (raw query, bulk insert), the cache won't invalidate — call `repo.clearCache()` manually.
 - **The repository owns `clearCache` per repo + per model.** It doesn't reach into other repositories. If a write in one module affects another's cache, invalidate explicitly from a service.
 - **Adapter init is `setTimeout(0)` delayed.** Don't call repository methods synchronously inside the constructor — they'll fire before the adapter is ready.
 - Cache invalidation cost: by default a write removes the repository namespace (a keyspace scan on Redis). Set `repository.cacheInvalidation: "generation"` (or the protected `cacheInvalidation` property) so a write replaces a generation id instead (constant cost, one extra read per cache lookup); entries then expire after `repository.cacheGenerationTtl` (default `"1d"`).
@@ -13423,6 +13472,10 @@ They parse real TypeScript/JSX syntax with the same oxc-parser adapter as the ex
 | `WL9025` | `merge()` on an object column of a Cascade model keeps the keys the new value omits (warning)      | Use `model.set({ column: value })` or `model.set("column", value)`; there is no automatic fix.                                                                     |
 | `WL9026` | A convention rule used more than its time budget and was skipped for the rest of the run (warning) | Use `--changed`, raise `ruleBudgetMs` in `.warlock-check.json` (0 turns it off), or turn the rule off.                                                             |
 | `WL9024` | Integration spec imports nothing that needs the app (warning)                                      | Use `<name>.unit.spec.ts` under `src/`, for example in `src/app/<module>/tests/`.                                                                                  |
+| `WL9028` | A service or controller calls a data method on a model (warning)                                   | Call the model's repository.                                                                                                                                       |
+| `WL9029` | A `*.repository.ts` class or object over a model does not extend `RepositoryManager` (warning)     | Extend `RepositoryManager`, set `source`, export one instance.                                                                                                     |
+| `WL9030` | A repository method only passes its own arguments to a built-in (warning)                          | Remove it and call the built-in.                                                                                                                                   |
+| `WL9031` | A routes, main, worker, listener, locale or command file sits where nothing loads it (warning)     | Move it to the folder that loads, or import it from a loaded file.                                                                                                 |
 | `WL9104` | Translation key computed at runtime in `src/web` (the page ships every group)                      | Use a literal key or a static-prefix template, or declare `config.translations = { keys, exhaustive: true }` on the page.                                          |
 
 Web rules apply to `src/web/**/*.tsx`. Components are top-level JSX-returning functions
@@ -13455,6 +13508,8 @@ name (`auth`/`guard`) or as a `markAuthGuard()` constant initialised in the same
 file; an imported guard with another name must be renamed or the route ignored. A
 route whose options object is only a spread (`{ ...opts }`) is a `WL9006` warning,
 not silently accepted; write `middleware` or `public: true` in the literal.
+
+`WL9028`-`WL9030` each list their first 10 findings, then one summary line; set `maxRuleFindings` in `.warlock-check.json` to change the number (`0` lists all). A rule you raise to `error` always lists every finding. Silence one place with `// warlock-check-ignore WL9028 -- reason`, or a rule with `"rules": { "WL9028": "off" }`. A model is a class that resolves to `Model` or `Auth` through the imports; instance calls, tests, seeds, migrations and commands are not reported. `WL9031` is silenced on the file's first line.
 
 ### Progress and the per-rule time budget
 
@@ -14878,10 +14933,10 @@ Socket middleware runs once at handshake — if it errors, the connection is rej
 
 ```ts title="src/app/messages/services/post-message.service.ts"
 import { app } from "@warlock.js/core";
-import { Message } from "../models/message";
+import { messagesRepository } from "../repositories/messages.repository";
 
 export async function postMessageService(input: { channel_id: string; body: string; user: User }) {
-  const message = await Message.create({
+  const message = await messagesRepository.create({
     channel_id: input.channel_id,
     body: input.body,
     author_id: input.user.id,
@@ -15002,6 +15057,7 @@ Each entry in the `options` array:
   text: "--fresh, -f",            // "--key", "-k", "--key, -k", or "-k, --key"
   description: "Drop tables first",
   type: "boolean",                // "string" (default) | "boolean" | "number"
+  repeatable: false,              // true: every value of a repeated flag arrives in `data.repeated[name]`
   defaultValue: false,            // applied if flag missing
   required: false,                // 1 missing required → command refuses to run
 }

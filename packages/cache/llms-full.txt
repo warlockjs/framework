@@ -761,7 +761,7 @@ Seven production drivers + a mock driver ship in-box. Pick by durability, scope,
 
 ## Multi-server: use redis or pg
 
-Memory, memoryExtended, lru and file caches are **per-process** (file: per host). With more than one server, use `redis` or `pg` for counters, throttles, one-time tokens (`pull`), shared `update`, `lock()` and tag invalidation; on memory each server counts and invalidates alone. `remember()`/`swr()`/`cached()` stampede protection is per process even on redis. Redis Cluster is unsupported.
+Memory, memoryExtended, lru and file caches are **per-process** (file: per host). With more than one server, use `redis` or `pg` for counters, throttles, one-time tokens (`pull`), shared `update`, `lock()` and tag invalidation; on memory each server counts and invalidates alone. `remember()`/`swr()`/`cached()` stampede protection is per process even on redis. Redis Cluster is unsupported. The redis driver needs **Redis server 5.0 or newer** (signing in with a `username` needs 6.0, for ACLs) and node-redis 4.6.10+ or 5.
 
 Driver storage notes: `memory` stores flat keys (`get("users")` after `set("users.1")` is a miss) and `maxSize` counts entries in LRU order (default `10000`, `Infinity` for no limit); redis `flush()` without a `globalPrefix` runs `FLUSHDB` (whole database), so set a prefix.
 
@@ -1116,7 +1116,7 @@ const left = await cache.decrement(`stock.${sku}`, 3); // -3
 
 | Driver                                       | `increment` / `decrement` | `pull`                              | `update` / `merge`                          |
 | -------------------------------------------- | ------------------------- | ----------------------------------- | ------------------------------------------- |
-| `redis`                                      | cross-server (`INCRBY`)   | cross-server (`GETDEL`)             | cross-server (Lua compare-and-set, retries) |
+| `redis`                                      | cross-server (`INCRBY`)   | cross-server (Lua script)           | cross-server (Lua compare-and-set, retries) |
 | `pg`                                         | cross-server (one upsert) | cross-server (`DELETE … RETURNING`) | cross-server (compare-and-set, retries)     |
 | `memory` / `memoryExtended` / `lru` / `mock` | one process               | one process                         | one process                                 |
 | `file`                                       | one process               | one process                         | not supported (throws)                      |

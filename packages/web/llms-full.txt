@@ -154,7 +154,7 @@ The desired result is one page route at `/` and, when the stock JSON route exist
 
 ## Fewer client files for a desktop or offline app
 
-`webConnector({ build: { chunks, precompress } })` shapes the browser bundle: `chunks: "split"` (default), `"merged"` (small shared chunks packed together, pages still lazy; `{ mode: "merged", minSize?, maxSize?, minShareCount? }` tunes the group (defaults `MERGED_CHUNK_MIN_SIZE`, `MERGED_CHUNK_MAX_SIZE`, `MERGED_CHUNK_MIN_SHARE_COUNT` from `@warlock.js/web/vite`), and `build.codeSplitting: (defaults) => options` adjusts Rolldown code splitting, for example to keep member-only modules out of chunks public pages load) or `"single"` (one JavaScript entry and one stylesheet; single-site apps only), and `precompress: false` to skip the `.br` and `.gz` copies. Pair it with `build: { singleBundle: true }` in core's config for a server that runs with `node dist/app.js` and no `node_modules`; `singleBundle` does not change these options. Run the server with the `client/` folder next to `app.js`. A failure while the app boots under `warlock start` exits non-zero after it is logged, so a process manager shows the app as errored.
+`webConnector({ build: { chunks, precompress } })` shapes the browser bundle: `chunks: "split"` (default), `"merged"` (small shared chunks packed together, pages still lazy; `{ mode: "merged", minSize?, maxSize?, minShareCount?, pageClass? }` tunes the group (defaults `MERGED_CHUNK_MIN_SIZE`, `MERGED_CHUNK_MAX_SIZE`, `MERGED_CHUNK_MIN_SHARE_COUNT` from `@warlock.js/web/vite`); `pageClass: (page) => page.guard === "user" ? "member" : "public"` keeps member-only modules out of the merged chunks public pages load, from `{ name, path, file, guard?, site? }`, where `guard` only sees `requireUser(...)` in a literal `config.middleware` array; `build.codeSplitting: (defaults) => options` adjusts Rolldown code splitting for anything else) or `"single"` (one JavaScript entry and one stylesheet; single-site apps only), and `precompress: false` to skip the `.br` and `.gz` copies. Pair it with `build: { singleBundle: true }` in core's config for a server that runs with `node dist/app.js` and no `node_modules`; `singleBundle` does not change these options. Run the server with the `client/` folder next to `app.js`. A failure while the app boots under `warlock start` exits non-zero after it is logged, so a process manager shows the app as errored.
 
 ## Gotchas
 
@@ -504,7 +504,15 @@ Prefer an explicit stable `name` for links. Without one, Warlock derives a name 
 
 Every segment of a page's URL is written down somewhere: `config.route.path` (or the derived filesystem path), prefixed by positional layouts' `config.prefix` (see the `use-layouts` topic).
 
-The server validates `config` at module ingress without invoking loaders or helpers. Use plain objects and literal route strings; unknown config keys and `route.cache` are refused.
+The server validates `config` at module ingress without invoking loaders or helpers. Use plain inline objects; unknown config keys and `route.cache` are refused.
+
+`route` strings (bare, `path`, `name`), `prefix`, `loaders` and `apiRoutes` entries are read without running the file. Each is a string literal, or a template literal or module-level `const` of the **same file**, declared above `config` and built only from string literals (`as const` / `satisfies` are fine). Imported or computed values fail the build with the file, the expression and the fix:
+
+```ts
+const PREFIX = "/catalog";
+
+export const config = { route: { path: `${PREFIX}/:id`, name: "products.details" } } as const;
+```
 
 ### Validate the page's input — `config.validation`
 
@@ -703,6 +711,14 @@ otherwise read each other's pages. Set `pageCache.namespace` (or
 `PAGE_CACHE_NAMESPACE`) to something unique per deployment, such as `"shop-production"` or `"shop-staging"`. The
 app name alone is not enough to tell staging from production. New apps ship
 `src/config/pageCache.ts` with a namespace already set.
+
+**A new client build**: a built application puts an id of its client build
+(read from `client/.vite/manifest.json`) in every page cache key, so a deploy
+that changes client files starts with a cold page cache and never serves HTML
+that names deleted assets. Old entries expire by their TTL. Processes running
+the same build share entries. Tags and `invalidatePageCache()` work across
+builds. A server-only change keeps the cached pages: invalidate their tags.
+There is no option, and `warlock dev` has no build id.
 
 **Invalidation**:
 
@@ -1019,7 +1035,7 @@ Keep `route` as a literal object inside `config`. Moving it into its own const a
   `PageFileSegmentNotSupportedError`; use an explicit terminal `*` route
   instead — see [Catch-all segments are refused](#catch-all-segments-are-refused).
 - **`process.env` is refused in the client/universal graph, `PUBLIC_` prefix included.** Read env values in a loader and return them as page data; see the `load-page-data` topic.
-- **Keep `config.route` literal.** A computed route is refused.
+- **Keep `config.route` static.** Same-file `const` strings work; an imported or computed route is refused.
 - **Do not annotate the loader with `: PageLoader`.** That erases the return type `PageProps` needs.
 - **Components receive data, not HTTP objects.** `request` and `response` belong to loaders; the component also renders in the browser.
 - **A default component is synchronous.** Fetch in the loader, then render its result.
@@ -1230,6 +1246,10 @@ Locale codes/defaults come from `app.localeCodes` and `app.localeCode`,
 unless overridden under `sitemap.locales`. Each URL expands once per configured
 locale with hreflang alternates. Active locale routing determines prefixed
 URLs; `localeUrl` overrides that convention and a page's `localePaths` wins.
+A site that serves one language (one `app.localeCodes` entry, or a site whose
+`localeRouting.locales` has one) gets one entry per page with no `?locale=` and
+no alternates. A multi-site sitemap lists each site's own locales and follows
+its routing strategy.
 
 Above 50,000 collected entries, or with `locales.splitByLocale`, the main
 endpoint serves an index. Shards use generation-specific URLs under
@@ -1330,7 +1350,9 @@ export default function Contact() {
 - Export `action` OR `actions` (a record), never both; page modules only. Policy goes in `config.action` / `config.actions.<name>` (`validation`, `middleware`), and the key must match an export.
 - Several forms: `actions = { save, remove }`, `<Form action="remove">`. The name travels as the body field `_action`; names match `/^[a-z][a-zA-Z0-9]*$/`; `default` is reserved.
 - Validation runs on the body only (files included); use `request.validated()`. Failure is a 422 `ActionState`, the action does not run.
-- Return `response.redirect(url)` (relative or `http(s)` only; other schemes throw), data, or a failure helper: `badRequest`, `unauthorized`, `forbidden`, `conflict`, `unprocessableEntity`, `tooManyRequests`, each with optional `{ message, errors }`.
+- Return `response.redirect(url)` (relative or `http(s)` only; other schemes throw), data, or a failure helper: `badRequest`, `unauthorized`, `forbidden`, `conflict`, `unprocessableEntity`, `tooManyRequests`, `serviceUnavailable`, each with optional `{ message, errors }`.
+- `useActionData<typeof action>()` types `data` by `ok`: `true` is the action's returned value (no failure or redirect signal in the type), `false` holds a helper's payload, which has no type of its own (read `errors` and `formErrors`). An action with no failure helper reads `data` without checking `ok`.
+- A helper's status (400, 401, 403, 409, 422, 429, 503) reaches `useActionData()` as `status`, with and without JS. A reply without `actionData` (a middleware 401 or 429, for example) is a failed submission: the page stays and `routerEvents.onNavigationError` fires.
 - Outcomes: no JS redirect is 303; JS redirect is 204 + `x-warlock-redirect`; failure is 422/4xx (page rendered at that status without JS, `actionData` body only with JS). An app `http.errorResponse` formatter never rewrites these JS replies: core skips every request carrying `x-warlock-data`, so the 422 `{ actionData }` reaches `useActionData()` untouched.
 - `values` is echoed on failure only, never files, and never secret-looking names: built-in `*password*`, `*passwd*`, `*passcode*`, `*token*`, `*secret*`, `*otp*`, `cvv`, `cvc`, `*card*number*`, `pin` (case-insensitive, `*` wildcard). `web.forms.redactValues` (`readonly string[]`) ADDS patterns to that list, never replaces it. `web.forms.echoValues: false` echoes nothing (default `true`).
 - Same-origin `Origin`/`Referer` is always required (403 otherwise); no opt-out.
@@ -2319,11 +2341,14 @@ modules (dotted words, no spaces) that equals a key also ships, wherever it is
 written: a constant, an object mapping names to keys, a prop or an argument to a
 helper. Such a literal names one key, never a group: `export const site = "client"`
 does not ship `client.*`. A literal that ends in a dot (`"statuses."`) is a prefix.
+A key that another route folder's `locales.json` owns ships to a page whose code names it (a literal, a static prefix or a `config.translations` entry); only the named keys are added, and a computed key must be declared.
 A key used with `count` is stored as variants
 (`items_one`, `items_other`, ...) and the call names the base, `t("cart.items",
 { count })`; naming the base ships every variant. A key built at run time that
 no literal names falls back to every group, and `warlock check` reports it as
-`WL9104` with the file, line and key text; the build log lists the same sites.
+`WL9104` with the file, line and key text; the build log prints one line per
+affected page with its inline translation size and each cause (a translator
+passed to a helper included).
 A plain `config.translations` array only adds keys; it does not resolve a computed
 lookup. The key is accepted in the `config` of a page, a layout and the root (in the module or its setup file). One dynamic site anywhere in the page's graph (page, layouts, root, error
 pages) still ships every group, so fix the site itself (a literal key or a
@@ -3028,7 +3053,7 @@ Upgrade: move each `src/web/(group)` site folder to `src/web/$sites/<key>` and d
 
 `basePath` selects a site below a path prefix; the longest matching prefix wins. `unknownHost` is `"not-found"` by default, or may name a configured fallback site. During development use hosts such as `acme.localhost:2030`. `warlock dev` answers only `localhost`, `*.localhost`, IP addresses, fixed sites' `hosts` and `web.devAllowedHosts` (default none; `".tenant.test"` also matches subdomains) — list dynamic tenants' dev hosts there, or they get a 403 "Blocked request" whose text names `web.devAllowedHosts`. `devAllowedHosts: true` disables the host check (DNS-rebinding exposure; avoid).
 
-`localeRouting` on a site replaces global `web.localeRouting`; omit it to inherit, and use `{}` to disable it for one site. Locale codes and the default locale still come from `app.localeCodes` and `app.localeCode`, unless the site narrows them: `localeRouting: { strategy, locales: ["en", "ar"], defaultLocale: "en" }` (type `SiteLocaleRouting`) makes the site serve only that subset of `app.localeCodes`. Prefix routes, the not-found locale pin and route `locales.json` checks use the site's set, and a `?locale=`, cookie or header value outside it is answered in the site's default. A code outside `app.localeCodes`, or a `defaultLocale` outside `locales`, stops boot with an error naming the site; without the options a site behaves as before.
+`localeRouting` on a site replaces global `web.localeRouting`; omit it to inherit, and use `{}` to disable it for one site. Locale codes and the default locale still come from `app.localeCodes` and `app.localeCode`, unless the site narrows them: `localeRouting: { strategy, locales: ["en", "ar"], defaultLocale: "en" }` (type `SiteLocaleRouting`) makes the site serve only that subset of `app.localeCodes`. Prefix routes, the not-found locale pin and route `locales.json` checks (in development, the build and the production start) use the site's set, and a `?locale=`, cookie or header value outside it is answered in the site's default. A code outside `app.localeCodes`, or a `defaultLocale` outside `locales`, stops boot with an error naming the site; without the options a site behaves as before.
 
 ## 4. Read the result in a page handler
 
@@ -5203,7 +5228,7 @@ export default function PricingPage() {
 What the framework does per locale without being asked:
 
 - `openGraph.locale` becomes the request locale and `openGraph.alternateLocales` the other locales of the page, when you do not set them.
-- On a locale-routed page (a `[locale]` folder or a configured `web.localeRouting` strategy) it emits a `<link rel="alternate" hreflang>` set built by swapping the locale prefix of the current path, and a self-canonical.
+- On a locale-routed page (a `[locale]` folder or a configured `web.localeRouting` strategy) it emits a `<link rel="alternate" hreflang>` set built by swapping the locale prefix of the current path, and a self-canonical. A site that serves one language gets no `hreflang` links.
 
 ### Slugs that differ per locale: `alternates`
 

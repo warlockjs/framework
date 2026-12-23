@@ -4,6 +4,12 @@ All notable changes to `create-warlock` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.77.0 - 2026-12-23
+
+### Changed
+
+- The starter app reads and writes through repositories: services and controllers no longer call models, and `code-standards` and `AGENTS.md` state the rule.
+
 ## 5.73.0 - 2026-12-16
 
 ### Changed

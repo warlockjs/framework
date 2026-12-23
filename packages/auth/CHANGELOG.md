@@ -4,6 +4,30 @@ All notable changes to `@warlock.js/auth` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.77.0 - 2026-12-23
+
+### Upgrading
+
+- A one-time code is now bound to the value it was sent to. Codes issued before the upgrade stop verifying; they expire within `auth.otp.expiresIn` (default 5 minutes), and requesting a new code works.
+
+### Added
+
+- **One-time codes by email.** The `mail` notifications channel now receives a subject, text and HTML, so `auth.otp: { channel: "mail", phoneField: "email" }` works without a custom `auth.otp.send`. `requestOtp` and `verifyOtp` accept `identifierField` to use a second attribute (for example `"email"` beside the phone).
+- **`consumeOtp(Model, identifier, code)`** checks a code and uses it up without signing anyone in, with the same expiry, attempt limit and single use as `verifyOtp`.
+- `auth.refreshToken.conflictRetry: { attempts, initialDelayMs, maxDelayMs }` sets how a session renewal, refresh or logout is tried again when the database refuses it because another one ran at the same moment. Defaults: 8 attempts, a first wait of up to 10 ms, doubling up to 250 ms. An invalid value throws a `TypeError` naming the key.
+
+### Changed
+
+- The user ids in token payloads and results (`userId`) are typed as cascade's `ModelId`, so they follow the id type an app declares through `ModelIdRegistry`. Without a declaration they stay `number | string`.
+- The `register-user` skill and the register, sessions and permission examples use a repository or `authService` instead of calling a model, with registration in a service.
+
+### Fixed
+
+- Many users renewing their sessions at the same instant on PostgreSQL no longer get a `500` with `could not serialize access`. A refused renewal was tried three times with no wait; it is now tried up to eight times with a short random wait between attempts, and a deadlock is retried too. If every attempt is refused, the request answers `503` with a message to try again, and the user stays signed in.
+- `pageSession({ project })` and `sessionMiddleware()` now renew an expired session in an app with one user type and no `auth.defaultUserType`. Before, such an app signed users out when the access token expired, although the refresh token was valid. With several user types and none chosen, sessions are still not renewed, and the app now logs one warning at boot that names `auth.defaultUserType`.
+- With MongoDB, `token.created`, `session.created` and the other session events are emitted once when the driver repeats a transaction after a write conflict. Before, each repeat could add another copy.
+- `AuthConfigurations` declares `session: { maxAge }`. The setting was documented and worked, but a typed config was refused by the compiler.
+
 ## 5.65.0 - 2026-11-26
 
 ### Added

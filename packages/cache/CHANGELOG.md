@@ -4,6 +4,14 @@ All notable changes to `@warlock.js/cache` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.77.0 - 2026-12-23
+
+### Fixed
+
+- The redis driver works on Redis 5.0 and newer, which is now the stated minimum. `pull()` reads and deletes with a Lua script instead of `GETDEL` (Redis 6.2), and `update()` keeps a key's remaining expiry without `KEEPTTL` (Redis 6.0).
+- `connect()` called right after importing the package waits for the `redis` package to load, instead of reporting it as not installed.
+- Connecting with `host` and a `password` but no `username` now authenticates with the password alone, instead of sending the text `undefined` as the username.
+
 ## 5.75.0 - 2026-12-18
 
 ### Added

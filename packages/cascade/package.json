@@ -1,6 +1,6 @@
 {
   "name": "@warlock.js/cascade",
-  "version": "5.76.0",
+  "version": "5.77.0",
   "type": "module",
   "description": "ORM for managing databases",
   "main": "./src/index.ts",
@@ -24,7 +24,7 @@
     "fast-glob": "^3.3.3"
   },
   "scripts": {
-    "typecheck": "node node_modules/typescript/bin/tsc -p tsconfig.json --noEmit",
+    "typecheck": "node scripts/typecheck.mjs",
     "update": "npx ncu -u",
     "fix:test": "node ../../node_modules/oxlint/bin/oxlint --config ../../.oxlintrc.json --fix ./tests",
     "format:test": "node ../../node_modules/oxfmt/bin/oxfmt --config ../../.oxfmtrc.json --disable-nested-config --write ./tests",

@@ -2,6 +2,30 @@
 
 `@warlock.js/grimoire` is new in 5.55.0 and experimental: its file layout, `GR` codes and API may change in any release until it is marked stable.
 
+## 5.77.0 - 2026-12-23
+
+### Upgrading
+
+- `warlock grimoire approve api` can now boot the app. Where the app cannot boot, such as a CI step without its services, the command fails instead of approving the stored routes.
+- `scry` refuses an option it does not know with `GR9006` and lists the valid ones; remove stray options from scripts.
+- `--app` now returns hits that belong to no app (server code among them) beside the app's own; filter on `app` in `--json` if you relied on the narrower list.
+- The `weak match` line of `scry --search` has new wording and appears more often; read `weak` from `--json` instead of matching the text.
+
+### Added
+
+- `warlock scry --search "<text>" --type <type>` (and `type` on `grimoire_search`) keeps one type of hit; `--type file` searches files only.
+- The "changes with the top hits" list includes the browser tests whose `@shows` lines name a flow of a top hit, and keeps a place for one when the list is full.
+- Search finds the words of a file's whole header comment (the first 1000 characters of its description), not only its first sentence. They add matches without reordering the ones already found, and the line shown for a file is unchanged.
+
+### Fixed
+
+- **Test runs that end together keep all their results.** The Vitest reporter, and the capture index `shows()` writes, now hold a lock file from the read to the write, so parallel runs no longer erase each other and `check` stops reporting tests that did run. A run that cannot get the lock within 60 seconds warns and names the file.
+- **`warlock grimoire approve api` never approves an outdated route list.** It reads the routes of the current code first, and when it cannot, writes nothing, exits with code 1 and names `warlock grimoire build --force`.
+- **Playwright's `test.skip(condition, reason)` is no longer reported.** `GR4012` flags `.skip` only where it declares a test or a block, and its advice now covers Vitest and Playwright.
+- A flow that starts from a routes file no longer lists every controller of that file under "changes with": only the route that leads to the flow is followed.
+- `--app <id>` keeps server code, routes, tasks, mails, jobs and the features and flows that name no app or name this one, and prints how many hits of other apps it left out (`leftOut` in `--json`).
+- A search is marked weak when its best hit, or its best file hit, holds half of the request's words or fewer (before: fewer than half, the best hit only).
+
 ## 5.68.0 - 2026-12-09
 
 ### Changed
