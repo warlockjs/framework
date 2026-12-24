@@ -140,6 +140,74 @@
   ],
   "releases": [
     {
+      "version": "5.78.0",
+      "id": "v5-78-0",
+      "date": "December 24, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "An empty filter can no longer delete a whole table by mistake: <code>deleteMany({})</code> on a repository gives an error, and <code>deleteAll()</code> deletes every record on purpose.",
+      "highlights": [
+        "<code>deleteAll()</code> on a repository deletes every record. Model events, soft delete and tenant scopes apply, and the cache is cleared.",
+        "<code>deleteMany({})</code> on a repository gives an error before any record is touched. A filter built from optional values used to delete the whole table when none of them was set.",
+        "<code>warlock upgrade</code> makes the change for you: it rewrites <code>deleteMany({})</code> to <code>deleteAll()</code> and lists the calls whose filter can be empty.",
+        "<code>Model.deleteAll()</code> works. The docs and an error message named it, but calling it failed."
+      ],
+      "upgradeNotes": [
+        "Run <code>npx warlock upgrade --from 5.77 --to 5.78.0</code>, then go through the calls it lists. Add <code>--dry-run</code> to see the changes first.",
+        "<code>updateMany({}, data)</code> still updates every record."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.78.0-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 3,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 2
+            },
+            {
+              "type": "Changed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>repository.deleteAll()</code> deletes every record, one by one: model events fire, the delete strategy and global scopes apply, and the cache is cleared."
+            },
+            {
+              "type": "Added",
+              "html": "<code>warlock upgrade</code> has a <code>repository-delete-all</code> step for the change below."
+            },
+            {
+              "type": "Changed",
+              "html": "<strong>BREAKING</strong> <code>deleteMany({})</code> on a repository throws a <code>TypeError</code> before a record is touched, instead of deleting every record. A filter built from optional values no longer empties a table when none of them is set. Use <code>deleteAll()</code> to delete every record (codemod <code>repository-delete-all</code>). <code>updateMany({}, data)</code> is unchanged."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/cascade",
+          "slug": "cascade",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Fixed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Fixed",
+              "html": "<code>Model.deleteAll()</code> exists. The error of <code>Model.delete()</code> without a filter, and the docs, have named it since 5.21, but calling it failed with \"is not a function\". It deletes every record the model's global scopes allow, in one statement, without model events."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.77.1",
       "id": "v5-77-1",
       "date": "December 24, 2026",

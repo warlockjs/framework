@@ -1,4 +1,20 @@
 {
+  "5.78.0": {
+    "publishedAt": "2026-12-24T13:06:04.812Z",
+    "matrix": "none",
+    "headline": "An empty filter can no longer delete a whole table by mistake: `deleteMany({})` on a repository gives an error, and `deleteAll()` deletes every record on purpose.",
+    "highlights": [
+      "`deleteAll()` on a repository deletes every record. Model events, soft delete and tenant scopes apply, and the cache is cleared.",
+      "`deleteMany({})` on a repository gives an error before any record is touched. A filter built from optional values used to delete the whole table when none of them was set.",
+      "`warlock upgrade` makes the change for you: it rewrites `deleteMany({})` to `deleteAll()` and lists the calls whose filter can be empty.",
+      "`Model.deleteAll()` works. The docs and an error message named it, but calling it failed."
+    ],
+    "upgradeNotes": [
+      "Run `npx warlock upgrade --from 5.77 --to 5.78.0`, then go through the calls it lists. Add `--dry-run` to see the changes first.",
+      "`updateMany({}, data)` still updates every record."
+    ],
+    "featured": ["@warlock.js/core", "@warlock.js/cascade"]
+  },
   "5.77.1": {
     "publishedAt": "2026-12-24T02:27:51.581Z",
     "matrix": "none",

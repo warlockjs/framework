@@ -2,6 +2,27 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.78.0 (2026-12-24)
+
+Shipped [v5.78.0](https://github.com/warlockjs/framework/tree/v5.78.0) at `0c2ffaa45` (publish run 51587009263). Verified: CI, Windows, runtimes,
+docs and create-warlock workflows green on the release commit, and the release gate; `repository.manager.live.spec.ts` 32 of 32
+on private PostgreSQL 18 and MongoDB 6. The codemod ran on its fixtures, not on a real app.
+
+### T-377 [feature] Repository `deleteAll()`; `deleteMany({})` throws
+
+- Source: the suggestion in finding 1 of https://claude.ai/artifact/HJnb8Drmc1vw4ziHomBFzC. Owner, 2026-12-24: a separate method, an error
+  for the empty object, and an automatic fix for apps that upgrade.
+- What: `deleteAll()` in `repository.manager.ts`; the refusal sits there too, so it covers every adapter. The
+  `repository-delete-all` codemod of `warlock upgrade` rewrites literal `{}` calls and lists filters that can be empty.
+- Status: shipped in 5.78.0.
+
+### T-378 [bug] `Model.deleteAll()` was never wired
+
+- Source: found while building T-377, 2026-12-24. The error of `Model.delete()` and the CRUD docs page name it since 5.21;
+  `typeof User.deleteAll` was `undefined`.
+- Fix: a static on `Model` that calls the existing `deleteAllRecords()`.
+- Status: shipped in 5.78.0.
+
 ## 5.77.1 (2026-12-24)
 
 Shipped [v5.77.1](https://github.com/warlockjs/framework/tree/v5.77.1) at `a3bc788ac` (publish run 51487455592). Verified: CI, Windows,

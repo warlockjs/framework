@@ -28,7 +28,7 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 
 ## Next release
 
-**5.78.0** (minor, 2026-12-24): T-377 and T-378.
+**5.78.0 shipped 2026-12-24** (release commit `0c2ffaa45`, publish run 51587009263; T-377 and T-378, in `tasks.completed.md`).
 
 **5.77.1 shipped 2026-12-24** (release commit `a3bc788ac`, publish run 51487455592; T-372..T-376, in `tasks.completed.md`).
 
@@ -68,21 +68,6 @@ shipped documentation only. Status page: https://shoof.mentoor.io/s/01a2a2b0-176
 - 5.63.1 shipped T-204 (PostgreSQL `date` columns). 5.63.0 shipped T-188..T-195, T-197 (closed), T-198..T-200, T-202, T-203 (closed).
 - 5.62.0 shipped T-185, T-186 and T-187 (see `tasks.completed.md`).
 - 5.61.0 shipped T-142, T-143, T-146, T-149, T-151, T-169 and T-178 (see `tasks.completed.md`).
-
-### T-377 [feature] Repository `deleteAll()`; `deleteMany({})` throws
-
-- Source: the suggestion in finding 1 of https://claude.ai/artifact/HJnb8Drmc1vw4ziHomBFzC. Owner, 2026-12-24: a separate method, an error
-  for the empty object, and an automatic fix for apps that upgrade.
-- What: `deleteAll()` in `repository.manager.ts`; the refusal sits there too, so it covers every adapter. The
-  `repository-delete-all` codemod of `warlock upgrade` rewrites literal `{}` calls and lists filters that can be empty.
-- Status: done in the 5.78.0 tree.
-
-### T-378 [bug] `Model.deleteAll()` was never wired
-
-- Source: found while building T-377, 2026-12-24. The error of `Model.delete()` and the CRUD docs page name it since 5.21;
-  `typeof User.deleteAll` was `undefined`.
-- Fix: a static on `Model` that calls the existing `deleteAllRecords()`.
-- Status: done in the 5.78.0 tree.
 
 ### T-273 [bug] Windows CI: the first `fixture.spec.ts` test times out at vitest's 30 s default
 
