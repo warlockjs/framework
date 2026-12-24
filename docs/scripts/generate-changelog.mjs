@@ -96,7 +96,7 @@ function loadErrorCodeUrls() {
     const path = resolve(LATEST_DOCS, file);
     if (!existsSync(path)) continue;
     for (const [, code] of readFileSync(path, "utf8").matchAll(/^#+ `?((?:WL|GR)\d{4})`?\s*$/gm)) {
-      errorCodeUrls.set(code, `${url}#${code.toLowerCase()}`);
+      if (code) errorCodeUrls.set(code, `${url}#${code.toLowerCase()}`);
     }
   }
   return errorCodeUrls;
