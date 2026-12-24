@@ -1,4 +1,21 @@
 {
+  "5.77.1": {
+    "publishedAt": "2026-12-24T02:27:51.581Z",
+    "matrix": "none",
+    "headline": "Deleting or updating many records with a callback filter touches only the matching records, grouped conditions stay together, and totals work on repositories with a default order.",
+    "highlights": [
+      "Upgrade before you call `deleteMany()` or `updateMany()` on a repository with a callback. The callback was ignored, so every record was deleted or updated. A filter that cannot be applied now gives an error before any record is touched.",
+      "`newQuery().where(callback)` keeps its conditions together as one group. An `orWhere()` inside the callback could escape the conditions before it, such as a check on the tenant or the owner.",
+      "MongoDB: queries that mix `where()` and `orWhere()` now return the same records as on PostgreSQL. Several forms matched too many documents, in reads and in `update()` and `delete()`.",
+      "`sum()`, `avg()`, `min()`, `max()`, `groupBy()` and `aggregate()` work on a repository with a default `orderBy` or `select`. `groupBy()` keeps an order you pass, on both databases."
+    ],
+    "upgradeNotes": [
+      "`deleteMany(undefined)`, and a callback that adds no condition, now throw an error. Pass `{}` to match every record.",
+      "MongoDB: an `orWhere()` that comes after a `where(callback)` is now an alternative, so such a query can match more documents than before. Check it first where the query ends in `update()` or `delete()`.",
+      "Other queries that relied on the old grouping return fewer records."
+    ],
+    "featured": ["@warlock.js/core", "@warlock.js/cascade"]
+  },
   "5.77.0": {
     "publishedAt": "2026-12-23T16:52:10.725Z",
     "matrix": "none",

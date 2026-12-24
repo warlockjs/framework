@@ -2,6 +2,57 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.77.1 (2026-12-24)
+
+Shipped [v5.77.1](https://github.com/warlockjs/framework/tree/v5.77.1) at `a3bc788ac` (publish run 51487455592). Verified: CI, Windows,
+runtimes and docs workflows green on the release commit, and the release gate. On private PostgreSQL 18 and MongoDB 6 servers:
+`repository.manager.live.spec.ts` failed 18 of 26 tests on 5.77.0 and passes on the fix, with 300 generated condition trees.
+The first gate run failed on the docs strictness allowance (changelog generator, after 5.77.0); fixed before the release.
+
+### T-372 [bug] Repository `deleteMany(callback)` / `updateMany(callback)` touch every record
+
+- Source: https://claude.ai/artifact/HJnb8Drmc1vw4ziHomBFzC (JoyPass, 2026-12-24), finding 1 and its unconfirmed `updateMany` note.
+- What: `CascadeAdapter` applied a filter only when `typeof filter === "object"`; a function (and `undefined`, a string) was
+  skipped. Confirmed on PostgreSQL 18 and MongoDB 6: 4 of 4 rows deleted, 4 of 4 updated.
+- Fix: callbacks filter; anything that cannot narrow the query, and a callback that adds no condition, throws a `TypeError`.
+  `{}` still matches every record.
+- Status: shipped in 5.77.1.
+
+### T-373 [bug] `newQuery().where(callback)` joins its conditions flat
+
+- Source: same page, finding 2. Confirmed: `active AND a OR c` returned `c`.
+- Fix: `CascadeQueryBuilder.whereGroup()` records the callback once and replays it inside Cascade's own group.
+- Status: shipped in 5.77.1.
+
+### T-374 [bug] Repository aggregates keep the default order and columns
+
+- Source: same page, finding 3, with `avg`, `min` and `aggregate` confirmed too. Found with it: a default `select` broke
+  the same methods (`sum()` gave 0 on MongoDB), `aggregate()` returned a document on MongoDB, and MongoDB ignored a
+  caller's order in `groupBy()`.
+- Fix: `prepareAggregateOptions()` in core; Cascade's PostgreSQL single figures drop the order; `groupBy([], …)` on MongoDB.
+- Status: shipped in 5.77.1.
+
+### T-375 [bug] MongoDB: OR groups merged, and `orWhere` in a callback loosens the conditions before it
+
+- Source: found while fixing T-373, 2026-12-24.
+- What: `where(a|b).where(c|d)` compiled to one `$or` of four; `where(a).where(b).orWhere(c)` in a callback, or on any model
+  with a filtering global scope, compiled to `a|b|c`. `buildFilter()` shares the code, so `update()` and `delete()` widened too.
+- Fix: `buildMatchStage` and `buildCallbackCondition` in `mongodb-query-parser.ts`; 300 generated condition trees match plain
+  boolean logic on both databases (`repository.manager.live.spec.ts`).
+- Status: shipped in 5.77.1.
+
+### T-376 [bug] MongoDB: top-level `orWhere` mixed with groups or a later `where` differs from PostgreSQL
+
+- Source: found while fixing T-375, 2026-12-24. Compiled filters compared, not run on data.
+- What: only for conditions written directly on a query of a model with no filtering scope.
+  `where(a).where(cb b).orWhere(c)` compiles to `a AND b AND c` (PostgreSQL: `(a AND b) OR c`);
+  `where(a).where(cb b|d).orWhere(c)` to `a AND (b OR d OR c)`; `where(a).orWhere(b).where(c)` to `a OR b OR c`
+  (PostgreSQL: `a OR (b AND c)`).
+- Evidence: `packages/cascade/src/drivers/mongodb/mongodb-query-parser.ts`, `buildMatchStage` (`topLevelOrMode`).
+- Fix: the top level uses the same rule as a callback (`combineConditions`). Not deferred: repository callbacks are groups
+  since T-373, so leaving it would have made `newQuery().where(a).where(callback).orWhere(c)` wrong on MongoDB.
+- Status: shipped in 5.77.1.
+
 ## 5.77.0 (2026-12-23)
 
 Shipped [v5.77.0](https://github.com/warlockjs/framework/tree/v5.77.0) at `1676b4c21` (publish run 51381902488). Verified: all typechecks;
