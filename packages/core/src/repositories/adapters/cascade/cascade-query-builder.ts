@@ -80,8 +80,8 @@ export class CascadeQueryBuilder<T extends Model> implements QueryBuilderContrac
    */
   public where(field: string, value: any): this;
   public where(field: string, operator: WhereOperator, value: any): this;
-  public where(conditions: Record<string, any>): this;
   public where(callback: (query: this) => void): this;
+  public where(conditions: Record<string, any>): this;
   public where(
     fieldOrConditionsOrCallback: string | Record<string, any> | ((query: this) => void),
     operatorOrValue?: WhereOperator | any,

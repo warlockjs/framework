@@ -17,6 +17,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `deleteMany(callback)` and `updateMany(callback)` on a repository ignored the callback and deleted or updated **every** record. The callback now filters the records, and the parameter is typed (`BulkFilter`) instead of `any`.
 - `newQuery().where(callback)` adds its conditions as one group. An `orWhere()` inside the callback used to escape every earlier condition, a tenant or owner check included.
+- The parameter of a `newQuery().where((query) => ...)` callback is typed; strict projects had to annotate it.
 - `sum()`, `avg()`, `min()`, `max()`, `groupBy()` and `aggregate()` work on a repository with a default `orderBy`; PostgreSQL refused the query. `groupBy()` keeps an order the caller passes.
 - The same methods ignore a default `select`. It made PostgreSQL refuse the query, and on MongoDB `sum()` returned `0`.
 - `groupBy()` with a caller's `orderBy` on a grouped field or an aggregate alias returns the rows in that order on MongoDB too.

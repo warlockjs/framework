@@ -75,17 +75,6 @@ export interface QueryBuilderContract<T> {
   where(field: string, operator: WhereOperator, value: any): this;
 
   /**
-   * Add multiple where clauses from object
-   *
-   * @param conditions - Object mapping columns to values
-   * @returns Query builder for chaining
-   *
-   * @example
-   * query.where({ email: "user@example.com", isActive: true })
-   */
-  where(conditions: Record<string, any>): this;
-
-  /**
    * Add a group of conditions: `<earlier conditions> AND (<group>)`.
    *
    * An `orWhere` inside the callback stays inside the group. A callback that adds
@@ -97,7 +86,19 @@ export interface QueryBuilderContract<T> {
    * @example
    * query.where(q => q.where("age", ">", 18).orWhere("role", "admin"))
    */
+  // Before the object form: a function also fits Record<string, any>, which would leave `query` untyped.
   where(callback: (query: this) => void): this;
+
+  /**
+   * Add multiple where clauses from object
+   *
+   * @param conditions - Object mapping columns to values
+   * @returns Query builder for chaining
+   *
+   * @example
+   * query.where({ email: "user@example.com", isActive: true })
+   */
+  where(conditions: Record<string, any>): this;
 
   /**
    * Add an OR where clause
