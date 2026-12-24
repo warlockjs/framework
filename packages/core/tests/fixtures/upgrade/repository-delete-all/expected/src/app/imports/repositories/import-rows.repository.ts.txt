@@ -1,0 +1,9 @@
+import { RepositoryManager } from "@warlock.js/core";
+
+class ImportRowsRepository extends RepositoryManager<ImportRow> {
+  public reset() {
+    return this.deleteAll();
+  }
+}
+
+export const importRowsRepository = new ImportRowsRepository();

@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > ⚠ **Versioning: `@warlock.js/*` does not follow SemVer strictly — breaking changes may ship in a minor.** This is a deliberate decision, not an oversight: the framework is pre-adoption and the cost of a major per behaviour fix currently outweighs the benefit. **Pin an exact version or a tilde range (`~4.13.0`) if you need to opt into changes rather than receive them.** Every breaking change is marked **BREAKING** in its entry and summarised in an _Upgrading_ section at the top of the release. **This policy will change once the framework has consumers beyond its author.**
 
+## 5.78.0 - 2026-12-24
+
+### Upgrading
+
+- `deleteMany({})` on a repository throws. Run `npx warlock upgrade --from 5.77 --to 5.78.0`: it rewrites these calls to `deleteAll()` and lists the ones whose filter can be empty.
+
+### Added
+
+- `repository.deleteAll()` deletes every record, one by one: model events fire, the delete strategy and global scopes apply, and the cache is cleared.
+- `warlock upgrade` has a `repository-delete-all` step for the change below.
+
+### Changed
+
+- **BREAKING** `deleteMany({})` on a repository throws a `TypeError` before a record is touched, instead of deleting every record. A filter built from optional values no longer empties a table when none of them is set. Use `deleteAll()` to delete every record (codemod `repository-delete-all`). `updateMany({}, data)` is unchanged.
+
 ## 5.77.1 - 2026-12-24
 
 ### Upgrading

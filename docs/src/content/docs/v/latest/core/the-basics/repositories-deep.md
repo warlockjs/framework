@@ -127,7 +127,8 @@ The headline pair plus their variants:
 | `update(id, data)`                         | `T`      | Update by id. Fires `updating` / `updated`. Accepts model or id.                                                                                                                                                                             |
 | `delete(id)`                               | `void`   | Delete by id. Fires `deleting` / `deleted`.                                                                                                                                                                                                  |
 | `updateMany(filter, data, { batchSize }?)` | `number` | Bulk update. `filter` is an object or a callback, see [Bulk filters](#bulk-filters). Returns affected count. Records are loaded and written in batches (`batchSize`, default `500`, a positive integer; anything else throws a `TypeError`). |
-| `deleteMany(filter)`                       | `number` | Bulk delete. `filter` as for `updateMany`. Returns deleted count.                                                                                                                                                                            |
+| `deleteMany(filter)`                       | `number` | Bulk delete. `filter` as for `updateMany`, but `{}` throws. Returns deleted count.                                                                                                                                                           |
+| `deleteAll()`                              | `number` | Delete every record, one by one, with model events. Returns deleted count.                                                                                                                                                                   |
 | `findOrCreate(where, data)`                | `T`      | Find or insert if missing.                                                                                                                                                                                                                   |
 | `updateOrCreate(where, data)`              | `T`      | True upsert.                                                                                                                                                                                                                                 |
 
@@ -606,7 +607,19 @@ await productsRepository.deleteMany((query) => {
 });
 ```
 
-`{}` matches every record. Anything that cannot narrow the query throws a `TypeError` before a record is touched: `undefined`, `null`, a string, a number, an array, or a callback that adds no condition.
+`updateMany({}, data)` updates every record. `deleteMany({})` throws a `TypeError`, because an empty filter is usually a mistake: in the example below, a missing `userId` would delete the whole table.
+
+```ts
+const filter: Record<string, unknown> = {};
+if (userId) filter.user_id = userId;
+
+await productsRepository.deleteMany(filter); // throws when userId is missing
+await productsRepository.deleteAll(); // deletes every record
+```
+
+`deleteAll()` destroys each record, so model events, the delete strategy and global scopes apply and the cache is cleared. It loads the records first; for a very large table, `Product.deleteAll()` is one statement, without events or the delete strategy.
+
+Anything else that cannot narrow the query throws a `TypeError` before a record is touched: `undefined`, `null`, a string, a number, an array, or a callback that adds no condition.
 
 All single-record writes fire the Cascade model events (`creating` → `created`, `updating` → `updated`, `deleting` → `deleted`). The repository's cache invalidation hooks into these — every write clears the repository's cache namespace.
 
@@ -943,7 +956,7 @@ What's interesting here:
 - **`sortBy` / `sortDirection` apply only without `orderBy`.** `purgeCache` refreshes a cached read when server code sets it; `listCached` ignores it when the request sent it.
 - **A client cannot turn pagination off.** `paginate=false` from the request is ignored unless the repository sets `allowClientUnpaginated = true`. Server code that passes `paginate: false` itself is unaffected, unless the request also sent `paginate=false` (use `all()` for exports).
 - **Cursor pagination owns the sort order for its `cursorColumn`.** Passing `orderBy` on the same column is silently overridden with a console warning.
-- **`updateMany` / `deleteMany` write one record at a time.** Model events fire for each record and the repository cache is cleared. `{}` matches every record; a filter that cannot be applied throws a `TypeError`.
+- **`updateMany` / `deleteMany` write one record at a time.** Model events fire for each record and the repository cache is cleared. `deleteMany({})` throws a `TypeError` (use `deleteAll()`), and so does a filter that cannot be applied.
 - **`newQuery().where(callback)` is one group.** An `orWhere` inside the callback stays inside it: `where("status", "active").where((q) => q.where("name", "a").orWhere("name", "b"))` is `status AND (a OR b)`.
 - **Bulk paginate methods (`listCached`) only support page mode.** Cursor pagination skips the cache entirely.
 - **The repository singleton pattern is non-negotiable** if you want the cache to be shared. Two `new ProductsRepository()` instances have separate cache misses; export one and import it everywhere.

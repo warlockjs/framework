@@ -19,7 +19,6 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - Closed by the owner on 2026-12-18: T-306, T-307, T-308 (see `tasks.completed.md`).
 - T-337 (backlog, owner calls it important, 2026-12-19): durable use cases that resume after a crash; when
   picked up, three decisions in the entry (who resumes, the store, guards on resume) before a design page.
-- T-377: should a repository `deleteMany({})` (every record) need an explicit opt-in? Recommendation: yes, in the next minor.
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
@@ -29,8 +28,9 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 
 ## Next release
 
+**5.78.0** (minor, 2026-12-24): T-377 and T-378.
+
 **5.77.1 shipped 2026-12-24** (release commit `a3bc788ac`, publish run 51487455592; T-372..T-376, in `tasks.completed.md`).
-T-377 is the decision left open.
 
 **5.77.0 shipped 2026-12-23** (release commit `1676b4c21`, publish run 51381902488; T-339..T-368 without T-354, T-357 and
 T-365, plus T-253 and T-266, in `tasks.completed.md`). T-354 shipped a smaller page table only and stays open. T-356
@@ -69,12 +69,20 @@ shipped documentation only. Status page: https://shoof.mentoor.io/s/01a2a2b0-176
 - 5.62.0 shipped T-185, T-186 and T-187 (see `tasks.completed.md`).
 - 5.61.0 shipped T-142, T-143, T-146, T-149, T-151, T-169 and T-178 (see `tasks.completed.md`).
 
-### T-377 [decision] Should `deleteMany({})` on a repository need an explicit opt-in?
+### T-377 [feature] Repository `deleteAll()`; `deleteMany({})` throws
 
-- Source: the suggestion in finding 1 of the page above. 5.77.1 kept `{}` as "every record", because refusing it would break
-  apps that clear a table on purpose, in a patch.
-- Options: keep it (documented), or refuse `{}` and require `deleteMany({}, { all: true })` in a minor.
-- Status: waiting for the owner. Recommendation: refuse it in the next minor, for `deleteMany` only.
+- Source: the suggestion in finding 1 of https://claude.ai/artifact/HJnb8Drmc1vw4ziHomBFzC. Owner, 2026-12-24: a separate method, an error
+  for the empty object, and an automatic fix for apps that upgrade.
+- What: `deleteAll()` in `repository.manager.ts`; the refusal sits there too, so it covers every adapter. The
+  `repository-delete-all` codemod of `warlock upgrade` rewrites literal `{}` calls and lists filters that can be empty.
+- Status: done in the 5.78.0 tree.
+
+### T-378 [bug] `Model.deleteAll()` was never wired
+
+- Source: found while building T-377, 2026-12-24. The error of `Model.delete()` and the CRUD docs page name it since 5.21;
+  `typeof User.deleteAll` was `undefined`.
+- Fix: a static on `Model` that calls the existing `deleteAllRecords()`.
+- Status: done in the 5.78.0 tree.
 
 ### T-273 [bug] Windows CI: the first `fixture.spec.ts` test times out at vitest's 30 s default
 

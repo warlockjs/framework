@@ -171,10 +171,22 @@ for (const target of targets) {
         expect(await names("status")).toEqual(["active", "pending", "suspended", "active"]);
       });
 
-      it("an object filter still matches by equality, and {} every row", async () => {
+      it("an object filter still matches by equality, and {} every row of updateMany", async () => {
         expect(await partners.deleteMany({ status: "active", city: "giza" })).toBe(1);
         expect(await partners.updateMany({}, { status: "x" })).toBe(3);
         expect(await names("status")).toEqual(["x", "x", "x"]);
+      });
+
+      it("deleteMany({}) deletes nothing, deleteAll() every row", async () => {
+        await expect(partners.deleteMany({})).rejects.toThrow("deleteAll()");
+        expect(await names()).toEqual(["a", "b", "c", "d"]);
+        expect(await partners.deleteAll()).toBe(4);
+        expect(await names()).toEqual([]);
+      });
+
+      it("Model.deleteAll() deletes every row in one statement", async () => {
+        expect(await Partner.deleteAll()).toBe(4);
+        expect(await names()).toEqual([]);
       });
     });
 

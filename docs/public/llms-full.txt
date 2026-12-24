@@ -12286,12 +12286,13 @@ await repo.updateMany(filter, data); // → number affected, in batches of 500
 await repo.updateMany(filter, data, { batchSize: 100 }); // positive integer, else TypeError (default DEFAULT_UPDATE_MANY_BATCH_SIZE, 500)
 await repo.deleteMany(filter); // → number affected
 await repo.deleteMany((query) => query.where("expires_at", "<", new Date())); // filter: object or callback
+await repo.deleteAll(); // every record → number deleted; deleteMany({}) throws
 
 await repo.findOrCreate(where, data);
 await repo.updateOrCreate(where, data);
 ```
 
-A bulk filter is `{ column: value }` equalities or a callback that adds conditions. `{}` matches every record; `undefined`, `null`, an array or a callback that adds no condition throws a `TypeError`. Both methods load and write each record, so model events fire and the cache is cleared.
+A bulk filter is `{ column: value }` equalities or a callback that adds conditions. `updateMany({}, data)` updates every record; `deleteMany({})` throws, so call `deleteAll()` to delete every one. `undefined`, `null`, an array or a callback that adds no condition throws a `TypeError`. All three methods load and write each record, so model events fire and the cache is cleared.
 
 ### Counting
 
@@ -18651,9 +18652,10 @@ const updated = await User.findAndUpdate({ status: "pending" }, { $set: { status
 ```ts
 await User.delete({ status: "spam" }); // delete all matching → count
 await User.deleteOne({ status: "spam" }); // delete the first match → count
+await User.deleteAll(); // delete every record → count; User.delete() without a filter throws
 ```
 
-`Model.delete(filter?)` and `Model.deleteOne(filter?)` both return `Promise<number>`. These bypass the per-instance delete strategy and `deleted` events — they are raw driver deletes.
+`Model.delete(filter)`, `Model.deleteOne(filter?)` and `Model.deleteAll()` return `Promise<number>`. These bypass the per-instance delete strategy and `deleted` events — they are raw driver deletes.
 
 For per-row event-aware (and delete-strategy-aware) bulk delete, iterate:
 

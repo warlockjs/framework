@@ -489,7 +489,8 @@ export type RepositoryConfigurations = {
  * Which records a bulk write (`updateMany`, `deleteMany`) touches: an object of
  * `column: value` equalities, or a callback that adds conditions to the query.
  *
- * `{}` matches every record. A callback that adds no condition is refused.
+ * `{}` matches every record in `updateMany`; `deleteMany` refuses it (use `deleteAll()`).
+ * A callback that adds no condition is refused.
  *
  * @template Q - The query builder handed to the callback
  */

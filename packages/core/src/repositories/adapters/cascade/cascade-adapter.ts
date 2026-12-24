@@ -182,12 +182,16 @@ export class CascadeAdapter<T extends Model<any>> implements RepositoryAdapterCo
     method: string,
   ): CascadeQueryBuilder<T> {
     const query = new CascadeQueryBuilder<T>(this.model.query());
+    const everyRecord =
+      method === "deleteMany"
+        ? "Call the repository's deleteAll() to delete every record."
+        : "Pass {} to match every record.";
 
     if (typeof filter === "function") {
       if (!query.whereGroup(filter as (query: QueryBuilderContract<T>) => void)) {
         throw new TypeError(
           `Invalid ${method} filter: the callback added no condition, so it would match every ` +
-            `record. Call where() on the query it receives, or pass {} to match every record.`,
+            `record. Call where() on the query it receives. ${everyRecord}`,
         );
       }
 
@@ -197,7 +201,7 @@ export class CascadeAdapter<T extends Model<any>> implements RepositoryAdapterCo
     if (!isFilterObject(filter)) {
       throw new TypeError(
         `Invalid ${method} filter: expected an object of column values or a callback that adds ` +
-          `conditions. Received ${describeFilter(filter)}. Pass {} to match every record.`,
+          `conditions. Received ${describeFilter(filter)}. ${everyRecord}`,
       );
     }
 

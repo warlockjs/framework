@@ -2300,9 +2300,10 @@ const updated = await User.findAndUpdate({ status: "pending" }, { $set: { status
 ```ts
 await User.delete({ status: "spam" }); // delete all matching → count
 await User.deleteOne({ status: "spam" }); // delete the first match → count
+await User.deleteAll(); // delete every record → count; User.delete() without a filter throws
 ```
 
-`Model.delete(filter?)` and `Model.deleteOne(filter?)` both return `Promise<number>`. These bypass the per-instance delete strategy and `deleted` events — they are raw driver deletes.
+`Model.delete(filter)`, `Model.deleteOne(filter?)` and `Model.deleteAll()` return `Promise<number>`. These bypass the per-instance delete strategy and `deleted` events — they are raw driver deletes.
 
 For per-row event-aware (and delete-strategy-aware) bulk delete, iterate:
 

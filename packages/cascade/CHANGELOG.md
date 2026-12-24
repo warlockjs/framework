@@ -4,6 +4,12 @@ All notable changes to `@warlock.js/cascade` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.78.0 - 2026-12-24
+
+### Fixed
+
+- `Model.deleteAll()` exists. The error of `Model.delete()` without a filter, and the docs, have named it since 5.21, but calling it failed with "is not a function". It deletes every record the model's global scopes allow, in one statement, without model events.
+
 ## 5.77.1 - 2026-12-24
 
 ### Upgrading

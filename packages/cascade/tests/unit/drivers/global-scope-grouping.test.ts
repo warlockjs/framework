@@ -5,6 +5,7 @@ import { MongoQueryBuilder } from "../../../src/drivers/mongodb/mongodb-query-bu
 import { PostgresDialect } from "../../../src/drivers/postgres/postgres-dialect";
 import { PostgresQueryBuilder } from "../../../src/drivers/postgres/postgres-query-builder";
 import { deleteRecords } from "../../../src/model/methods/delete-methods";
+import { Model } from "../../../src/model/model";
 import { createMockDriver } from "../../helpers/mock-driver";
 
 const tenantScope = new Map([
@@ -73,5 +74,16 @@ describe("Model.delete() static", () => {
     await expect(deleteRecords(Model, { status: "old" })).resolves.toBe(3);
     expect(where).toHaveBeenCalledWith({ status: "old" });
     expect(remove).toHaveBeenCalled();
+  });
+
+  it("deleteAll(), the method its error names, deletes through the scoped query builder", async () => {
+    const remove = vi.fn().mockResolvedValue(3);
+    class User extends Model {
+      public static table = "users";
+      public static query = (() => ({ delete: remove })) as any;
+    }
+
+    await expect(User.deleteAll()).resolves.toBe(3);
+    expect(remove).toHaveBeenCalledExactlyOnceWith();
   });
 });

@@ -148,7 +148,8 @@ export interface RepositoryAdapterContract<T> {
    * Delete multiple records matching filter
    *
    * @param filter - Equality object, or a callback that adds conditions. An adapter
-   * must refuse a filter it cannot apply instead of deleting every record.
+   * must refuse a filter it cannot apply instead of deleting every record. `{}` deletes every
+   * record: the repository sends it only from `deleteAll()`.
    * @returns Promise resolving to number of deleted records
    *
    * @example

@@ -1,11 +1,13 @@
 import {
   cpSync,
   existsSync,
+  mkdirSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   statSync,
+  writeFileSync,
 } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -92,6 +94,28 @@ describe.each(CODEMODS.map((codemod) => codemod.id))("codemod %s", (id) => {
       expect(item.codemod).toBe(id);
       expect(item.hint.length).toBeGreaterThan(20);
     }
+  });
+});
+
+describe("repository-delete-all", () => {
+  it("lists the calls instead when a repository of the app declares its own deleteAll()", async () => {
+    const root = mkdtempSync(path.join(os.tmpdir(), "warlock-upgrade-own-delete-all-"));
+    roots.push(root);
+    mkdirSync(path.join(root, "src"));
+    const file = path.join(root, "src/rows.repository.ts");
+    const source = `class RowsRepository extends RepositoryManager<Row> {
+  public deleteAll() {
+    return this.deleteMany({});
+  }
+}
+`;
+    writeFileSync(file, source);
+    const codemod = CODEMODS.find(({ id }) => id === "repository-delete-all")!;
+
+    const result = await runUpgrade({ root, from: "5.77.1", to: "5.78.0", codemods: [codemod] });
+
+    expect(readFileSync(file, "utf8")).toBe(source);
+    expect(result.manual).toMatchObject([{ file: "src/rows.repository.ts", line: 3 }]);
   });
 });
 

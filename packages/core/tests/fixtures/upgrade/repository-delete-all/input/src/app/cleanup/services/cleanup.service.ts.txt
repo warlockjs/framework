@@ -1,0 +1,29 @@
+import { productsRepository } from "app/products/repositories/products.repository";
+import { orders } from "app/orders/repositories/orders.repository";
+import { storage } from "@warlock.js/core";
+import type { Collection } from "mongodb";
+
+export class CleanupService {
+  public constructor(private readonly usersRepository: UsersRepository) {}
+
+  public async run(collection: Collection, userId?: number) {
+    await productsRepository.deleteMany({});
+    await orders.deleteMany({} as any);
+    const removed = await this.usersRepository.deleteMany({
+      // everyone
+    });
+
+    // Not a repository, or a filter with a condition: unchanged.
+    await collection.deleteMany({});
+    await storage.deleteMany([]);
+    await productsRepository.deleteMany({ status: "old" });
+    await productsRepository.updateMany({}, { status: "old" });
+
+    const filter: Record<string, unknown> = {};
+    if (userId) filter.user_id = userId;
+    await productsRepository.deleteMany(filter);
+    await orders.deleteMany({ ...(userId && { user_id: userId }) });
+
+    return removed;
+  }
+}

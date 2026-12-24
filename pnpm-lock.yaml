@@ -1014,10 +1014,10 @@ importers:
   packages/devtools:
     dependencies:
       '@warlock.js/queue':
-        specifier: 5.77.1
+        specifier: 5.78.0
         version: link:../queue
       '@warlock.js/scheduler':
-        specifier: 5.77.1
+        specifier: 5.78.0
         version: link:../scheduler
     devDependencies:
       '@simplewebauthn/browser':

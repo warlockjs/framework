@@ -88,7 +88,7 @@ peer of `@warlock.js/core` loaded only by this command. Without it the command
 stops before touching anything and prints the install command, e.g.
 `pnpm add --save-dev ts-morph`.
 
-## What it does for 5.30 and 5.31
+## What each codemod does
 
 | Codemod                         | Release | Edits                                                                                                                                                                                           | Lists for review                                                                                                                                                   |
 | ------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -108,6 +108,7 @@ stops before touching anything and prints the install command, e.g.
 | `vite-8-vitest-5`               | 5.36    | Raises `vite`, `vitest`, `@vitest/*` and `@vitejs/plugin-react` in `package.json` (including `overrides`/`resolutions`); rewrites a `vitest/runners` test runner to `TestRunner` from `vitest`. | Removed `vitest/*` entry points, a Vite config `esbuild` option, object `manualChunks`.                                                                            |
 | `vitest-inline-project-plugins` | 5.37.1  | —                                                                                                                                                                                               | A `lowerStage3Decorators()` call repeated inside a Vitest config that declares `projects` (Vitest 5 projects inherit the root plugins).                            |
 | `test-runtime-worker-lifetime`  | 5.38    | —                                                                                                                                                                                               | `src/config/tests.ts` without a `lifetime` (new apps boot once per worker; yours keeps booting per file) and a Vitest `unit` project without `guardUnitProject()`. |
+| `repository-delete-all`         | 5.78    | `deleteMany({})` on a repository → `deleteAll()`.                                                                                                                                               | A filter that can be empty (a variable that starts as `{}`, or only spreads); every call when a repository in the app declares its own `deleteAll()`.              |
 | `warlock-versions`              | every   | Sets each `@warlock.js/*` dependency to the target, keeping `^`/`~`/exact.                                                                                                                      | —                                                                                                                                                                  |
 
 Changes with nothing to edit (hashed auth throttle keys, the new image cache

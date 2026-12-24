@@ -1366,8 +1366,8 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
   /**
    * Delete multiple records matching filter
    * @param filter - `{ column: value }` equalities, or a callback that adds conditions to the
-   * query. `{}` matches every record; a callback that adds none, or any other value, throws a
-   * `TypeError` with the Cascade adapter
+   * query. An empty object throws a `TypeError`: use `deleteAll()` to delete every record. A
+   * callback that adds no condition, or any other value, throws one with the Cascade adapter
    * @returns Promise resolving to number of deleted records
    * @public
    *
@@ -1375,7 +1375,27 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
    * await sessionsRepository.deleteMany((query) => query.where("expires_at", "<", new Date()));
    */
   public async deleteMany(filter: BulkFilter<QueryBuilderContract<T>>): Promise<number> {
+    if (isEmptyObject(filter)) {
+      throw new TypeError(
+        "Invalid deleteMany filter: {} has no condition, so it would delete every record. " +
+          "Pass at least one column, or call deleteAll() to delete every record.",
+      );
+    }
+
     return this.adapter.deleteMany(filter);
+  }
+
+  /**
+   * Delete every record of this repository, one by one: model events fire, the model's delete
+   * strategy and global scopes apply, and the cache is cleared
+   * @returns Promise resolving to number of deleted records
+   * @public
+   *
+   * @example
+   * const deleted = await importRowsRepository.deleteAll();
+   */
+  public async deleteAll(): Promise<number> {
+    return this.adapter.deleteMany({});
   }
 
   // ============================================================================
@@ -2341,4 +2361,12 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
     }
     return await this.create(data);
   }
+}
+
+/** `{}`, but not an array, a `Map` or a callback: the adapter refuses those itself. */
+function isEmptyObject(value: unknown): boolean {
+  return (
+    Object.prototype.toString.call(value) === "[object Object]" &&
+    Object.keys(value as object).length === 0
+  );
 }

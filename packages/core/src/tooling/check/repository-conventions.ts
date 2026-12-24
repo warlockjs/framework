@@ -37,7 +37,7 @@ const FRAMEWORK_BASES: Readonly<Record<string, Readonly<Record<string, Lineage>>
 const MODEL_DATA_METHODS: ReadonlySet<string> = new Set(
   (
     "query first last where whereRaw count exists find all paginate latest increase decrease " +
-    "atomic update findAndUpdate findOneAndUpdate findAndReplace delete deleteOne restore " +
+    "atomic update findAndUpdate findOneAndUpdate findAndReplace delete deleteAll deleteOne restore " +
     "restoreAll create forceCreate createMany findOrCreate upsert updateOrCreate " +
     "findOneAndDelete with withCount joinWith newQueryBuilder"
   ).split(" "),
@@ -47,7 +47,7 @@ const MODEL_DATA_METHODS: ReadonlySet<string> = new Set(
 const BUILT_INS: ReadonlySet<string> = new Set(
   (
     "find findBy findActive findByActive first firstActive firstCached last list listActive " +
-    "listCached all allActive allCached create update delete updateMany deleteMany count " +
+    "listCached all allActive allCached create update delete updateMany deleteMany deleteAll count " +
     "countActive sum avg min max groupBy aggregate exists existsActive idExists findOrCreate " +
     "updateOrCreate latest oldest getCached findCached getCachedBy chunk"
   ).split(" "),

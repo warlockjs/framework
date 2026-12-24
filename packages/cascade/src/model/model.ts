@@ -51,7 +51,12 @@ import {
   setFields,
   unsetFields,
 } from "./methods/accessor-methods";
-import { deleteOneRecord, deleteRecords, destroyModel } from "./methods/delete-methods";
+import {
+  deleteAllRecords,
+  deleteOneRecord,
+  deleteRecords,
+  destroyModel,
+} from "./methods/delete-methods";
 import {
   checkHasChanges,
   checkIsDirty,
@@ -2354,13 +2359,26 @@ export abstract class Model<out TSchema extends ModelSchema = ModelSchema> {
   }
 
   /**
-   * Delete all matching documents from the table.
+   * Delete all matching documents from the table. Throws without a filter:
+   * use `deleteAll()` to delete every one.
    */
   public static async delete<TModel extends Model = Model>(
     this: ChildModel<TModel>,
     filter?: Record<string, unknown>,
   ): Promise<number> {
     return deleteRecords(this, filter);
+  }
+
+  /**
+   * Delete every document the model's global scopes allow, in one statement.
+   * Like `delete(filter)`, it fires no model events and ignores the delete strategy.
+   *
+   * @returns The number of deleted documents
+   */
+  public static async deleteAll<TModel extends Model = Model>(
+    this: ChildModel<TModel>,
+  ): Promise<number> {
+    return deleteAllRecords(this);
   }
 
   /**
