@@ -2239,7 +2239,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/context/src/shared-storage.ts` - ContextFrame, ContextStorage, ContextSlot, sharedStorage, NO_SCOPE, currentContextScope, runWithSlots, withSlots
 - `packages/context/vitest.config.ts` - context/vitest.config.ts
 
-## packages/core (724 test files not listed)
+## packages/core (725 test files not listed)
 
 - `packages/core/README.md`
 - `packages/core/TODO.md`
@@ -2949,7 +2949,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/repositories/contracts/repository-adapter.contract.ts` - RepositoryAdapterContract
 - `packages/core/src/repositories/contracts/types.ts` - PaginationResult, CursorPaginationResult, CursorPaginationOptions, ChunkCallback, WhereOperator, FilterOperator, FilterFunction, FilterRule
 - `packages/core/src/repositories/index.ts` - repositories/index.ts
-- `packages/core/src/repositories/repository.manager.ts` - RepositoryManager
+- `packages/core/src/repositories/repository.manager.ts` - RepositoryManager, isEmptyObject
 - `packages/core/src/resource/README.md`
 - `packages/core/src/resource/define-resource.ts` - DefineResourceOptions, defineResource
 - `packages/core/src/resource/index.ts` - resource/index.ts
@@ -3163,6 +3163,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/upgrade/codemods/oxlint-rule-schemas.ts` - OXLINT_RULE_SCHEMAS
 - `packages/core/src/upgrade/codemods/package-json.ts` - PackageJson, serialize, lineOf, node2215, warlockVersions
 - `packages/core/src/upgrade/codemods/port-eslint-rules.ts` - OxcConfig, CHANGE, portEslintRules
+- `packages/core/src/upgrade/codemods/repository-delete-all.ts` - repositoryDeleteAll, isRepositoryClass, declaresDeleteAll, isRepository, emptinessOf, unwrap
 - `packages/core/src/upgrade/codemods/request-log-snapshot.ts` - codemods/request-log-snapshot.ts, SNAPSHOT_FIELDS, REWRITES, requestLogSnapshot, memberChain
 - `packages/core/src/upgrade/codemods/review-sites.ts` - callsIn, calleeName, chainRoot, sealValidateResult, aiToolDispatch, RESERVED_ANTHROPIC_BODY_KEYS, aiAnthropicBody, aiFinishReason
 - `packages/core/src/upgrade/codemods/test-runtime.ts` - lineOf, testRuntimeDefaults
@@ -3876,7 +3877,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - pe, we, i, be, ce, me, ve, xe
+- `packages/devtools/ui/dashboard/assets/app.js` - i, be, ce, me, C, pe, ve, xe
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
