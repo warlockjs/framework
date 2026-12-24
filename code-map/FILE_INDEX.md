@@ -111,7 +111,6 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `docs/README.md`
 - `docs/artifacts.md`
 - `docs/astro.config.mjs` - docsRoot, groupedSectionItems, pkgTopic, fullSections, grimoireSections, sitemapSections, coreSections, cascadeSections
-- `docs/handoff.md`
 - `docs/tasks.completed.md`
 - `docs/tasks.md`
 
@@ -124,7 +123,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `docs/scripts/check-page-size.mjs` - here, DOCS_ROOT, HOST_LIMIT_BYTES, MAX_PAGE_BYTES, htmlFiles, oversizedPages, kib, main
 - `docs/scripts/check-tab-code-fences.mjs` - findCollapsedTabItemFences, packageManagerCommands, findForeignPackageManagerCommands, collectMdxFiles, checkTabCodeFences
 - `docs/scripts/deploy-public-html.sh` - deploy-public-html.sh script
-- `docs/scripts/generate-changelog.mjs` - here, DOCS_ROOT, WORKSPACE_ROOT, PNPM_WORKSPACE, RELEASES_META, OUT_DIR, OUT_FILE, TYPE_ORDER
+- `docs/scripts/generate-changelog.mjs` - here, DOCS_ROOT, WORKSPACE_ROOT, PNPM_WORKSPACE, RELEASES_META, LATEST_DOCS, OUT_DIR, OUT_FILE
 - `docs/scripts/generate-release-notes.mjs` - here, DOCS_ROOT, RELEASES_DIR, RELEASES_META, OUT_FILE, buildReleaseNotes, main
 - `docs/scripts/generate-site-llms.mjs` - here, docsRoot, workspaceRoot, publicDir, PACKAGE_ORDER, readWorkspacePackagePaths, workspacePackages, packageDirs
 - `docs/scripts/generate-skills.mjs` - collectPackageSkills, generateSkills
@@ -2240,7 +2239,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/context/src/shared-storage.ts` - ContextFrame, ContextStorage, ContextSlot, sharedStorage, NO_SCOPE, currentContextScope, runWithSlots, withSlots
 - `packages/context/vitest.config.ts` - context/vitest.config.ts
 
-## packages/core (721 test files not listed)
+## packages/core (724 test files not listed)
 
 - `packages/core/README.md`
 - `packages/core/TODO.md`
@@ -2941,8 +2940,8 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/release/types.ts` - ReleaseCheck, ReleaseConfig, ResolvedReleaseConfig, CommandResult, CommandRunnerOptions, CommandRunner, GateCheckResult, MigrationSnapshot
 - `packages/core/src/release/verify.ts` - VerifyResult, readPath, sleep, attempt, verifyRelease
 - `packages/core/src/repositories/README.md`
-- `packages/core/src/repositories/adapters/cascade/cascade-adapter.ts` - CascadeAdapter, DEFAULT_UPDATE_MANY_BATCH_SIZE
-- `packages/core/src/repositories/adapters/cascade/cascade-query-builder.ts` - CascadeQueryBuilder
+- `packages/core/src/repositories/adapters/cascade/cascade-adapter.ts` - CascadeAdapter, DEFAULT_UPDATE_MANY_BATCH_SIZE, isFilterObject, describeFilter
+- `packages/core/src/repositories/adapters/cascade/cascade-query-builder.ts` - RecordedCall, CascadeQueryBuilder, recordCalls, replayCalls
 - `packages/core/src/repositories/adapters/cascade/filter-applicator.ts` - FilterApplicator
 - `packages/core/src/repositories/adapters/cascade/index.ts` - cascade/index.ts
 - `packages/core/src/repositories/contracts/index.ts` - repositories/contracts/index.ts
@@ -3877,7 +3876,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - pe, we, be, C, me, ve, xe, ye
+- `packages/devtools/ui/dashboard/assets/app.js` - pe, we, i, be, ce, me, ve, xe
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
