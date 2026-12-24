@@ -1,6 +1,6 @@
 {
   "name": "@warlock.js/ai",
-  "version": "5.77.0",
+  "version": "5.77.1",
   "type": "module",
   "description": "Core @warlock.js AI framework — contracts, agent, workflow, supervisor",
   "main": "./src/index.ts",

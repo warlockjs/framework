@@ -40,6 +40,96 @@ describe("MongoQueryBuilder — filter building (K1 B6, B10, B11)", () => {
     });
   });
 
+  describe("OR groups joined by AND", () => {
+    const group = (a: string, b: string) => (q: any) => q.where(a, 1).orWhere(b, 1);
+
+    it("keeps two groups apart instead of merging them into one $or", () => {
+      expect(filterOf(builder().where(group("a", "b")).where(group("c", "d")))).toEqual({
+        $or: [{ a: 1 }, { b: 1 }],
+        $and: [{ $or: [{ c: 1 }, { d: 1 }] }],
+      });
+    });
+
+    it("keeps a scope's OR group apart from the query's own", () => {
+      const q = builder().where(group("c", "d"));
+      (q as any).pendingGlobalScopes = new Map([
+        ["visible", { callback: (b: any) => b.where(group("a", "b")), timing: "before" }],
+      ]);
+
+      expect(filterOf(q)).toEqual({
+        $or: [{ a: 1 }, { b: 1 }],
+        $and: [{ $or: [{ c: 1 }, { d: 1 }] }],
+      });
+    });
+
+    it("AND binds tighter than OR inside a callback", () => {
+      expect(
+        filterOf(builder().where((q: any) => q.where("a", 1).where("b", 1).orWhere("c", 1))),
+      ).toEqual({ $or: [{ a: 1, b: 1 }, { c: 1 }] });
+      expect(
+        filterOf(builder().where((q: any) => q.where("a", 1).orWhere("b", 1).where("c", 1))),
+      ).toEqual({ $or: [{ a: 1 }, { b: 1, c: 1 }] });
+    });
+
+    it("AND binds tighter than OR on the query itself", () => {
+      const b1 = (q: any) => q.where("b", 1);
+
+      expect(filterOf(builder().where("a", 1).where(b1).orWhere("c", 1))).toEqual({
+        $or: [{ a: 1, b: 1 }, { c: 1 }],
+      });
+      expect(filterOf(builder().where("a", 1).where(group("b", "d")).orWhere("c", 1))).toEqual({
+        $or: [{ a: 1, $or: [{ b: 1 }, { d: 1 }] }, { c: 1 }],
+      });
+      expect(filterOf(builder().where("a", 1).orWhere("b", 1).where("c", 1))).toEqual({
+        $or: [{ a: 1 }, { b: 1, c: 1 }],
+      });
+    });
+
+    it("does not change a $and array the caller passed", () => {
+      const own = { $and: [{ a: 1 }] };
+
+      filterOf(
+        builder()
+          .whereRaw(own)
+          .whereRaw({ $and: [{ b: 1 }] }),
+      );
+
+      expect(own).toEqual({ $and: [{ a: 1 }] });
+    });
+
+    it("an orWhere on a scoped query keeps the conditions before it together", () => {
+      const q = builder().where("a", 1).where("b", 1).orWhere("c", 1);
+      (q as any).pendingGlobalScopes = new Map([
+        ["tenant", { callback: (b: any) => b.where("tenantId", 7), timing: "before" }],
+      ]);
+
+      expect(filterOf(q)).toEqual({ tenantId: 7, $or: [{ a: 1, b: 1 }, { c: 1 }] });
+    });
+
+    it("keeps the plain conditions and a single group as they were", () => {
+      expect(filterOf(builder().where("tenant", 7).where(group("a", "b")))).toEqual({
+        tenant: 7,
+        $or: [{ a: 1 }, { b: 1 }],
+      });
+      expect(
+        filterOf(builder().where("tenant", 7).where(group("a", "b")).where(group("c", "d"))),
+      ).toEqual({
+        tenant: 7,
+        $or: [{ a: 1 }, { b: 1 }],
+        $and: [{ $or: [{ c: 1 }, { d: 1 }] }],
+      });
+    });
+  });
+
+  it("groupBy([], aggregates) groups the whole set", () => {
+    const q = builder().groupBy([], { total: { $sum: "$score" } } as any);
+
+    expect(q.parse().pipeline).toEqual([
+      { $group: { _id: null, total: { $sum: "$score" } } },
+      { $project: { total: 1, _id: 0 } },
+    ]);
+  });
+
   describe("B10: typed where operators", () => {
     it.each([
       ["in", ["a", "b"], { role: { $in: ["a", "b"] } }],

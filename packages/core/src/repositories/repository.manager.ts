@@ -7,6 +7,7 @@ import { CascadeAdapter } from "./adapters/cascade";
 import type {
   AggregateExpressions,
   AllRepositoryOptions,
+  BulkFilter,
   ChunkCallback,
   CursorPaginationResult,
   FilterRules,
@@ -1343,14 +1344,16 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
 
   /**
    * Update multiple records matching filter
-   * @param filter - Filter criteria
+   * @param filter - `{ column: value }` equalities, or a callback that adds conditions to the
+   * query. `{}` matches every record; a callback that adds none, or any other value, throws a
+   * `TypeError` with the Cascade adapter
    * @param data - Updated data
    * @param options - `batchSize`: records loaded and written per batch (default 500 with the Cascade adapter)
    * @returns Promise resolving to number of updated records
    * @public
    */
   public async updateMany(
-    filter: any,
+    filter: BulkFilter<QueryBuilderContract<T>>,
     data: any,
     options?: { batchSize?: number },
   ): Promise<number> {
@@ -1362,11 +1365,16 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
 
   /**
    * Delete multiple records matching filter
-   * @param filter - Filter criteria
+   * @param filter - `{ column: value }` equalities, or a callback that adds conditions to the
+   * query. `{}` matches every record; a callback that adds none, or any other value, throws a
+   * `TypeError` with the Cascade adapter
    * @returns Promise resolving to number of deleted records
    * @public
+   *
+   * @example
+   * await sessionsRepository.deleteMany((query) => query.where("expires_at", "<", new Date()));
    */
-  public async deleteMany(filter: any): Promise<number> {
+  public async deleteMany(filter: BulkFilter<QueryBuilderContract<T>>): Promise<number> {
     return this.adapter.deleteMany(filter);
   }
 
@@ -1680,6 +1688,35 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
   // ============================================================================
 
   /**
+   * Options for an aggregate: the ones that choose the records, without the ones
+   * that shape a list (order, selected columns, cursor position). A default
+   * `orderBy` names a column that is neither grouped nor aggregated, which
+   * PostgreSQL refuses, and a default `select` hides the aggregated column.
+   *
+   * @param options - Repository options
+   * @param keepCallerOrder - Keep an order the caller passed (`groupBy` returns rows)
+   */
+  protected prepareAggregateOptions(
+    options?: TypedRepositoryOptions<F>,
+    keepCallerOrder = false,
+  ): TypedRepositoryOptions<F> {
+    const prepared = { ...this.prepareOptions(options) } as Record<string, any>;
+    const caller = (options ?? {}) as Record<string, any>;
+
+    for (const key of ["select", "deselect", "simpleSelect", "paginationMode", "cursor"]) {
+      delete prepared[key];
+    }
+
+    for (const key of ["orderBy", "sortBy", "sortDirection"]) {
+      if (!keepCallerOrder || caller[key] === undefined) {
+        delete prepared[key];
+      }
+    }
+
+    return prepared as TypedRepositoryOptions<F>;
+  }
+
+  /**
    * Sum a numeric field across records matching options.
    *
    * Applies `filterBy` (and its operator-injection guard), `where`, scopes and
@@ -1697,7 +1734,7 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
    */
   public async sum(field: string, options?: TypedRepositoryOptions<F>): Promise<number> {
     const query = this.newQuery();
-    const opts = this.prepareOptions(options);
+    const opts = this.prepareAggregateOptions(options);
 
     this.applyOptionsToQuery(query, opts);
 
@@ -1717,7 +1754,7 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
    */
   public async avg(field: string, options?: TypedRepositoryOptions<F>): Promise<number | null> {
     const query = this.newQuery();
-    const opts = this.prepareOptions(options);
+    const opts = this.prepareAggregateOptions(options);
 
     this.applyOptionsToQuery(query, opts);
 
@@ -1737,7 +1774,7 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
    */
   public async min(field: string, options?: TypedRepositoryOptions<F>): Promise<number | null> {
     const query = this.newQuery();
-    const opts = this.prepareOptions(options);
+    const opts = this.prepareAggregateOptions(options);
 
     this.applyOptionsToQuery(query, opts);
 
@@ -1757,7 +1794,7 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
    */
   public async max(field: string, options?: TypedRepositoryOptions<F>): Promise<number | null> {
     const query = this.newQuery();
-    const opts = this.prepareOptions(options);
+    const opts = this.prepareAggregateOptions(options);
 
     this.applyOptionsToQuery(query, opts);
 
@@ -1770,6 +1807,9 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
    * Repository options (including `filterBy`) are applied before the grouping,
    * mirroring `count()`, so the grouped rows are always scoped by the same
    * filters the rest of the repository honors.
+   *
+   * The repository's default order is left out. Pass `orderBy` to sort the rows by
+   * a grouped field or an aggregate alias.
    *
    * @template R - Shape of each grouped row
    * @param fields - Field(s) to group by
@@ -1793,7 +1833,7 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
     options?: TypedRepositoryOptions<F>,
   ): Promise<R[]> {
     const query = this.newQuery();
-    const opts = this.prepareOptions(options);
+    const opts = this.prepareAggregateOptions(options, true);
 
     this.applyOptionsToQuery(query, opts);
 
@@ -1825,7 +1865,7 @@ export class RepositoryManager<T = unknown, F = Record<string, any>> {
     options?: TypedRepositoryOptions<F>,
   ): Promise<R | null> {
     const query = this.newQuery();
-    const opts = this.prepareOptions(options);
+    const opts = this.prepareAggregateOptions(options);
 
     this.applyOptionsToQuery(query, opts);
 

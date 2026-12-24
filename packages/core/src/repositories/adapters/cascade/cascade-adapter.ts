@@ -5,6 +5,7 @@ import {
   Model,
 } from "@warlock.js/cascade";
 import type {
+  BulkFilter,
   ChunkCallback,
   CursorPaginationOptions,
   CursorPaginationResult,
@@ -16,6 +17,32 @@ import { CascadeQueryBuilder } from "./cascade-query-builder";
 
 /** Records loaded and written per `updateMany` batch, unless the call passes `batchSize`. */
 export const DEFAULT_UPDATE_MANY_BATCH_SIZE = 500;
+
+/**
+ * An object whose entries can filter a query. A class instance with fields of its
+ * own passes; an array, or a `Map`, `Set` or `Date` (no fields, so it would match
+ * every record), does not.
+ */
+function isFilterObject(filter: unknown): filter is Record<string, any> {
+  if (filter === null || typeof filter !== "object" || Array.isArray(filter)) return false;
+
+  const prototype = Object.getPrototypeOf(filter);
+
+  return (
+    prototype === null ||
+    Object.getPrototypeOf(prototype) === null ||
+    Object.keys(filter).length > 0
+  );
+}
+
+/** The type of a refused filter; never its value, which may be user data. */
+function describeFilter(filter: unknown): string {
+  if (filter === null) return "null";
+  if (Array.isArray(filter)) return "an array";
+  if (typeof filter === "object") return `a ${filter.constructor?.name ?? "object"} instance`;
+
+  return typeof filter;
+}
 
 /**
  * Cascade adapter for Cascade-Next ORM
@@ -147,10 +174,43 @@ export class CascadeAdapter<T extends Model<any>> implements RepositoryAdapterCo
   // ============================================================================
 
   /**
+   * A query narrowed by a bulk filter. Throws on anything that cannot narrow it,
+   * since a filter left out would write to every record.
+   */
+  private filteredQuery(
+    filter: BulkFilter<QueryBuilderContract<T>>,
+    method: string,
+  ): CascadeQueryBuilder<T> {
+    const query = new CascadeQueryBuilder<T>(this.model.query());
+
+    if (typeof filter === "function") {
+      if (!query.whereGroup(filter as (query: QueryBuilderContract<T>) => void)) {
+        throw new TypeError(
+          `Invalid ${method} filter: the callback added no condition, so it would match every ` +
+            `record. Call where() on the query it receives, or pass {} to match every record.`,
+        );
+      }
+
+      return query;
+    }
+
+    if (!isFilterObject(filter)) {
+      throw new TypeError(
+        `Invalid ${method} filter: expected an object of column values or a callback that adds ` +
+          `conditions. Received ${describeFilter(filter)}. Pass {} to match every record.`,
+      );
+    }
+
+    query.where(filter);
+
+    return query;
+  }
+
+  /**
    * {@inheritDoc RepositoryAdapterContract.updateMany}
    */
   public async updateMany(
-    filter: any,
+    filter: BulkFilter<QueryBuilderContract<T>>,
     data: any,
     options?: { batchSize?: number },
   ): Promise<number> {
@@ -163,12 +223,7 @@ export class CascadeAdapter<T extends Model<any>> implements RepositoryAdapterCo
       );
     }
 
-    const query = this.query();
-
-    // Apply filter
-    if (typeof filter === "object") {
-      query.where(filter);
-    }
+    const query = this.filteredQuery(filter, "updateMany");
 
     let updated = 0;
 
@@ -198,16 +253,9 @@ export class CascadeAdapter<T extends Model<any>> implements RepositoryAdapterCo
   /**
    * {@inheritDoc RepositoryAdapterContract.deleteMany}
    */
-  public async deleteMany(filter: any): Promise<number> {
-    const query = this.query();
-
-    // Apply filter
-    if (typeof filter === "object") {
-      query.where(filter);
-    }
-
+  public async deleteMany(filter: BulkFilter<QueryBuilderContract<T>>): Promise<number> {
     // Get matching records
-    const records = await query.get();
+    const records = await this.filteredQuery(filter, "deleteMany").get();
 
     // Delete each record
     for (const record of records) {
@@ -224,14 +272,8 @@ export class CascadeAdapter<T extends Model<any>> implements RepositoryAdapterCo
   /**
    * {@inheritDoc RepositoryAdapterContract.count}
    */
-  public async count(filter?: any): Promise<number> {
-    const query = this.query();
-
-    if (filter && typeof filter === "object") {
-      query.where(filter);
-    }
-
-    return query.count();
+  public async count(filter?: BulkFilter<QueryBuilderContract<T>>): Promise<number> {
+    return (filter ? this.filteredQuery(filter, "count") : this.query()).count();
   }
 
   // ============================================================================

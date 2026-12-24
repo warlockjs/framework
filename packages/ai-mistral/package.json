@@ -1,6 +1,6 @@
 {
   "name": "@warlock.js/ai-mistral",
-  "version": "5.77.0",
+  "version": "5.77.1",
   "type": "module",
   "description": "Mistral AI adapter for @warlock.js/ai (OpenAI-compatible)",
   "main": "./src/index.ts",

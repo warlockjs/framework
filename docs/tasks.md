@@ -19,6 +19,7 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 - Closed by the owner on 2026-12-18: T-306, T-307, T-308 (see `tasks.completed.md`).
 - T-337 (backlog, owner calls it important, 2026-12-19): durable use cases that resume after a crash; when
   picked up, three decisions in the entry (who resumes, the store, guards on resume) before a design page.
+- T-377: should a repository `deleteMany({})` (every record) need an explicit opt-in? Recommendation: yes, in the next minor.
 - T-272: the e2e whole-run budget (`timeoutMs`, default 120 s) hides the new `buildTimeoutMs` default (also 120 s).
   Leave it documented, or derive the run budget from the phase budgets? Recommendation: derive it.
 - T-206: drop the `impact of` block from `scry --search` and close the task (recommended), or set new bars and re-measure.
@@ -27,6 +28,9 @@ Open work for the framework repository. Finished entries move to `tasks.complete
   Windows machine or Windows CI runs.
 
 ## Next release
+
+**5.77.1** (patch, 2026-12-24): T-372..T-376, the three findings of https://claude.ai/artifact/HJnb8Drmc1vw4ziHomBFzC and
+the MongoDB grouping faults found while fixing them. T-377 is the decision left open.
 
 **5.77.0 shipped 2026-12-23** (release commit `1676b4c21`, publish run 51381902488; T-339..T-368 without T-354, T-357 and
 T-365, plus T-253 and T-266, in `tasks.completed.md`). T-354 shipped a smaller page table only and stays open. T-356
@@ -64,6 +68,57 @@ shipped documentation only. Status page: https://shoof.mentoor.io/s/01a2a2b0-176
 - 5.63.1 shipped T-204 (PostgreSQL `date` columns). 5.63.0 shipped T-188..T-195, T-197 (closed), T-198..T-200, T-202, T-203 (closed).
 - 5.62.0 shipped T-185, T-186 and T-187 (see `tasks.completed.md`).
 - 5.61.0 shipped T-142, T-143, T-146, T-149, T-151, T-169 and T-178 (see `tasks.completed.md`).
+
+### T-372 [bug] Repository `deleteMany(callback)` / `updateMany(callback)` touch every record
+
+- Source: https://claude.ai/artifact/HJnb8Drmc1vw4ziHomBFzC (JoyPass, 2026-12-24), finding 1 and its unconfirmed `updateMany` note.
+- What: `CascadeAdapter` applied a filter only when `typeof filter === "object"`; a function (and `undefined`, a string) was
+  skipped. Confirmed on PostgreSQL 18 and MongoDB 6: 4 of 4 rows deleted, 4 of 4 updated.
+- Fix: callbacks filter; anything that cannot narrow the query, and a callback that adds no condition, throws a `TypeError`.
+  `{}` still matches every record.
+- Status: done in the 5.77.1 tree.
+
+### T-373 [bug] `newQuery().where(callback)` joins its conditions flat
+
+- Source: same page, finding 2. Confirmed: `active AND a OR c` returned `c`.
+- Fix: `CascadeQueryBuilder.whereGroup()` records the callback once and replays it inside Cascade's own group.
+- Status: done in the 5.77.1 tree.
+
+### T-374 [bug] Repository aggregates keep the default order and columns
+
+- Source: same page, finding 3, with `avg`, `min` and `aggregate` confirmed too. Found with it: a default `select` broke
+  the same methods (`sum()` gave 0 on MongoDB), `aggregate()` returned a document on MongoDB, and MongoDB ignored a
+  caller's order in `groupBy()`.
+- Fix: `prepareAggregateOptions()` in core; Cascade's PostgreSQL single figures drop the order; `groupBy([], …)` on MongoDB.
+- Status: done in the 5.77.1 tree.
+
+### T-375 [bug] MongoDB: OR groups merged, and `orWhere` in a callback loosens the conditions before it
+
+- Source: found while fixing T-373, 2026-12-24.
+- What: `where(a|b).where(c|d)` compiled to one `$or` of four; `where(a).where(b).orWhere(c)` in a callback, or on any model
+  with a filtering global scope, compiled to `a|b|c`. `buildFilter()` shares the code, so `update()` and `delete()` widened too.
+- Fix: `buildMatchStage` and `buildCallbackCondition` in `mongodb-query-parser.ts`; 300 generated condition trees match plain
+  boolean logic on both databases (`repository.manager.live.spec.ts`).
+- Status: done in the 5.77.1 tree.
+
+### T-376 [bug] MongoDB: top-level `orWhere` mixed with groups or a later `where` differs from PostgreSQL
+
+- Source: found while fixing T-375, 2026-12-24. Compiled filters compared, not run on data.
+- What: only for conditions written directly on a query of a model with no filtering scope.
+  `where(a).where(cb b).orWhere(c)` compiles to `a AND b AND c` (PostgreSQL: `(a AND b) OR c`);
+  `where(a).where(cb b|d).orWhere(c)` to `a AND (b OR d OR c)`; `where(a).orWhere(b).where(c)` to `a OR b OR c`
+  (PostgreSQL: `a OR (b AND c)`).
+- Evidence: `packages/cascade/src/drivers/mongodb/mongodb-query-parser.ts`, `buildMatchStage` (`topLevelOrMode`).
+- Fix: the top level uses the same rule as a callback (`combineConditions`). Not deferred: repository callbacks are groups
+  since T-373, so leaving it would have made `newQuery().where(a).where(callback).orWhere(c)` wrong on MongoDB.
+- Status: done in the 5.77.1 tree.
+
+### T-377 [decision] Should `deleteMany({})` on a repository need an explicit opt-in?
+
+- Source: the suggestion in finding 1 of the page above. 5.77.1 kept `{}` as "every record", because refusing it would break
+  apps that clear a table on purpose, in a patch.
+- Options: keep it (documented), or refuse `{}` and require `deleteMany({}, { all: true })` in a minor.
+- Status: waiting for the owner. Recommendation: refuse it in the next minor, for `deleteMany` only.
 
 ### T-273 [bug] Windows CI: the first `fixture.spec.ts` test times out at vitest's 30 s default
 

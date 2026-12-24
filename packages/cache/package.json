@@ -1,6 +1,6 @@
 {
   "name": "@warlock.js/cache",
-  "version": "5.77.0",
+  "version": "5.77.1",
   "type": "module",
   "description": "A Robust Cache Manager for Nodejs",
   "main": "./src/index.ts",

@@ -1,5 +1,6 @@
 import type { QueryBuilderContract } from "./query-builder.contract";
 import type {
+  BulkFilter,
   ChunkCallback,
   CursorPaginationOptions,
   CursorPaginationResult,
@@ -127,7 +128,8 @@ export interface RepositoryAdapterContract<T> {
   /**
    * Update multiple records matching filter
    *
-   * @param filter - Filter criteria
+   * @param filter - Equality object, or a callback that adds conditions. An adapter
+   * must refuse a filter it cannot apply instead of updating every record.
    * @param data - Updated data
    * @param options - `batchSize`: records loaded and written per batch (a positive integer; the
    * adapter's default when omitted). An adapter that does not batch ignores it.
@@ -136,18 +138,23 @@ export interface RepositoryAdapterContract<T> {
    * @example
    * const count = await adapter.updateMany({ isActive: false }, { deletedAt: new Date() });
    */
-  updateMany(filter: any, data: any, options?: { batchSize?: number }): Promise<number>;
+  updateMany(
+    filter: BulkFilter<QueryBuilderContract<T>>,
+    data: any,
+    options?: { batchSize?: number },
+  ): Promise<number>;
 
   /**
    * Delete multiple records matching filter
    *
-   * @param filter - Filter criteria
+   * @param filter - Equality object, or a callback that adds conditions. An adapter
+   * must refuse a filter it cannot apply instead of deleting every record.
    * @returns Promise resolving to number of deleted records
    *
    * @example
    * const count = await adapter.deleteMany({ isActive: false });
    */
-  deleteMany(filter: any): Promise<number>;
+  deleteMany(filter: BulkFilter<QueryBuilderContract<T>>): Promise<number>;
 
   // ============================================================================
   // COUNTING
@@ -163,7 +170,7 @@ export interface RepositoryAdapterContract<T> {
    * const total = await adapter.count();
    * const active = await adapter.count({ isActive: true });
    */
-  count(filter?: any): Promise<number>;
+  count(filter?: BulkFilter<QueryBuilderContract<T>>): Promise<number>;
 
   // ============================================================================
   // PAGINATION

@@ -86,9 +86,12 @@ export interface QueryBuilderContract<T> {
   where(conditions: Record<string, any>): this;
 
   /**
-   * Add a where clause using callback
+   * Add a group of conditions: `<earlier conditions> AND (<group>)`.
    *
-   * @param callback - Function that receives query builder
+   * An `orWhere` inside the callback stays inside the group. A callback that adds
+   * no condition changes nothing.
+   *
+   * @param callback - Function that receives a query builder for the group
    * @returns Query builder for chaining
    *
    * @example

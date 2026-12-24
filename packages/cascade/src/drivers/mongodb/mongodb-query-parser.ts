@@ -30,7 +30,8 @@ const isPlainObject = (value: unknown): value is Record<string, any> =>
  */
 const mergeConditionEntry = (target: Record<string, any>, key: string, value: unknown): void => {
   if (!(key in target)) {
-    target[key] = value;
+    // A copy: later conditions are pushed onto it, and the caller may own the array.
+    target[key] = key === "$and" && Array.isArray(value) ? [...value] : value;
     return;
   }
 
@@ -729,176 +730,15 @@ export class MongoQueryParser {
   /**
    * Build a $match stage from where operations.
    *
-   * Query building strategy:
-   * - Top-level where() + orWhere() = Pure OR
-   * - Use callbacks for AND + OR grouping
+   * AND binds tighter than OR, as in SQL; a callback is one group.
    *
    * @param operations - The where operations
    * @returns The $match stage or null
    */
   private buildMatchStage(operations: Operation[]): any {
-    const andFilter: Record<string, any> = {};
-    const orClauses: any[] = [];
-    const pendingSimpleWhere: any[] = [];
-    let topLevelOrMode = false;
+    const condition = this.combineConditions(operations);
 
-    const pushOr = (clause: any): void => {
-      if (!clause) {
-        return;
-      }
-
-      if (this.isPureOrCondition(clause)) {
-        orClauses.push(...clause.$or);
-        return;
-      }
-
-      if (Array.isArray(clause)) {
-        orClauses.push(...clause);
-        return;
-      }
-
-      orClauses.push(clause);
-    };
-
-    const mergeAnd = (condition: any): void => {
-      if (!condition) {
-        return;
-      }
-
-      Object.entries(condition).forEach(([key, value]) => {
-        if (key === "$or") {
-          pushOr(value);
-          return;
-        }
-
-        mergeConditionEntry(andFilter, key, value);
-      });
-    };
-
-    const queueSimpleWhere = (condition: any): void => {
-      if (!condition) {
-        return;
-      }
-      if (topLevelOrMode) {
-        pushOr(condition);
-      } else {
-        pendingSimpleWhere.push(condition);
-      }
-    };
-
-    const enterTopLevelOrMode = (): void => {
-      if (topLevelOrMode) {
-        return;
-      }
-      topLevelOrMode = true;
-      // The conditions queued so far are ANDed together, then ORed with what
-      // follows: `where(a).where(b).orWhere(c)` is `(a AND b) OR c`, not `a OR b OR c`.
-      const pending = pendingSimpleWhere.splice(0).filter(Boolean);
-      if (pending.length === 1) {
-        pushOr(pending[0]);
-      } else if (pending.length > 1) {
-        pushOr({ $and: pending });
-      }
-    };
-
-    const flushPendingSimpleWhere = (): void => {
-      if (pendingSimpleWhere.length === 0) {
-        return;
-      }
-      if (topLevelOrMode) {
-        pendingSimpleWhere.forEach(pushOr);
-      } else {
-        pendingSimpleWhere.forEach(mergeAnd);
-      }
-      pendingSimpleWhere.length = 0;
-    };
-
-    for (const op of operations) {
-      if (op.type === "where:callback" || op.type === "orWhere:callback") {
-        flushPendingSimpleWhere();
-        const callbackCondition = this.buildCallbackCondition(op.data);
-        if (!callbackCondition) {
-          continue;
-        }
-
-        const treatAsOr =
-          op.type === "orWhere:callback" ||
-          (topLevelOrMode && !this.isPureOrCondition(callbackCondition)) ||
-          this.isPureOrCondition(callbackCondition);
-
-        if (treatAsOr) {
-          if (op.type === "orWhere:callback") {
-            enterTopLevelOrMode();
-          }
-          pushOr(callbackCondition);
-        } else {
-          mergeAnd(callbackCondition);
-        }
-        continue;
-      }
-
-      if (op.type === "where:object") {
-        queueSimpleWhere(op.data);
-        continue;
-      }
-
-      if (
-        op.type === "where:not" ||
-        op.type === "orWhere:not" ||
-        op.type === "where:exists" ||
-        op.type === "where:notExists"
-      ) {
-        const negated = op.type === "where:not" || op.type === "where:notExists";
-        const nested = this.buildCallbackCondition(op.data.callback);
-        if (nested) {
-          const condition = negated ? { $nor: [nested] } : nested;
-          if (op.type.startsWith("orWhere")) {
-            enterTopLevelOrMode();
-            pushOr(condition);
-          } else {
-            queueSimpleWhere(condition);
-          }
-        }
-        continue;
-      }
-
-      if (op.type === "orWhere:object") {
-        enterTopLevelOrMode();
-        pushOr(op.data);
-        continue;
-      }
-
-      const condition = this.buildWhereCondition(op);
-      if (!condition) {
-        continue;
-      }
-
-      if (op.type.startsWith("orWhere")) {
-        enterTopLevelOrMode();
-        pushOr(condition);
-      } else {
-        queueSimpleWhere(condition);
-      }
-    }
-
-    flushPendingSimpleWhere();
-
-    const hasAnd = Object.keys(andFilter).length > 0;
-    const hasOr = orClauses.length > 0;
-
-    if (!hasAnd && !hasOr) {
-      return null;
-    }
-
-    const match: any = {};
-    if (hasAnd) {
-      Object.assign(match, andFilter);
-    }
-    if (hasOr) {
-      match.$or = orClauses;
-    }
-
-    return { $match: match };
+    return condition ? { $match: condition } : null;
   }
 
   private isPureOrCondition(condition: any): condition is { $or: any[] } {
@@ -914,7 +754,7 @@ export class MongoQueryParser {
   /**
    * Build a condition from a callback-based where clause.
    * Creates a sub-builder, executes the callback, and extracts the conditions.
-   * If callback has orWhere, all conditions become OR.
+   * AND binds tighter than OR, so an orWhere never loosens the conditions before it.
    *
    * @param callback - The callback function
    * @returns The built condition or null
@@ -929,70 +769,68 @@ export class MongoQueryParser {
     // Extract only match operations from the sub-builder
     const matchOps = subBuilder.operations.filter((op: Operation) => op.stage === "$match");
 
-    if (matchOps.length === 0) {
+    return this.combineConditions(matchOps);
+  }
+
+  /**
+   * Join where operations the way SQL reads them.
+   *
+   * @param operations - The where operations, in the order they were added
+   * @returns The condition, or null when none of them adds one
+   */
+  private combineConditions(operations: Operation[]): Record<string, any> | null {
+    // AND binds tighter than OR, as in SQL: `where(a).where(b).orWhere(c)` is
+    // `(a AND b) OR c`. Each orWhere starts the next run of ANDed conditions.
+    const runs: Record<string, any>[] = [];
+    let run: Record<string, any> = {};
+
+    const closeRun = (): void => {
+      if (Object.keys(run).length > 0) {
+        runs.push(run);
+        run = {};
+      }
+    };
+
+    for (const op of operations) {
+      if (op.type.startsWith("orWhere")) {
+        closeRun();
+      }
+
+      const condition = this.buildNestedCondition(op);
+
+      for (const [key, value] of Object.entries(condition ?? {})) {
+        mergeConditionEntry(run, key, value);
+      }
+    }
+
+    closeRun();
+
+    const [onlyRun, ...otherRuns] = runs;
+
+    if (onlyRun === undefined) {
       return null;
     }
 
-    const andFilter: Record<string, any> = {};
-    const orClauses: any[] = [];
-    const hasInternalOr = matchOps.some((op) => op.type.startsWith("orWhere"));
-
-    const pushOr = (clause: any): void => {
-      if (!clause) {
-        return;
-      }
-      if (this.isPureOrCondition(clause)) {
-        orClauses.push(...clause.$or);
-        return;
-      }
-      orClauses.push(clause);
-    };
-
-    if (hasInternalOr) {
-      for (const op of matchOps) {
-        if (op.type === "where:callback" || op.type === "orWhere:callback") {
-          const nestedCondition = this.buildCallbackCondition(op.data);
-          if (nestedCondition) {
-            pushOr(nestedCondition);
-          }
-          continue;
-        }
-
-        if (op.type === "where:object" || op.type === "orWhere:object") {
-          pushOr(op.data);
-          continue;
-        }
-
-        const condition = this.buildWhereCondition(op);
-        if (condition) {
-          pushOr(condition);
-        }
-      }
-
-      return orClauses.length > 0 ? { $or: orClauses } : null;
+    if (otherRuns.length === 0) {
+      return onlyRun;
     }
 
-    const mergeInto = (condition: any): void => {
-      if (!condition) {
-        return;
-      }
-
-      Object.entries(condition).forEach(([key, value]) =>
-        mergeConditionEntry(andFilter, key, value),
-      );
+    return {
+      $or: runs.flatMap((entry) => (this.isPureOrCondition(entry) ? entry.$or : [entry])),
     };
+  }
 
-    for (const op of matchOps) {
-      if (op.type === "where:callback") {
-        mergeInto(this.buildCallbackCondition(op.data));
-      } else if (op.type === "where:object") {
-        mergeInto(op.data);
-      } else {
-        mergeInto(this.buildWhereCondition(op));
-      }
+  /** The condition of one where operation. */
+  private buildNestedCondition(op: Operation): Record<string, any> | null {
+    if (op.type === "where:callback" || op.type === "orWhere:callback") {
+      return this.buildCallbackCondition(op.data);
     }
 
-    return Object.keys(andFilter).length > 0 ? andFilter : null;
+    if (op.type === "where:object" || op.type === "orWhere:object") {
+      return op.data;
+    }
+
+    return this.buildWhereCondition(op);
   }
 
   /**
@@ -2103,7 +1941,10 @@ export class MongoQueryParser {
     aggregates: Record<string, RawExpression>,
   ): any {
     const groupId = this.buildGroupId(fields);
-    if (!groupId) {
+    const isWholeSet = Array.isArray(fields) && fields.length === 0;
+
+    // Without a key every matching document falls into one group (`_id: null`).
+    if (!groupId && !isWholeSet) {
       return null;
     }
 

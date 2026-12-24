@@ -104,3 +104,38 @@ describe("pg groupByRaw with selectRaw", () => {
     expect(bindings).toEqual(["day", "day"]);
   });
 });
+
+describe("pg scalar aggregates drop the order", () => {
+  afterEach(() => dataSourceRegistry.clear());
+
+  function ordered() {
+    const driver = createMockDriver("postgres");
+    const query = vi.fn(async (_sql: string) => ({ rows: [{}], rowCount: 1 }));
+    Object.assign(driver, { dialect: new PostgresDialect(), query });
+    const dataSource = new DataSource({ name: "t", driver, isDefault: true });
+
+    return {
+      query,
+      builder: new PostgresQueryBuilder("orders", dataSource)
+        .where("status", "paid")
+        .orderBy("created_at", "desc"),
+    };
+  }
+
+  it.each(["sum", "avg", "min", "max", "countDistinct"] as const)("%s()", async (method) => {
+    const { builder, query } = ordered();
+
+    await builder[method]("total");
+
+    expect(query.mock.calls[0]?.[0]).toContain("WHERE");
+    expect(query.mock.calls[0]?.[0]).not.toContain("ORDER BY");
+  });
+
+  it("keeps the order of a grouped query", async () => {
+    const { builder, query } = ordered();
+
+    await builder.groupBy("created_at").sum("total");
+
+    expect(query.mock.calls[0]?.[0]).toContain("ORDER BY");
+  });
+});

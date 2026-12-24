@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > ⚠ **Versioning: `@warlock.js/*` does not follow SemVer strictly — breaking changes may ship in a minor.** This is a deliberate decision, not an oversight: the framework is pre-adoption and the cost of a major per behaviour fix currently outweighs the benefit. **Pin an exact version or a tilde range (`~4.13.0`) if you need to opt into changes rather than receive them.** Every breaking change is marked **BREAKING** in its entry and summarised in an _Upgrading_ section at the top of the release. **This policy will change once the framework has consumers beyond its author.**
 
+## 5.77.1 - 2026-12-24
+
+### Upgrading
+
+- `updateMany()` and `deleteMany()` throw a `TypeError` for a filter they cannot apply (`undefined`, `null`, a string, a number, an array) and for a callback that adds no condition. These calls used to touch every record. To match every record, pass `{}`.
+- An `orWhere()` inside `newQuery().where(callback)` no longer reaches past the callback, so a query that relied on that returns fewer rows.
+
+### Fixed
+
+- `deleteMany(callback)` and `updateMany(callback)` on a repository ignored the callback and deleted or updated **every** record. The callback now filters the records, and the parameter is typed (`BulkFilter`) instead of `any`.
+- `newQuery().where(callback)` adds its conditions as one group. An `orWhere()` inside the callback used to escape every earlier condition, a tenant or owner check included.
+- `sum()`, `avg()`, `min()`, `max()`, `groupBy()` and `aggregate()` work on a repository with a default `orderBy`; PostgreSQL refused the query. `groupBy()` keeps an order the caller passes.
+- The same methods ignore a default `select`. It made PostgreSQL refuse the query, and on MongoDB `sum()` returned `0`.
+- `groupBy()` with a caller's `orderBy` on a grouped field or an aggregate alias returns the rows in that order on MongoDB too.
+- The repositories docs said `updateMany()` and `deleteMany()` skip model events and leave the cache stale. They save or destroy each record, so events fire and the cache is cleared.
+
 ## 5.77.0 - 2026-12-23
 
 ### Upgrading

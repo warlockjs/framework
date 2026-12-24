@@ -84,6 +84,15 @@ await User.where("age", ">", 18).get();
 await User.where({ status: "active", role: "admin" }).get();
 ```
 
+Conditions read as in SQL on both drivers: `AND` binds tighter than `OR`, so `where(a).where(b).orWhere(c)` is `(a AND b) OR c`. The callback form adds one group, so this is `(a OR b) AND (c OR d)`:
+
+```ts
+await User.query()
+  .where((q) => q.where("role", "admin").orWhere("role", "editor"))
+  .where((q) => q.where("city", "Cairo").orWhere("city", "Giza"))
+  .get();
+```
+
 :::caution[Equality values reject `$`-prefixed keys]
 The equality forms — `where(field, value)`, `where(field, "=", value)`, and the object form — run the value (and, for the object form, each top-level key) through a check that rejects `$`-prefixed keys, throwing `UnsafeFilterError`. This closes the classic NoSQL operator-injection hole where a request body forwarded straight into a filter — `User.first({ email, password })` with `password: { $ne: null }` — compiled into a live MongoDB operator query instead of an equality match. The same check runs on every filter-accepting model static (`first`, `findFirst`, `findAll`, `count`, `paginate`, `all`, `delete`/`deleteMany`, `deleteOne`, `atomic`, `findAndUpdate`, `findOneAndUpdate`, `findAndReplace`, `findOneAndDelete`). It does **not** apply to explicit operator APIs — `where(field, operator, value)` for non-`=` operators, `whereIn`/`whereNull`/`whereBetween`/…, and the object form of `whereRaw()` — those already express an operator on purpose. Dotted paths (`"profile.name"`) and plain nested-object equality values remain valid. Two helpers, `sanitizeFilter(filter)` and `sanitizeFilterValue(value, field)`, are exported for callers who forward a filter to a driver-level API directly.
 

@@ -1056,9 +1056,25 @@ export class PostgresQueryBuilder<T = unknown>
     return parseInt(result.rows[0]?.count ?? "0", 10);
   }
 
+  /**
+   * Apply the scopes, then drop the order: SUM, AVG, MIN, MAX and COUNT return one
+   * row, and PostgreSQL refuses an ORDER BY on a column that is not aggregated.
+   * A grouped query returns several rows, so its order stays.
+   */
+  private dropOrderForScalar(): void {
+    this.applyPendingScopes();
+
+    if (this.getOps("groupBy", "groupByRaw").length > 0) return;
+
+    this.operations = this.operations.filter(
+      (op) => op.type !== "orderBy" && op.type !== "orderByRaw",
+    );
+    this.rebuildIndex();
+  }
+
   /** SUM a numeric field. */
   public async sum(field: string): Promise<number> {
-    this.applyPendingScopes();
+    this.dropOrderForScalar();
     // Scalar reads bypass model hydration — the aggregate row is not a model.
     this.hydrateCallback = undefined;
     const result = await this.selectRaw(
@@ -1069,7 +1085,7 @@ export class PostgresQueryBuilder<T = unknown>
 
   /** AVG of a numeric field. */
   public async avg(field: string): Promise<number | null> {
-    this.applyPendingScopes();
+    this.dropOrderForScalar();
     this.hydrateCallback = undefined;
     const result = await this.selectRaw(
       `AVG(${this.driver.dialect.quoteIdentifier(field)}) as avg`,
@@ -1079,7 +1095,7 @@ export class PostgresQueryBuilder<T = unknown>
 
   /** MIN of a field; null for an empty set. Numeric columns are parsed, other types returned as-is. */
   public async min<V = number>(field: string): Promise<V | null> {
-    this.applyPendingScopes();
+    this.dropOrderForScalar();
     this.hydrateCallback = undefined;
     const result = await this.selectRaw(
       `MIN(${this.driver.dialect.quoteIdentifier(field)}) as min`,
@@ -1089,7 +1105,7 @@ export class PostgresQueryBuilder<T = unknown>
 
   /** MAX of a field; null for an empty set. Numeric columns are parsed, other types returned as-is. */
   public async max<V = number>(field: string): Promise<V | null> {
-    this.applyPendingScopes();
+    this.dropOrderForScalar();
     this.hydrateCallback = undefined;
     const result = await this.selectRaw(
       `MAX(${this.driver.dialect.quoteIdentifier(field)}) as max`,
@@ -1156,6 +1172,7 @@ export class PostgresQueryBuilder<T = unknown>
 
   /** COUNT DISTINCT a field. */
   public async countDistinct(field: string): Promise<number> {
+    this.dropOrderForScalar();
     this.hydrateCallback = undefined;
     const result = await this.selectRaw(
       `COUNT(DISTINCT ${this.driver.dialect.quoteIdentifier(field)}) as count`,

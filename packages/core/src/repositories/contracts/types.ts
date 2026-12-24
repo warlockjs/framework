@@ -484,3 +484,13 @@ export type RepositoryConfigurations = {
    */
   isCacheable?: boolean;
 };
+
+/**
+ * Which records a bulk write (`updateMany`, `deleteMany`) touches: an object of
+ * `column: value` equalities, or a callback that adds conditions to the query.
+ *
+ * `{}` matches every record. A callback that adds no condition is refused.
+ *
+ * @template Q - The query builder handed to the callback
+ */
+export type BulkFilter<Q = any> = Record<string, any> | ((query: Q) => void);

@@ -4,6 +4,20 @@ All notable changes to `@warlock.js/cascade` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.77.1 - 2026-12-24
+
+### Upgrading
+
+- MongoDB now reads `where()` / `orWhere()` as PostgreSQL does: AND binds tighter than OR, and a callback is one group. Most affected queries match fewer documents. One form matches more: an `orWhere()` after a `where(callback)` was treated as a further AND condition, and is now an alternative. Check it where the query ends in `update()` or `delete()`.
+
+### Fixed
+
+- MongoDB: `where(callback).where(callback)`, each callback holding an `orWhere()`, is `(a OR b) AND (c OR d)`. The groups were merged into one `$or`, which widened reads and also `update()` and `delete()`, and let a global scope that holds an OR group be bypassed.
+- MongoDB: inside a `where(callback)`, and on any model with a filtering global scope, `where(a).where(b).orWhere(c)` is `(a AND b) OR c`. It was read as `a OR b OR c`, in reads and in `update()` and `delete()`.
+- MongoDB: `where(a).orWhere(b).where(c)` is `a OR (b AND c)` instead of `a OR b OR c`, and `where(a).where(callback).orWhere(c)` is `(a AND (callback)) OR c` instead of requiring `a` and `c` together.
+- MongoDB: `groupBy([], aggregates)` returns one summary row over the matching documents, as on PostgreSQL. The grouping was dropped and the documents came back, so a repository's `aggregate()` had no figures.
+- PostgreSQL: `sum()`, `avg()`, `min()`, `max()` and `countDistinct()` drop the query's `orderBy()` (a scope's too) instead of failing with "must appear in the GROUP BY clause". A grouped query keeps its order.
+
 ## 5.77.0 - 2026-12-23
 
 ### Added

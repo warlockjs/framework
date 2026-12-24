@@ -16,6 +16,45 @@ import type {
 } from "../../contracts";
 import { FilterApplicator } from "./filter-applicator";
 
+/** One recorded call on the wrapped query: method name and arguments. */
+type RecordedCall = [method: string, args: any[]];
+
+/** Methods that add a condition (`where*`, `orWhere*`, `has`, `doesntHave`, …). */
+const conditionMethod = /where|ha(s|ve)/i;
+
+/**
+ * Run a condition callback once and record what it calls on the wrapped query,
+ * so the calls can be replayed inside the group the driver builds (now, or each
+ * time the query is compiled).
+ */
+function recordCalls(callback: (query: any) => void): RecordedCall[] {
+  const calls: RecordedCall[] = [];
+  const recorder: any = new Proxy(
+    {},
+    {
+      get: (_target, method) => {
+        // Not a thenable: awaiting the recorder must not record a call.
+        if (typeof method !== "string" || method === "then") return undefined;
+
+        return (...args: any[]) => {
+          calls.push([method, args]);
+          return recorder;
+        };
+      },
+    },
+  );
+
+  callback(new CascadeQueryBuilder<any>(recorder));
+
+  return calls;
+}
+
+function replayCalls(query: any, calls: RecordedCall[]): void {
+  for (const [method, args] of calls) {
+    query[method](...args);
+  }
+}
+
 /**
  * Cascade query builder wrapper
  * Wraps Cascade-Next's ModelAggregate to implement QueryBuilderContract
@@ -23,6 +62,9 @@ import { FilterApplicator } from "./filter-applicator";
  * @template T - The model instance type
  */
 export class CascadeQueryBuilder<T extends Model> implements QueryBuilderContract<T> {
+  /** Orders added through this builder, see `groupBy`. */
+  private orders: Array<[field: string, direction: "asc" | "desc"]> = [];
+
   /**
    * Constructor
    * @param query - Cascade-Next QueryBuilder instance
@@ -47,7 +89,7 @@ export class CascadeQueryBuilder<T extends Model> implements QueryBuilderContrac
   ): this {
     if (typeof fieldOrConditionsOrCallback === "function") {
       // Callback
-      fieldOrConditionsOrCallback(this);
+      this.whereGroup(fieldOrConditionsOrCallback as (query: this) => void);
     } else if (typeof fieldOrConditionsOrCallback === "object") {
       // Object conditions
       this.query.where(fieldOrConditionsOrCallback);
@@ -60,6 +102,31 @@ export class CascadeQueryBuilder<T extends Model> implements QueryBuilderContrac
     }
 
     return this;
+  }
+
+  /**
+   * Add the callback's conditions as one group, `AND (<group>)`, so an `orWhere`
+   * inside it cannot escape the conditions added before it.
+   *
+   * Anything else the callback calls (`orderBy`, `limit`, `with`, …) applies to
+   * the query itself: a group holds conditions only.
+   *
+   * @returns Whether the callback added a condition
+   */
+  public whereGroup(callback: (query: this) => void): boolean {
+    const calls = recordCalls(callback);
+    const conditions = calls.filter(([method]) => conditionMethod.test(method));
+
+    if (conditions.length > 0) {
+      this.query.where((group: any) => replayCalls(group, conditions));
+    }
+
+    replayCalls(
+      this.query,
+      calls.filter(([method]) => !conditionMethod.test(method)),
+    );
+
+    return conditions.length > 0;
   }
 
   /**
@@ -187,6 +254,7 @@ export class CascadeQueryBuilder<T extends Model> implements QueryBuilderContrac
    * {@inheritDoc QueryBuilderContract.orderBy}
    */
   public orderBy(field: string, direction: "asc" | "desc" = "asc"): this {
+    this.orders.push([field, direction]);
     this.query.orderBy(field, direction);
     return this;
   }
@@ -197,7 +265,7 @@ export class CascadeQueryBuilder<T extends Model> implements QueryBuilderContrac
   public sortBy(orderBy: Record<string, "asc" | "desc">): this {
     // Apply each order clause individually
     for (const [field, direction] of Object.entries(orderBy)) {
-      this.query.orderBy(field, direction);
+      this.orderBy(field, direction);
     }
     return this;
   }
@@ -305,12 +373,31 @@ export class CascadeQueryBuilder<T extends Model> implements QueryBuilderContrac
 
   /**
    * {@inheritDoc QueryBuilderContract.groupBy}
+   *
+   * An order added before the grouping sorts the records, which MongoDB forgets
+   * once it groups them. One that names a grouped field or an aggregate alias is
+   * added again after the grouping, so it sorts the resulting rows on every driver.
    */
   public async groupBy<R = Record<string, unknown>>(
     fields: GroupByFields,
     aggregates: AggregateExpressions,
   ): Promise<R[]> {
-    return this.query.groupBy(fields, aggregates).get<R>();
+    const query = this.query.groupBy(fields, aggregates);
+    const columns = new Set<string>(Object.keys(aggregates));
+
+    for (const field of Array.isArray(fields) ? fields : [fields]) {
+      for (const column of typeof field === "string" ? [field] : Object.keys(field)) {
+        columns.add(column);
+      }
+    }
+
+    for (const [field, direction] of this.orders) {
+      if (columns.has(field)) {
+        query.orderBy(field, direction);
+      }
+    }
+
+    return query.get<R>();
   }
 
   /**
@@ -458,6 +545,10 @@ export class CascadeQueryBuilder<T extends Model> implements QueryBuilderContrac
    * {@inheritDoc QueryBuilderContract.clone}
    */
   public clone(): this {
-    return new CascadeQueryBuilder(this.query.clone()) as this;
+    const cloned = new CascadeQueryBuilder(this.query.clone());
+
+    cloned.orders = [...this.orders];
+
+    return cloned as this;
   }
 }

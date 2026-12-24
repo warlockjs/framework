@@ -12276,10 +12276,13 @@ await repo.delete(id); // → void
 await repo.updateMany(filter, data); // → number affected, in batches of 500
 await repo.updateMany(filter, data, { batchSize: 100 }); // positive integer, else TypeError (default DEFAULT_UPDATE_MANY_BATCH_SIZE, 500)
 await repo.deleteMany(filter); // → number affected
+await repo.deleteMany((query) => query.where("expires_at", "<", new Date())); // filter: object or callback
 
 await repo.findOrCreate(where, data);
 await repo.updateOrCreate(where, data);
 ```
+
+A bulk filter is `{ column: value }` equalities or a callback that adds conditions. `{}` matches every record; `undefined`, `null`, an array or a callback that adds no condition throws a `TypeError`. Both methods load and write each record, so model events fire and the cache is cleared.
 
 ### Counting
 
@@ -12301,7 +12304,7 @@ await repo.groupBy<R>(fields, aggregates, options?);  // → R[]
 await repo.aggregate<R>(aggregates, options?);        // → R | null
 ```
 
-Every aggregate runs `applyOptionsToQuery(prepareOptions(options))` **first** — exactly like `count()` — so `filterBy` (and its operator-injection guard), `where`, scopes, and the rest of the repository options scope the aggregate before it executes. Pass the same filter inputs you'd pass to `list()`:
+Every aggregate applies the repository options **first** — exactly like `count()` — so `filterBy` (and its operator-injection guard), `where`, scopes, and the rest of the repository options scope the aggregate before it executes. Pass the same filter inputs you'd pass to `list()`:
 
 ```ts
 // filtered scalar aggregates — the filterBy rules apply
@@ -12325,6 +12328,8 @@ const summary = await ordersRepository.aggregate(
 ```
 
 `fields` accepts a string, a `string[]`, or a column map; `aggregates` is a map of result alias → aggregate expression. Because filters are applied first, you never have to re-implement `filterBy` logic for a stats endpoint — the same inputs scope the count _and_ the sums.
+
+The default `orderBy`, `select` and cursor position never apply to an aggregate. `groupBy` keeps an `orderBy` the caller passes, on a grouped field or an aggregate alias (`{ orderBy: { total: "desc" } }`).
 
 ### Chunking
 

@@ -269,6 +269,16 @@ const summary = await ordersRepository.aggregate(
 
 The `options` argument is the same `TypedRepositoryOptions` shape every other method takes — pass filter keys from `filterBy`, `where`, scopes, etc. The aggregate is scoped by them exactly as a `list()` would be. See the Cascade [Aggregates guide](/v/latest/cascade/digging-deeper/aggregates/) for the full `$agg.*` vocabulary, `groupByDate`, and expression-aware sums.
 
+Options that shape a list do not apply to an aggregate: the default `orderBy`, `select` and cursor position are left out. `groupBy` returns rows, so it keeps an order you pass yourself, on a grouped field or an aggregate alias:
+
+```ts
+await ordersRepository.groupBy(
+  "status",
+  { total: $agg.sum("total") },
+  { orderBy: { total: "desc" } },
+);
+```
+
 :::note — Why filter-first matters
 
 A naive `repo.sum(...)` that skipped `filterBy` would silently sum _every_ row, ignoring the caller's filters and the operator-injection guard `list()` relies on. These methods deliberately mirror `count()`: options in, query built, _then_ aggregate — so a controller can hand request filters straight to `repo.sum("total", request.all())` with the same safety guarantees as `repo.list(request.all())`.
