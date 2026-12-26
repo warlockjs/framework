@@ -198,6 +198,9 @@ https://shoof.mentoor.io/s/01a2b215-7759-753e-aa02-8e15be1ce61e. Sources and bui
     `packages/devtools/src/options.ts:8`); `grimoire/guides/12-screenshots-and-approvals.mdx:45-49` waits for a form error
     without submitting the form; `docs/public/llms.txt` shows broken characters in the `@warlock.js/fs` description, as does
     `packages/auth/src/contracts/types.ts:48`.
+  - Brand: `docs/public/favicon.svg` is an old star mark, not the logo; the site uses `favicon.png` and
+    `docs/src/assets/logo.png` (`docs/astro.config.mjs:854-859`). The first PDF cover used the star by mistake (owner,
+    2026-12-26). Replace the file with the real mark or delete it.
 - **Acceptance:** each line fixed or shown to be right, llms files regenerated.
 - **Status:** open.
 
