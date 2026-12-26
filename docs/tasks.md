@@ -106,6 +106,111 @@ shipped documentation only. Status page: https://shoof.mentoor.io/s/01a2a2b0-176
 - Acceptance: with only `buildTimeoutMs` raised, a slow build reports a build timeout naming the phase.
 - Status: open, needs the owner's decision before any default changes.
 
+## From the 2026-12-26 video-script fact check (5.78.0)
+
+Source: the owner asked (2026-12-26) for 50 YouTube video scripts and a features PDF. Eight writers and three fact
+checkers read the 5.78.0 source for them and reported the mismatches below. Everything here was **read from source, not
+reproduced by a run**: each entry names the repro still missing. Pages: scripts
+https://shoof.mentoor.io/s/01a2b215-7256-7acb-8657-6e72937d288d, features PDF
+https://shoof.mentoor.io/s/01a2b215-7759-753e-aa02-8e15be1ce61e. Sources and builder: `marketing/videos/` (git-ignored).
+
+### T-379 [bug] AI docs, skills and JSDoc contradict the source in eight places
+
+- **What:** a reader following these pages writes code that does not work, or expects behaviour the code does not have.
+  1. Human approval: docs say a suspended or rejected approval lands on `result.error` and the run ends. The error sits on
+     the tool call record and the agent goes on to another model call (`packages/ai/src/agent/agent.ts:1381-1434`; spec
+     `packages/ai/src/tool/catalogue.spec.ts:400`). Wrong in `docs/src/content/docs/v/latest/ai/reliability/human-in-the-loop.md:181,233-241`,
+     `packages/ai/skills/durable-resume/SKILL.md:52-59`, `packages/ai/skills/approve-tool-calls/SKILL.md:139-149`,
+     `packages/ai/src/human/errors.ts:36-45,81-85`, `packages/ai/src/human/human-approval.ts:159-164`. Video V38 links to the docs page.
+  2. `packages/ai/skills/guard-input-output/SKILL.md:77` uses `ai.errors.GuardrailViolationError`; `ai` has no `errors` member
+     (the class is a named export). Line 116 says a tool-phase block lands on `result.error`; it fails that tool call only.
+  3. MCP examples use `namePrefix: "github."`; a dot is not allowed in OpenAI and Anthropic tool names
+     (`packages/ai/src/tool/tool-schema-lint.ts:115`) and the prefix is not sanitised (`packages/ai-tools/src/mcp/client.ts:177`).
+     In `packages/ai-tools/skills/connect-mcp-server/SKILL.md:16,52,70`, `packages/ai-tools/src/mcp/client.ts:380`,
+     `docs/src/content/docs/v/latest/ai/tools/connect-mcp.md:28,122,137`.
+  4. "Serve an agent, supervisor or orchestrator over MCP": the source type needs a synchronous `tools()` method
+     (`packages/ai-tools/src/contracts/mcp-serve.type.ts:12-15`) and none of the three has one. In
+     `packages/ai-tools/skills/expose-as-mcp-server/SKILL.md:3`, `packages/ai-tools/src/mcp/serve.ts:917`.
+  5. Workspace examples use `denyPaths: [".env*"]`, which covers the root only; globs are anchored to the whole relative path
+     and `*` does not cross `/` (`packages/ai-workspace/src/policy/jail.ts:52`). `**/.env*` covers root and subfolders. In
+     `packages/ai-workspace/README.md:55`, `packages/ai-workspace/skills/use-a-workspace/SKILL.md:16`,
+     `packages/ai-workspace/skills/build-loop-agent/SKILL.md:16`, `docs/src/content/docs/v/latest/ai/tools/use-workspace.md:17`.
+  6. `docs/src/content/docs/v/latest/ai/reliability/handle-errors.md:13` says `execute()` never throws; it rejects on non-string
+     input (`packages/ai/src/agent/agent.ts:315`).
+  7. `docs/src/content/docs/v/latest/ai/tools/define-tools.md:115` says deferred definitions stay out of the request; with native
+     tool search they are sent, flagged (`packages/ai/src/tool/deferred-tools.ts:27`).
+  8. `packages/ai/README.md` and `docs/src/content/docs/v/latest/ai/getting-started/03-pick-a-provider` say five adapters; there are nine.
+  (Cassette redaction "on the roadmap" is T-241.)
+- **Acceptance:** each page, skill and JSDoc matches the source; a spec pins item 1 (where the error lands) and item 5 (what
+  `.env*` and `**/.env*` match); the llms files are regenerated.
+- **Status:** open, unconfirmed by a run. Item 5 is the one with a safety cost: check it first.
+
+### T-380 [bug] Graceful shutdown: two 10 s timers collide, and PM2's kill timeout ignores shutdown hooks
+
+- **What:** `app.shutdownTimeout` and `http.gracefulShutdown.timeout` both default to 10 s and the overall timer is armed first
+  (`packages/core/src/connectors/connectors-manager.ts:228-237`, `packages/core/src/connectors/http-connector.ts:374`), so a
+  request that outlasts the drain should hit `process.exit(1)` before the drain warning prints and before the database and
+  other connectors close. Separately, PM2 `kill_timeout` is set to `app.shutdownTimeout`
+  (`packages/core/src/cli/commands/pm2/pm2-config.ts:110`) while `onShutdown` hooks run before that timer starts, so a slow
+  hook can be killed mid-drain.
+- **Missing step:** a spec or script that holds one request open past 10 s during SIGTERM and records the exit code, the log
+  lines and whether the database connector closed.
+- **Acceptance:** defaults that cannot collide (or a derived overall budget), a kill timeout that covers hooks plus drain,
+  docs and the `health-checks` skill saying HTTP drains first.
+- **Status:** open, unconfirmed.
+
+### T-381 [bug] Cascade trash restore on PostgreSQL may write `deleted_at` back into the table
+
+- **What:** `packages/cascade/src/restorer/database-restorer.ts:106,213` removes only the hard-coded `deletedAt`, while
+  `packages/cascade/src/remover/database-remover.ts:246-250` writes the configured column (`deleted_at` by default on
+  PostgreSQL, `packages/cascade/src/drivers/postgres/postgres-driver.ts:291`).
+- **Missing step:** a PostgreSQL spec: soft delete with the trash strategy, restore, assert the restored row's columns.
+- **Status:** open, unconfirmed.
+
+### T-382 [chore] Docs and help text that disagree with the 5.78.0 source (found by the video fact check)
+
+- **What:** one docs pass over these; none was reproduced, all were read against the cited source.
+  - Cache: `docs/src/content/docs/v/latest/cache/guides/update-merge.mdx:109-113,138` and
+    `packages/cache/skills/use-cache-update-merge/SKILL.md:56` say `update()` is safe in one process only; the Redis and PostgreSQL
+    drivers compare-and-set across servers (`packages/cache/src/drivers/redis-cache-driver.ts:828`, `pg-cache-driver.ts:720`).
+    `cache/guides/stampede-prevention.mdx` describes an old lock and calls `remember()` "automatic locking" (it is per process).
+  - Cascade: `cascade/the-basics/accessors.md:235` says there is no guarded list (`static guarded` exists since 5.54.0);
+    `cascade/the-basics/migrations.md:16` and the example at `packages/cascade/src/utils/connect-to-database.ts:247` say
+    `migrationDefaults` (the key is `migrationOptions`); `packages/cascade/src/types.ts:334` says `uuid_generate_v7()` (the driver
+    emits `uuidv7()`); `cascade/architecture-concepts/configuration.md:323` omits `primaryKey`;
+    `cascade/digging-deeper/delete-strategies.md:81` and `packages/cascade/skills/configure-delete-strategy/SKILL.md:75-93` use
+    `whereNull("deletedAt")` without the PostgreSQL default `deleted_at`.
+  - Seal: `seal/recipes/validate-request-body.md` ("Rejecting unexpected keys") says extra keys are dropped by default;
+    `object-validator.ts` has `shouldAllowUnknown = false` and the `define-structural-shape` skill says they fail.
+  - Access: `access/guides/define-policies.md:15-23` calls `.get()` on `resource`, which is `unknown`
+    (`packages/access/src/contracts/types.ts:30-34`); `access/recipes/01-ownership-policy.md` uses a nullable `find()` result.
+  - Core and create-warlock: `core/cli/upgrade.md:28-31` says `release-notes` needs no network; `create-warlock/index.mdx:33-35`
+    shows `--stack=web --features=test,redis`, where an explicit `--features` replaces the web defaults
+    (`packages/create-warlock/src/commands/create-new-app/index.ts:351`); `:75` omits `bun` from `--pm`; `:95` says a failed step
+    halts (later steps continue); `packages/create-warlock/src/flags/definitions.ts:41` help text for `--features`;
+    `releases/5.78.0-summary.md` shows `warlock upgrade --from 5.77` without installing 5.78.0 first (the step ships in the
+    installed core and needs `ts-morph`); `core/digging-deeper/background-work.md` never mentions `@warlock.js/queue`;
+    the page cache key docs (`web/essentials/10-page-caching.mdx` about line 169) omit some key segments.
+  - Herald and notifications: `packages/herald/skills/consume-message/SKILL.md` says a throwing handler is requeued; with no
+    `retry` option it is rejected without requeue (`packages/herald/src/drivers/rabbitmq/rabbitmq-channel.ts:338-342`);
+    `packages/notifications/src/types.ts:99-103` says `delay` is never honoured, the BullMQ queue passes it through.
+  - Devtools and Grimoire: `devtools/index.mdx:39` calls the N+1 threshold fixed (`nPlusOneThreshold`,
+    `packages/devtools/src/options.ts:8`); `grimoire/guides/12-screenshots-and-approvals.mdx:45-49` waits for a form error
+    without submitting the form; `docs/public/llms.txt` shows broken characters in the `@warlock.js/fs` description, as does
+    `packages/auth/src/contracts/types.ts:48`.
+- **Acceptance:** each line fixed or shown to be right, llms files regenerated.
+- **Status:** open.
+
+### T-383 [chore] Keep the video scripts and the features PDF current
+
+- **What:** 50 scripts (three acts: problem, fix, in Warlock.js; 78 to 125 s each) and an 814-feature catalogue, verified by
+  reading the 5.78.0 source; no code frame was compiled or run. Data: `marketing/videos/data/<area>.{features,videos}.json`;
+  rules: `marketing/videos/BRIEF.md`; build: `node marketing/videos/build.mjs` (prints rule warnings), then
+  `/root/.claude/bin/heavy-run marketing/videos/print.sh`; republish with `shoof publish … --shoof <id>`.
+- **Next:** before recording a video, run its code frames once on a scaffolded app and read its "Before recording" notes;
+  after a release that touches a script's feature, recheck that script. V38 waits on T-379 item 1.
+- **Status:** open (owner records).
+
 ## From the Shoof findings pages (checked on 5.76.0, 2026-12-23)
 
 Source: every Warlock.js page on Shoof, now archived and replaced by one release page, https://shoof.mentoor.io/s/01a2a2b0-1765-7937-aa14-467e569ce62a
