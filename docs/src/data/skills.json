@@ -1,5 +1,5 @@
 {
-  "totalCharacters": 13973,
+  "totalCharacters": 13972,
   "skills": [
     {
       "package": "@warlock.js/access",
@@ -166,8 +166,8 @@
       "package": "@warlock.js/fs",
       "slug": "warlock-js-fs",
       "source": "packages/fs/skills/index.md",
-      "description": "Filesystem helpers with sync names and `Async` variants: `fs`, `File`, `Directory`, `getJsonFileAsync`, `atomicWriteAsync`, `hashFileAsync` and `createConfinedReader`. Use for \"read JSON\", \"write atomically\", \"copy a directory\", \"hash a file\" or \"read a folder without escaping it\". Not this package → @warlock.js/core for uploads/storage; @warlock.js/ai-workspace for agent file tools with policy enforcement.",
-      "characters": 410
+      "description": "Filesystem helpers with `fs.sync` and `Async` variants: `fs`, `File`, `Directory`, `getJsonFileAsync`, `atomicWriteAsync`, `hashFileAsync` and `createConfinedReader`. Use for \"read JSON\", \"write atomically\", \"copy a directory\", \"hash a file\" or \"read a folder without escaping it\". Not this package → @warlock.js/core for uploads/storage; @warlock.js/ai-workspace for agent file tools with policy enforcement.",
+      "characters": 409
     },
     {
       "package": "@warlock.js/grimoire",

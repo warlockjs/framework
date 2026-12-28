@@ -95,3 +95,6 @@ export function normalizeStats(filePath: string, raw: Stats): FileStats {
     raw,
   };
 }
+
+/** Blocking JSON reads support missing-file defaults. Validation runs on the async facade. */
+export type SyncReadJsonOptions<T = unknown> = { default?: T; schema?: never };

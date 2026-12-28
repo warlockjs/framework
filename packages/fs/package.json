@@ -1,7 +1,7 @@
 {
   "name": "@warlock.js/fs",
-  "version": "5.78.0",
-  "description": "Filesystem primitives for Warlock.js â€” drop-in replacement for @warlock.js/fs.",
+  "version": "5.79.0",
+  "description": "Synchronous and asynchronous filesystem helpers for Node.js, including atomic writes, JSON editing and directory traversal.",
   "type": "module",
   "main": "./src/index.ts",
   "warlock": {

@@ -5,12 +5,16 @@ import {
   readTransactionFileAsync,
 } from "../transaction";
 import { createConfinedReader, type ConfinedReader, type ConfinedReaderOptions } from "../confined";
-import { pathExistsAsync } from "../exists";
-import { hashBuffer, hashFileAsync, hashString, type HashAlgorithm } from "../hash";
+import { pathExists, pathExistsAsync } from "../exists";
+import { hashBuffer, hashFile, hashFileAsync, hashString, type HashAlgorithm } from "../hash";
 import { Directory } from "./directory";
 import { dirs } from "./dirs";
 import { File } from "./file";
 import { files } from "./files";
+import { SyncFile } from "./sync-file";
+import { SyncDirectory } from "./sync-directory";
+import { syncFiles } from "./sync-files";
+import { syncDirs } from "./sync-dirs";
 
 /**
  * The `fs` shorthand facade — an async, ergonomic surface over
@@ -21,9 +25,8 @@ import { files } from "./files";
  * - `fs.file(path)` / `fs.dir(path)` — lazy `File` / `Directory` handles
  * - `fs.exists(path)` — type-agnostic existence (file OR directory)
  *
- * Async-only by design: synchronous callers use the bare primitives
- * (`getFile` / `putFile` / …), which keep the package's `bare = sync`,
- * `*Async = async` charter. `fs.*` never sandboxes paths — path containment is
+ * Use `fs.sync` for blocking IO in CLI tools and build scripts.
+ * Ordinary file and directory methods accept arbitrary paths. Path containment is
  * the storage layer's job.
  *
  * @example
@@ -35,6 +38,15 @@ import { files } from "./files";
  * if (await dir.isEmpty()) { ... }
  */
 export const fs = {
+  /** Blocking filesystem operations. Returns values directly and throws on failure. */
+  sync: {
+    files: syncFiles,
+    dirs: syncDirs,
+    file: (path: string) => new SyncFile(path),
+    dir: (path: string) => new SyncDirectory(path),
+    exists: pathExists,
+    hash: { file: hashFile, dir: syncDirs.hash, string: hashString, buffer: hashBuffer },
+  },
   transaction: transactionAsync,
   openTransactions: openTransactionRootAsync,
   inspectTransactions: inspectTransactionsAsync,

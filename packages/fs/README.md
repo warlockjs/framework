@@ -20,14 +20,19 @@ npm install @warlock.js/fs
 - A type-only import (`import type { ... } from "@warlock.js/fs"`) is allowed — it carries no runtime edge.
 - Server loaders, controllers, and modules may import it freely.
 
-## One naming convention
+## Async and synchronous IO
 
-That's the whole vocabulary:
+```ts
+import { fs } from "@warlock.js/fs";
 
-- **`*Async`** returns a `Promise` — use it in server / runtime code.
-- **bare name** is synchronous — use it in CLI tools, codegen, and one-shot scripts.
+await fs.files.create("build/app.txt", "hello");
+fs.sync.files.create("build/status.txt", "ready");
+const status = fs.sync.file("build/status.txt").get();
+```
 
-One canonical name per operation; no aliases to remember. If the obvious name isn't there, the operation isn't there.
+Use `fs.sync` in CLI tools and build scripts. Files, directories, lazy handles, existence checks and hashes return directly and throw on failure. Use the async API in request handlers and for schema validation, transactions, confined reads, `moveNoReplace` and cross-device moves. Blocking hashes and line reads load each file into memory.
+
+Exclusive creation refuses existing paths on both APIs. Atomic and Buffer exclusive writes require hard links. Individual functions keep their naming convention, for example `getFile` and `getFileAsync`.
 
 ## 30-second tour
 

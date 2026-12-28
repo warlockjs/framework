@@ -4,6 +4,18 @@ All notable changes to `@warlock.js/fs` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.79.0 - 2026-12-28
+
+### Added
+
+- `fs.sync` provides blocking file, directory, existence and hash operations plus lazy `SyncFile` and `SyncDirectory` handles for CLI and build scripts.
+
+### Fixed
+
+- `fs.files.create`, `createJson` and writes with `overwrite: false` now claim the destination exclusively. Concurrent creators receive `EEXIST` if another writer wins. Atomic and Buffer exclusive writes require hard links.
+- Async `prepend` preserves binary data. Atomic writes through `fs.files.put` respect `encoding` and `ensureDir: false`.
+- Async `ensure` and `touch` preserve a file another writer creates during the operation.
+
 ## 5.40.0 - 2026-10-29
 
 ### Fixed

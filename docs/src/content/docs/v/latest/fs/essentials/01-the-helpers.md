@@ -1,6 +1,6 @@
 ---
 title: "The fs object"
-description: The mental model behind @warlock.js/fs — one async fs facade with files, dirs, lazy handles, hashing, and a type-agnostic exists check.
+description: The mental model behind @warlock.js/fs — one fs facade with files, dirs, lazy handles, hashing, and a type-agnostic exists check.
 sidebar:
   order: 1
   label: "The fs object"
@@ -75,33 +75,16 @@ Each namespace has its own page. Jump wherever your task lives:
 
 ## Async-first — the one naming rule
 
-Every method on `fs` returns a Promise. There is no `fs.files.getSync`,
-no `Async` suffix to remember — the facade is async, full stop, so you
-just `await` it.
+Use `fs.files` and `fs.dirs` for asynchronous IO. Add `sync` after `fs` to run a blocking operation with the same verbs.
 
 ```ts
-const text = await fs.files.get("config.toml"); // Promise<string>
+await fs.files.create("out/app.txt", "hello");
+fs.sync.files.create("out/build.txt", "ready");
+const output = fs.sync.dir("out");
+for (const file of output.listFiles()) console.log(file.name, file.size());
 ```
 
-Under the hood, though, this package ships two layers of every operation:
-a bare synchronous primitive (`getFile`, `putFile`, `ensureDirectory`, …)
-and an async one (`getFileAsync`, `putFileAsync`, …). The facade is built
-on the async layer and hides the suffix entirely.
-
-You only meet that layer when you genuinely can't `await` — a code
-generator, a config loader at startup, a one-shot CLI script. There, drop
-to the bare **synchronous** primitives:
-
-```ts
-import { getFile, putJsonFile } from "@warlock.js/fs";
-
-const raw = getFile("config.toml"); // blocking, no await
-putJsonFile("out.json", { ok: true });
-```
-
-That's the whole rule: **`fs.*` is async; the bare `*` primitives are the
-sync escape hatch.** The `*Async` primitives exist too, but the facade is
-the friendlier way to reach them — reach for `fs` first.
+The [blocking API](../reference/api#blocking-io) returns values directly and throws errors at the call site. Individual primitives such as `getFile` and `getFileAsync` are still available.
 
 :::note[When sync is fine]
 CLI tools, build scripts, and startup config loaders are one-shot
@@ -128,7 +111,7 @@ server or any request handler, always stay on the async facade — one
 | Hash a file or a whole tree   | `fs.hash.file(path)` / `fs.hash.dir(path)`  |
 | Check if _anything_ is there  | `fs.exists(path)`                           |
 | Hold one path and reuse it    | `fs.file(path)` / `fs.dir(path)`            |
-| Read/write synchronously      | bare `getFile` / `putFile` primitives       |
+| Read/write synchronously      | `fs.sync.files.get` / `fs.sync.files.put`   |
 
 ## Options ride along the last argument
 

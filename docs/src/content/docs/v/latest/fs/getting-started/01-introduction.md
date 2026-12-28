@@ -70,21 +70,10 @@ _and_ the obvious behaviour:
 
 ## The two layers
 
-:::note[Async facade for app code, sync primitives for scripts]
-`@warlock.js/fs` ships in two layers, and you'll almost always want the first:
-
-- **The `fs` facade** (async-only). This is what you use in application code —
-  servers, request handlers, anything with a live event loop. Every call returns
-  a `Promise`; nothing blocks. There is no `Async` suffix on the facade, because
-  the whole facade is async.
-- **The low-level sync primitives** (`getFile`, `putFile`, `ensureDirectory`,
-  `hashString`, …). These are the synchronous escape hatch for CLI tools, code
-  generators, and one-shot scripts where blocking is fine and `await` is just
-  noise. The facade delegates down to this same layer — it isn't a separate
-  implementation, just a friendlier surface with a few extras.
-
-Reach for the primitives only when you specifically want synchronous IO. In a
-running app, stay on `fs`.
+:::note[Choose how to run file operations]
+- In application code, use `await fs.files.get(path)` to keep the event loop free.
+- In a CLI or build script, use `fs.sync.files.get(path)` for a blocking read.
+- Individual functions such as `getFile` and `getFileAsync` remain available.
 :::
 
 ## Versus the usual suspects

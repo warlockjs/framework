@@ -25,7 +25,7 @@ combined `llms-full.txt` below is the whole framework and is far larger.
 - [@warlock.js/cache](https://warlockjs.dev/v/latest/cache/): A Robust Cache Manager for Nodejs
   - llms.txt: https://warlockjs.dev/cache/llms.txt
   - llms-full.txt: https://warlockjs.dev/cache/llms-full.txt
-- [@warlock.js/fs](https://warlockjs.dev/v/latest/fs/): Filesystem primitives for Warlock.js â€” drop-in replacement for @warlock.js/fs.
+- [@warlock.js/fs](https://warlockjs.dev/v/latest/fs/): Synchronous and asynchronous filesystem helpers for Node.js, including atomic writes, JSON editing and directory traversal.
   - llms.txt: https://warlockjs.dev/fs/llms.txt
   - llms-full.txt: https://warlockjs.dev/fs/llms-full.txt
 - [@warlock.js/logger](https://warlockjs.dev/v/latest/logger/): A powerful logging system  for messages and errors in nodejs.

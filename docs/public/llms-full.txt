@@ -24383,12 +24383,12 @@ await feed.swr("home", { freshTtl: "30s", staleTtl: "10m", tags: ["computed"] },
 ## Package orientation
 
 ---
-description: 'Filesystem helpers with sync names and `Async` variants: `fs`, `File`, `Directory`, `getJsonFileAsync`, `atomicWriteAsync`, `hashFileAsync` and `createConfinedReader`. Use for "read JSON", "write atomically", "copy a directory", "hash a file" or "read a folder without escaping it". Not this package → @warlock.js/core for uploads/storage; @warlock.js/ai-workspace for agent file tools with policy enforcement.'
+description: 'Filesystem helpers with `fs.sync` and `Async` variants: `fs`, `File`, `Directory`, `getJsonFileAsync`, `atomicWriteAsync`, `hashFileAsync` and `createConfinedReader`. Use for "read JSON", "write atomically", "copy a directory", "hash a file" or "read a folder without escaping it". Not this package → @warlock.js/core for uploads/storage; @warlock.js/ai-workspace for agent file tools with policy enforcement.'
 ---
 
 # @warlock.js/fs
 
-Two layers: flat functions (`getFile`, `putFile`, `copyFile`, ...; append `Async` for the promise version) and an async facade, `fs.files.*` / `fs.dirs.*`, with `File` and `Directory` handles. There is one name per operation, no aliases.
+Use `fs.files.*` and `fs.dirs.*` in application code. In scripts use `fs.sync.files.*`, `fs.sync.dirs.*` and the synchronous handles under `fs.sync`. Individual primitives such as `getFile` and `getFileAsync` remain available.
 
 ## The 80% path
 
@@ -25045,12 +25045,24 @@ const all = await statsAsync("./bundle.js"); // fs.Stats
 
 ---
 name: use-the-fs-facade
-description: 'Use the ergonomic `fs` shorthand facade in `@warlock.js/fs` — `fs.files.*` (file ops), `fs.dirs.*` (directory ops), and lazy `fs.file(path)` / `fs.dir(path)` handles (`File` / `Directory`), plus `fs.exists(path)`. Async-only (delegates to the `*Async` primitives). Adds ops the flat primitives lack: `append`/`prepend`/`appendLine`/`appendJsonLine`, `size`/`isEmpty`/`count`, `ensure`(ensureFile)/`touch`/`empty`(emptyDir), EXDEV-safe `move`, `walk` + recursive `list*`, `readLines`, `edit`/`editJson`/`mergeJson`/`ensureJson`, `getJson({ schema })` (any Standard Schema — seal/zod/valibot), `checksumMatches`, directory `hash`, handle path helpers (`name`/`extension`/`basename`/`parent`/child `file`/`dir`). TRIGGER when: code uses `fs.files.`/`fs.dirs.`/`fs.file(`/`fs.dir(`; user wants a "read-modify-write"/patch a file or JSON, "merge into a config json", "list files recursively", "walk a directory", "get-or-create a json", "append a log line/NDJSON", "directory size/fingerprint", "File/Directory object"; user asks the ergonomic/OO way to do fs. Skip: sync/one-shot code — use the bare primitives (`getFile`/`putFile`/…) via `read-and-write-files` / `manage-directories`; reading an untrusted folder — the `read-a-folder-confined` topic; uploads — the storage layer.'
+description: "Use `fs.files`, `fs.dirs`, file and directory handles, `fs.hash`, and the blocking `fs.sync` equivalents in @warlock.js/fs. Covers JSON editing, exclusive creation, recursive walks, line reads and hashing. For untrusted paths use the read-a-folder-confined topic."
 ---
 
 # `@warlock.js/fs` — the `fs` shorthand facade
 
-`fs.*` is an **async, ergonomic** surface over the flat primitives. Group file ops under `fs.files.*`, directory ops under `fs.dirs.*`, and reach for lazy `fs.file(path)` / `fs.dir(path)` handles when you want an object. Sync callers stay on the bare primitives (`getFile` / `putFile` / …) — the facade never carries an `Async` suffix and never blocks.
+Use `fs.files` and `fs.dirs` for async IO. Use `fs.sync.files`, `fs.sync.dirs`, `fs.sync.exists` and `fs.sync.hash` for blocking IO in scripts. A handle from `fs.sync.file(path)` or `fs.sync.dir(path)` remains synchronous across navigation and moves.
+
+```ts
+import { fs } from "@warlock.js/fs";
+
+fs.sync.files.create("build/log.txt", "ready");
+const log = fs.sync.file("build/log.txt");
+for (const line of log.readLines()) console.log(line);
+```
+
+Use `SyncFile` and `SyncDirectory` for handle types and `SyncReadJsonOptions<T>` for blocking JSON reads. On both APIs, `prepend` preserves existing bytes. Atomic writes honor the text encoding and `ensureDir: false`. Use `ensure` and `touch` to create missing files without truncating concurrent writes.
+
+Blocking operations throw directly. Editors must be synchronous. Use `for...of` for walks and lines. Blocking line reads and hashes load each file in memory. Use the async API for schema validation, confined reads, transactions, `moveNoReplace` and cross-device moves (sync moves throw `EXDEV`). Both APIs use exclusive creation for `create`, `createJson` and writes with `overwrite: false`. Atomic or Buffer exclusive writes need hard links.
 
 > **`fs.files.*` / `fs.dirs.*` do NOT sandbox paths.** They are the raw-IO layer. To read a folder you do not control, use `fs.confined(root)` (the `read-a-folder-confined` topic).
 
@@ -25140,7 +25152,7 @@ const moved = await fs.file("a.txt").moveTo(fs.dir("archive")); // new File hand
 
 ## Gotchas
 
-- **Async-only facade.** There is no `fs.filesSync`; for sync use the bare primitives.
+- **Blocking IO.** Keep `fs.sync` out of request handlers.
 - **`edit`/`mergeJson` are sugar, not a lock.** Concurrent edits race (last-write-wins); `atomic` only makes the _write_ atomic, not the read+write pair. No file locking.
 - **`get()` reads the whole file.** For large text use `readLines`; for large-file digests `hash` already streams.
 - **Still no glob / watch / chmod** — see the package skill index. Use `walk` + filter instead of glob.

@@ -106,6 +106,22 @@ shipped documentation only. Status page: https://shoof.mentoor.io/s/01a2a2b0-176
 - Acceptance: with only `buildTimeoutMs` raised, a slow build reports a build timeout naming the phase.
 - Status: open, needs the owner's decision before any default changes.
 
+## Owner proposal (2026-12-28)
+
+### T-384 [feature] Optional GraphQL support with Seal and Cascade
+
+- **Status:** backlog. Start with a proof of concept before scheduling a release.
+- **Goal:** expose a query and a mutation through one guarded controller. Keep `routes.ts` limited to route
+  registration. Let modules own `graphql/types.ts`, `queries.ts` and `mutations.ts` with code-first exports.
+- **First proof:** derive GraphQL arguments and TypeScript resolver types from a shared Seal schema. Validate
+  input before calling a service, query Cascade with the authenticated user's scope and return explicit output
+  fields. Use GraphQL.js for execution in an optional `@warlock.js/graphql` package.
+- **Acceptance:** demonstrate a typed query and mutation, rejected invalid input with no write, access checks,
+  isolated request context and bounded depth and cost. Measure nested query counts. Establish how discovery
+  handles duplicate names and unsupported validators before expanding the API.
+- **Later:** evaluate subscriptions, client generation and Devtools support after the proof.
+- [Early integration examples](https://shoof.mentoor.io/s/01a2bbe9-af6e-7574-8f5f-5f2d470d72f7) predate the code-first proposal.
+
 ## From the 2026-12-26 video-script fact check (5.78.0)
 
 Source: the owner asked (2026-12-26) for 50 YouTube video scripts and a features PDF. Eight writers and three fact
@@ -140,7 +156,7 @@ https://shoof.mentoor.io/s/01a2b215-7759-753e-aa02-8e15be1ce61e. Sources and bui
   7. `docs/src/content/docs/v/latest/ai/tools/define-tools.md:115` says deferred definitions stay out of the request; with native
      tool search they are sent, flagged (`packages/ai/src/tool/deferred-tools.ts:27`).
   8. `packages/ai/README.md` and `docs/src/content/docs/v/latest/ai/getting-started/03-pick-a-provider` say five adapters; there are nine.
-  (Cassette redaction "on the roadmap" is T-241.)
+     (Cassette redaction "on the roadmap" is T-241.)
 - **Acceptance:** each page, skill and JSDoc matches the source; a spec pins item 1 (where the error lands) and item 5 (what
   `.env*` and `**/.env*` match); the llms files are regenerated.
 - **Status:** open, unconfirmed by a run. Item 5 is the one with a safety cost: check it first.
@@ -196,8 +212,8 @@ https://shoof.mentoor.io/s/01a2b215-7759-753e-aa02-8e15be1ce61e. Sources and bui
     `packages/notifications/src/types.ts:99-103` says `delay` is never honoured, the BullMQ queue passes it through.
   - Devtools and Grimoire: `devtools/index.mdx:39` calls the N+1 threshold fixed (`nPlusOneThreshold`,
     `packages/devtools/src/options.ts:8`); `grimoire/guides/12-screenshots-and-approvals.mdx:45-49` waits for a form error
-    without submitting the form; `docs/public/llms.txt` shows broken characters in the `@warlock.js/fs` description, as does
-    `packages/auth/src/contracts/types.ts:48`.
+    without submitting the form. Broken characters remain in `packages/auth/src/contracts/types.ts:48`. The FS description
+    in `docs/public/llms.txt` was corrected for 5.79.0.
   - Brand: `docs/public/favicon.svg` is an old star mark, not the logo; the site uses `favicon.png` and
     `docs/src/assets/logo.png` (`docs/astro.config.mjs:854-859`). The first PDF cover used the star by mistake (owner,
     2026-12-26). Replace the file with the real mark or delete it.

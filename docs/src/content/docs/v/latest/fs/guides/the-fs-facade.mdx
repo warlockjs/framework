@@ -19,11 +19,10 @@ const pkg = fs.file("package.json"); // a lazy handle
 const digest = await fs.hash.file("bundle.js"); // hashing
 ```
 
-<Aside type="note" title="Async by design">
-  Every facade method returns a `Promise`. Synchronous callers (CLI tools, code generators) drop to
-  the [low-level primitives](../reference/api#low-level-primitives-sync--async) — that's the one
-  escape hatch. And `fs.files.*` / `fs.dirs.*` never sandbox paths; to read a folder you do not
-  control, use [`fs.confined(root)`](./read-a-folder-confined).
+<Aside type="tip" title="Synchronous scripts">
+  For scripts, `fs.sync.files.create(path, text)` writes immediately and throws if the file exists.
+  Handles from `fs.sync.file(path)` and `fs.sync.dir(path)` stay synchronous. Use [confined
+  reads](./read-a-folder-confined) for an untrusted folder.
 </Aside>
 
 ## Files — `fs.files.*`

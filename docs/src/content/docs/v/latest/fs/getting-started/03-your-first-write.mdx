@@ -82,10 +82,10 @@ grouped namespaces, no factory and no config.
 That's the core rhythm: **write, read typed, handle.** Everything else in
 the library is a variation on these three moves.
 
-<Aside type="note" title="Why async?">
-  The `fs` facade is async-only by design — the honest interface for disk IO. If you genuinely need
-  a synchronous call, the low-level primitives (`putFile`, `getFile`, `hashString`, …) are still
-  exported as the escape hatch. Reach for the facade first.
+<Aside type="tip" title="Synchronous scripts">
+  In a build script, use `fs.sync.files.put(path, content)` to finish writing before the next
+  statement. In request handlers, use `await fs.files.put(path, content)` to keep the event loop
+  free.
 </Aside>
 
 ## Where to next

@@ -6,17 +6,7 @@ sidebar:
   label: "API reference"
 ---
 
-The complete public surface of `@warlock.js/fs`. It's organized the way you
-should reach for it: the **[`fs` facade](#the-fs-facade)** is the main event —
-the async, ergonomic surface you'll use for almost everything. The
-**[low-level primitives](#low-level-primitives-sync--async)** sit underneath it
-as the synchronous escape hatch and the building blocks the facade delegates to.
-
-:::note[Naming charter]
-One rule runs through the whole package: a bare name is **synchronous**, a
-`*Async` name returns a **Promise**. There are no aliases — one canonical name
-per operation.
-:::
+Use the `fs` facade for grouped operations or import [low-level primitives](#low-level-primitives-sync--async) individually. For primitive pairs, the bare name is synchronous and the `*Async` name returns a Promise.
 
 ## The `fs` facade
 
@@ -24,14 +14,29 @@ per operation.
 import { fs } from "@warlock.js/fs";
 ```
 
-`fs` is a single async object. Four groups hang off it — `fs.files.*` for
-files, `fs.dirs.*` for directories, `fs.file(path)` / `fs.dir(path)` for lazy
-handles, and `fs.hash.*` / `fs.exists()` for the odds and ends. Every method is
-async by design; synchronous callers drop to the
-[primitives](#low-level-primitives-sync--async).
+Use `fs.files.*` and `fs.dirs.*` for asynchronous IO. Use `fs.file(path)` and `fs.dir(path)` for lazy handles. For a folder you do not control, read through [`fs.confined(root)`](#fsconfinedroot-options-confinedreader). Ordinary file and directory calls accept arbitrary paths.
 
-`fs.files.*` and `fs.dirs.*` do **not** sandbox paths. For a folder you do not
-control, read through [`fs.confined(root)`](#fsconfinedroot-options-confinedreader).
+### Blocking IO
+
+`fs.sync` runs each operation synchronously. Results are available immediately and errors throw at the call site. Reserve blocking IO for scripts, startup and CLI tools.
+
+```ts
+fs.sync.files.create("build/status.txt", "ready");
+const status = fs.sync.files.get("build/status.txt");
+const output = fs.sync.dir("build");
+for (const entry of output.walk()) console.log(entry.path);
+```
+
+- `fs.sync.files` supports the file operations below. `fs.sync.dirs` supports directory operations except `moveNoReplace`. Disk reads, writes and hashes return the value inside the corresponding Promise, including `void` for writes.
+- `fs.sync.exists(path)` returns a boolean. `fs.sync.hash.file`, `.dir`, `.string` and `.buffer` return hex strings.
+- `fs.sync.file(path)` and `fs.sync.dir(path)` return immutable `SyncFile` and `SyncDirectory` handles. Navigating, listing, copying and moving keep handles synchronous. `SyncFile` also provides `create(content, options?)` and `createJson(value, options?)`.
+- Use `for...of` with `walk()` and `readLines()`. Blocking line reads and file hashes load a whole file into memory. Blocking walks with `followSymlinks` visit each physical directory once.
+- `SyncReadJsonOptions<T>` accepts `default` for missing files. Use synchronous editor callbacks. Schema validation, transactions and confined reads remain on the async API.
+- Synchronous moves use rename and throw `EXDEV` across filesystems. Use the async move methods for cross-device moves.
+
+Both APIs use exclusive creation for `create`, `createJson` and `put` or `putJson` with `overwrite: false`. An occupied path throws `EEXIST`. Plain text uses an exclusive open. Atomic or Buffer creation publishes a complete temporary file with a hard link and requires filesystem support for hard links.
+
+`prepend` keeps existing bytes intact, including binary data. Atomic writes honor the requested text encoding and `ensureDir: false`. Neither `ensure` nor `touch` truncates a file created concurrently.
 
 ### `fs.files.*` — file operations
 
@@ -337,9 +342,7 @@ can be passed as `getJson`'s `schema`. On failure it throws
 
 ## Low-level primitives (sync + `*Async`)
 
-The flat functions the facade is built on. Reach for these when you need a
-**synchronous** call (the facade is async-only) or want the thinnest possible
-wrapper over `node:fs`. Each comes in a `bare` (sync) and `*Async` flavor.
+Import individual functions for a thin wrapper over Node's filesystem API.
 
 ### Read / write / JSON
 

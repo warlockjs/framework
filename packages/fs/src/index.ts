@@ -25,8 +25,10 @@ export * from "./rename";
 export * from "./stats";
 export * from "./write";
 
-// ── Shorthand facade (async) — fs.files.* / fs.dirs.* + File/Directory handles ──
+// ── Shorthand facade (async and sync) — fs.files.* / fs.dirs.* + File/Directory handles ──
 export { fs } from "./facade/fs";
+export { SyncFile } from "./facade/sync-file";
+export { SyncDirectory } from "./facade/sync-directory";
 export { File } from "./facade/file";
 export { Directory } from "./facade/directory";
 export * from "./facade/options";

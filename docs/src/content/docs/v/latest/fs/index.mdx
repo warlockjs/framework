@@ -92,11 +92,9 @@ That's the entire vocabulary: nouns (`files`, `dirs`) and verbs
   `pnpm add` away.
 </Aside>
 
-<Aside type="tip" title="Sync? Reach for the primitives">
-  The `fs` facade is **async-only** — every method returns a Promise. When you need a synchronous
-  call (a config loader at startup, a build script), drop down to the bare primitives the facade
-  delegates to: `getFile`, `putFile`, `ensureDirectory`, `hashString`, and friends. They're the
-  low-level layer — see the [API reference](./reference/api) for the full list.
+<Aside type="tip" title="Synchronous scripts">
+  Use `fs.sync.files.get(path)` or `fs.sync.dirs.ensure(path)` in a CLI or build script. These calls
+  block until the operation finishes. See the [API reference](./reference/api#blocking-io).
 </Aside>
 
 ## Where to start

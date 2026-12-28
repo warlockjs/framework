@@ -1,3 +1,4 @@
+import { renameSync } from "node:fs";
 import { rename } from "node:fs/promises";
 import { AtomicWriteError } from "./atomic-write-error";
 
@@ -100,4 +101,25 @@ export async function renameWithRetry(
   }
 
   throw new AtomicWriteError(to, attempts, lastError);
+}
+
+/** Blocking writes use the same Windows lock schedule. Other platforms try once. */
+export function renameSyncWithRetry(from: string, to: string): void {
+  if (!IS_WINDOWS) return renameSync(from, to);
+
+  const sleeper = new Int32Array(new SharedArrayBuffer(Int32Array.BYTES_PER_ELEMENT));
+  const delays = renameRetryDelays(
+    DEFAULT_ATTEMPTS,
+    DEFAULT_INITIAL_DELAY_MS,
+    DEFAULT_MAX_DELAY_MS,
+  );
+  for (const waitMs of delays) {
+    try {
+      return renameSync(from, to);
+    } catch (error) {
+      if (!isRetryableRenameError(error)) throw error;
+      Atomics.wait(sleeper, 0, 0, waitMs);
+    }
+  }
+  renameSync(from, to);
 }

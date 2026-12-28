@@ -21,12 +21,8 @@ const config = await fs.files.get("config.toml");
 await fs.files.put("out/log.txt", "hello world\n");
 ```
 
-:::note[Async-only — sync callers use the primitives]
-The facade never blocks. Synchronous callers (CLI tools, code generators,
-one-shot scripts) reach for the bare primitives instead — `getFile`,
-`putFile`, and friends, documented in the [reference](../reference/api). The
-facade delegates straight to them, so behavior matches; it just adds the
-ergonomic surface on top.
+:::note[Blocking IO in scripts]
+Use `fs.sync.files.create("build/log.txt", "")` in a CLI or build script. The [synchronous API](../reference/api#blocking-io) returns directly and throws on failure.
 :::
 
 ## Reading text

@@ -107,7 +107,7 @@ const versioned = await fs.file("./dist/bundle.js").rename(`bundle.${digest.slic
 
 ## The low-level layer
 
-The facade delegates to a set of bare primitives — reach for them only from **synchronous** code (CLI tools, config loaders, code generators) where the async facade doesn't fit:
+Use `fs.sync.hash.file(path)` and `fs.sync.hash.dir(path)` in build scripts. They read each file into memory. Individual hash primitives are also available.
 
 ```ts
 import { hashString, hashFileAsync } from "@warlock.js/fs";

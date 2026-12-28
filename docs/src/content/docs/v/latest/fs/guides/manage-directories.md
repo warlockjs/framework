@@ -20,12 +20,8 @@ await fs.dirs.ensure("uploads");
 Idempotent create. That single line makes `uploads/` (and every missing
 parent) exist, and does nothing if it already does.
 
-:::note[The facade is async-only]
-Everything here is `await`-ed. Synchronous callers — CLI tools, code
-generators, one-shot scripts — drop to the bare primitives
-(`ensureDirectory`, `removeDirectory`, `listDirectories`, …), which are the
-sanctioned sync layer the facade delegates to. `fs.dirs` never carries an
-`Async` suffix and never blocks.
+:::note[Blocking IO in scripts]
+Use `fs.sync.dirs.ensure("build")` in a CLI or build script. The [synchronous API](../reference/api#blocking-io) returns directly and throws on failure.
 :::
 
 ## Create, empty, remove

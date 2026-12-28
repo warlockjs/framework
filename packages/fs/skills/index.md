@@ -1,10 +1,10 @@
 ---
-description: 'Filesystem helpers with sync names and `Async` variants: `fs`, `File`, `Directory`, `getJsonFileAsync`, `atomicWriteAsync`, `hashFileAsync` and `createConfinedReader`. Use for "read JSON", "write atomically", "copy a directory", "hash a file" or "read a folder without escaping it". Not this package → @warlock.js/core for uploads/storage; @warlock.js/ai-workspace for agent file tools with policy enforcement.'
+description: 'Filesystem helpers with `fs.sync` and `Async` variants: `fs`, `File`, `Directory`, `getJsonFileAsync`, `atomicWriteAsync`, `hashFileAsync` and `createConfinedReader`. Use for "read JSON", "write atomically", "copy a directory", "hash a file" or "read a folder without escaping it". Not this package → @warlock.js/core for uploads/storage; @warlock.js/ai-workspace for agent file tools with policy enforcement.'
 ---
 
 # @warlock.js/fs
 
-Two layers: flat functions (`getFile`, `putFile`, `copyFile`, ...; append `Async` for the promise version) and an async facade, `fs.files.*` / `fs.dirs.*`, with `File` and `Directory` handles. There is one name per operation, no aliases.
+Use `fs.files.*` and `fs.dirs.*` in application code. In scripts use `fs.sync.files.*`, `fs.sync.dirs.*` and the synchronous handles under `fs.sync`. Individual primitives such as `getFile` and `getFileAsync` remain available.
 
 ## The 80% path
 

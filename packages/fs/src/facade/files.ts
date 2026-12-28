@@ -1,8 +1,7 @@
-import { appendFile, readFile, rename, utimes, writeFile } from "node:fs/promises";
+import { appendFile, readFile, rename, utimes } from "node:fs/promises";
 import { createReadStream } from "node:fs";
 import readline from "node:readline";
 import nodePath from "node:path";
-import { atomicWriteAsync } from "../atomic";
 import { copyFileAsync } from "../copy";
 import { ensureDirectoryAsync } from "../dirs";
 import { fileExistsAsync, pathExistsAsync } from "../exists";
@@ -10,7 +9,6 @@ import { hashFileAsync, type HashAlgorithm } from "../hash";
 import { getFileAsync } from "../read";
 import { unlinkAsync } from "../remove";
 import { lastModifiedAsync, statsAsync } from "../stats";
-import { putFileAsync } from "../write";
 import {
   normalizeStats,
   type CopyOptions,
@@ -22,86 +20,12 @@ import {
   type WriteJsonOptions,
   type WriteOptions,
 } from "./options";
+import { mergeValues } from "./merge-values";
+import { writeContent as put } from "./write-content";
 import { validateAgainstSchema } from "./standard-schema";
 
 function isENOENT(error: unknown): boolean {
   return (error as { code?: string } | null)?.code === "ENOENT";
-}
-
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/**
- * A literal object — not a `Date`, `Map`, or class instance, which
- * `isPlainObject` also accepts. Rebuilding one of those key-by-key would
- * destroy it (a `Date` would serialize as `{}` instead of an ISO string), so
- * only these are safe to walk into and copy.
- */
-function isLiteralObject(value: unknown): value is Record<string, unknown> {
-  if (!isPlainObject(value)) return false;
-
-  const prototype = Object.getPrototypeOf(value);
-
-  return prototype === Object.prototype || prototype === null;
-}
-
-/**
- * Keys that hit `Object.prototype` rather than the object when assigned.
- *
- * `JSON.parse` is itself safe, but it happily produces an object with an own
- * property literally named `__proto__` — and `output[key] = value` on that key
- * is not a property write, it invokes the inherited `__proto__` setter and
- * reparents `output`. `constructor` / `prototype` are the same ladder one rung
- * up.
- */
-const DANGEROUS_KEYS = new Set(["__proto__", "constructor", "prototype"]);
-
-/**
- * Copy a JSON value with prototype-poisoning keys removed at every depth.
- *
- * Applied to both sides of a merge, and to whole subtrees copied across, so a
- * merged document can neither reparent an object in this process nor persist a
- * `__proto__` key to disk for whatever reads the file next. Non-literal values
- * (dates, class instances, primitives) are passed through by reference — they
- * carry no such keys and rebuilding them would change what gets serialized.
- */
-function stripDangerousKeys(value: unknown): unknown {
-  if (Array.isArray(value)) return value.map(stripDangerousKeys);
-
-  if (!isLiteralObject(value)) return value;
-
-  const output: Record<string, unknown> = {};
-
-  for (const [key, nested] of Object.entries(value)) {
-    if (DANGEROUS_KEYS.has(key)) continue;
-
-    output[key] = stripDangerousKeys(nested);
-  }
-
-  return output;
-}
-
-function deepMerge(target: unknown, source: unknown): unknown {
-  if (!isPlainObject(target) || !isPlainObject(source)) return stripDangerousKeys(source);
-
-  // Copy rather than mutate the caller's object, as the spread used to — a
-  // non-literal target (a `Date`, say) keeps the old "spread its own props"
-  // result, which the strip then leaves alone.
-  const output = stripDangerousKeys(
-    isLiteralObject(target) ? target : { ...(target as Record<string, unknown>) },
-  ) as Record<string, unknown>;
-
-  for (const [key, value] of Object.entries(source)) {
-    if (DANGEROUS_KEYS.has(key)) continue;
-
-    output[key] =
-      isPlainObject(value) && isPlainObject(output[key])
-        ? deepMerge(output[key], value)
-        : stripDangerousKeys(value);
-  }
-
-  return output;
 }
 
 /** Read a file as text (utf-8) or, when `encoding: null`, as a `Buffer`. */
@@ -139,33 +63,6 @@ async function getJson<T = unknown>(path: string, options?: ReadJsonOptions<T>):
   }
 
   return value;
-}
-
-/** Write a file. Routes Buffers / `{ atomic }` through the atomic writer. */
-async function put(path: string, content: string | Buffer, options?: WriteOptions): Promise<void> {
-  if (options?.overwrite === false && (await pathExistsAsync(path))) {
-    throw new Error(`fs.files: refusing to overwrite existing path "${path}" (overwrite:false)`);
-  }
-
-  if (typeof content !== "string" || options?.atomic) {
-    await atomicWriteAsync(path, content);
-    return;
-  }
-
-  const encoding = options?.encoding ?? "utf-8";
-
-  if (options?.ensureDir === false) {
-    await writeFile(path, content, encoding);
-    return;
-  }
-
-  if (encoding === "utf-8") {
-    await putFileAsync(path, content);
-    return;
-  }
-
-  await ensureDirectoryAsync(nodePath.dirname(path));
-  await writeFile(path, content, encoding);
 }
 
 async function putJson(path: string, value: unknown, options?: WriteJsonOptions): Promise<void> {
@@ -255,13 +152,15 @@ async function prepend(
   content: string | Buffer,
   options?: WriteOptions,
 ): Promise<void> {
-  let existing = "";
+  let existing: Buffer;
   try {
-    existing = await getFileAsync(path);
+    existing = await readFile(path);
   } catch (error) {
     if (!isENOENT(error)) throw error;
+    return put(path, content, options);
   }
-  await put(path, `${content.toString()}${existing}`, options);
+  const prefix = typeof content === "string" ? Buffer.from(content, options?.encoding) : content;
+  await put(path, Buffer.concat([prefix, existing]), options);
 }
 
 function appendLine(path: string, line: string): Promise<void> {
@@ -283,7 +182,7 @@ async function isEmpty(path: string): Promise<boolean> {
 /** Create an empty file if missing (and its parents). Never truncates an existing file. */
 async function ensure(path: string): Promise<void> {
   if (!(await pathExistsAsync(path))) {
-    await putFileAsync(path, "");
+    await append(path, "");
   }
 }
 
@@ -294,7 +193,7 @@ async function touch(path: string): Promise<void> {
     await utimes(path, now, now);
     return;
   }
-  await putFileAsync(path, "");
+  await append(path, "");
 }
 
 /** Read → transform → write (text). */
@@ -332,9 +231,7 @@ async function mergeJson<T = Record<string, unknown>>(
   options?: MergeJsonOptions,
 ): Promise<void> {
   const current = await getJson<T>(path);
-  const merged = options?.deep
-    ? (deepMerge(current, partial) as T)
-    : (stripDangerousKeys({ ...current, ...partial }) as T);
+  const merged = mergeValues(current, partial, options?.deep);
   await putJson(path, merged, options);
 }
 
@@ -382,7 +279,7 @@ function readLines(path: string): AsyncIterable<string> {
 
 /**
  * The `fs.files.*` facade — an async, ergonomic surface over the file
- * primitives. Sync callers stay on the bare primitives (`getFile`/`putFile`/…).
+ * primitives. Use `fs.sync.files` for blocking IO.
  */
 export const files = {
   get,
