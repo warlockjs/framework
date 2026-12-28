@@ -8,8 +8,8 @@ description: "Generate web pages, schema-backed forms and CRUD UI with warlock g
 Run these commands from an app with `@warlock.js/web` installed and the app's
 design system in `src/web/design-system/components/`. Controls are default
 exports, imported individually through `web/design-system/components/<name>`;
-they implement Mongez `useFormControl` and accept `name`, `label`, `hint` and
-`error`. Forms import `Form` directly from `@mongez/react-form`.
+they implement Mongez `useFormControl` and require `id`, `name` and `label`.
+Use React `useId()` for distinct IDs and pass button text in `label`. Forms import `Form` directly from `@mongez/react-form`.
 
 ```sh
 npx warlock generate page account/settings
@@ -28,11 +28,14 @@ exports belong in `.setup.ts`, UI in `.page.tsx`, state and effects in hooks.
 
 `form contact` creates `src/web/forms/contact-form.tsx`, a props file, a
 `use-contact-form` hook using `useSubmitForm`, and
-`src/shared/schema/contact.schema.ts`. The starter schema has one `name`
-string field; edit that shared schema and the controls together. Its default
+`src/app/contact/schema/contact.schema.ts`: validation rules belong to the
+feature in `src/app`, and the page imports them from there. The starter schema
+has one `name` string field; edit that schema and the controls together. Its default
 submit target is `/contact`; supply a real endpoint or set the form's `path`.
-With `--module posts`, output lives under `src/web/posts/`, the shared schema
-under `src/shared/schema/posts/`, and the target is `/posts/contact`.
+With `--module posts`, output lives under `src/web/posts/`, the schema
+under `src/app/posts/schema/`, and the target is `/posts/contact`. If a schema exists,
+the generator derives controls from its fields. Even `--force` preserves it.
+A folder containing only `schema/` can still become a module.
 The module must exist. `--endpoint` requires `--module`, adds a controller
 with `validation` and `responseSchema`, and appends a guarded POST route.
 This initial endpoint validates and echoes the input; replace that body with a

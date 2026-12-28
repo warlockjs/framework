@@ -158,7 +158,7 @@ async function wireRoot(): Promise<void> {
       '$1<DesignSystemProvider>\n$1  <div id="vessel">{children}</div>\n$1</DesignSystemProvider>',
     );
 
-  const imports = [`${mantineImport}`, providerImport];
+  const imports = [providerImport];
   if (!/import\s+["'].*app\.css["']/.test(next)) imports.push('import "./app.css";');
 
   // After the last top-level import statement, or first when there is none.
@@ -166,7 +166,10 @@ async function wireRoot(): Promise<void> {
   const last = statements.at(-1);
   const at = last ? (last.index ?? 0) + last[0].length : 0;
 
-  await putFileAsync(rootFile, `${next.slice(0, at)}${imports.join("\n")}\n${next.slice(at)}`);
+  await putFileAsync(
+    rootFile,
+    `${mantineImport}\n${next.slice(0, at)}${imports.join("\n")}\n${next.slice(at)}`,
+  );
   console.log(`${colors.green("✓")} Mounted MantineProvider in src/web/root.tsx`);
 }
 

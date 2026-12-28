@@ -7,7 +7,9 @@ sidebar:
 
 `npx warlock build` reports each page's first-visit JavaScript and CSS after
 the Vite client build. Existing apps only receive a report until you configure
-limits. New projects start with 150kb JavaScript and 50kb CSS limits.
+limits. New web projects allow 175kb of JavaScript with shadcn or 200kb with
+Mantine. Both kits allow 50kb of CSS. The limits include the UI kit and form
+controls. Existing configurations stay in place.
 
 ```ts title="warlock.config.ts"
 import { defineConfig } from "@warlock.js/core";

@@ -38,7 +38,7 @@ browser-safe Seal schema can be shared with the API route's server validation:
 ```tsx
 import { Form } from "@mongez/react-form";
 import { useSubmitForm } from "@warlock.js/web/form";
-import { contactSchema } from "web/contact/contact.schema";
+import { contactSchema } from "app/contact/schema/contact.schema";
 
 export default function ContactForm() {
   const submit = useSubmitForm<typeof contactSchema>({ path: "/api/contact" });
@@ -146,7 +146,7 @@ only when its Warlock ownership header proves it is framework-owned.
 
 ## Supporting schema and generated response types
 
-```ts title="src/web/contact/contact.schema.ts"
+```ts title="src/app/contact/schema/contact.schema.ts"
 import { v } from "@warlock.js/seal";
 
 export const contactSchema = v.object({ email: v.string().email(), message: v.string() });

@@ -55,7 +55,11 @@ describe("tree hash, beyond what git lists", () => {
 
     try {
       writeFileSync(path.join(other, "package.json"), '{"version":"1.0.0"}');
-      symlinkSync(other, path.join(root, "node_modules", "linked-dep"));
+      symlinkSync(
+        other,
+        path.join(root, "node_modules", "linked-dep"),
+        process.platform === "win32" ? "junction" : "dir",
+      );
       const before = await treeHash(root, git);
 
       writeFileSync(path.join(other, "package.json"), '{"version":"1.0.1"}');

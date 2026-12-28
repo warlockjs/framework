@@ -1,5 +1,5 @@
-import { RadioGroup, RadioGroupItem } from "web/components/ui/radio-group";
 import { Label } from "web/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "web/components/ui/radio-group";
 import { useControl } from "../hooks/use-control";
 import type { RadioProps } from "../types/control-props";
 import FieldFrame from "./field-frame";

@@ -251,10 +251,19 @@ existing Oxc configs retain their categories. A real lockfile beside a workspace
 marker determines the installer: `package-lock.json` plus `pnpm-workspace.yaml`
 without `pnpm-lock.yaml` now produces `npm install`.
 
+### Working on the scaffolder
+
+Install at the monorepo root and use `pnpm --filter create-warlock run test`.
+The package disables automatic installs before scripts so a nested run preserves
+workspace links. Standalone CI installs explicitly with its own frozen lockfile.
+After editing a kit, run `node scripts/format-check-template.mjs --write` and
+`node scripts/sync-design-system.mjs` from the package directory.
+
 ### Client performance budgets
 
-Generated projects configure `build.budgets.page` with gzip limits of `150kb`
-JavaScript and `50kb` CSS, in `mode: "error"`. `npx warlock build` reports each
+New web projects enforce gzip limits of `175kb` JavaScript with shadcn or `200kb`
+with Mantine, and `50kb` CSS for either kit. The starter sets `build.budgets.page`
+in `mode: "error"`. `npx warlock build` reports each
 page and enforces the limits; `npx warlock build --json` prints the report for CI.
 API-only projects report no client pages. Adjust the limits in `warlock.config.ts`
 or set `mode: "warn"` to keep reporting without failing.

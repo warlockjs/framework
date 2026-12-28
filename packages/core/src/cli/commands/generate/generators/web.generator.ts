@@ -128,7 +128,18 @@ export function webFields(schema: unknown): WebField[] {
   });
 }
 
-export async function generateForm(data: CommandActionData): Promise<void> {
+async function readFormFields(load: SchemaModuleLoader, file: string, name: string) {
+  const picked = pickSchemaExport(await load(file), name);
+  if (picked.exportName !== name) {
+    throw new Error(`Export the module schema as ${name} before generating its UI.`);
+  }
+  return webFields(picked.schema.toJsonSchema("draft-2020-12"));
+}
+
+export async function generateForm(
+  data: CommandActionData,
+  loadSchema: SchemaModuleLoader = loadSchemaModuleWithAppLoader,
+): Promise<void> {
   const target = webPath(data.args[0]);
   if (target.includes("/"))
     throw new Error("Use a form name and --module <name> for a module-scoped form.");
@@ -138,19 +149,27 @@ export async function generateForm(data: CommandActionData): Promise<void> {
   if (data.options.endpoint && !module) throw new Error("--endpoint requires --module <name>.");
   if (module && !existsSync(srcPath("app", module)))
     throw new Error(`Module ${module} does not exist. Generate the module first.`);
-  const schemaImport = `shared/schema/${module ? `${module}/` : ""}${name.kebab}.schema`;
+  // Page and server share the rules, so they live in the feature that owns the endpoint.
+  const schemaImport = `app/${module ?? name.kebab}/schema/${name.kebab}.schema`;
+  const schemaName = `${name.camel}Schema`;
+  const schemaPath = srcPath(`${schemaImport}.ts`);
+  const reuse = existsSync(schemaPath);
+  const fields = reuse
+    ? await readFormFields(loadSchema, schemaPath, schemaName)
+    : [{ name: "name", component: "TextInput" }];
   const files = formFiles(
     name,
     schemaImport,
-    `${name.camel}Schema`,
-    [{ name: "name", component: "TextInput" }],
+    schemaName,
+    fields,
     `/${module ? `${module}/` : ""}${name.kebab}`,
   );
   const rootFiles: WebFiles = {};
   const formDirectory = `web/${module ? `${module}/` : "forms/"}`;
   for (const [file, content] of Object.entries(files))
     rootFiles[`${formDirectory}${file}`] = content;
-  rootFiles[`${schemaImport}.ts`] = `import type { Infer } from "@warlock.js/seal";
+  if (!reuse)
+    rootFiles[`${schemaImport}.ts`] = `import type { Infer } from "@warlock.js/seal";
 import { v } from "@warlock.js/seal";
 
 export const ${name.camel}Schema = v.object({ name: v.string().min(1) });
@@ -161,15 +180,15 @@ export type ${name.pascal}Schema = Infer<typeof ${name.camel}Schema>;
   if (data.options.endpoint && module) {
     rootFiles[`app/${module}/controllers/${name.kebab}.controller.ts`] =
       `import type { Request, RequestHandler } from "@warlock.js/core";
-import type { ${name.pascal}Schema } from "${schemaImport}";
+import type { Infer } from "@warlock.js/seal";
 import { ${name.camel}Schema } from "${schemaImport}";
 
-export const ${name.camel}Controller: RequestHandler<Request<${name.pascal}Schema>> = async ({ request, response }) => {
+export const ${name.camel}Controller: RequestHandler<Request<Infer.Output<typeof ${schemaName}>>> = async ({ request, response }) => {
   return response.success({ data: request.validated() });
 };
 
 ${name.camel}Controller.validation = { schema: ${name.camel}Schema };
-${name.camel}Controller.responseSchema = { 200: { body: { data: { name: "string" } } } };
+${name.camel}Controller.responseSchema = { 200: { body: { data: ${JSON.stringify(Object.fromEntries(fields.map(({ name, component }) => [name, component === "CheckboxInput" ? "boolean" : "string"])))} } } };
 `;
     routesPath = srcPath("app", module, "routes.ts");
     const current = existsSync(routesPath) ? await getFileAsync(routesPath) : "";
@@ -269,14 +288,11 @@ export function createCrudUiGenerator(
     for (const action of ["create", "update"]) {
       const name = parseName(`${action}-${entity.kebab}`);
       const schemaName = `${name.camel}Schema`;
-      const picked = pickSchemaExport(
-        await loadSchema(path.join(directory, "schema", `${name.kebab}.schema.ts`)),
+      const fields = await readFormFields(
+        loadSchema,
+        path.join(directory, "schema", `${name.kebab}.schema.ts`),
         schemaName,
       );
-      if (picked.exportName !== schemaName) {
-        throw new Error(`Export the module schema as ${schemaName} before generating its UI.`);
-      }
-      const fields = webFields(picked.schema.toJsonSchema("draft-2020-12"));
       Object.assign(
         forms,
         formFiles(

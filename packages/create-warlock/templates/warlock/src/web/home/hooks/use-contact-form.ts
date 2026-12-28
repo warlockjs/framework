@@ -1,7 +1,7 @@
 /** Sends the contact form to the server and tracks its sending, success and error state. */
 import { type FormSubmitOptions, type InferFormValues } from "@mongez/react-form";
 import { useState } from "react";
-import type { contactSchema } from "../../../shared/contact.schema";
+import type { contactSchema } from "app/contact/schema/contact.schema";
 import { setFormErrors } from "../../shared/utils/set-form-errors";
 import { describeContactFailure } from "./describe-contact-failure";
 

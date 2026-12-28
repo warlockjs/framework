@@ -420,6 +420,7 @@ describe("App template emission", () => {
       true,
     );
     expect(existsSync(path.join(appPath, "src/web"))).toBe(false);
+    expect(existsSync(path.join(appPath, "src/shared"))).toBe(false);
     expect(existsSync(path.join(appPath, "src/config/web.ts"))).toBe(false);
     expect(existsSync(path.join(appPath, "src/config/pageCache.ts"))).toBe(false);
     expect(readFileSync(path.join(appPath, ".env"), "utf8")).not.toContain("PAGE_CACHE_NAMESPACE");
@@ -523,6 +524,17 @@ describe("App template emission", () => {
     }
   });
 
+  it.each([
+    [false, "175kb"],
+    [true, "200kb"],
+  ] as const)("sets an enforced page budget for the web kit (Mantine %s)", (mantine, budget) => {
+    const app = new App(makeApplication(appPath, { features: ["web"] }));
+    app.use("warlock").configureWebStarter(true, {}, mantine);
+    const config = readFileSync(path.join(appPath, "warlock.config.ts"), "utf8");
+    expect(config).toContain(`js: "${budget}", css: "50kb"`);
+    expect(config).toContain('mode: "error"');
+  });
+
   it("emits the web-owned home with its CSS, APIs, aliases, and connector", () => {
     const app = new App(makeApplication(appPath, { features: ["web"] }));
 
@@ -553,6 +565,10 @@ describe("App template emission", () => {
     expect(existsSync(path.join(appPath, "src/web/home/styles/home.css"))).toBe(true);
     expect(existsSync(path.join(appPath, "src/app/contact/routes.ts"))).toBe(true);
     expect(existsSync(path.join(appPath, "src/app/locale/routes.ts"))).toBe(true);
+    // Rules the page and the server share live in the feature, never in src/shared.
+    expect(existsSync(path.join(appPath, "src/app/contact/schema/contact.schema.ts"))).toBe(true);
+    expect(existsSync(path.join(appPath, "src/app/locale/schema/locale.schema.ts"))).toBe(true);
+    expect(readdirSync(path.join(appPath, "src/shared"))).toEqual(["locales.ts"]);
     expect(existsSync(path.join(appPath, "postcss.config.mjs"))).toBe(true);
     expect(existsSync(path.join(appPath, "src/app/home/routes.ts"))).toBe(false);
 

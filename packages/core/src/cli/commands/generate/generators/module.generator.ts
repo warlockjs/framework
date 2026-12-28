@@ -1,4 +1,5 @@
 import { colors } from "@mongez/copper";
+import { readdir } from "node:fs/promises";
 import path from "node:path";
 import { appPath } from "../../../../utils";
 import type { CommandActionData } from "../../../../commands/types";
@@ -55,14 +56,13 @@ export async function generateModule(data: CommandActionData): Promise<void> {
   const minimal = data.options.minimal || data.options.m;
   const withCrud = !minimal;
 
-  // Check if module already exists
-  if ((await moduleExists(name.kebab)) && !force) {
+  // A standalone form can own a schema before its module has been scaffolded.
+  const modulePath = appPath(name.kebab);
+  if (!force && (await moduleExists(name.kebab)) && !(await onlyFormSchemas(modulePath))) {
     console.log(colors.red(`Error: Module "${name.kebab}" already exists`));
     console.log(colors.yellow("Use --force to overwrite"));
     process.exit(1);
   }
-
-  const modulePath = appPath(name.kebab);
 
   // Create module directory structure
   const directories = [
@@ -250,4 +250,9 @@ groupedTranslations("${name.camel}", {
     console.log(colors.gray(`  3. Create models: warlock generate.model ${name.kebab}/<name>`));
     console.log(colors.gray(`\nTip: omit --minimal to generate a full CRUD scaffold`));
   }
+}
+
+async function onlyFormSchemas(directory: string) {
+  const entries = await readdir(directory, { withFileTypes: true });
+  return entries.length === 1 && entries[0].isDirectory() && entries[0].name === "schema";
 }

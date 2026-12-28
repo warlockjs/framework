@@ -642,8 +642,9 @@ They run only on those three methods: not for `product.save()`, `updateMany()` o
 Model events fire on every write — whether it came through the repository or a direct `Product.create(...)`. This is also exactly what the repository's cache invalidation listens to. Register `onCreated` / `onUpdated` / `onDeleted` (and the `-ing` pre-save variants) on the model:
 
 ```ts title="src/app/products/models/product.ts"
-import { Model } from "@warlock.js/cascade";
+import { Model, RegisterModel } from "@warlock.js/cascade";
 
+@RegisterModel()
 export class Product extends Model {
   public static collection = "products";
 

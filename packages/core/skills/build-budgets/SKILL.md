@@ -59,8 +59,8 @@ syntax fails with an actionable error. Units are case-insensitive `b`, `kb` and
 `mb`, with 1024 bytes per kb; equality passes. Omitted fields are unlimited.
 
 Existing apps without budgets receive a report only. Configured budgets default
-to `mode: "error"`; `"warn"` logs violations and completes. New project templates
-configure 150kb JS / 50kb CSS. A failure names the page, limit, actual size and
+to `mode: "error"`; `"warn"` logs violations and completes. New web projects allow
+175kb JS with shadcn or 200kb with Mantine, and 50kb CSS with either kit. A failure names the page, limit, actual size and
 the ten largest modules. Module sizes are gzip bytes — each module's rendered
 code gzipped on its own — so they read against the budget in the same unit.
 Compression is not additive, so a page's modules can add up to more than the

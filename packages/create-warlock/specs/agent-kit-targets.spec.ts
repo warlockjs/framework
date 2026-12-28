@@ -10,23 +10,28 @@ import { describe, expect, it, vi } from "vitest";
  *
  * `fetch` is injected explicitly (the module's default parameter) so these
  * specs never make a real network call. The local cache file is mocked out
- * entirely (`node:fs`) so specs never depend on — or pollute — the real
+ * entirely (`@warlock.js/fs`) so specs never depend on — or pollute — the real
  * machine's cache directory, and each test starts from "no cache".
  */
 
 let cacheFile: string | undefined;
 
-vi.mock("node:fs", () => ({
-  mkdirSync: vi.fn(),
-  readFileSync: vi.fn(() => {
-    if (cacheFile === undefined) {
-      throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
-    }
-    return cacheFile;
-  }),
-  writeFileSync: vi.fn((_path: string, content: string) => {
-    cacheFile = content;
-  }),
+vi.mock("@warlock.js/fs", () => ({
+  fs: {
+    sync: {
+      files: {
+        getJson: vi.fn(() => {
+          if (cacheFile === undefined) {
+            throw Object.assign(new Error("ENOENT"), { code: "ENOENT" });
+          }
+          return JSON.parse(cacheFile);
+        }),
+        putJson: vi.fn((_path: string, value: unknown) => {
+          cacheFile = JSON.stringify(value);
+        }),
+      },
+    },
+  },
 }));
 
 import {

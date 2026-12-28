@@ -19,7 +19,10 @@ function applyWithGit(file: string, before: string | null, diff: string): string
     }
 
     writeFileSync(path.join(directory, "change.patch"), diff);
-    execFileSync("git", ["apply", "change.patch"], { cwd: directory, stdio: "pipe" });
+    execFileSync("git", ["-c", "core.autocrlf=false", "apply", "change.patch"], {
+      cwd: directory,
+      stdio: "pipe",
+    });
 
     try {
       return readFileSync(path.join(directory, file), "utf8");

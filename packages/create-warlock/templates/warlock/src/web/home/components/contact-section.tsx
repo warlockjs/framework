@@ -1,7 +1,7 @@
 /** The contact section of the home page: the pitch and the form. */
 import { Form } from "@mongez/react-form";
 import { useTrans } from "@warlock.js/web";
-import { contactSchema } from "../../../shared/contact.schema";
+import { contactSchema } from "app/contact/schema/contact.schema";
 import { useContactForm } from "../hooks/use-contact-form";
 import { useContactLocale } from "../hooks/use-contact-locale";
 import ContactField from "./contact-field";

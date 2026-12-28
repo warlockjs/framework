@@ -312,7 +312,7 @@ with `getInputProps()` (or equivalent explicit wiring for a custom widget).
 This keeps field identity, focus, blur validation, and error announcement in
 the same form contract. For example, each block below is its own file:
 
-```ts title="src/web/contact/contact.schema.ts"
+```ts title="src/app/contact/schema/contact.schema.ts"
 import { v } from "@warlock.js/seal";
 
 export const contactSchema = v.object({ email: v.email() });

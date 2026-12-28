@@ -385,8 +385,9 @@ Two other paths:
 **Cascade model events** — fire on every write (repository or direct `Product.create(...)`), and are exactly what the repository's cache invalidation already listens to:
 
 ```ts title="src/app/products/models/product.ts"
-import { Model } from "@warlock.js/cascade";
+import { Model, RegisterModel } from "@warlock.js/cascade";
 
+@RegisterModel()
 export class Product extends Model {
   public static collection = "products";
 

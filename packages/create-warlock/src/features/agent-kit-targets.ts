@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { fs } from "@warlock.js/fs";
 import { createRequire } from "node:module";
 import { homedir, tmpdir } from "node:os";
 import path from "node:path";
@@ -51,8 +51,7 @@ function cacheFilePath(): string {
 
 function readCache(): string[] | undefined {
   try {
-    const raw = readFileSync(cacheFilePath(), "utf8");
-    const parsed = JSON.parse(raw) as { targets?: unknown };
+    const parsed = fs.sync.files.getJson<{ targets?: unknown }>(cacheFilePath());
     if (Array.isArray(parsed.targets)) {
       return parsed.targets.filter((value): value is string => typeof value === "string");
     }
@@ -64,13 +63,7 @@ function readCache(): string[] | undefined {
 
 function writeCache(targets: string[]): void {
   try {
-    const filePath = cacheFilePath();
-    mkdirSync(path.dirname(filePath), { recursive: true });
-    writeFileSync(
-      filePath,
-      JSON.stringify({ targets, fetchedAt: new Date().toISOString() }),
-      "utf8",
-    );
+    fs.sync.files.putJson(cacheFilePath(), { targets, fetchedAt: new Date().toISOString() });
   } catch {
     // The cache is a best-effort convenience — a read-only filesystem must
     // never turn a successful fetch into a failed run.
@@ -89,9 +82,9 @@ function readInstalledPackageTargets(): string[] | undefined {
       const packageJsonPath = requireFromHere.resolve("@mongez/agent-kit/package.json", {
         paths: [base],
       });
-      const pkg = JSON.parse(readFileSync(packageJsonPath, "utf8")) as {
+      const pkg = fs.sync.files.getJson<{
         agentKit?: { targets?: unknown };
-      };
+      }>(packageJsonPath);
       if (Array.isArray(pkg.agentKit?.targets)) {
         return pkg.agentKit.targets.filter((value): value is string => typeof value === "string");
       }

@@ -7,8 +7,8 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const packageRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
-const templateRoot = path.join(packageRoot, "templates", "warlock");
-const checkedRoot = path.join(templateRoot, "src");
+const templateRoot = path.join(packageRoot, "templates");
+const templates = ["warlock", "design-system", "design-system-mantine"];
 const shouldWrite = process.argv.includes("--write");
 const formatter = await import("oxfmt");
 const options = JSON.parse(
@@ -26,8 +26,13 @@ async function collectFiles(directory) {
   }
   return files;
 }
-const files = (await collectFiles(checkedRoot)).sort();
-if (files.length === 0) throw new Error(`template formatter gate: no files under ${checkedRoot}`);
+const files = [];
+for (const template of templates) {
+  const directory = path.join(templateRoot, template, "src");
+  const sources = await collectFiles(directory);
+  if (!sources.length) throw new Error(`template formatter gate: no files under ${directory}`);
+  files.push(...sources.sort());
+}
 const defective = [];
 for (const file of files) {
   const source = readFileSync(file, "utf8");

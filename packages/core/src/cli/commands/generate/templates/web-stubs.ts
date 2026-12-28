@@ -75,6 +75,7 @@ export function use${name.pascal}Form({ path = ${JSON.stringify(endpoint)}, meth
 }
 `,
     [`${name.kebab}-form.tsx`]: `import { Form } from "@mongez/react-form";
+import { useId } from "react";
 ${components.map(inputImport).join("\n")}
 ${inputImport("SubmitButton")}
 import { ${schemaName} } from "${schemaImport}";
@@ -82,12 +83,13 @@ import { use${name.pascal}Form } from "./hooks/use-${name.kebab}-form";
 import type { ${name.pascal}FormProps } from "./types/${name.kebab}-form-props";
 
 export default function ${name.pascal}Form(props: ${name.pascal}FormProps) {
+  const idPrefix = useId();
   const { submit, isLoading, formErrors, data } = use${name.pascal}Form(props);
   return <Form schema={${schemaName}} defaultValue={props.defaultValue} onSubmit={submit}>
-${fields.map((field) => `    <${field.component} name=${JSON.stringify(field.name)} label=${JSON.stringify(field.name)} />`).join("\n")}
+${fields.map((field, index) => `    <${field.component} id={idPrefix + "-field-${index}"} name=${JSON.stringify(field.name)} label=${JSON.stringify(field.name)} />`).join("\n")}
     {formErrors.map((message) => <p role="alert" key={message}>{message}</p>)}
     {data !== null && <p role="status">Saved successfully.</p>}
-    <SubmitButton disabled={isLoading}>{isLoading ? "Saving…" : "Save"}</SubmitButton>
+    <SubmitButton id={idPrefix + "-submit"} name="submit" label={isLoading ? "Saving…" : "Save"} disabled={isLoading} />
   </Form>;
 }
 `,
@@ -169,30 +171,34 @@ export function useDelete(id: string | number, onDeleted: () => void) {
     "types/delete-action-props.ts": `export type DeleteActionProps = { id: string | number; onDeleted: () => void };
 `,
     "delete-action.tsx": `import { Form } from "@mongez/react-form";
+import { useId } from "react";
 import SubmitButton from "web/design-system/components/submit-button";
 import { useDelete } from "./hooks/use-delete";
 import type { DeleteActionProps } from "./types/delete-action-props";
 
 export default function DeleteAction({ id, onDeleted }: DeleteActionProps) {
+  const idPrefix = useId();
   const { submit, isLoading, formErrors } = useDelete(id, onDeleted);
   return <Form onSubmit={submit}>
     {formErrors.map((message) => <p role="alert" key={message}>{message}</p>)}
-    <SubmitButton disabled={isLoading}>Delete</SubmitButton>
+    <SubmitButton id={idPrefix + "-delete"} name="delete" label="Delete" disabled={isLoading} />
   </Form>;
 }
 `,
     "index.page.tsx": `import { Form } from "@mongez/react-form";
+import { useId } from "react";
 ${filters.length ? inputImport("TextInput") : ""}
 import SubmitButton from "web/design-system/components/submit-button";
 import DeleteAction from "./delete-action";
 import { useList } from "./hooks/use-list";
 
 export default function ${module.pascal}ListPage() {
+  const idPrefix = useId();
   const { result, error, isLoading, filter, page, refresh } = useList();
   return <main><h1>${module.pascal}</h1><a href="/${base}/create">Create</a>
     <Form onSubmit={filter}>
-${filters.map((field) => `      <TextInput name=${JSON.stringify(field)} label=${JSON.stringify(field)} />`).join("\n")}
-      <SubmitButton>Filter</SubmitButton>
+${filters.map((field, index) => `      <TextInput id={idPrefix + "-filter-${index}"} name=${JSON.stringify(field)} label=${JSON.stringify(field)} />`).join("\n")}
+      <SubmitButton id={idPrefix + "-filter"} name="filter" label="Filter" />
     </Form>
     {error && <p role="alert">{error}</p>}
     {isLoading && <p role="status">Loading…</p>}

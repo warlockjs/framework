@@ -4,6 +4,19 @@ All notable changes to `create-warlock` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.79.1 - 2026-12-28
+
+### Changed
+
+- The starter's contact and language rules live in their features: `src/app/contact/schema/contact.schema.ts` and `src/app/locale/schema/locale.schema.ts`. The page and the server import the same file, and `src/shared` keeps only `locales.ts`. Existing projects are not touched.
+- The scaffolder reads and writes files through `fs.sync` from `@warlock.js/fs`.
+
+### Fixed
+
+- API-only projects no longer contain an empty `src/shared` folder.
+- The standalone lockfile supplies `fs.sync`. Running a script inside the package keeps the local workspace links.
+- The formatter checks both UI kits. New web projects keep the build check in error mode and allow 175kb of JavaScript with shadcn or 200kb with Mantine to accommodate generated forms.
+
 ## 5.77.0 - 2026-12-23
 
 ### Changed

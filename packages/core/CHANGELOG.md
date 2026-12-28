@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > ⚠ **Versioning: `@warlock.js/*` does not follow SemVer strictly — breaking changes may ship in a minor.** This is a deliberate decision, not an oversight: the framework is pre-adoption and the cost of a major per behaviour fix currently outweighs the benefit. **Pin an exact version or a tilde range (`~4.13.0`) if you need to opt into changes rather than receive them.** Every breaking change is marked **BREAKING** in its entry and summarised in an _Upgrading_ section at the top of the release. **This policy will change once the framework has consumers beyond its author.**
 
+## 5.79.1 - 2026-12-28
+
+### Changed
+
+- `warlock generate form` writes the schema inside a feature: `src/app/<module>/schema/<name>.schema.ts` with `--module`, and `src/app/<name>/schema/<name>.schema.ts` without it. It used to write to `src/shared/schema`. Files generated earlier stay where they are and keep working. A schema that already exists is kept; `--force` replaces it.
+
+### Fixed
+
+- Generated forms, filters and CRUD actions pass unique IDs, names and labels to the starter controls in both UI kits. A form reuses the fields of an existing schema and preserves it when you regenerate the UI.
+- You can generate a module after creating a standalone form in its schema folder.
+- Both UI kits and the Mantine starter root follow the app formatter. The Git diff and directory link tests work with Windows line endings and standard directory permissions.
+
 ## 5.79.0 - 2026-12-28
 
 ### Added

@@ -2,6 +2,12 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
+## 5.79.1 - 2026-12-28
+
+### Changed
+
+- The form and page action guides keep the shared schema in `src/app/<feature>/schema` and import it from the page.
+
 ## 5.77.0 - 2026-12-23
 
 ### Upgrading

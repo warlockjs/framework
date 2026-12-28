@@ -1,7 +1,7 @@
 /** Accepts the starter contact form and confirms the message was received. */
 import { type Request, type RequestHandler } from "@warlock.js/core";
 import { type Infer } from "@warlock.js/seal";
-import { contactSchema } from "@shared/contact.schema";
+import { contactSchema } from "../schema/contact.schema";
 
 export type ContactSchema = Infer.Output<typeof contactSchema>;
 

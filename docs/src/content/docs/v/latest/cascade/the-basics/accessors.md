@@ -25,7 +25,7 @@ const email = user.get("email", "n/a"); // any, with default
 Type the model with the schema's output type and `get()` / `set()` know every column:
 
 ```ts
-import { Model, type ModelData } from "@warlock.js/cascade";
+import { Model, RegisterModel, type ModelData } from "@warlock.js/cascade";
 import { v } from "@warlock.js/seal";
 
 export const postSchema = v.object({
@@ -37,6 +37,7 @@ export const postSchema = v.object({
 
 export type PostSchema = ModelData<typeof postSchema>;
 
+@RegisterModel()
 export class Post extends Model<PostSchema> {
   public static table = "posts";
   public static schema = postSchema;

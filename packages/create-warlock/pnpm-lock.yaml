@@ -19,7 +19,7 @@ importers:
         version: 2.1.4
       '@warlock.js/fs':
         specifier: '*'
-        version: 5.8.0
+        version: 5.79.0
       cross-spawn:
         specifier: ^7.1.2
         version: 7.1.2
@@ -1723,8 +1723,8 @@ packages:
   '@vitest/spy@5.0.3':
     resolution: {integrity: sha512-XhFysQTB8AZ+P4gMi+Lpo99vg2AZi0qKpaB9yXQl37+CaMEAPO3iH/wGVnSyL5MPERiLezpqTVtrR6UZH5GCXg==}
 
-  '@warlock.js/fs@5.8.0':
-    resolution: {integrity: sha512-Wsqzm+A+wXwMAKnW+q2DhPBC7AkK2z0/peOaoo6PhUIp/HwOPwQmDx91oS41lV08wOFgl9tJChRm8x0Z5SJ0Gw==}
+  '@warlock.js/fs@5.79.0':
+    resolution: {integrity: sha512-z58AOnRqXbOX4D9nvR6LPlq7HgTBm8KSe75vYU3hzwbpxef59W1TAtnDLA+rXXVs4/TXeeNO6BYBYabIUfSFoQ==}
 
   aria-hidden@1.2.6:
     resolution: {integrity: sha512-ik3ZgC9dY/lYVVM++OISsaYDeg1tb0VtP5uL3ouh1koGOaUMDPpbFIei4JkFimWUFPn90sbMNMXQAIVOlnYKJA==}
@@ -3506,7 +3506,7 @@ snapshots:
 
   '@vitest/spy@5.0.3': {}
 
-  '@warlock.js/fs@5.8.0': {}
+  '@warlock.js/fs@5.79.0': {}
 
   aria-hidden@1.2.6:
     dependencies:

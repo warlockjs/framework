@@ -5,8 +5,9 @@ description: Generate pages, shared-schema forms and module CRUD interfaces.
 
 Use these generators in an app with `@warlock.js/web` and the app design system
 installed at `src/web/design-system/`. Each control is a Mongez React Form
-control with `name`, `label`, `hint` and `error` props. Generated forms import
-controls individually, for example:
+control with a unique `id`, a `name` and a `label`. Generated forms use React
+`useId()` to keep IDs distinct across repeated forms, filters and delete buttons.
+`SubmitButton` takes its text in `label`. Import each control separately.
 
 ```tsx
 import TextInput from "web/design-system/components/text-input";
@@ -41,9 +42,16 @@ npx warlock generate form contact --module posts --endpoint
 
 Without a module, the form, submit hook and props type live under
 `src/web/forms/`, and the Seal schema lives at
-`src/shared/schema/contact.schema.ts`. With `--module posts`, UI files live
-under `src/web/posts/` and the schema under `src/shared/schema/posts/`.
-The module must already exist.
+`src/app/contact/schema/contact.schema.ts`. With `--module posts`, UI files live
+under `src/web/posts/` and the schema under `src/app/posts/schema/`.
+The module must already exist. The generator reads an existing schema to choose
+controls. For example, the starter contact schema produces fields for name,
+email and message. A field that needs a custom control stops generation before
+any files are written. `--force` can refresh the form and keeps its schema.
+You can generate a module later if its directory contains only `schema/`.
+
+Validation rules belong to the feature in `src/app`, and the page imports them
+from there, so the browser and the server check the same thing.
 
 The initial schema has a required `name` string and the component uses
 `TextInput` and `SubmitButton`. Extend that single schema and the form's

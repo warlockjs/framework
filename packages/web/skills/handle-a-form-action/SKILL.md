@@ -175,7 +175,7 @@ constant into the page for `config.action.validation` and into the
 `@mongez/react-form` form's `schema` prop:
 
 ```tsx
-// src/web/contact/contact.schema.ts
+// src/app/contact/schema/contact.schema.ts
 import { v } from "@warlock.js/seal";
 
 export const contactSchema = v.object({
@@ -186,7 +186,7 @@ export const contactSchema = v.object({
 
 ```ts title="src/web/contact/contact.setup.ts"
 import type { PageActionContext, PageConfig } from "@warlock.js/web";
-import { contactSchema } from "web/contact/contact.schema";
+import { contactSchema } from "app/contact/schema/contact.schema";
 
 export const config = {
   route: { path: "/contact", name: "contact" },
@@ -203,7 +203,7 @@ export async function action({ request, response }: PageActionContext<typeof con
 ```tsx title="src/web/contact/contact.page.tsx"
 import { Form as ReactForm } from "@mongez/react-form";
 import { useSubmitAction } from "@warlock.js/web/form";
-import { contactSchema } from "web/contact/contact.schema";
+import { contactSchema } from "app/contact/schema/contact.schema";
 
 export default function ContactPage() {
   const submit = useSubmitAction<typeof contactSchema>();
@@ -250,7 +250,7 @@ form's `independent` prop.
 
 The sample data below makes the example runnable. Replace it with the app's persistence or domain service when integrating.
 
-```ts title="src/web/contact/contact.schema.ts"
+```ts title="src/app/contact/schema/contact.schema.ts"
 import { v } from "@warlock.js/seal";
 
 export const contactSchema = v.object({ email: v.string().email(), message: v.string() });

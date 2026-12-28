@@ -1,6 +1,6 @@
 /** Switches the visitor's language and returns the new direction. */
 import { type Request, type RequestHandler } from "@warlock.js/core";
-import { localeSchema, type LocaleSchema } from "@shared/locale.schema";
+import { localeSchema, type LocaleSchema } from "../schema/locale.schema";
 
 /** POST /api/locale — persists the visitor's locale preference in a cookie. */
 export const localeController: RequestHandler<Request<LocaleSchema>> = async ({

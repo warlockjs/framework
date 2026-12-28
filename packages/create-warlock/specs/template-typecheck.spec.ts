@@ -1,3 +1,6 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { crudFiles, formFiles } from "../../core/src/cli/commands/generate/templates/web-stubs";
+import { parseName, pluralName } from "../../core/src/cli/commands/generate/utils/name-parser";
 import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -38,5 +41,67 @@ describe("templates/warlock/ typechecks against this checkout's framework source
     }
 
     expect(result.status).toBe(0);
+  }, 300_000);
+});
+
+describe.each(["design-system", "design-system-mantine"])("generated UI with %s", (kit) => {
+  it("compiles standalone and CRUD forms against the kit's actual controls", () => {
+    const directory = mkdtempSync(path.join(packageRoot, "node_modules", ".check-forms-"));
+    try {
+      const files = crudFiles(pluralName("notes"), ["search"]);
+      for (const action of ["feedback", "create-note", "update-note"]) {
+        const name = parseName(action);
+        const schemaName = `${name.camel}Schema`;
+        const schemaPath = `app/${action === "feedback" ? "feedback" : "notes"}/schema/${action}.schema`;
+        files[`${schemaPath}.ts`] = `import { v, type Infer } from "@warlock.js/seal";
+export const ${schemaName} = v.object({ title: v.string(), pinned: v.boolean() });
+export type ${name.pascal}Schema = Infer<typeof ${schemaName}>;`;
+        Object.assign(
+          files,
+          formFiles(
+            name,
+            schemaPath,
+            schemaName,
+            [
+              { name: "title", component: "TextInput" },
+              { name: "pinned", component: "CheckboxInput" },
+            ],
+            "/notes",
+          ),
+        );
+      }
+      for (const [file, contents] of Object.entries(files)) {
+        const target = path.join(directory, file);
+        mkdirSync(path.dirname(target), { recursive: true });
+        writeFileSync(target, contents);
+      }
+      writeFileSync(
+        path.join(directory, "tsconfig.json"),
+        JSON.stringify({
+          extends: "../../tsconfig.template-check.json",
+          compilerOptions: {
+            paths: {
+              "app/*": ["./app/*"],
+              "web/design-system/*": [`../../templates/${kit}/src/web/design-system/*`],
+              "web/components/ui/*": [`../../templates/${kit}/src/web/components/ui/*`],
+              "web/*": ["../../templates/warlock/src/web/*"],
+              "@warlock.js/web/form": ["../../../web/src/form/index.ts"],
+              "@warlock.js/web/session": ["../../../web/src/session.ts"],
+              "@warlock.js/*": ["../../../*/src/index.ts"],
+            },
+          },
+          files: Object.keys(files),
+          include: [],
+        }),
+      );
+      const result = spawnSync(
+        process.execPath,
+        [path.join(packageRoot, "node_modules/typescript/bin/tsc"), "--noEmit", "-p", directory],
+        { cwd: directory, encoding: "utf8" },
+      );
+      expect(result.status, result.stdout + result.stderr).toBe(0);
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
   }, 300_000);
 });

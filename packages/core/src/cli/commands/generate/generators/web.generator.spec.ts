@@ -14,6 +14,7 @@ import { crudListControllerStub, crudRoutesStub } from "../templates/stubs";
 import { crudFiles, formFiles, pageFiles } from "../templates/web-stubs";
 import { parseName, pluralName } from "../utils/name-parser";
 import { setDryRun } from "../utils/writer";
+import { generateModule } from "./module.generator";
 import {
   createCrudUiGenerator,
   generateForm,
@@ -78,14 +79,14 @@ describe("web generators", () => {
     await moduleFixture();
     const data = { args: ["contact"], options: { module: "posts", endpoint: true } };
     await generateForm(data);
-    await generateForm(data);
+    await generateForm(data, async () => ({ contactSchema: v.object({ name: v.string() }) }));
     const form = await read("web/posts/contact-form.tsx");
     expect(form).toContain('import { Form } from "@mongez/react-form"');
     expect(form).toContain('from "web/design-system/components/text-input"');
-    expect(form).toContain('from "shared/schema/posts/contact.schema"');
+    expect(form).toContain('from "app/posts/schema/contact.schema"');
     expect(form).not.toContain("<input");
     const controller = await read("app/posts/controllers/contact.controller.ts");
-    expect(controller).toContain('from "shared/schema/posts/contact.schema"');
+    expect(controller).toContain('from "app/posts/schema/contact.schema"');
     expect(controller).toContain("Controller.responseSchema");
     expect(controller).toContain("Controller.validation = { schema: contactSchema }");
     expect(await read("web/posts/hooks/use-contact-form.ts")).toContain(
@@ -94,6 +95,44 @@ describe("web generators", () => {
     const routes = await read("app/posts/routes.ts");
     expect(routes.match(/formRouter.post/g)).toHaveLength(1);
     expect(routes).toContain("guardForm(() => {");
+  });
+
+  it("puts the rules of a form without a module in the feature named after the form", async () => {
+    await generateForm({ args: ["contact"], options: {} });
+    expect(await read("app/contact/schema/contact.schema.ts")).toContain(
+      "export const contactSchema",
+    );
+    expect(await read("web/forms/contact-form.tsx")).toContain(
+      'from "app/contact/schema/contact.schema"',
+    );
+    expect(existsSync("src/shared")).toBe(false);
+  });
+
+  it("can scaffold a module around an existing standalone form schema", async () => {
+    await generateForm({ args: ["invoices"], options: {} });
+    const schema = await read("app/invoices/schema/invoices.schema.ts");
+    await generateModule({ args: ["invoices"], options: { minimal: true } });
+    expect(await read("app/invoices/schema/invoices.schema.ts")).toBe(schema);
+    expect(existsSync("src/app/invoices/routes.ts")).toBe(true);
+  });
+
+  it("reuses a schema the module already has", async () => {
+    await moduleFixture();
+    const schemaPath = "app/posts/schema/create-post.schema.ts";
+    const existing = "export const createPostSchema = {};\n";
+    await mkdir("src/app/posts/schema", { recursive: true });
+    await writeFile(`src/${schemaPath}`, existing);
+    await generateForm(
+      { args: ["create-post"], options: { module: "posts", force: true } },
+      async () => ({
+        createPostSchema: v.object({ email: v.email(), published: v.boolean() }),
+      }),
+    );
+    const form = await read("web/posts/create-post-form.tsx");
+    expect(form).toContain("<EmailInput");
+    expect(form).toContain('name="published"');
+    expect(form).not.toContain('name="name"');
+    expect(await read(schemaPath)).toBe(existing);
   });
 
   it("previews all files and route edits through the generation recorder", async () => {
@@ -110,7 +149,7 @@ describe("web generators", () => {
       throw error;
     }
     const report = endGenerationRun({ ok: true });
-    expect(report.written).toContain("src/shared/schema/posts/contact.schema.ts");
+    expect(report.written).toContain("src/app/posts/schema/contact.schema.ts");
     expect(report.written).toContain("src/app/posts/routes.ts");
     expect(existsSync("src/web")).toBe(false);
     expect(await read("app/posts/routes.ts")).toBe(routes);
@@ -174,7 +213,13 @@ describe("web generators", () => {
     }));
     await createCrudUiGenerator(load)({ args: ["posts"], options: {} });
     expect(load).toHaveBeenCalledTimes(2);
-    expect(await read("web/posts/index.page.tsx")).toContain('name="title"');
+    const list = await read("web/posts/index.page.tsx");
+    expect(list).toContain('name="title"');
+    expect(list).toContain('name="filter" label="Filter"');
+    expect(list).toContain('id={idPrefix + "-filter-0"}');
+    const deletion = await read("web/posts/delete-action.tsx");
+    expect(deletion).toContain("const idPrefix = useId()");
+    expect(deletion).toContain('name="delete" label="Delete"');
     expect(await read("web/posts/hooks/use-list.ts")).toContain(
       'http.get<ListData>("/posts", { params: query })',
     );
@@ -228,7 +273,7 @@ describe("web generators", () => {
       ...pageFiles(parseName("about"), "/about", true),
       ...formFiles(
         parseName("contact"),
-        "shared/schema/contact.schema",
+        "app/contact/schema/contact.schema",
         "contactSchema",
         [{ name: "name", component: "TextInput" }],
         "/contact",

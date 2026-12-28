@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent } from "react";
-import { useControl } from "./use-control";
 import type { SelectProps } from "../types/control-props";
+import { useControl } from "./use-control";
 
 export function selectedValues(value: unknown): string[] {
   return Array.isArray(value)

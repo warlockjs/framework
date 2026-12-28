@@ -3,6 +3,9 @@
 # the root's allowBuilds does not travel with a standalone checkout.
 #
 # esbuild is a native binary and does not function without its install script.
+# A nested script must not reinstall from the standalone lockfile over local links.
+# Standalone CI installs explicitly before running scripts.
+verifyDepsBeforeRun: false
 allowBuilds:
   esbuild: true
 #

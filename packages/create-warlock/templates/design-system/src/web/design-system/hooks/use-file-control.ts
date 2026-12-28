@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { useControl } from "./use-control";
 import type { ControlProps } from "../types/control-props";
+import { useControl } from "./use-control";
 
 export function useFileControl(props: ControlProps) {
   const field = useControl(

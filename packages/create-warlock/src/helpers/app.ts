@@ -1,14 +1,4 @@
-import {
-  copyDirectory,
-  copyFile,
-  fileExists,
-  getFile,
-  getJsonFile,
-  putFile,
-  putJsonFile,
-  renameFile,
-} from "@warlock.js/fs";
-import { existsSync, rmSync, unlinkSync } from "node:fs";
+import { fs } from "@warlock.js/fs";
 import path from "path";
 import { Application, AppOptions, LintToolchain } from "../commands/create-new-app/types";
 import { getDatabaseDriver } from "../features/database-drivers";
@@ -46,7 +36,7 @@ export function isInsidePnpmWorkspace(targetPath: string): boolean {
   let dir = path.dirname(path.resolve(targetPath));
 
   while (true) {
-    if (existsSync(path.join(dir, "pnpm-workspace.yaml"))) return true;
+    if (fs.sync.exists(path.join(dir, "pnpm-workspace.yaml"))) return true;
     const parent = path.dirname(dir);
     if (parent === dir) return false;
     dir = parent;
@@ -73,18 +63,18 @@ export class App {
   }
 
   public use(templateName: Template) {
-    copyDirectory(template(templateName), this.path);
+    fs.sync.dirs.copy(template(templateName), this.path);
 
-    if (fileExists(this.path + "/.env.example")) {
-      copyFile(this.path + "/.env.example", this.path + "/.env");
+    if (fs.sync.files.exists(this.path + "/.env.example")) {
+      fs.sync.files.copy(this.path + "/.env.example", this.path + "/.env");
     }
 
-    renameFile(this.path + "/_.gitignore", this.path + "/.gitignore");
+    fs.sync.files.move(this.path + "/_.gitignore", this.path + "/.gitignore");
 
     // Inside an existing pnpm workspace the parent owns the policy; a per-app
     // workspace file would nest a second workspace root.
     if (isInsidePnpmWorkspace(this.path)) {
-      rmSync(path.join(this.path, "pnpm-workspace.yaml"), { force: true });
+      fs.sync.files.remove(path.join(this.path, "pnpm-workspace.yaml"));
     } else if (getPackageManager() === "pnpm") {
       this.fitPnpmSettingsToVersion(BASE_PNPM_BUILD_APPROVALS);
     }
@@ -106,25 +96,25 @@ export class App {
       // pnpm 7-10.4 refuse a workspace file without `packages:`, and adding
       // one breaks `pnpm add` in the app. The template's other setting,
       // minimumReleaseAgeExclude, does not exist before pnpm 10.16.
-      rmSync(workspacePath, { force: true });
+      fs.sync.files.remove(workspacePath);
       const packageJsonPath = path.join(this.path, "package.json");
-      const packageJson = getJsonFile(packageJsonPath) as Record<string, unknown>;
-      putJsonFile(packageJsonPath, mergePackageJsonBuildApprovals(packageJson, packages));
+      const packageJson = fs.sync.files.getJson(packageJsonPath) as Record<string, unknown>;
+      fs.sync.files.putJson(packageJsonPath, mergePackageJsonBuildApprovals(packageJson, packages));
       // Drop any cached copy so later package.json edits start from this one.
       delete this.jsonFiles[path.resolve(packageJsonPath)];
       return;
     }
 
-    if (!fileExists(workspacePath)) return;
+    if (!fs.sync.files.exists(workspacePath)) return;
 
-    const current = getFile(workspacePath) as string;
+    const current = fs.sync.files.get(workspacePath);
     let next = mergePnpmBuildApprovals(current, packages);
 
     if (layout === "onlyBuiltDependencies") {
       next = mergeOnlyBuiltDependencies(next, packages);
     }
 
-    if (next !== current) putFile(workspacePath, next);
+    if (next !== current) fs.sync.files.put(workspacePath, next);
   }
 
   public init() {
@@ -160,12 +150,12 @@ export class App {
   public removeReleaseAgeExclusion() {
     const workspacePath = path.join(this.path, "pnpm-workspace.yaml");
 
-    if (!fileExists(workspacePath)) return this;
+    if (!fs.sync.files.exists(workspacePath)) return this;
 
-    const current = getFile(workspacePath) as string;
+    const current = fs.sync.files.get(workspacePath);
     const next = removeReleaseAgeExclusion(current);
 
-    if (next !== current) putFile(workspacePath, next);
+    if (next !== current) fs.sync.files.put(workspacePath, next);
 
     return this;
   }
@@ -199,8 +189,9 @@ export class App {
 
     const content: any = pkg.content;
 
-    const warlockVersion: string = (getJsonFile(packageRoot("package.json")) as { version: string })
-      .version;
+    const warlockVersion: string = (
+      fs.sync.files.getJson(packageRoot("package.json")) as { version: string }
+    ).version;
     const defaultRange = fallbackRange(warlockVersion);
 
     for (const field of ["dependencies", "devDependencies"] as const) {
@@ -246,14 +237,14 @@ export class App {
     pkg.save();
 
     for (const fileName of [".oxlintrc.json", ".oxfmtrc.json", ".oxfmtignore"]) {
-      copyFile(
+      fs.sync.files.copy(
         packageRoot("templates", "toolchains", "oxc", fileName),
         path.join(this.path, fileName),
       );
     }
 
     for (const fileName of ["settings.json", "extensions.json"]) {
-      copyFile(
+      fs.sync.files.copy(
         packageRoot("templates", "toolchains", "oxc", ".vscode", fileName),
         path.join(this.path, ".vscode", fileName),
       );
@@ -292,22 +283,22 @@ export class App {
 
     // Pin the driver package into dependencies (idempotent — never downgrade).
     const packageJsonPath = path.resolve(this.path, "package.json");
-    const packageJson = getJsonFile(packageJsonPath) as {
+    const packageJson = fs.sync.files.getJson(packageJsonPath) as {
       dependencies?: Record<string, string>;
     };
     packageJson.dependencies = packageJson.dependencies ?? {};
     if (!packageJson.dependencies[driver.package]) {
       packageJson.dependencies[driver.package] = driver.packageVersion;
-      putJsonFile(packageJsonPath, packageJson);
+      fs.sync.files.putJson(packageJsonPath, packageJson);
     }
 
     // Both files carry the driver defaults: `.env` is what runs, `.env.example`
     // is what the next developer copies.
     for (const fileName of [".env", ".env.example"]) {
       const envPath = this.path + "/" + fileName;
-      if (!fileExists(envPath)) continue;
+      if (!fs.sync.files.exists(envPath)) continue;
 
-      let envContent = getFile(envPath) as string;
+      let envContent = fs.sync.files.get(envPath);
 
       envContent = envContent.replace(/DB_PORT=\d+/, `DB_PORT=${driver.defaultPort}`);
 
@@ -325,7 +316,7 @@ export class App {
         envContent = envContent.replace(/^DB_AUTH=.*\r?\n?/m, "");
       }
 
-      putFile(envPath, envContent);
+      fs.sync.files.put(envPath, envContent);
     }
 
     return this;
@@ -354,23 +345,21 @@ export class App {
     const databasePath = path.resolve(configDir, "database.ts");
     const postgresVariantPath = path.resolve(configDir, "database.postgres.ts");
 
-    if (driverValue === "postgres" && fileExists(postgresVariantPath)) {
-      putFile(databasePath, getFile(postgresVariantPath) as string);
+    if (driverValue === "postgres" && fs.sync.files.exists(postgresVariantPath)) {
+      fs.sync.files.put(databasePath, fs.sync.files.get(postgresVariantPath));
 
       const envPath = this.path + "/.env";
 
-      if (fileExists(envPath)) {
-        const envContent = getFile(envPath) as string;
+      if (fs.sync.files.exists(envPath)) {
+        const envContent = fs.sync.files.get(envPath);
         // Drop the Mongo-only DB_AUTH line entirely (its whole line, so no blank
         // gap is left behind). Postgres has no authSource concept.
-        putFile(envPath, envContent.replace(/^DB_AUTH=.*\r?\n?/m, ""));
+        fs.sync.files.put(envPath, envContent.replace(/^DB_AUTH=.*\r?\n?/m, ""));
       }
     }
 
     // Whatever the driver, no per-driver variant may survive into the scaffold.
-    if (fileExists(postgresVariantPath)) {
-      unlinkSync(postgresVariantPath);
-    }
+    fs.sync.files.remove(postgresVariantPath);
 
     return this;
   }
@@ -390,11 +379,7 @@ export class App {
     const configDir = path.resolve(this.path, "src/config");
 
     for (const fileName of ["database.ts", "database.tsx", "database.postgres.ts"]) {
-      const filePath = path.resolve(configDir, fileName);
-
-      if (fileExists(filePath)) {
-        unlinkSync(filePath);
-      }
+      fs.sync.files.remove(path.resolve(configDir, fileName));
     }
 
     return this;
@@ -423,7 +408,7 @@ export class App {
   public removeDatabaseModules() {
     const remove = (relativePath: string) => {
       const target = path.resolve(this.path, relativePath);
-      if (existsSync(target)) rmSync(target, { recursive: true, force: true });
+      fs.sync.dirs.remove(target);
     };
 
     for (const entry of ["src/app/users", "src/app/auth", "src/app/posts", "src/config/auth.ts"]) {
@@ -432,13 +417,13 @@ export class App {
 
     const write = (relativePath: string, transform: (content: string) => string) => {
       const target = path.resolve(this.path, relativePath);
-      if (!fileExists(target)) return;
-      const content = getFile(target) as string;
+      if (!fs.sync.files.exists(target)) return;
+      const content = fs.sync.files.get(target);
       const next = transform(content);
-      if (next !== content) putFile(target, next);
+      if (next !== content) fs.sync.files.put(target, next);
     };
 
-    putFile(
+    fs.sync.files.put(
       path.resolve(this.path, "warlock.config.ts"),
       `import { defineConfig } from "@warlock.js/core";
 
@@ -469,7 +454,7 @@ export default defineConfig({
     }
 
     const packageJsonPath = path.resolve(this.path, "package.json");
-    const packageJson = getJsonFile(packageJsonPath) as {
+    const packageJson = fs.sync.files.getJson(packageJsonPath) as {
       dependencies?: Record<string, string>;
       scripts?: Record<string, string>;
     };
@@ -489,7 +474,7 @@ export default defineConfig({
       delete packageJson.scripts?.[script];
     }
 
-    putJsonFile(packageJsonPath, packageJson);
+    fs.sync.files.putJson(packageJsonPath, packageJson);
     delete this.jsonFiles[path.resolve(packageJsonPath)];
 
     write("README.md", (content) =>
@@ -523,7 +508,7 @@ export default defineConfig({
   ) {
     const remove = (relativePath: string) => {
       const target = path.resolve(this.path, relativePath);
-      if (existsSync(target)) rmSync(target, { recursive: true, force: true });
+      fs.sync.dirs.remove(target);
     };
 
     if (!useWeb) {
@@ -537,9 +522,7 @@ export default defineConfig({
         "e2e/home.e2e.ts",
         "src/app/contact",
         "src/app/locale",
-        "src/shared/contact.schema.ts",
-        "src/shared/locale.schema.ts",
-        "src/shared/locales.ts",
+        "src/shared",
         "postcss.config.mjs",
         "skills/web-code-standards",
       ]) {
@@ -548,24 +531,23 @@ export default defineConfig({
 
       for (const envFile of [".env", ".env.example"]) {
         const envPath = path.resolve(this.path, envFile);
-        if (!existsSync(envPath)) continue;
+        if (!fs.sync.exists(envPath)) continue;
 
-        putFile(
+        fs.sync.files.put(
           envPath,
-          (getFile(envPath) as string).replace(
-            /^# Page cache namespace[^\n]*\r?\nPAGE_CACHE_NAMESPACE=\r?\n/m,
-            "",
-          ),
+          fs.sync.files
+            .get(envPath)
+            .replace(/^# Page cache namespace[^\n]*\r?\nPAGE_CACHE_NAMESPACE=\r?\n/m, ""),
         );
       }
 
       const agentsPath = path.resolve(this.path, "AGENTS.md");
-      const agents = getFile(agentsPath) as string;
-      putFile(agentsPath, agents.replace(/^.*\*\*web-code-standards\*\*.*\r?\n/m, ""));
+      const agents = fs.sync.files.get(agentsPath);
+      fs.sync.files.put(agentsPath, agents.replace(/^.*\*\*web-code-standards\*\*.*\r?\n/m, ""));
 
       const tsconfigPath = path.resolve(this.path, "tsconfig.json");
-      const tsconfig = getFile(tsconfigPath) as string;
-      putFile(
+      const tsconfig = fs.sync.files.get(tsconfigPath);
+      fs.sync.files.put(
         tsconfigPath,
         tsconfig
           .replace('      "web/*": ["./src/web/*"],\n', "")
@@ -580,7 +562,7 @@ export default defineConfig({
     remove("src/app/home/routes.ts");
 
     const packageJsonPath = path.resolve(this.path, "package.json");
-    const packageJson = getJsonFile(packageJsonPath) as {
+    const packageJson = fs.sync.files.getJson(packageJsonPath) as {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
     };
@@ -594,7 +576,9 @@ export default defineConfig({
         versions["@warlock.js/web"] ??
         versions["@warlock.js/core"] ??
         packageJson.dependencies?.["@warlock.js/core"] ??
-        fallbackRange((getJsonFile(packageRoot("package.json")) as { version: string }).version),
+        fallbackRange(
+          (fs.sync.files.getJson(packageRoot("package.json")) as { version: string }).version,
+        ),
       "@mongez/http": "^3.5.2",
       "@mongez/react-form": "^4.1.0",
     };
@@ -608,18 +592,21 @@ export default defineConfig({
         tailwindcss: "^4.1.16",
       };
     }
-    putJsonFile(packageJsonPath, packageJson);
+    fs.sync.files.putJson(packageJsonPath, packageJson);
 
     if (withoutTailwind) {
       remove("postcss.config.mjs");
       const cssPath = path.resolve(this.path, "src/web/app.css");
-      if (existsSync(cssPath)) {
-        putFile(cssPath, (getFile(cssPath) as string).replace(/^@import "tailwindcss";\r?\n/m, ""));
+      if (fs.sync.exists(cssPath)) {
+        fs.sync.files.put(
+          cssPath,
+          fs.sync.files.get(cssPath).replace(/^@import "tailwindcss";\r?\n/m, ""),
+        );
       }
     }
 
     const configPath = path.resolve(this.path, "warlock.config.ts");
-    const config = getFile(configPath) as string;
+    const config = fs.sync.files.get(configPath);
     if (!config.includes('"@warlock.js/web/connector"')) {
       // Inserted in sorted position, not prepended. The generated app formats
       // with `@ianvs/prettier-plugin-sort-imports`, so an import pushed to the top
@@ -633,12 +620,15 @@ export default defineConfig({
         "@warlock.js/web/connector",
       );
 
-      putFile(
+      fs.sync.files.put(
         configPath,
-        withConnector.replace(
-          "export default defineConfig({",
-          "export default defineConfig({\n  connectors: [webConnector()],",
-        ),
+        // A web page includes React, the kit provider and generated form controls.
+        withConnector
+          .replace('js: "150kb"', withoutTailwind ? 'js: "200kb"' : 'js: "175kb"')
+          .replace(
+            "export default defineConfig({",
+            "export default defineConfig({\n  connectors: [webConnector()],",
+          ),
       );
     }
 
@@ -661,9 +651,9 @@ export default defineConfig({
    */
   public configureAgentKitTargets(agents: string[]) {
     const packageJsonPath = path.resolve(this.path, "package.json");
-    if (!fileExists(packageJsonPath)) return this;
+    if (!fs.sync.files.exists(packageJsonPath)) return this;
 
-    const packageJson = getJsonFile(packageJsonPath) as {
+    const packageJson = fs.sync.files.getJson(packageJsonPath) as {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
       agentKit?: { targets?: string[]; pick?: Record<string, true | string[]> };
@@ -681,7 +671,7 @@ export default defineConfig({
       ...(isDefault ? {} : { targets: agents }),
       pick: Object.fromEntries(Object.entries(pick).sort(([a], [b]) => a.localeCompare(b))),
     };
-    putJsonFile(packageJsonPath, packageJson);
+    fs.sync.files.putJson(packageJsonPath, packageJson);
     delete this.jsonFiles[packageJsonPath];
 
     return this;
@@ -736,9 +726,9 @@ export default defineConfig({
   public pinViteResolution() {
     const packageJsonPath = path.resolve(this.path, "package.json");
 
-    if (!fileExists(packageJsonPath)) return false;
+    if (!fs.sync.files.exists(packageJsonPath)) return false;
 
-    const packageJson = getJsonFile(packageJsonPath) as {
+    const packageJson = fs.sync.files.getJson(packageJsonPath) as {
       dependencies?: Record<string, string>;
       devDependencies?: Record<string, string>;
       resolutions?: Record<string, string>;
@@ -759,7 +749,7 @@ export default defineConfig({
     packageJson.resolutions = { ...packageJson.resolutions, vite: viteRange };
     packageJson.overrides = { ...packageJson.overrides, vite: viteRange };
 
-    putJsonFile(packageJsonPath, packageJson);
+    fs.sync.files.putJson(packageJsonPath, packageJson);
 
     return true;
   }
@@ -840,7 +830,7 @@ export class FileManager {
   }
 
   protected parseContent() {
-    this.content = getFile(this.filePath) as string;
+    this.content = fs.sync.files.get(this.filePath);
   }
 
   public replace(search: string, replace: string) {
@@ -856,17 +846,17 @@ export class FileManager {
   }
 
   public save() {
-    putFile(this.filePath, this.content);
+    fs.sync.files.put(this.filePath, this.content);
   }
 }
 
 export class JsonFileManager extends FileManager {
   protected parseContent() {
-    this.content = getJsonFile(this.filePath);
+    this.content = fs.sync.files.getJson(this.filePath);
   }
 
   public save() {
-    putJsonFile(this.filePath, this.content);
+    fs.sync.files.putJson(this.filePath, this.content);
   }
 
   public has(key: string) {
