@@ -591,7 +591,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `docs/src/content/docs/v/latest/devtools/panels.mdx` - Registering a panel - Add your own tab to the devtools dashboard, with data routes behind the devtools guard an…
 - `docs/src/content/docs/v/latest/devtools/production.mdx` - Devtools in production - Run the devtools monitor in production at a secret path, behind accounts with two-factor …
 - `docs/src/content/docs/v/latest/devtools/security.mdx` - Devtools security - How the production monitor is protected, what it logs, what it keeps and for how long, an…
-- `docs/src/content/docs/v/latest/fs/essentials/01-the-helpers.md` - The fs object - The mental model behind @warlock.js/fs — one async fs facade with files, dirs, lazy handl…
+- `docs/src/content/docs/v/latest/fs/essentials/01-the-helpers.md` - The fs object - The mental model behind @warlock.js/fs — one fs facade with files, dirs, lazy handles, ha…
 - `docs/src/content/docs/v/latest/fs/essentials/02-atomic-vs-non-atomic.md` - Atomic vs non-atomic writes - When fs.files.put is fine and when you need { atomic: true } — concurrent readers, file w…
 - `docs/src/content/docs/v/latest/fs/getting-started/01-introduction.md` - Introduction - What @warlock.js/fs is and why — one fs object with node:fs&#x27;s power and sane default…
 - `docs/src/content/docs/v/latest/fs/getting-started/02-installation.mdx` - Installation - Install @warlock.js/fs standalone in any Node project, or pick it up through @warlock.js/…
@@ -3877,14 +3877,14 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - i, be, ce, me, C, pe, ve, xe
+- `packages/devtools/ui/dashboard/assets/app.js` - be, C, me, ve, xe, ye, b, le
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
 - `packages/devtools/vitest.integration.config.ts` - devtools/vitest.integration.config.ts
 - `packages/devtools/vitest.ui.config.ts`
 
-## packages/fs (33 test files not listed)
+## packages/fs (35 test files not listed)
 
 - `packages/fs/README.md`
 - `packages/fs/scripts/generate-llms.mjs` - fs/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
@@ -3894,7 +3894,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/fs/skills/multi-file-transactions/SKILL.md` - multi-file-transactions - Use fs.transaction, fs.openTransactions, fs.inspectTransactions and fs.read for cooperati…
 - `packages/fs/skills/read-a-folder-confined/SKILL.md` - read-a-folder-confined - Read a folder you do not control (user-chosen import folder, uploaded archive extracted t…
 - `packages/fs/skills/read-and-write-files/SKILL.md` - read-and-write-files - Read and write files — getFile / getFileAsync / getJsonFile / putFile (auto-creates paren…
-- `packages/fs/skills/use-the-fs-facade/SKILL.md` - use-the-fs-facade - Use the ergonomic `fs` shorthand facade in `@warlock.js/fs` — `fs.files.*` (file ops), `f…
+- `packages/fs/skills/use-the-fs-facade/SKILL.md` - use-the-fs-facade - Use `fs.files`, `fs.dirs`, file and directory handles, `fs.hash`, and the blocking `fs.sy…
 - `packages/fs/skills/write-atomically/SKILL.md` - write-atomically - Atomic file writes via atomicWriteAsync(path, content) — writes to a uniquely-named sibli…
 - `packages/fs/src/atomic-write-error.ts` - AtomicWriteError
 - `packages/fs/src/atomic.ts` - atomicWriteAsync, atomicWriteJsonAsync
@@ -3908,10 +3908,17 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/fs/src/facade/directory.ts` - Directory
 - `packages/fs/src/facade/dirs.ts` - facade/dirs.ts, walk, collect, ensure, remove, empty, exists, copy
 - `packages/fs/src/facade/file.ts` - File, facade/file.ts, dirPathOf
-- `packages/fs/src/facade/files.ts` - isENOENT, isPlainObject, isLiteralObject, DANGEROUS_KEYS, stripDangerousKeys, deepMerge, get, getJson
+- `packages/fs/src/facade/files.ts` - isENOENT, get, getJson, putJson, create, createJson, exists, remove
 - `packages/fs/src/facade/fs.ts` - fs
+- `packages/fs/src/facade/merge-values.ts` - isPlainObject, isLiteralObject, DANGEROUS_KEYS, stripDangerousKeys, deepMerge, mergeValues
 - `packages/fs/src/facade/options.ts` - ReadOptions, ReadJsonOptions, WriteOptions, WriteJsonOptions, MergeJsonOptions, CopyOptions, MoveOptions, ListOptions
 - `packages/fs/src/facade/standard-schema.ts` - StandardSchemaV1, StandardSchemaIssue, StandardSchemaResult, JsonSchemaValidationError, validateAgainstSchema
+- `packages/fs/src/facade/sync-directory.ts` - SyncDirectory
+- `packages/fs/src/facade/sync-dirs.ts` - walk, collect, hash, syncDirs
+- `packages/fs/src/facade/sync-file.ts` - SyncFile, dirPathOf
+- `packages/fs/src/facade/sync-files.ts` - get, requireSync, getJson, put, putJson, append, ensure, readLines
+- `packages/fs/src/facade/sync-move.ts` - moveSync
+- `packages/fs/src/facade/write-content.ts` - temporaryPath, rethrowWriteError, writeContent, writeStagedSync
 - `packages/fs/src/hash.ts` - HashAlgorithm, src/hash.ts, hashFileAsync, hashFile, hashString, hashBuffer, hashFileSmallAsync
 - `packages/fs/src/index.ts` - fs/src/index.ts
 - `packages/fs/src/list.ts` - listAsync, list, listFilesAsync, listFiles, listDirectoriesAsync, listDirectories
@@ -3919,13 +3926,13 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/fs/src/read.ts` - getFileAsync, getFile, getJsonFileAsync, getJsonFile, isTransientLock
 - `packages/fs/src/remove.ts` - unlinkAsync, unlink, removeDirectoryAsync, removeDirectory
 - `packages/fs/src/rename.ts` - renameFileAsync, renameFile
-- `packages/fs/src/retry-rename.ts` - RenameRetryOptions, RETRYABLE_CODES, renameRetryDelays, isRetryableRenameError, delay, renameWithRetry
+- `packages/fs/src/retry-rename.ts` - RenameRetryOptions, RETRYABLE_CODES, renameRetryDelays, isRetryableRenameError, delay, renameWithRetry, renameSyncWithRetry
 - `packages/fs/src/stats.ts` - lastModifiedAsync, lastModified, statsAsync, stats
 - `packages/fs/src/transaction-lock.ts` - Ticket, pause, hasCode, readTicket, withTransactionLock
 - `packages/fs/src/transaction-store.ts` - Image, Change, Journal, Head, metadataName, digest, journalPath, headPath
 - `packages/fs/src/transaction-types.ts` - TransactionOptions, TransactionWriteOptions, FileTransaction, TransactionReadOptions, TransactionInspection, FsTransactionError
 - `packages/fs/src/transaction.ts` - StagedTransaction, TransactionRoot, validateOptions, jsonResult, resultOf, replay, transactionAsync, inspectTransactionsAsync
-- `packages/fs/src/write.ts` - src/write.ts, putFileAsync, putFile, putJsonFileAsync, putJsonFile, renameSyncWithRetry
+- `packages/fs/src/write.ts` - src/write.ts, putFileAsync, putFile, putJsonFileAsync, putJsonFile
 - `packages/fs/tests/helpers.ts` - tests/helpers.ts, withTempDir
 - `packages/fs/vitest.config.ts` - fs/vitest.config.ts
 
