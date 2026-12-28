@@ -2417,12 +2417,12 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/cli/commands/generate/generators/endpoint.generator.ts` - SchemaModuleLoader, SchemaLike, EndpointInputError, METHODS, loadSchemaModuleWithAppLoader, isSchemaLike, fail, pickSchemaExport
 - `packages/core/src/cli/commands/generate/generators/migration.generator.ts` - createMigrationFile, generateMigration
 - `packages/core/src/cli/commands/generate/generators/model.generator.ts` - generateModel
-- `packages/core/src/cli/commands/generate/generators/module.generator.ts` - generateModule
+- `packages/core/src/cli/commands/generate/generators/module.generator.ts` - generateModule, onlyFormSchemas
 - `packages/core/src/cli/commands/generate/generators/repository.generator.ts` - generateRepository
 - `packages/core/src/cli/commands/generate/generators/resource.generator.ts` - generateResource
 - `packages/core/src/cli/commands/generate/generators/service.generator.ts` - generateService
 - `packages/core/src/cli/commands/generate/generators/use-case.generator.ts` - generateUseCase
-- `packages/core/src/cli/commands/generate/generators/web.generator.ts` - webPath, writeFiles, generatePage, webFields, generateForm, listFilters, createCrudUiGenerator, generateCrudUi
+- `packages/core/src/cli/commands/generate/generators/web.generator.ts` - webPath, writeFiles, generatePage, webFields, readFormFields, generateForm, listFilters, createCrudUiGenerator
 - `packages/core/src/cli/commands/generate/templates/endpoint-stubs.ts` - EndpointMethod, EndpointAccess, EndpointSpec, endpointLabel, endpointStatus, successMessageKey, successMessage, resourceResponseKey
 - `packages/core/src/cli/commands/generate/templates/stubs.ts` - templates/stubs.ts, controllerStub, crudCreateControllerStub, crudUpdateControllerStub, crudListControllerStub, crudShowControllerStub, crudDeleteControllerStub, crudRoutesStub
 - `packages/core/src/cli/commands/generate/templates/web-stubs.ts` - WebField, WebFiles, pageFiles, inputImport, formFiles, crudFiles
@@ -3324,7 +3324,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/create-warlock/index.dev.js` - main
 - `packages/create-warlock/index.dev.ts` - main
 - `packages/create-warlock/scripts/check-resolver-boundaries.mjs` - IGNORED_DIRECTORIES, stripJsonComments, isInside, realPath, packageRoots, filesInPackage, aliasTargets, addViolation
-- `packages/create-warlock/scripts/format-check-template.mjs` - packageRoot, templateRoot, checkedRoot, shouldWrite, options, collectFiles, files, defective
+- `packages/create-warlock/scripts/format-check-template.mjs` - packageRoot, templateRoot, templates, shouldWrite, options, collectFiles, files, defective
 - `packages/create-warlock/scripts/generate-llms.mjs` - create-warlock/scripts/generate-llms.mjs, scriptDir, pkgRoot, skillsDir, llmsTxtPath, llmsFullPath, pkgJson, shortName
 - `packages/create-warlock/scripts/sync-design-system.mjs` - packageRoot, SHARED_FILES, collect, payloadFor, shadcn, mantine
 - `packages/create-warlock/scripts/test.mjs` - create-warlock/scripts/test.mjs, root, workspaceRoot, phases
@@ -3494,11 +3494,13 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/create-warlock/templates/warlock/src/app/auth/utils/types.ts` - OTPChannel, OTPType, auth/utils/types.ts
 - `packages/create-warlock/templates/warlock/src/app/contact/controllers/contact.controller.ts` - ContactSchema, contactController
 - `packages/create-warlock/templates/warlock/src/app/contact/routes.ts` - contact/routes.ts
+- `packages/create-warlock/templates/warlock/src/app/contact/schema/contact.schema.ts` - contactSchema
 - `packages/create-warlock/templates/warlock/src/app/home/controllers/home-page.controller.ts` - homePageController
 - `packages/create-warlock/templates/warlock/src/app/home/routes.ts` - home/routes.ts
 - `packages/create-warlock/templates/warlock/src/app/home/services/home.service.ts` - HomePageData, capabilities, packages, getHomeService
 - `packages/create-warlock/templates/warlock/src/app/locale/controllers/locale.controller.ts` - localeController
 - `packages/create-warlock/templates/warlock/src/app/locale/routes.ts` - locale/routes.ts
+- `packages/create-warlock/templates/warlock/src/app/locale/schema/locale.schema.ts` - LocaleSchema, localeSchema
 - `packages/create-warlock/templates/warlock/src/app/posts/controllers/create-new-post.controller.ts` - createNewPostController
 - `packages/create-warlock/templates/warlock/src/app/posts/controllers/update-post.controller.ts` - updatePostController
 - `packages/create-warlock/templates/warlock/src/app/posts/models/post/migrations/09-01-2026_02-07-51-post.migration.ts`
@@ -3541,8 +3543,6 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/create-warlock/templates/warlock/src/config/tests.ts` - warlock/src/config/tests.ts, testsConfigurations
 - `packages/create-warlock/templates/warlock/src/config/validation.ts` - config/validation.ts, validationConfigurations
 - `packages/create-warlock/templates/warlock/src/config/web.ts` - webConfigurations
-- `packages/create-warlock/templates/warlock/src/shared/contact.schema.ts` - contactSchema
-- `packages/create-warlock/templates/warlock/src/shared/locale.schema.ts` - LocaleSchema, localeSchema
 - `packages/create-warlock/templates/warlock/src/shared/locales.ts` - LocaleCode, localeCodes, isLocaleCode
 - `packages/create-warlock/templates/warlock/src/web/404.page.tsx` - NotFoundPage
 - `packages/create-warlock/templates/warlock/src/web/404.setup.ts` - config
@@ -3877,7 +3877,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - be, C, me, ve, xe, ye, b, le
+- `packages/devtools/ui/dashboard/assets/app.js` - t, pe, p, a, b, d, l, m
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
