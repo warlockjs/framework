@@ -140,6 +140,77 @@
   ],
   "releases": [
     {
+      "version": "5.79.0",
+      "id": "v5-79-0",
+      "date": "December 28, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "Use <code>fs.sync</code> to read, write and inspect files synchronously in CLI tools and build scripts.",
+      "highlights": [
+        "Use the same file and directory operations with <code>fs.sync.files</code> and <code>fs.sync.dirs</code>. Handles such as <code>fs.sync.file(path)</code> stay synchronous when you copy, move or navigate.",
+        "If two writers call <code>create</code> at the same time, only one can claim the path. The other receives <code>EEXIST</code> and the first writer’s data stays intact.",
+        "<code>prepend</code> preserves binary data. Atomic writes respect the text encoding and <code>ensureDir: false</code>. Neither <code>ensure</code> nor <code>touch</code> truncates a file created concurrently."
+      ],
+      "upgradeNotes": [
+        "Keep request handlers asynchronous. Use the async API for cross-device moves, transactions, schema validation and confined reads.",
+        "Atomic and Buffer writes with overwrite disabled require filesystem support for hard links."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.79.0-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/fs",
+          "slug": "fs",
+          "total": 4,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 1
+            },
+            {
+              "type": "Fixed",
+              "n": 3
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "<code>fs.sync</code> provides blocking file, directory, existence and hash operations plus lazy <code>SyncFile</code> and <code>SyncDirectory</code> handles for CLI and build scripts."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>fs.files.create</code>, <code>createJson</code> and writes with <code>overwrite: false</code> now claim the destination exclusively. Concurrent creators receive <code>EEXIST</code> if another writer wins. Atomic and Buffer exclusive writes require hard links."
+            },
+            {
+              "type": "Fixed",
+              "html": "Async <code>prepend</code> preserves binary data. Atomic writes through <code>fs.files.put</code> respect <code>encoding</code> and <code>ensureDir: false</code>."
+            },
+            {
+              "type": "Fixed",
+              "html": "Async <code>ensure</code> and <code>touch</code> preserve a file another writer creates during the operation."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Added",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Added",
+              "html": "The offline notes bundled with <code>warlock release-notes</code> include the <code>fs.sync</code> examples, when to use async IO and the filesystem requirements for exclusive writes."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.78.0",
       "id": "v5-78-0",
       "date": "December 24, 2026",

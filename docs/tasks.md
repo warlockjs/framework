@@ -28,6 +28,9 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 
 ## Next release
 
+**5.79.0 shipped 2026-12-28** (release commit `9bfc1cb4d`, publish run 52272446613).
+Blocking filesystem operations via `fs.sync`, exclusive file creation and binary-safe prepends.
+
 **5.78.0 shipped 2026-12-24** (release commit `0c2ffaa45`, publish run 51587009263; T-377 and T-378, in `tasks.completed.md`).
 
 **5.77.1 shipped 2026-12-24** (release commit `a3bc788ac`, publish run 51487455592; T-372..T-376, in `tasks.completed.md`).

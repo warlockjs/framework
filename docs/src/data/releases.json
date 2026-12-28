@@ -1,4 +1,19 @@
 {
+  "5.79.0": {
+    "publishedAt": "2026-12-28T10:41:09.596Z",
+    "matrix": "none",
+    "headline": "Use `fs.sync` to read, write and inspect files synchronously in CLI tools and build scripts.",
+    "highlights": [
+      "Use the same file and directory operations with `fs.sync.files` and `fs.sync.dirs`. Handles such as `fs.sync.file(path)` stay synchronous when you copy, move or navigate.",
+      "If two writers call `create` at the same time, only one can claim the path. The other receives `EEXIST` and the first writer’s data stays intact.",
+      "`prepend` preserves binary data. Atomic writes respect the text encoding and `ensureDir: false`. Neither `ensure` nor `touch` truncates a file created concurrently."
+    ],
+    "upgradeNotes": [
+      "Keep request handlers asynchronous. Use the async API for cross-device moves, transactions, schema validation and confined reads.",
+      "Atomic and Buffer writes with overwrite disabled require filesystem support for hard links."
+    ],
+    "featured": ["@warlock.js/fs"]
+  },
   "5.78.0": {
     "publishedAt": "2026-12-24T13:06:04.812Z",
     "matrix": "none",
