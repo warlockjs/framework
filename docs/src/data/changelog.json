@@ -140,6 +140,114 @@
   ],
   "releases": [
     {
+      "version": "5.79.1",
+      "id": "v5-79-1",
+      "date": "December 28, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "Generated forms and CRUD pages now type-check with both shadcn and Mantine.",
+      "highlights": [
+        "Forms share validation rules with their feature in src/app. Generating a form from an existing schema keeps the schema and selects controls for its fields.",
+        "Repeated forms and delete actions use distinct control IDs. Submit buttons receive a name and a label.",
+        "Both web starters pass their format checks. API-only projects omit the empty src/shared folder."
+      ],
+      "upgradeNotes": [
+        "Existing projects keep their files and build settings. To update a generated form by hand, give each control an ID and a name, pass button text in label and use the app/* alias for feature schemas.",
+        "New web projects enforce first-visit JavaScript limits of 175kb with shadcn or 200kb with Mantine. The CSS limit remains 50kb."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.79.1-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 4,
+          "counts": [
+            {
+              "type": "Changed",
+              "n": 1
+            },
+            {
+              "type": "Fixed",
+              "n": 3
+            }
+          ],
+          "items": [
+            {
+              "type": "Changed",
+              "html": "<code>warlock generate form</code> writes the schema inside a feature: <code>src/app/&lt;module&gt;/schema/&lt;name&gt;.schema.ts</code> with <code>--module</code>, and <code>src/app/&lt;name&gt;/schema/&lt;name&gt;.schema.ts</code> without it. It used to write to <code>src/shared/schema</code>. Files generated earlier stay where they are and keep working. A schema that already exists is kept; <code>--force</code> replaces it."
+            },
+            {
+              "type": "Fixed",
+              "html": "Generated forms, filters and CRUD actions pass unique IDs, names and labels to the starter controls in both UI kits. A form reuses the fields of an existing schema and preserves it when you regenerate the UI."
+            },
+            {
+              "type": "Fixed",
+              "html": "You can generate a module after creating a standalone form in its schema folder."
+            },
+            {
+              "type": "Fixed",
+              "html": "Both UI kits and the Mantine starter root follow the app formatter. The Git diff and directory link tests work with Windows line endings and standard directory permissions."
+            }
+          ]
+        },
+        {
+          "name": "create-warlock",
+          "slug": "create-warlock",
+          "total": 5,
+          "counts": [
+            {
+              "type": "Changed",
+              "n": 2
+            },
+            {
+              "type": "Fixed",
+              "n": 3
+            }
+          ],
+          "items": [
+            {
+              "type": "Changed",
+              "html": "The starter's contact and language rules live in their features: <code>src/app/contact/schema/contact.schema.ts</code> and <code>src/app/locale/schema/locale.schema.ts</code>. The page and the server import the same file, and <code>src/shared</code> keeps only <code>locales.ts</code>. Existing projects are not touched."
+            },
+            {
+              "type": "Changed",
+              "html": "The scaffolder reads and writes files through <code>fs.sync</code> from <code>@warlock.js/fs</code>."
+            },
+            {
+              "type": "Fixed",
+              "html": "API-only projects no longer contain an empty <code>src/shared</code> folder."
+            },
+            {
+              "type": "Fixed",
+              "html": "The standalone lockfile supplies <code>fs.sync</code>. Running a script inside the package keeps the local workspace links."
+            },
+            {
+              "type": "Fixed",
+              "html": "The formatter checks both UI kits. New web projects keep the build check in error mode and allow 175kb of JavaScript with shadcn or 200kb with Mantine to accommodate generated forms."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/web",
+          "slug": "web",
+          "total": 1,
+          "counts": [
+            {
+              "type": "Changed",
+              "n": 1
+            }
+          ],
+          "items": [
+            {
+              "type": "Changed",
+              "html": "The form and page action guides keep the shared schema in <code>src/app/&lt;feature&gt;/schema</code> and import it from the page."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.79.0",
       "id": "v5-79-0",
       "date": "December 28, 2026",

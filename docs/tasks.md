@@ -28,6 +28,9 @@ Open work for the framework repository. Finished entries move to `tasks.complete
 
 ## Next release
 
+**5.79.1 shipped 2026-12-28** (release commit `8706baf41`, publish run 52288157065).
+Generated form and CRUD controls, feature schemas, UI kit formatting and standalone scaffolder fixes.
+
 **5.79.0 shipped 2026-12-28** (release commit `9bfc1cb4d`, publish run 52272446613).
 Blocking filesystem operations via `fs.sync`, exclusive file creation and binary-safe prepends.
 

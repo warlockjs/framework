@@ -1,4 +1,19 @@
 {
+  "5.79.1": {
+    "publishedAt": "2026-12-28T12:11:39.613Z",
+    "matrix": "none",
+    "headline": "Generated forms and CRUD pages now type-check with both shadcn and Mantine.",
+    "highlights": [
+      "Forms share validation rules with their feature in src/app. Generating a form from an existing schema keeps the schema and selects controls for its fields.",
+      "Repeated forms and delete actions use distinct control IDs. Submit buttons receive a name and a label.",
+      "Both web starters pass their format checks. API-only projects omit the empty src/shared folder."
+    ],
+    "upgradeNotes": [
+      "Existing projects keep their files and build settings. To update a generated form by hand, give each control an ID and a name, pass button text in label and use the app/* alias for feature schemas.",
+      "New web projects enforce first-visit JavaScript limits of 175kb with shadcn or 200kb with Mantine. The CSS limit remains 50kb."
+    ],
+    "featured": ["@warlock.js/core", "create-warlock"]
+  },
   "5.79.0": {
     "publishedAt": "2026-12-28T10:41:09.596Z",
     "matrix": "none",
