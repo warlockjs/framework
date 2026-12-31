@@ -4,6 +4,14 @@ All notable changes to `@warlock.js/scheduler` are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). `@warlock.js/*` packages are released in lockstep — every package shares the same version number, so a version below may list only the changes that affected this package.
 
+## 5.79.2 - 2026-12-31
+
+### Fixed
+
+- Under `warlock dev`, a hot reload no longer registers a file's jobs a second time: a job added again replaces the previous one with the same name, and a run in progress finishes before the new job starts. A renamed or deleted job keeps running until the dev server restarts.
+- Reloading a file that calls `scheduler.start()` no longer throws "Scheduler is already running."; a new scheduler instance started by the reloaded file stops the previous one.
+- Checking whether a job is due no longer converts the time to the job's timezone, which makes every scheduler tick much cheaper.
+
 ## 5.61.0 - 2026-11-20
 
 ### Added

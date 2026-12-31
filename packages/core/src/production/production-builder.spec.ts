@@ -23,6 +23,8 @@ vi.mock("esbuild", () => ({
   },
 }));
 
+let mockCompilerOptions: Record<string, unknown> = {};
+
 // `tsconfigManager.init()` reads a real tsconfig.json off disk; the fixture
 // app has none, so the manager is stubbed to a no-op with an empty alias map.
 vi.mock("../dev-server/tsconfig-manager", () => ({
@@ -30,6 +32,9 @@ vi.mock("../dev-server/tsconfig-manager", () => ({
     init: vi.fn(),
     baseUrl: ".",
     aliases: {},
+    get tsconfig() {
+      return { compilerOptions: mockCompilerOptions };
+    },
   },
 }));
 
@@ -96,6 +101,7 @@ describe("ProductionBuilder", () => {
     );
 
     mockConnectors = [];
+    mockCompilerOptions = {};
     mockBuildConfig = {
       outdir: path.join(tempRoot, "dist"),
       outFile: "app.js",
@@ -202,5 +208,22 @@ describe("ProductionBuilder", () => {
     const leftovers = (await fs.readdir(tempRoot)).filter((name) => name.includes(".build-"));
 
     expect(leftovers).toEqual([]);
+  }, 60_000);
+
+  it("passes the tsconfig jsx settings to esbuild, below the user's build options", async () => {
+    mockCompilerOptions = { jsx: "react-jsx", jsxImportSource: "preact" };
+
+    await new ProductionBuilder().build();
+
+    expect(esbuildBuildMock.mock.calls.at(-1)![0]).toMatchObject({
+      jsx: "automatic",
+      jsxImportSource: "preact",
+    });
+
+    mockBuildConfig = { ...mockBuildConfig, jsx: "transform" };
+
+    await new ProductionBuilder().build();
+
+    expect(esbuildBuildMock.mock.calls.at(-1)![0]).toMatchObject({ jsx: "transform" });
   }, 60_000);
 });

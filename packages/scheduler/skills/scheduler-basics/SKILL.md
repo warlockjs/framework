@@ -26,7 +26,7 @@ npm install @warlock.js/scheduler
 
 ## Foundations
 
-The 9 things that are true in every scheduler use:
+The 10 things that are true in every scheduler use:
 
 1. **Factory-first.** `import { job, scheduler } from "@warlock.js/scheduler"`. Users do not call `new Job()` directly (it works, but `job()` is the documented surface).
 2. **Default timezone is UTC.** `daily().at("09:00")` fires at 09:00 UTC, regardless of the server's clock. Pin a job to wall-clock with `.inTimezone("America/New_York")`. See the `pin-schedule-timezone` topic.
@@ -37,6 +37,8 @@ The 9 things that are true in every scheduler use:
 7. **`Job.run()` returns a `JobResult`, never throws.** Errors funnel into `result.error`. The scheduler emits `job:error` after all retries are exhausted.
 8. **Jobs run one at a time by default.** Jobs that come due while one runs wait for it, then run in registration order (none is dropped); the tick keeps firing meanwhile. One long job therefore delays the others: use `runInParallel(true, n)` (cap default 10) when jobs are safe to run side by side.
 9. **Tick interval is drift-compensated.** A tick that takes 200 ms is followed by an 800 ms delay so the cadence between tick _starts_ averages `tickInterval`, not `tickInterval + work-time`.
+
+10. **Hot reload replaces jobs by name.** Under `warlock dev`, a job a reloaded file adds again takes the place of the one it added before (a run in progress finishes first; a plain interval such as `everyHour()` runs once right after the reload, `at()` and `cron()` jobs wait for their time), and `start()` may stay in the file. A renamed or deleted job keeps running until the dev server restarts. Outside a reload, same-named jobs both stay.
 
 ## 30-second example
 

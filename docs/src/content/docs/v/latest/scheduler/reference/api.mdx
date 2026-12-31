@@ -201,14 +201,14 @@ typed event emitter. Use the exported `scheduler` singleton, or
 
 ### Job management
 
-| Method                   | Returns            | Purpose                                                                      |
-| ------------------------ | ------------------ | ---------------------------------------------------------------------------- |
-| `addJob(job)`            | `this`             | Register a job. Prepares it immediately if the scheduler is already running. |
-| `addJobs(jobs)`          | `this`             | Register several. Prepares each if already running.                          |
-| `newJob(name, callback)` | `Job`              | Create, register, and return a job in one call.                              |
-| `removeJob(name)`        | `boolean`          | `true` if found and removed.                                                 |
-| `getJob(name)`           | `Job \| undefined` | Look up by name.                                                             |
-| `list()`                 | `readonly Job[]`   | All registered jobs.                                                         |
+| Method                   | Returns            | Purpose                                                                                                                                                                                                      |
+| ------------------------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `addJob(job)`            | `this`             | Register a job. Prepares it immediately if the scheduler is already running. Under `warlock dev`, a reloaded file's job [replaces](../essentials/configuration/#hot-reload-in-development) its previous one. |
+| `addJobs(jobs)`          | `this`             | Register several. Prepares each if already running.                                                                                                                                                          |
+| `newJob(name, callback)` | `Job`              | Create, register, and return a job in one call.                                                                                                                                                              |
+| `removeJob(name)`        | `boolean`          | `true` if found and removed.                                                                                                                                                                                 |
+| `getJob(name)`           | `Job \| undefined` | Look up by name.                                                                                                                                                                                             |
+| `list()`                 | `readonly Job[]`   | All registered jobs.                                                                                                                                                                                         |
 
 ### Configuration
 
@@ -219,11 +219,11 @@ typed event emitter. Use the exported `scheduler` singleton, or
 
 ### Lifecycle
 
-| Method                      | Returns         | Purpose                                                                                                                          |
-| --------------------------- | --------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `start()`                   | `void`          | Prepare all jobs and begin ticking. Emits `scheduler:started`. Throws if already running or if zero jobs are registered.         |
-| `stop()`                    | `void`          | Halt the tick loop immediately (does not wait for in-flight jobs). Emits `scheduler:stopped`. No-op (and silent) if not running. |
-| `shutdown(timeout = 30000)` | `Promise<void>` | Stop, then await in-flight jobs up to `timeout` ms. The timeout is a hard cap — jobs still running after it are abandoned.       |
+| Method                      | Returns         | Purpose                                                                                                                                                                                                     |
+| --------------------------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `start()`                   | `void`          | Prepare all jobs and begin ticking. Emits `scheduler:started`. Throws if already running (except on a [dev reload](../essentials/configuration/#hot-reload-in-development)) or if zero jobs are registered. |
+| `stop()`                    | `void`          | Halt the tick loop immediately (does not wait for in-flight jobs). Emits `scheduler:stopped`. No-op (and silent) if not running.                                                                            |
+| `shutdown(timeout = 30000)` | `Promise<void>` | Stop, then await in-flight jobs up to `timeout` ms. The timeout is a hard cap — jobs still running after it are abandoned.                                                                                  |
 
 ### Getters
 

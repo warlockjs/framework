@@ -661,6 +661,8 @@ application modules, `vi.spyOn`, stubbed environment variables, fake timers, or 
 that keep caches at module level, set `lifetime: "worker-isolated"` instead. The worker
 still boots the framework once and keeps its connectors (database, cache, queue) open for
 every file, and each file additionally starts from a fresh module graph and clean Vitest state.
+The module `utils/locales.json` dictionaries stay registered, so `t()` translates in every file,
+with or without a test server.
 
 ```ts title="src/config/tests.ts"
 export default {

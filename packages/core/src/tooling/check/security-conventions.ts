@@ -12,6 +12,7 @@ import {
   calleeName,
   isFunctionLike,
   isMemberAccess,
+  isValueReference,
   keyName,
   literalString,
   memberName,
@@ -315,31 +316,204 @@ function optionsGuard(node: ast.Node | undefined): "guarded" | "unguarded" | "sp
   return verdict;
 }
 
-/** Whether an enclosing function is a guarded (or public) group callback. */
-function insideGuardedGroup(node: ast.Node, guardWrappers: readonly string[] = []): boolean {
+type NamedFunction = { name: string; exported: boolean; isConst: boolean };
+
+type FileBindings = {
+  /** How many times each name is bound anywhere in the file. */
+  declared: Map<string, number>;
+  references: Map<string, ast.Identifier[]>;
+  /** Names listed in an `export { … }` clause. */
+  exported: Set<string>;
+};
+
+/** What WL9006 knows about one file; the bindings are collected on first need. */
+type RouteScope = {
+  sourceFile: ast.SourceFile;
+  guardWrappers: readonly string[];
+  bindings?: FileBindings;
+  /** Memo per local function; `false` while being resolved, so a cycle never guards. */
+  localGuards: Map<ast.Node, boolean>;
+};
+
+function boundNames(pattern: ast.Node): string[] {
+  if (pattern.type === "Identifier") return [pattern.name];
+  if (pattern.type === "RestElement") return boundNames(pattern.argument);
+  if (pattern.type === "AssignmentPattern") return boundNames(pattern.left);
+  if (pattern.type === "ObjectPattern")
+    return pattern.properties.flatMap((property) =>
+      boundNames(property.type === "RestElement" ? property.argument : property.value),
+    );
+  if (pattern.type === "ArrayPattern")
+    return pattern.elements.flatMap((element) => (element ? boundNames(element) : []));
+
+  return [];
+}
+
+/** The patterns a node binds: declaration names, parameters, imports and catch bindings. */
+function boundPatterns(node: ast.Node): ast.Node[] {
+  if (isFunctionLike(node)) return node.id ? [node.id, ...node.params] : [...node.params];
+  if (node.type === "VariableDeclarator") return [node.id];
+  if (node.type === "ClassDeclaration" || node.type === "ClassExpression")
+    return node.id ? [node.id] : [];
+  if (node.type === "CatchClause") return node.param ? [node.param] : [];
+  if (node.type === "ImportDeclaration") return node.specifiers.map((specifier) => specifier.local);
+
+  return [];
+}
+
+/** `class A { field = name }`, which {@link isValueReference} does not count. */
+function isClassFieldValue(identifier: ast.Identifier): boolean {
+  const parent = ast.parentOf(identifier);
+
+  return parent?.type === "PropertyDefinition" && parent.value === identifier;
+}
+
+function collectBindings(sourceFile: ast.SourceFile): FileBindings {
+  const bindings: FileBindings = {
+    declared: new Map(),
+    references: new Map(),
+    exported: new Set(),
+  };
+
+  // Every child, TypeScript-only nodes included: `walk` skips those, and a use
+  // it missed would let an unguarded route pass.
+  const visit = (node: ast.Node): void => {
+    for (const name of boundPatterns(node).flatMap(boundNames)) {
+      bindings.declared.set(name, (bindings.declared.get(name) ?? 0) + 1);
+    }
+
+    if (node.type === "ExportSpecifier" && node.local.type === "Identifier") {
+      bindings.exported.add(node.local.name);
+    }
+
+    if (node.type === "Identifier" && (isValueReference(node) || isClassFieldValue(node))) {
+      const list = bindings.references.get(node.name);
+
+      if (list) list.push(node);
+      else bindings.references.set(node.name, [node]);
+    }
+
+    ast.forEachChild(node, visit);
+  };
+
+  visit(sourceFile);
+
+  return bindings;
+}
+
+/** The name of a function declaration, or of the variable a function is assigned to. */
+function namedFunction(node: ast.Node): NamedFunction | undefined {
+  if (node.type === "FunctionDeclaration") {
+    return node.id
+      ? { name: node.id.name, exported: ast.hasModifier(node, "export"), isConst: true }
+      : undefined;
+  }
+
+  const declarator = ast.parentOf(node);
+
+  if (
+    !declarator ||
+    !ast.isVariableDeclaration(declarator) ||
+    declarator.init !== node ||
+    !ast.isIdentifier(declarator.id)
+  ) {
+    return undefined;
+  }
+
+  const declaration = ast.parentOf(declarator);
+
+  if (!declaration || !ast.isVariableStatement(declaration)) return undefined;
+
+  return {
+    name: declarator.id.name,
+    exported: ast.hasModifier(declaration, "export"),
+    isConst: declaration.kind === "const",
+  };
+}
+
+/** `guarded(…)`, a listed wrapper, or `router.group()` with guarded options. */
+function isGuardingCall(call: ast.CallExpression, guardWrappers: readonly string[]): boolean {
+  const name = calleeName(call);
+
+  if (name !== undefined && (GUARD_FUNCTIONS.has(name) || guardWrappers.includes(name)))
+    return true;
+
+  const callee = unwrap(ast.expressionOf(call));
+
+  return (
+    isMemberAccess(callee) &&
+    memberName(callee) === "group" &&
+    isRouter(ast.expressionOf(callee)) &&
+    optionsGuard(call.arguments[0]) === "guarded"
+  );
+}
+
+/**
+ * A function only this file can reach, whose every use is either a call from a
+ * guarded place or passing it to a guarding wrapper.
+ */
+function isGuardedLocalFunction(
+  node: ast.Node,
+  { name, exported, isConst }: NamedFunction,
+  scope: RouteScope,
+): boolean {
+  if (exported || !isConst) return false;
+
+  const known = scope.localGuards.get(node);
+
+  if (known !== undefined) return known;
+
+  scope.localGuards.set(node, false);
+  scope.bindings ??= collectBindings(scope.sourceFile);
+
+  const { declared, references, exported: exportedNames } = scope.bindings;
+
+  if (declared.get(name) !== 1 || exportedNames.has(name)) return false;
+
+  const uses = references.get(name) ?? [];
+  const guarded =
+    uses.length > 0 &&
+    uses.every((reference) => {
+      const parent = ast.parentOf(reference);
+
+      if (!parent || !ast.isCallExpression(parent)) return false;
+      if (parent.callee === reference) return insideGuardedGroup(parent, scope);
+
+      return (
+        parent.arguments.some((argument) => argument === reference) &&
+        isGuardingCall(parent, scope.guardWrappers)
+      );
+    });
+
+  scope.localGuards.set(node, guarded);
+
+  return guarded;
+}
+
+/**
+ * Whether an enclosing function is a guarded (or public) group callback, is
+ * named in `guardWrappers`, or is a local function only used from guarded places.
+ */
+function insideGuardedGroup(node: ast.Node, scope: RouteScope): boolean {
   for (const ancestor of ancestors(node)) {
-    if (!ast.isArrowFunction(ancestor) && !ast.isFunctionExpression(ancestor)) continue;
+    if (!isFunctionLike(ancestor)) continue;
 
     const parent = ast.parentOf(ancestor);
 
-    if (!parent || !ast.isCallExpression(parent)) continue;
-    if (!parent.arguments.some((argument) => argument === ancestor)) continue;
-
-    const name = calleeName(parent);
-
-    if (name !== undefined && (GUARD_FUNCTIONS.has(name) || guardWrappers.includes(name)))
-      return true;
-
-    const callee = unwrap(ast.expressionOf(parent));
-
     if (
-      isMemberAccess(callee) &&
-      memberName(callee) === "group" &&
-      isRouter(ast.expressionOf(callee)) &&
-      optionsGuard(parent.arguments[0]) === "guarded"
+      parent &&
+      ast.isCallExpression(parent) &&
+      parent.arguments.some((argument) => argument === ancestor) &&
+      isGuardingCall(parent, scope.guardWrappers)
     ) {
       return true;
     }
+
+    const named = namedFunction(ancestor);
+
+    if (!named) continue;
+    if (scope.guardWrappers.includes(named.name)) return true;
+    if (isGuardedLocalFunction(ancestor, named, scope)) return true;
   }
 
   return false;
@@ -413,15 +587,11 @@ function unguardedRoute(node: ast.Node, route: string, spread = false): SourceFi
     ...(spread ? { severity: "warning" as const } : {}),
     message: spread
       ? `Mutating route \`${route}\` takes spread options (\`{ ...options }\`) and the check cannot see whether they hold an auth guard. Write \`middleware: [...]\` or \`public: true\` in the object literal, or move the route into a guarded group.`
-      : `Mutating route \`${route}\` has no auth middleware. Add an auth guard (\`middleware: [authMiddleware()]\`, or register it inside a guarded group) or mark it intentionally open with \`public: true\`. A project helper that wraps \`guarded()\` can be listed in \`guardWrappers\` in \`.warlock-check.json\`; an imported guard needs a name containing \`auth\` or \`guard\`.`,
+      : `Mutating route \`${route}\` has no auth middleware. Add an auth guard (\`middleware: [authMiddleware()]\`, or register it inside a guarded group) or mark it intentionally open with \`public: true\`. \`guardWrappers\` in \`.warlock-check.json\` can list a project helper that wraps \`guarded()\` or marks routes public, or the name of a function that registers routes for its callers to wrap (the rule is then off for those routes); an imported guard needs a name containing \`auth\` or \`guard\`.`,
   };
 }
 
-function checkRouteGuard(
-  node: ast.Node,
-  findings: SourceFinding[],
-  guardWrappers: readonly string[],
-): void {
+function checkRouteGuard(node: ast.Node, findings: SourceFinding[], scope: RouteScope): void {
   if (!ast.isCallExpression(node)) return;
 
   const callee = unwrap(ast.expressionOf(node));
@@ -433,7 +603,7 @@ function checkRouteGuard(
   if (!method) return;
 
   const guarded = (options: ast.Node | undefined) =>
-    optionsGuard(options) === "guarded" || insideGuardedGroup(node, guardWrappers);
+    optionsGuard(options) === "guarded" || insideGuardedGroup(node, scope);
   const spread = (options: ast.Node | undefined) => optionsGuard(options) === "spread";
 
   if (isRouter(ast.expressionOf(callee))) {
@@ -497,7 +667,7 @@ function checkRouteGuard(
   if (!chain) return;
   if (optionsGuard(node.arguments[1]) === "guarded") return;
   if (chain.optionNodes.some((options) => optionsGuard(options) === "guarded")) return;
-  if (insideGuardedGroup(node, guardWrappers)) return;
+  if (insideGuardedGroup(node, scope)) return;
 
   findings.push(
     unguardedRoute(
@@ -789,8 +959,11 @@ function inspectLogged(node: ast.Node, censoredKey: boolean, found: LogFinding[]
       return;
     }
 
+    // `otp.id` is a record id, not the `otp` it belongs to.
+    const isRecordId = ast.isPropertyAccessExpression(value) && memberName(value) === "id";
+
     // `request.body.title` reads one field; only the whole body is reported.
-    if (isMemberAccess(value) && requestMemberAccess(value) === undefined) {
+    if (!isRecordId && isMemberAccess(value) && requestMemberAccess(value) === undefined) {
       inspectLogged(ast.expressionOf(value), false, found);
 
       if (ast.isElementAccessExpression(value)) inspectLogged(value.property, false, found);
@@ -1046,12 +1219,13 @@ export function securityFindings(
   guardWrappers: readonly string[] = [],
 ): SourceFinding[] {
   const findings: SourceFinding[] = [];
+  const routeScope: RouteScope = { sourceFile, guardWrappers, localGuards: new Map() };
 
   walk(
     sourceFile,
     (node) => {
       checkRequestAll(node, findings);
-      checkRouteGuard(node, findings, guardWrappers);
+      checkRouteGuard(node, findings, routeScope);
       checkRedirect(node, findings);
       checkSensitiveLog(node, findings);
       checkUnboundedRegex(node, findings);

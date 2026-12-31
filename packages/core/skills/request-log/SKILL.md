@@ -59,8 +59,11 @@ that threw. The type is `RequestLogRecord`, exported from `@warlock.js/core`.
   credentials at all), and `body` / `response` are off unless set to `true`.
 - `http.logging.private` URL rules and a route's `logging: { body: false, query: false }`
   apply; a route that hides its request body also hides its response body.
-- Uploaded files are `{ file, mimeType }` only. Bodies over `maxBodyBytes` end
-  with `…[truncated, N bytes]`.
+- Uploaded files are `{ file, mimeType }` only.
+- A body over `maxBodyBytes` is cut after redaction. Copying stops at the cap, so
+  later items and keys are never read and the text ends with
+  `…[truncated, more than <maxBodyBytes> bytes]`; when nothing was skipped it ends
+  with `…[truncated, N bytes]`, the full size.
 
 Keep `include.body` off on apps that accept secrets in free-form fields: the
 body is recorded as received, before validation.

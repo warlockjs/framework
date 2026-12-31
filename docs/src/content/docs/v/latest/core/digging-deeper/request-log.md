@@ -49,7 +49,7 @@ The value is read once and cached for the process, like `http.tracing`. A disabl
 | `slowMs`       | `1000`                                       | The threshold of `only: "slow"`.                                                                    |
 | `sampleRate`   | `1`                                          | Share of requests kept, 0 to 1. Errors are always kept when `only` includes them (`all`, `errors`). |
 | `include`      | everything; see below                        | Which parts of a request are recorded.                                                              |
-| `maxBodyBytes` | `16384`                                      | Cap on each recorded body. A larger one is cut and ends with `…[truncated, N bytes]`.               |
+| `maxBodyBytes` | `16384`                                      | Cap on each recorded body. A larger one is cut (see [Large bodies](#large-bodies)).                 |
 | `retention`    | `{ maxDays: 14, maxSizeMb: 256 }`            | Pruning of the default file channel.                                                                |
 | `limits`       | see below                                    | Caps on what one request collects and records.                                                      |
 
@@ -127,6 +127,10 @@ One JSON object per request. Fields that are off, empty or unknown are left out.
 - `phases` come from [request tracing](./request-tracing.md) spans (route match, middleware, validation, handler and a page's phases). Turning the request log on registers an internal tracing hook for them; without spans a request has one `handler` phase.
 - `error` is attached to `5xx` responses and to requests that threw. For a failing page it is the same record `@warlock.js/web` logs (message, stack, phase, page file, site); for a thrown or logged `HttpError`/`AppError` it is that error. `include.stack: false` drops the stack.
 - `session` is read from `request.locals.user` (set by `@warlock.js/auth`): its `id` and `userType`.
+
+## Large bodies
+
+A request or response body over `maxBodyBytes` is recorded as the first `maxBodyBytes` characters of its JSON text, followed by a marker. The log stops copying a large body once it passes the cap, so the cost does not grow with the number of items: items and keys past that point are never read, and the marker is `…[truncated, more than N bytes]`, where `N` is `maxBodyBytes`. When nothing had to be skipped (a single long string, for example) the marker is `…[truncated, N bytes]` with the full size. Redaction runs before the text is cut, and a string is always redacted whole, however long it is.
 
 ## Redaction and privacy
 

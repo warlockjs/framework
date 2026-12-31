@@ -129,7 +129,11 @@ export function buildRequestLogRecord(
     if (Object.keys(headers).length > 0) draft.headers = headers;
   }
 
-  if (snapshot.body) draft.body = sanitizeRequestLogValue(snapshot.body);
+  // Bodies only: what stops a large one being copied and redacted in full.
+  const bodyBudget = createSizeBudget(config.maxBodyBytes);
+  const responseBudget = createSizeBudget(config.maxBodyBytes);
+
+  if (snapshot.body) draft.body = sanitizeRequestLogValue(snapshot.body, 0, bodyBudget);
 
   if (include.session && input.session) {
     const { userId, userType } = input.session;
@@ -155,7 +159,7 @@ export function buildRequestLogRecord(
     }
 
     if (policy.body && input.response.body !== undefined) {
-      draft.response.body = sanitizeRequestLogValue(input.response.body);
+      draft.response.body = sanitizeRequestLogValue(input.response.body, 0, responseBudget);
     }
   }
 
@@ -171,10 +175,16 @@ export function buildRequestLogRecord(
 
   const safe = redactDraft(draft);
 
-  if (safe.body !== undefined) safe.body = limitRequestLogBody(safe.body, config.maxBodyBytes);
+  if (safe.body !== undefined) {
+    safe.body = limitRequestLogBody(safe.body, config.maxBodyBytes, bodyBudget.exceeded);
+  }
 
   if (safe.response?.body !== undefined) {
-    safe.response.body = limitRequestLogBody(safe.response.body, config.maxBodyBytes);
+    safe.response.body = limitRequestLogBody(
+      safe.response.body,
+      config.maxBodyBytes,
+      responseBudget.exceeded,
+    );
   }
 
   return {
@@ -219,49 +229,127 @@ function pickHeaders(
 }
 
 /**
+ * How much of a body {@link sanitizeRequestLogValue} may still copy. `remaining`
+ * counts down an under-estimate of the JSON size, so a value it cuts short is
+ * certainly larger than the budget. `exceeded` is set once an item or key was
+ * left out.
+ */
+export type RequestLogSizeBudget = { remaining: number; exceeded: boolean };
+
+function createSizeBudget(maxBytes: number): RequestLogSizeBudget {
+  return { remaining: maxBytes, exceeded: false };
+}
+
+/**
  * A JSON-safe copy of a request or response value: uploads become
  * `{ file, mimeType }`, buffers and streams become markers, depth is bounded.
+ *
+ * With a `budget`, items and keys past it are not visited. A string is never
+ * cut here: redaction runs after, and half a registered secret would escape it.
  */
-export function sanitizeRequestLogValue(value: unknown, depth = 0): unknown {
-  if (value === null || value === undefined) return value;
+export function sanitizeRequestLogValue(
+  value: unknown,
+  depth = 0,
+  budget?: RequestLogSizeBudget,
+): unknown {
+  // Left out of an object's JSON, so it costs nothing: the budget must stay an under-estimate.
+  if (value === undefined) return undefined;
 
-  if (value instanceof UploadedFile) return { file: value.name, mimeType: value.mimeType };
+  if (value === null) return charge(value, 1, budget);
+
+  if (value instanceof UploadedFile) {
+    return charge({ file: value.name, mimeType: value.mimeType }, 1, budget);
+  }
 
   if (typeof value === "function" || typeof value === "symbol") return undefined;
 
-  if (typeof value === "bigint") return value.toString();
+  if (typeof value === "bigint") return chargeText(value.toString(), budget);
 
-  if (typeof value !== "object") return value;
+  if (typeof value === "string") return chargeText(value, budget);
 
-  if (value instanceof Date) return value.toISOString();
+  if (typeof value !== "object") return charge(value, 1, budget);
 
-  if (Buffer.isBuffer(value)) return `[Buffer ${value.length} bytes]`;
+  if (value instanceof Date) return chargeText(value.toISOString(), budget);
 
-  if (typeof (value as { pipe?: unknown }).pipe === "function") return "[Stream]";
+  if (Buffer.isBuffer(value)) return chargeText(`[Buffer ${value.length} bytes]`, budget);
 
-  if (depth >= getRequestLogLimits().maxDepth) return "[Truncated: too deep]";
+  if (typeof (value as { pipe?: unknown }).pipe === "function") {
+    return chargeText("[Stream]", budget);
+  }
 
-  if (Array.isArray(value)) return value.map((item) => sanitizeRequestLogValue(item, depth + 1));
+  if (depth >= getRequestLogLimits().maxDepth) return chargeText("[Truncated: too deep]", budget);
 
-  if (value instanceof Error) return { name: value.name, message: value.message };
+  if (Array.isArray(value)) {
+    charge(value, 1, budget);
+    const items: unknown[] = [];
 
+    for (let index = 0; index < value.length; index++) {
+      if (isSpent(budget)) break;
+
+      charge(value, 1, budget);
+      items.push(sanitizeRequestLogValue(value[index], depth + 1, budget));
+    }
+
+    return items;
+  }
+
+  if (value instanceof Error) {
+    return charge({ name: value.name, message: value.message }, 1, budget);
+  }
+
+  charge(value, 1, budget);
   const output: Record<string, unknown> = {};
 
-  for (const [key, item] of Object.entries(value)) {
-    const clean = sanitizeRequestLogValue(item, depth + 1);
+  // Keys, not entries: a value past the budget must not even be read.
+  for (const key of Object.keys(value)) {
+    if (isSpent(budget)) break;
 
-    if (clean !== undefined) output[key] = clean;
+    const clean = sanitizeRequestLogValue(
+      (value as Record<string, unknown>)[key],
+      depth + 1,
+      budget,
+    );
+
+    if (clean === undefined) continue;
+
+    // The key, its quotes and the colon.
+    charge(clean, key.length + 3, budget);
+    output[key] = clean;
   }
 
   return output;
 }
 
+function charge<Value>(value: Value, size: number, budget?: RequestLogSizeBudget): Value {
+  if (budget) budget.remaining -= size;
+
+  return value;
+}
+
+/** A string costs at least its length plus two quotes. */
+function chargeText(text: string, budget?: RequestLogSizeBudget): string {
+  return charge(text, text.length + 2, budget);
+}
+
+/** Whether the budget is used up; asked only when there is something left to skip. */
+function isSpent(budget?: RequestLogSizeBudget): boolean {
+  if (!budget || budget.remaining >= 0) return false;
+
+  budget.exceeded = true;
+
+  return true;
+}
+
 /**
  * Cap a body at `maxBytes` of JSON text. A larger body is replaced by the
- * first `maxBytes` characters and a marker naming the full size.
+ * first `maxBytes` characters and a marker naming the full size, or, when the
+ * body was not copied in full (`partial`), saying it is more than `maxBytes`.
  */
-export function limitRequestLogBody(value: unknown, maxBytes: number): unknown {
+export function limitRequestLogBody(value: unknown, maxBytes: number, partial = false): unknown {
   const text = typeof value === "string" ? value : safeJsonStringify(value);
+
+  if (partial) return `${text.slice(0, maxBytes)}…[truncated, more than ${maxBytes} bytes]`;
+
   const bytes = Buffer.byteLength(text);
 
   if (bytes <= maxBytes) return value;

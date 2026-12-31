@@ -106,6 +106,8 @@ build: {
 
 `outDirectory` is accepted as an alias for `outdir`. Earlier docs used that name while the code only ever read `outdir`, so configs written from them were silently ignored — both work now, and `outdir` wins if you set both.
 
+**JSX settings come from `tsconfig.json`.** `jsx`, `jsxImportSource`, `jsxFactory` and `jsxFragmentFactory` are read from your `tsconfig.json` (with its `extends` chain), including for `.tsx` imported through a wildcard path alias such as `app/*`. `react-jsx` uses the automatic runtime and `react` the classic one; other values such as `preserve` set nothing. Keep these settings in `tsconfig.json`: a `jsx` option under `build` wins over them only for alias-imported files, because a file imported by a relative path always follows the tsconfig. Use `react-jsx` rather than `react-jsxdev`, which makes relatively imported files load React's development JSX runtime.
+
 `sourcemap: true` produces a `.js.map` next to the bundle (linked). `"inline"` embeds the sourcemap into the bundle (larger but no separate file). Set it to `false` only if you're shipping to an environment where source maps would leak source code via debuggers.
 
 #### `singleBundle` — one file you can just run

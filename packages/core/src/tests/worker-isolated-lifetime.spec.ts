@@ -11,6 +11,11 @@ import { configureTestWorker, selectTestLifetime, testRuntimeScope } from "./tes
 const require = createRequire(import.meta.url);
 const source = fileURLToPath(new URL("../", import.meta.url));
 const specifier = (relative: string) => JSON.stringify(path.join(source, relative));
+// The same ESM file the framework source resolves, so both see one dictionary.
+const localization = path.join(
+  path.dirname(require.resolve("@mongez/localization")),
+  "../esm/index.mjs",
+);
 
 describe('tests.lifetime: "worker-isolated" selection', () => {
   it("accepts the value on a compatible worker and marks the scope for fresh modules", () => {
@@ -198,6 +203,7 @@ describe("application modules per file on one worker", () => {
         await writeFile(file, body);
       };
       await write("package.json", JSON.stringify({ name: "fixture", type: "module" }));
+      await write("src/app/health/utils/locales.json", JSON.stringify({ title: { en: "Health" } }));
       await write("warlock.config.ts", "export default {};\n");
       await write(
         "tsconfig.json",
@@ -219,11 +225,16 @@ router.get("/health/live", ({ response }) => response.success(getHealth()));`,
       );
       await write(
         "vitest.config.mjs",
-        `export default {
+        `import { BaseSequencer } from "vitest/node";
+        class ByName extends BaseSequencer {
+          async sort(files) { return [...files].sort((a, b) => a.moduleId.localeCompare(b.moduleId)); }
+        }
+        export default {
           server: { fs: { allow: [${JSON.stringify(root)}, ${JSON.stringify(source)}] } },
           test: {
             environment: "node", pool: "forks", isolate: false, maxWorkers: 1, fileParallelism: false,
             include: ["file-*.test.ts"], setupFiles: ["./setup.ts"],
+            sequence: { sequencer: ByName },
             env: { LEDGER: ${JSON.stringify(ledger)}, NODE_ENV: "test" }
           }
         };`,
@@ -270,9 +281,18 @@ it("serves the real module when a file does not mock it", async () => {
   } finally { await app.close(); }
 });`,
       );
+      await write(
+        "file-4.test.ts",
+        `import { expect, it } from "vitest";
+import { setCurrentLocaleCode, trans } from ${JSON.stringify(localization)};
+it("translates a module key without a server, after earlier files loaded the app", () => {
+  setCurrentLocaleCode("en");
+  expect(trans("health.title")).toBe("Health");
+});`,
+      );
       const { code, output } = await runVitest(root, manifest);
       expect(code, output).toBe(0);
-      expect(output).toMatch(/Test Files\s+4 passed/);
+      expect(output).toMatch(/Test Files\s+5 passed/);
       expect(output).not.toMatch(/already registered/);
     } finally {
       await rm(root, { recursive: true, force: true });

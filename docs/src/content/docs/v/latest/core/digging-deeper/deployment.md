@@ -76,6 +76,8 @@ The builder bundles with esbuild using these settings (the ones you can influenc
 | `outdir`               | from `build.outdir`                                           | config — default `dist`                                                    |
 | `entryNames`           | from `build.outFile` (extension stripped; esbuild adds `.js`) | config — default `app.js`                                                  |
 
+**JSX.** `jsx`, `jsxImportSource`, `jsxFactory` and `jsxFragmentFactory` are read from your `tsconfig.json` (with its `extends` chain), including for `.tsx` imported through a wildcard path alias such as `app/*`. `react-jsx` uses the automatic runtime and `react` the classic one; other values such as `preserve` set nothing. Keep these settings in `tsconfig.json`: a `jsx` option under `build` wins over them only for alias-imported files, because a file imported by a relative path always follows the tsconfig. Use `react-jsx` rather than `react-jsxdev`, which makes relatively imported files load React's development JSX runtime.
+
 Because `packages: "external"`, your dependencies are **not** bundled in — `node_modules` must be present (installed) wherever you run the result.
 
 ### The `build` config keys

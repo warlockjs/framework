@@ -193,8 +193,17 @@ Create `.warlock-check.json` in the project root:
 existing codes. Per-line `// warlock-check-ignore WL9015 -- reason` works as before.
 Use `npx warlock explain WL9015` for the registry explanation.
 
-`guardWrappers` lists your own helpers that wrap `guarded()`, so `WL9006` does not
-report routes registered inside their callbacks. `WL9006` limits: a guard counts by
+`guardWrappers` lists function names `WL9006` trusts: helpers that wrap `guarded()`,
+your public-route helper (routes inside their callbacks are not reported), or a
+function that registers routes for its callers to wrap, including one exported to
+another file (routes inside a function with that name are not reported). Listing a
+name switches the rule off for those routes; nothing verifies the guard.
+
+Without listing, a route inside a local function is accepted when the function is not
+exported, its name is declared once in the file, and every use is a call from a
+guarded place or passing it to a guarded wrapper (`guarded(fn)`); recursion is not
+followed. `WL9008` treats `x.id` as a record id and does not inspect `x`.
+`WL9006` limits: a guard counts by
 name (`auth`/`guard`) or as a `markAuthGuard()` constant initialised in the same
 file; an imported guard with another name must be renamed or the route ignored. A
 route whose options object is only a spread (`{ ...opts }`) is a `WL9006` warning,

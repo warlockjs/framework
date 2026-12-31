@@ -4643,8 +4643,11 @@ that threw. The type is `RequestLogRecord`, exported from `@warlock.js/core`.
   credentials at all), and `body` / `response` are off unless set to `true`.
 - `http.logging.private` URL rules and a route's `logging: { body: false, query: false }`
   apply; a route that hides its request body also hides its response body.
-- Uploaded files are `{ file, mimeType }` only. Bodies over `maxBodyBytes` end
-  with `…[truncated, N bytes]`.
+- Uploaded files are `{ file, mimeType }` only.
+- A body over `maxBodyBytes` is cut after redaction. Copying stops at the cap, so
+  later items and keys are never read and the text ends with
+  `…[truncated, more than <maxBodyBytes> bytes]`; when nothing was skipped it ends
+  with `…[truncated, N bytes]`, the full size.
 
 Keep `include.body` off on apps that accept secrets in free-form fields: the
 body is recorded as received, before validation.
@@ -5591,6 +5594,8 @@ export default defineConfig({
   },
 });
 ```
+
+**JSX needs no build config.** `jsx`, `jsxImportSource`, `jsxFactory` and `jsxFragmentFactory` are read from your `tsconfig.json` (with its `extends` chain), including for `.tsx` imported through a wildcard path alias such as `app/*`. `react-jsx` uses the automatic runtime and `react` the classic one; other values such as `preserve` set nothing. Keep these settings in `tsconfig.json`: a `jsx` option under `build` wins over them only for alias-imported files, because a file imported by a relative path always follows the tsconfig. Use `react-jsx` rather than `react-jsxdev`, which makes relatively imported files load React's development JSX runtime.
 
 Defaults are sensible for the typical "Node service" deployment. Knobs to actually reach for:
 
@@ -9355,6 +9360,8 @@ application modules, `vi.spyOn`, stubbed environment variables, fake timers, or 
 that keep caches at module level, set `lifetime: "worker-isolated"` instead. The worker
 still boots the framework once and keeps its connectors (database, cache, queue) open for
 every file, and each file additionally starts from a fresh module graph and clean Vitest state.
+The module `utils/locales.json` dictionaries stay registered, so `t()` translates in every file,
+with or without a test server.
 
 ```ts title="src/config/tests.ts"
 export default {
@@ -13520,8 +13527,17 @@ Create `.warlock-check.json` in the project root:
 existing codes. Per-line `// warlock-check-ignore WL9015 -- reason` works as before.
 Use `npx warlock explain WL9015` for the registry explanation.
 
-`guardWrappers` lists your own helpers that wrap `guarded()`, so `WL9006` does not
-report routes registered inside their callbacks. `WL9006` limits: a guard counts by
+`guardWrappers` lists function names `WL9006` trusts: helpers that wrap `guarded()`,
+your public-route helper (routes inside their callbacks are not reported), or a
+function that registers routes for its callers to wrap, including one exported to
+another file (routes inside a function with that name are not reported). Listing a
+name switches the rule off for those routes; nothing verifies the guard.
+
+Without listing, a route inside a local function is accepted when the function is not
+exported, its name is declared once in the file, and every use is a call from a
+guarded place or passing it to a guarded wrapper (`guarded(fn)`); recursion is not
+followed. `WL9008` treats `x.id` as a record id and does not inspect `x`.
+`WL9006` limits: a guard counts by
 name (`auth`/`guard`) or as a `markAuthGuard()` constant initialised in the same
 file; an imported guard with another name must be renamed or the route ignored. A
 route whose options object is only a spread (`{ ...opts }`) is a `WL9006` warning,
@@ -27253,6 +27269,8 @@ Throws if:
 - already running (`"Scheduler is already running."`)
 - zero jobs registered (`"Cannot start scheduler with no jobs."`)
 
+Under `warlock dev`, re-running the file that called `.start()` does not throw: the same scheduler stays running, and a new `Scheduler` instance stops the previous one first.
+
 ### `.stop()`
 
 Immediately clears the next-tick timer. Does NOT wait for jobs currently mid-execution. Emits `scheduler:stopped`. **No-op if not running** — calling `.stop()` on a never-started or already-stopped scheduler is safe and silent.
@@ -27747,7 +27765,7 @@ npm install @warlock.js/scheduler
 
 ## Foundations
 
-The 9 things that are true in every scheduler use:
+The 10 things that are true in every scheduler use:
 
 1. **Factory-first.** `import { job, scheduler } from "@warlock.js/scheduler"`. Users do not call `new Job()` directly (it works, but `job()` is the documented surface).
 2. **Default timezone is UTC.** `daily().at("09:00")` fires at 09:00 UTC, regardless of the server's clock. Pin a job to wall-clock with `.inTimezone("America/New_York")`. See the `pin-schedule-timezone` topic.
@@ -27758,6 +27776,8 @@ The 9 things that are true in every scheduler use:
 7. **`Job.run()` returns a `JobResult`, never throws.** Errors funnel into `result.error`. The scheduler emits `job:error` after all retries are exhausted.
 8. **Jobs run one at a time by default.** Jobs that come due while one runs wait for it, then run in registration order (none is dropped); the tick keeps firing meanwhile. One long job therefore delays the others: use `runInParallel(true, n)` (cap default 10) when jobs are safe to run side by side.
 9. **Tick interval is drift-compensated.** A tick that takes 200 ms is followed by an 800 ms delay so the cadence between tick _starts_ averages `tickInterval`, not `tickInterval + work-time`.
+
+10. **Hot reload replaces jobs by name.** Under `warlock dev`, a job a reloaded file adds again takes the place of the one it added before (a run in progress finishes first; a plain interval such as `everyHour()` runs once right after the reload, `at()` and `cron()` jobs wait for their time), and `start()` may stay in the file. A renamed or deleted job keeps running until the dev server restarts. Outside a reload, same-named jobs both stay.
 
 ## 30-second example
 

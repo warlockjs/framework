@@ -575,6 +575,8 @@ await loadTestLocales(); // optional root, defaults to process.cwd()
 
 `guardUnitProject()` is a transform plugin that only checks spec imports, so it does not register dictionaries itself.
 
+Under `lifetime: "worker-isolated"` the module dictionaries are registered again after the previous file's app modules are disposed, so `t()` translates in every file, with or without a test server.
+
 ## Runtime lifetime, unit projects and setup profiling
 
 `warlock add test` (also used by `create-warlock --features=test`) generates two

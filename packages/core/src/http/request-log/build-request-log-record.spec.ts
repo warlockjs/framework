@@ -1,5 +1,6 @@
 import type { MultipartFile } from "@fastify/multipart";
 import config from "@mongez/config";
+import { registerLogSecret } from "@warlock.js/logger";
 import { afterEach, describe, expect, it } from "vitest";
 import { UploadedFile } from "../uploaded-file";
 import {
@@ -292,5 +293,89 @@ describe("limitRequestLogBody", () => {
     const body = { a: 1 };
 
     expect(limitRequestLogBody(body, 100)).toBe(body);
+  });
+});
+
+describe("large bodies", () => {
+  const limited = resolveRequestLogConfig({ maxBodyBytes: 200 }, "development");
+
+  it("stops reading items once the cap is passed", () => {
+    let reads = 0;
+    const items = Array.from({ length: 10_000 }, () => ({
+      get name() {
+        reads++;
+
+        return "x".repeat(20);
+      },
+    }));
+
+    const record = buildRequestLogRecord(input({ response: { body: { items } } }), limited);
+
+    expect(reads).toBeLessThan(20);
+    expect(record.response.body).toMatch(/…\[truncated, more than 200 bytes\]$/);
+  });
+
+  it("redacts secrets in the kept part", () => {
+    const registered = "registered-secret-value-1234";
+    registerLogSecret(registered);
+
+    const record = buildRequestLogRecord(
+      input({
+        body: {
+          password: "hunter2",
+          note: `token is ${registered}`,
+          rest: Array.from({ length: 1000 }, () => "y".repeat(20)),
+        },
+      }),
+      limited,
+    );
+
+    expect(record.body).toContain("[REDACTED]");
+    expect(record.body).not.toContain("hunter2");
+    expect(record.body).not.toContain("registered-secret");
+  });
+
+  it("leaves a body at or under the cap unchanged", () => {
+    const body = { list: [1, null, true, "a"], nested: { when: new Date(0) } };
+    const size = Buffer.byteLength(JSON.stringify(body));
+
+    const record = buildRequestLogRecord(
+      input({ response: { body } }),
+      resolveRequestLogConfig({ maxBodyBytes: size }, "development"),
+    );
+
+    expect(JSON.stringify(record.response.body)).toBe(JSON.stringify(body));
+    expect(typeof record.response.body).toBe("object");
+  });
+
+  it("does not count values JSON leaves out", () => {
+    const row = { id: 1, a: undefined, b: undefined, c: undefined, d: () => 1 };
+    const body = { rows: Array.from({ length: 50 }, () => row) };
+    const size = Buffer.byteLength(JSON.stringify(body));
+
+    const record = buildRequestLogRecord(
+      input({ response: { body } }),
+      resolveRequestLogConfig({ maxBodyBytes: size }, "development"),
+    );
+
+    expect(JSON.stringify(record.response.body)).toBe(JSON.stringify(body));
+  });
+
+  it("never cuts a registered secret in half, wherever the cap falls", () => {
+    const registered = "boundary-secret-value-5678";
+    registerLogSecret(registered);
+
+    for (let padding = 150; padding < 210; padding++) {
+      const record = buildRequestLogRecord(
+        input({
+          response: {
+            body: { pad: "p".repeat(padding), note: registered, rest: ["a", "b", "c", "d"] },
+          },
+        }),
+        limited,
+      );
+
+      expect(JSON.stringify(record.response.body)).not.toContain("boundary");
+    }
   });
 });

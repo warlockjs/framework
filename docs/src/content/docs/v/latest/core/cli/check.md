@@ -93,7 +93,7 @@ The `conventions` step parses each file with the TypeScript compiler (no type in
 
 Warnings are reported and never change the exit code.
 
-The checks follow names, not types: the request is the identifier `request` or `req`, the router is `router`, and a middleware is an auth guard when its name contains `auth` or `guard` — the same rule the [dev-server warning](/v/latest/core/the-basics/routing/#public-mutating-routes) applies to registered routes — or when it is a constant initialised with `markAuthGuard()` in the same file; a guard imported from another file needs such a name (or a `warlock-check-ignore` comment). A wrapper such as `guarded(() => …)` guards the routes inside it (list your own wrappers in `guardWrappers`), and an options variable the check cannot see into is trusted. An options object literal that only spreads (`{ ...opts }`) is reported as a `WL9006` warning; add `middleware` or `public: true` to the literal.
+The checks follow names, not types: the request is the identifier `request` or `req`, the router is `router`, and a middleware is an auth guard when its name contains `auth` or `guard` — the same rule the [dev-server warning](/v/latest/core/the-basics/routing/#public-mutating-routes) applies to registered routes — or when it is a constant initialised with `markAuthGuard()` in the same file; a guard imported from another file needs such a name (or a `warlock-check-ignore` comment). A wrapper such as `guarded(() => …)` guards the routes inside it (list your own wrappers in `guardWrappers`). A route inside a local function counts too when the function is not exported, its name is declared once in the file, and every use of it is a call from a guarded place or passing it to a guarded wrapper (`guarded(notificationRoutes)`). A record id (`otp.id`) is not treated as the value it belongs to by `WL9008`. An options variable the check cannot see into is trusted. An options object literal that only spreads (`{ ...opts }`) is reported as a `WL9006` warning; add `middleware` or `public: true` to the literal.
 
 When a finding is deliberate, say so next to it. A `warlock-check-ignore` comment on the problem's line or the line above skips the codes it names, or every code when it names none:
 
@@ -352,11 +352,16 @@ Create `.warlock-check.json` in the project root:
 }
 ```
 
-`guardWrappers` lists the names of your own helpers that wrap `guarded()`, so `WL9006` does not report routes registered inside their callbacks:
+`guardWrappers` is a list of function names that `WL9006` trusts:
 
 ```json
-{ "guardWrappers": ["adminOnly", "withTenantAuth"] }
+{ "guardWrappers": ["adminOnly", "publicRoutes", "notificationRoutes"] }
 ```
+
+- A helper that wraps `guarded()`, or your public-route helper (`publicRoutes(() => …)`): routes inside the callbacks you pass to it are not reported.
+- The name of a function that registers routes and that its callers wrap, such as one exported to another file: routes inside a function with that name are not reported.
+
+Listing a name switches `WL9006` off for those routes: the check does not verify that the helper or the callers really guard them.
 
 `rules` accepts `"off"`, `"warning"`, or `"error"` for convention codes, including
 existing codes. Per-line `// warlock-check-ignore WL9015 -- reason` works as before.

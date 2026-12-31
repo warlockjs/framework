@@ -2239,7 +2239,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/context/src/shared-storage.ts` - ContextFrame, ContextStorage, ContextSlot, sharedStorage, NO_SCOPE, currentContextScope, runWithSlots, withSlots
 - `packages/context/vitest.config.ts` - context/vitest.config.ts
 
-## packages/core (725 test files not listed)
+## packages/core (726 test files not listed)
 
 - `packages/core/README.md`
 - `packages/core/TODO.md`
@@ -2761,7 +2761,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/http/report-request-error.ts` - RequestErrorPhase, RequestErrorOrigin, ReportRequestErrorInput, ORIGIN_TAG, tagRequestError, readRequestErrorOrigin, reportedRequests, hasReportedRequestError
 - `packages/core/src/http/request-controller.ts` - RequestController
 - `packages/core/src/http/request-log-snapshot.ts` - RequestLoggingOptions, PrivateRequestLoggingRule, HttpLoggingConfig, RequestLogSnapshot, CompiledPrivateRule, RequestLogSource, http/request-log-snapshot.ts, URL_CREDENTIAL_PARAMS
-- `packages/core/src/http/request-log/build-request-log-record.ts` - RequestLogInput, REQUEST_LOG_HEADER_ALLOWLIST, RESPONSE_LOG_HEADER_ALLOWLIST, REQUEST_HEADER_SET, RESPONSE_HEADER_SET, buildRequestLogRecord, round, redactDraft
+- `packages/core/src/http/request-log/build-request-log-record.ts` - RequestLogInput, RequestLogSizeBudget, REQUEST_LOG_HEADER_ALLOWLIST, RESPONSE_LOG_HEADER_ALLOWLIST, REQUEST_HEADER_SET, RESPONSE_HEADER_SET, buildRequestLogRecord, round
 - `packages/core/src/http/request-log/index.ts` - request-log/index.ts
 - `packages/core/src/http/request-log/query-shape.ts` - RequestLogQueryEvent, request-log/query-shape.ts, requestLogQueryShape
 - `packages/core/src/http/request-log/request-log-exclusions.ts` - excludedPrefixes, normalize, excludeFromRequestLog, isExcludedFromRequestLog, createRequestLogExclusionCheck
@@ -2918,6 +2918,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/production/route-registration-snapshot.ts` - RouteRegistrationSnapshot, RouteRegistrationChildRequest, RouteRegistrationChildProcess, RouteRegistrationSnapshotOptions, collectRouteRegistrationSnapshot, validateSnapshot, isStringList, isResponseTypeRecord
 - `packages/core/src/production/routes`
 - `packages/core/src/production/single-bundle-resolve.ts` - SingleBundleReport, createSingleBundleReport, BUILD_TIME_ONLY_PACKAGES, BUILD_TIME_TOOL_PACKAGES, RUNTIME_EXCEPTIONS, isBuildTimeTool, buildTimeOnlyModule, LAZY_KINDS
+- `packages/core/src/production/tsconfig-jsx-options.ts` - TsconfigJsxOptions, tsconfigJsxOptions
 - `packages/core/src/production/tsconfig-path-aliases.ts` - WildcardPathAlias, production/tsconfig-path-aliases.ts, collectWildcardPathAliases, substituteWildcard, tsconfigPathAliases
 - `packages/core/src/production/workers`
 - `packages/core/src/react/README.md`
@@ -3090,7 +3091,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/core/src/tooling/check/rule-budget.ts` - RuleBudget, DEFAULT_RULE_BUDGET_MS, DEFAULT_MAX_RULE_FINDINGS, capRuleFindings, createRuleBudget, withinBudget
 - `packages/core/src/tooling/check/run-check.ts` - TypecheckRunner, CheckOptions, StepOutcome, errorMessage, statusOf, runCheck
 - `packages/core/src/tooling/check/run-tests.ts` - RunTestsOptions, TestRunReport, check/run-tests.ts, testRunArguments, count, normalize, runTests
-- `packages/core/src/tooling/check/security-conventions.ts` - LogFinding, UNFILTERED_METHODS, IGNORED_RECEIVERS, displayCallee, isIgnoredReceiver, callReceiving, receivingCall, checkRequestAll
+- `packages/core/src/tooling/check/security-conventions.ts` - NamedFunction, FileBindings, RouteScope, LogFinding, UNFILTERED_METHODS, IGNORED_RECEIVERS, displayCallee, isIgnoredReceiver
 - `packages/core/src/tooling/check/server-graph-imports.ts` - ServerGraphCache, ASSET_EXTENSIONS, SKIPPED_DIRECTORIES, serverBundleImportHazard, createServerGraphCache, webSources, serverGraph, serverGraphImportProblems
 - `packages/core/src/tooling/check/source-ast.ts` - SourceFinding, MemberAccess, Declaration, isMemberAccess, keyName, positionOf, unwrap, literalString
 - `packages/core/src/tooling/check/source-files.ts` - check/source-files.ts, listSourceFiles, listTestFiles
@@ -3877,7 +3878,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/devtools/ui-src/tests/panels/helpers.tsx` - Answer, Route, ApiCall, FakeEventSource, instanceA, instanceB, session, devSession
 - `packages/devtools/ui-src/tests/setup.ts` - tests/setup.ts
 - `packages/devtools/ui-src/vite.config.ts` - ui-src/vite.config.ts, devBase, proxied
-- `packages/devtools/ui/dashboard/assets/app.js` - t, pe, p, a, b, d, l, m
+- `packages/devtools/ui/dashboard/assets/app.js` - t, p, a, b, d, l, m, n
 - `packages/devtools/ui/docs-swagger.js`
 - `packages/devtools/ui/panels/processes.js` - renderProcesses
 - `packages/devtools/vitest.config.ts` - devtools/vitest.config.ts
@@ -4377,7 +4378,7 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/queue/tests/test-redis.ts` - testQueueConfig, waitFor, sleep
 - `packages/queue/vitest.config.ts` - queue/vitest.config.ts
 
-## packages/scheduler (9 test files not listed)
+## packages/scheduler (10 test files not listed)
 
 - `packages/scheduler/README.md`
 - `packages/scheduler/domains/backlog.md`
@@ -4393,8 +4394,9 @@ Test files are counted per group, not listed. Search this file for a keyword to 
 - `packages/scheduler/src/index.ts` - scheduler/src/index.ts
 - `packages/scheduler/src/job.ts` - CacheTtl, JobCallback, JobAroundHook, Job, loadCache, UNIT_MS, DAYS_OF_WEEK, parseTimeString
 - `packages/scheduler/src/process-roles.ts` - parsedRoles, hasWorkerRole, rolesLabel
+- `packages/scheduler/src/reload-file.ts` - ReloadFile, currentReloadFile
 - `packages/scheduler/src/running-schedulers.ts` - StoppableScheduler, SchedulerHost, RUNNING_SCHEDULERS_KEY, runningSchedulers, trackRunningScheduler, untrackRunningScheduler
-- `packages/scheduler/src/scheduler.ts` - TypedEventEmitter, Scheduler, scheduler
+- `packages/scheduler/src/scheduler.ts` - TypedEventEmitter, Scheduler, startedBeforeReload, scheduler
 - `packages/scheduler/src/types.ts` - TimeType, Day, DayOfMonthMode, JobIntervals, JobResult, JobRunOutcome, JobRunRecord, JobStats
 - `packages/scheduler/src/utils.ts` - scheduler/src/utils.ts, parseWeekDayNumber
 - `packages/scheduler/vitest.config.ts` - scheduler/vitest.config.ts

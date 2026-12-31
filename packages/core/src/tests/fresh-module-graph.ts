@@ -73,7 +73,8 @@ export function installReRegistrationSilencer(): ReRegistrationSilencer {
  * application modules the previous file loaded (use cases and models
  * unregister, listeners unsubscribe, their routes go), forget that they were
  * loaded so the next `createTestHttpServer({ loadAppModules: true })` imports
- * them through this file's module graph, then reset Vitest's own state.
+ * them through this file's module graph, then reset Vitest's own state and
+ * register the module dictionaries again.
  */
 export async function prepareFreshFile(): Promise<void> {
   const silencer = installReRegistrationSilencer();
@@ -90,7 +91,9 @@ export async function prepareFreshFile(): Promise<void> {
 
   silencer.current.clear();
 
-  if (hasLoadedAppModules()) {
+  const hadAppModules = hasLoadedAppModules();
+
+  if (hadAppModules) {
     const { disposeLoadedAppModules } = await import("./load-test-app-modules");
 
     await timeTestStep("appModulesDispose", async () => {
@@ -100,6 +103,14 @@ export async function prepareFreshFile(): Promise<void> {
 
   forgetLoadedAppModules();
   await resetFileModuleGraph();
+
+  // Disposing the modules removed their `utils/locales.json` dictionaries too,
+  // and a file without a test server never loads the app again.
+  if (hadAppModules) {
+    const { loadTestLocales } = await import("./test-locales");
+
+    await loadTestLocales();
+  }
 }
 
 /**

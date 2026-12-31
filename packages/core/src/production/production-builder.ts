@@ -63,6 +63,7 @@ import {
   type StagedDist,
 } from "./promote-dist";
 import { resolveBuildConfig, type ResolvedBuildConfig } from "./resolve-build-config";
+import { tsconfigJsxOptions } from "./tsconfig-jsx-options";
 import { tsconfigPathAliases } from "./tsconfig-path-aliases";
 
 /**
@@ -995,6 +996,9 @@ bootstrap();
           // must not shadow the resolvers above.
           ...(contributedPlugins ?? []),
         ],
+        // The app's tsconfig JSX settings, for files a path alias plugin resolved.
+        // A default: the contributor and the user options below override it.
+        ...tsconfigJsxOptions(tsconfigManager.tsconfig?.compilerOptions),
         // Between the defaults and the user spread — the ruled precedence.
         ...contributedOptions,
         ...(esbuildOptions as any),

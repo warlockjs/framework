@@ -2,6 +2,8 @@ import { EventEmitter } from "node:events";
 import { Job } from "./job";
 import type { JobAroundHook, JobCallback } from "./job";
 import { hasWorkerRole, rolesLabel } from "./process-roles";
+import { currentReloadFile } from "./reload-file";
+import type { ReloadFile } from "./reload-file";
 import { trackRunningScheduler, untrackRunningScheduler } from "./running-schedulers";
 import type { JobResult, SchedulerEvents } from "./types";
 
@@ -14,6 +16,12 @@ interface TypedEventEmitter<TEvents extends Record<string, unknown[]>> {
   off<K extends keyof TEvents>(event: K, listener: (...args: TEvents[K]) => void): this;
   emit<K extends keyof TEvents>(event: K, ...args: TEvents[K]): boolean;
 }
+
+/**
+ * Schedulers each file had started when it was last disposed for a reload. A
+ * set, because one file may start several. Only `warlock dev` fills it.
+ */
+const startedBeforeReload = new WeakMap<ReloadFile, Set<Scheduler>>();
 
 /**
  * Scheduler class manages and executes scheduled jobs.
@@ -55,6 +63,18 @@ export class Scheduler
    * List of registered jobs
    */
   private _jobs: Job[] = [];
+
+  /**
+   * Jobs whose file was disposed for a reload: the next job added under the
+   * same name takes their place. Until then they stay registered and running.
+   */
+  private _replaceable = new WeakSet<Job>();
+
+  /**
+   * A replacement job to the job it replaced mid-run; the replacement does not
+   * start while that run is still going
+   */
+  private _predecessors = new WeakMap<Job, Job>();
 
   /**
    * Hooks wrapping every callback execution, first registered = outermost
@@ -143,12 +163,14 @@ export class Scheduler
   /**
    * Add a job to the scheduler
    *
+   * Under `warlock dev`, a job added again by a reloaded file replaces the one
+   * that file added before (matched by name).
+   *
    * @param job - Job instance to schedule
    * @returns this for chaining
    */
   public addJob(job: Job): this {
-    job.bindAroundHooks(() => this._aroundHooks);
-    this._jobs.push(job);
+    this._register(job);
 
     if (this.isRunning) {
       job.prepare();
@@ -201,10 +223,8 @@ export class Scheduler
    */
   public addJobs(jobs: Job[]): this {
     for (const job of jobs) {
-      job.bindAroundHooks(() => this._aroundHooks);
+      this._register(job);
     }
-
-    this._jobs.push(...jobs);
 
     if (this.isRunning) {
       for (const job of jobs) {
@@ -300,6 +320,10 @@ export class Scheduler
    * doesn't run its jobs on every `web`/`api` node. With no `--role` passed,
    * every role is on and this behaves exactly as before.
    *
+   * Under `warlock dev`, when the file that started the scheduler is reloaded,
+   * calling this again on the same scheduler does nothing, and calling it on a
+   * new instance stops the previous one first.
+   *
    * @throws Error if scheduler is already running
    */
   public start(): void {
@@ -309,13 +333,33 @@ export class Scheduler
       return;
     }
 
+    const file = currentReloadFile();
+    const previous = file ? startedBeforeReload.get(file) : undefined;
+
     if (this.isRunning) {
+      // `delete` consumes the entry, so a second call in the same run throws.
+      if (file && previous?.delete(this)) {
+        this._rememberOnReload(file);
+        return;
+      }
+
       throw new Error("Scheduler is already running.");
     }
 
     if (this._jobs.length === 0) {
       throw new Error("Cannot start scheduler with no jobs.");
     }
+
+    if (previous && !previous.has(this)) {
+      for (const replaced of previous) {
+        this._adoptRunningJobs(replaced);
+        replaced.stop();
+      }
+
+      previous.clear();
+    }
+
+    previous?.delete(this);
 
     this._hasStarted = true;
     this._clearStartWarning();
@@ -330,6 +374,10 @@ export class Scheduler
     // The host process stops every tracked scheduler when it shuts down, so an
     // application that never calls `shutdown()` itself still lets the process exit.
     trackRunningScheduler(this);
+
+    if (file) {
+      this._rememberOnReload(file);
+    }
 
     this.emit("scheduler:started");
   }
@@ -392,6 +440,72 @@ export class Scheduler
   // ─────────────────────────────────────────────────────────────────────────────
   // Private Methods
   // ─────────────────────────────────────────────────────────────────────────────
+
+  /**
+   * Append a job, first dropping one job of the same name that a reload marked
+   * as replaceable. Nothing is removed outside a reload.
+   */
+  private _register(job: Job): void {
+    job.bindAroundHooks(() => this._aroundHooks);
+
+    const index = this._jobs.findIndex(
+      (item) => item.name === job.name && this._replaceable.has(item),
+    );
+
+    if (index !== -1) {
+      const [replaced] = this._jobs.splice(index, 1);
+      this._replaceable.delete(replaced!);
+      this._pending = this._pending.filter((item) => item !== replaced);
+      this._followRunning(job, replaced!);
+    }
+
+    this._jobs.push(job);
+
+    // Removal waits for the next `addJob`: a job added by a cached module is not
+    // added again on reload and must keep running.
+    currentReloadFile()?.addCleanup(() => {
+      this._replaceable.add(job);
+    });
+  }
+
+  /**
+   * Remember whichever run is still going behind `replaced`, so `job` waits for it.
+   */
+  private _followRunning(job: Job, replaced: Job): void {
+    const running = replaced.isRunning ? replaced : this._predecessors.get(replaced);
+
+    if (running?.isRunning && running !== job) {
+      this._predecessors.set(job, running);
+    }
+  }
+
+  /**
+   * Make this scheduler's jobs wait for same-named runs still going on a
+   * scheduler it is replacing.
+   */
+  private _adoptRunningJobs(replaced: Scheduler): void {
+    for (const job of this._jobs) {
+      for (const old of replaced._jobs) {
+        if (old.name === job.name) this._followRunning(job, old);
+      }
+    }
+  }
+
+  private _rememberOnReload(file: ReloadFile): void {
+    file.addCleanup(() => {
+      const started = startedBeforeReload.get(file) ?? new Set<Scheduler>();
+
+      started.add(this);
+      startedBeforeReload.set(file, started);
+    });
+  }
+
+  /**
+   * Whether the job, or the run it replaced, is still going
+   */
+  private _isBusy(job: Job): boolean {
+    return job.isRunning || this._predecessors.get(job)?.isRunning === true;
+  }
 
   /**
    * Arm the one-shot "registered but never started" development warning.
@@ -477,7 +591,7 @@ export class Scheduler
 
     for (const job of this._jobs) {
       // A due job whose previous run is still going is skipped for this tick.
-      if (job.isDue() && job.isRunning) {
+      if (job.isDue() && this._isBusy(job)) {
         job.recordOverlapSkip();
         this._emitSafely("job:skip", job.name, "Job is already running");
       }
@@ -500,7 +614,7 @@ export class Scheduler
    */
   private _collectDue(): void {
     for (const job of this._jobs) {
-      if (job.isDue() && !job.isRunning && !this._pending.includes(job)) {
+      if (job.isDue() && !this._isBusy(job) && !this._pending.includes(job)) {
         this._pending.push(job);
       }
     }
@@ -527,7 +641,7 @@ export class Scheduler
       if (!this._jobs.includes(job) || !job.isDue()) continue;
 
       // Started elsewhere (a manual `run()`) while it waited.
-      if (job.isRunning) {
+      if (this._isBusy(job)) {
         job.recordOverlapSkip();
         this._emitSafely("job:skip", job.name, "Job is already running");
         continue;

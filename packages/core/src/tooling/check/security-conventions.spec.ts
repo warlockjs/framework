@@ -151,6 +151,109 @@ describe("WL9006 mutating routes need an auth guard or public: true", () => {
   });
 });
 
+describe("WL9006 route functions and guardWrappers", () => {
+  const post = "router.post('/n', createNotification);";
+
+  function unguarded(source: string, guardWrappers: string[] = []): number {
+    const sourceFile = ast.parseSourceFile("src/app/notifications/routes.ts", source);
+
+    return securityFindings(sourceFile, guardWrappers).filter(
+      (finding) => finding.code === "WL9006",
+    ).length;
+  }
+
+  it.each([
+    `function notificationRoutes() { ${post} }\nguarded(() => { notificationRoutes(); });`,
+    `const notificationRoutes = () => { ${post} };\nguarded(() => notificationRoutes());`,
+    `const notificationRoutes = function () { ${post} };\nguarded(notificationRoutes);`,
+    `guarded(() => { notificationRoutes(); });\nfunction notificationRoutes() { ${post} }`,
+    `function notificationRoutes() { ${post} }\nrouter.group({ middleware: [authMiddleware()] }, notificationRoutes);`,
+    `function inner() { ${post} }\nfunction outer() { inner(); }\nguarded(outer);`,
+    `function notificationRoutes() { ["a"].forEach(() => { ${post} }); }\nguarded(notificationRoutes);`,
+    `function notificationRoutes() { ${post} }\nguarded(notificationRoutes);\nguarded(() => notificationRoutes());`,
+  ])("accepts %s", (source) => {
+    expect(unguarded(source)).toBe(0);
+  });
+
+  it.each([
+    ["never referenced", `function notificationRoutes() { ${post} }`],
+    [
+      "exported declaration",
+      `export function notificationRoutes() { ${post} }\nguarded(notificationRoutes);`,
+    ],
+    [
+      "exported constant",
+      `export const notificationRoutes = () => { ${post} };\nguarded(notificationRoutes);`,
+    ],
+    [
+      "export clause",
+      `function notificationRoutes() { ${post} }\nguarded(notificationRoutes);\nexport { notificationRoutes };`,
+    ],
+    [
+      "default export",
+      `function notificationRoutes() { ${post} }\nguarded(notificationRoutes);\nexport default notificationRoutes;`,
+    ],
+    [
+      "one unguarded call",
+      `function notificationRoutes() { ${post} }\nguarded(notificationRoutes);\nnotificationRoutes();`,
+    ],
+    [
+      "handed to another call",
+      `function notificationRoutes() { ${post} }\nguarded(notificationRoutes);\nregister(notificationRoutes);`,
+    ],
+    [
+      "name declared twice",
+      `function notificationRoutes() { ${post} }\nfunction other(notificationRoutes) {}\nguarded(notificationRoutes);`,
+    ],
+    ["let binding", `let notificationRoutes = () => { ${post} };\nguarded(notificationRoutes);`],
+    [
+      "self recursion",
+      `function notificationRoutes() { ${post} notificationRoutes(); }\nguarded(notificationRoutes);`,
+    ],
+    [
+      "default-exported declaration",
+      `export default function notificationRoutes() { ${post} }\nguarded(notificationRoutes);`,
+    ],
+    [
+      "kept in a class field",
+      `function notificationRoutes() { ${post} }\nguarded(notificationRoutes);\nclass Registry { static run = notificationRoutes; }`,
+    ],
+    [
+      "kept in an object",
+      `function notificationRoutes() { ${post} }\nguarded(notificationRoutes);\nregister({ notificationRoutes });`,
+    ],
+    [
+      "called in a namespace",
+      `function notificationRoutes() { ${post} }\nguarded(notificationRoutes);\nnamespace Boot { notificationRoutes(); }`,
+    ],
+    [
+      "aliased",
+      `function notificationRoutes() { ${post} }\nguarded(notificationRoutes);\nconst again = notificationRoutes;\nagain();`,
+    ],
+    [
+      "shadowed by a parameter that is called unguarded",
+      `function notificationRoutes() { ${post} }\nguarded(notificationRoutes);\nconst run = (notificationRoutes) => notificationRoutes();`,
+    ],
+    ["mutual recursion", `function a() { ${post} b(); }\nfunction b() { a(); }`],
+  ])("reports: %s", (_case, source) => {
+    expect(unguarded(source)).toBe(1);
+  });
+
+  it("accepts routes inside a public-route helper listed in guardWrappers", () => {
+    expect(unguarded(`publicRoutes(() => { ${post} });`, ["publicRoutes"])).toBe(0);
+  });
+
+  it("accepts routes inside a listed function, even an exported one", () => {
+    const source = `export function notificationRoutes() { ${post} }`;
+
+    expect(unguarded(source)).toBe(1);
+    expect(unguarded(source, ["notificationRoutes"])).toBe(0);
+    expect(
+      unguarded(`export const notificationRoutes = () => { ${post} };`, ["notificationRoutes"]),
+    ).toBe(0);
+  });
+});
+
 describe("WL9007 redirect targets from request input", () => {
   it.each([
     "response.redirect('/dashboard');",
@@ -219,11 +322,18 @@ describe("WL9008 sensitive values in logs", () => {
     "console.log(post.title);",
     "mailer.send(user.email);",
     "log.info('users', 'verified', 'ok', { emailVerifiedCount: count });",
+    "log.error('m', 'a', { otpId: otp.id });",
+    "log.error('m', 'a', `Failed ${otp?.id}`);",
+    "log.info('m', 'a', 'Sent', { ref: session.otp.id.toString() });",
   ])("accepts %s", (source) => {
     expect(codes(source, "WL9008")).toEqual([]);
   });
 
   it.each([
+    ["log.error('m', 'a', { value: otp });", "otp", "the credential `otp`"],
+    ["log.error('m', 'a', { value: otp.code });", "otp", "the credential `otp`"],
+    ["log.error('m', 'a', { value: otp.codeId });", "otp", "the credential `otp`"],
+    ["log.error('m', 'a', { value: otp['id'] });", "otp", "the credential `otp`"],
     ["log.info('auth', 'login', `Signed in ${user.email}`);", "user.email", "a raw email address"],
     [
       "log.info('auth', 'login', 'Signed in', { user: user.email });",

@@ -452,7 +452,7 @@ describe("Job — isDue()", () => {
     expect(job("t", noop).daily().at("11:00").isDue()).toBe(false);
   });
 
-  it("returns true at the exact nextRun boundary (isSameOrAfter)", () => {
+  it("returns true at the exact nextRun boundary", () => {
     const j = job("t", noop).daily().at("11:00");
     vi.setSystemTime(new Date("2026-05-11T11:00:00Z"));
     expect(j.isDue()).toBe(true);
@@ -497,7 +497,7 @@ describe("Job — shouldRun()", () => {
     expect(job("t", noop).daily().at("09:00").shouldRun()).toBe(false);
   });
 
-  it("returns true at the exact tick boundary (isSameOrAfter)", () => {
+  it("returns true at the exact tick boundary", () => {
     const j = job("t", noop).daily().at("11:00");
     vi.setSystemTime(new Date("2026-05-11T11:00:00Z"));
     expect(j.shouldRun()).toBe(true);

@@ -113,6 +113,20 @@ const all = scheduler.list(); // readonly Job[]
 console.log(`${scheduler.jobCount} jobs registered`);
 ```
 
+## Hot reload in development
+
+`warlock dev` re-runs a file when you save it. The scheduler keeps that from piling up jobs:
+
+- A job the reloaded file adds again **replaces** the one it added before. Jobs are matched by name, so give each job its own name.
+- A job added by a module the reloaded file only imports is not added again, and keeps running.
+- If the replaced job is mid-run, it finishes normally. The new job does not start until it has.
+- The new job starts with a fresh schedule. A plain interval such as `everyHour()` runs once right after the reload, as it does when the scheduler starts; a job pinned with `at()` or `cron()` waits for its time.
+- `start()` can stay in the file: on the same scheduler it does nothing, and on a new `Scheduler` instance it stops the previous one first.
+
+A job you **rename or delete** keeps running until you restart the dev server.
+
+Outside a reload nothing is replaced: two jobs added with the same name both run, and a second `start()` throws.
+
 ## Lifecycle Methods
 
 ### `start()`

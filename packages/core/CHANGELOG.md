@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 > ⚠ **Versioning: `@warlock.js/*` does not follow SemVer strictly — breaking changes may ship in a minor.** This is a deliberate decision, not an oversight: the framework is pre-adoption and the cost of a major per behaviour fix currently outweighs the benefit. **Pin an exact version or a tilde range (`~4.13.0`) if you need to opt into changes rather than receive them.** Every breaking change is marked **BREAKING** in its entry and summarised in an _Upgrading_ section at the top of the release. **This policy will change once the framework has consumers beyond its author.**
 
+## 5.79.2 - 2026-12-31
+
+### Changed
+
+- `guardWrappers` in `.warlock-check.json` also accepts a public-route helper, or the name of a function that registers routes for its callers to wrap. Listing a name switches `WL9006` off for those routes.
+- A request log body that is cut before it was fully read ends with `…[truncated, more than N bytes]`.
+
+### Fixed
+
+- `warlock build` applies the JSX settings of `tsconfig.json` to files imported through a wildcard path alias. An alias-imported `.tsx` no longer fails in production with `React is not defined`. A `jsx` option under `build` still wins for those files.
+- The request log no longer copies and redacts a whole large request or response body before cutting it: it stops reading items and keys once `maxBodyBytes` is passed. A single long string is still redacted in full.
+- With `tests.lifetime: "worker-isolated"`, module translations stay registered from one test file to the next, with or without a test server.
+- `warlock check` no longer reports `WL9008` for a record id such as `{ otpId: otp.id }`.
+- `warlock check` no longer reports `WL9006` for routes in a local function that is only used from guarded places, for example `guarded(() => notificationRoutes())` or `guarded(notificationRoutes)`.
+
 ## 5.79.1 - 2026-12-28
 
 ### Changed

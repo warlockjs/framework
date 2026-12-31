@@ -73,6 +73,8 @@ Throws if:
 - already running (`"Scheduler is already running."`)
 - zero jobs registered (`"Cannot start scheduler with no jobs."`)
 
+Under `warlock dev`, re-running the file that called `.start()` does not throw: the same scheduler stays running, and a new `Scheduler` instance stops the previous one first.
+
 ### `.stop()`
 
 Immediately clears the next-tick timer. Does NOT wait for jobs currently mid-execution. Emits `scheduler:stopped`. **No-op if not running** — calling `.stop()` on a never-started or already-stopped scheduler is safe and silent.

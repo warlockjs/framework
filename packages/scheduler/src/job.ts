@@ -1,5 +1,4 @@
 import dayjs, { type Dayjs } from "dayjs";
-import isSameOrAfter from "dayjs/plugin/isSameOrAfter.js";
 import timezone from "dayjs/plugin/timezone.js";
 import utc from "dayjs/plugin/utc.js";
 import { CronParser } from "./cron-parser";
@@ -27,7 +26,6 @@ function loadCache(): Promise<typeof import("@warlock.js/cache")> {
 
 dayjs.extend(utc);
 dayjs.extend(timezone);
-dayjs.extend(isSameOrAfter);
 
 type CacheTtl = number | string;
 
@@ -794,7 +792,7 @@ export class Job {
    * tick is "due" before checking overlap state.
    */
   public isDue(): boolean {
-    return this.nextRun !== null && this._now().isSameOrAfter(this.nextRun);
+    return this.nextRun !== null && Date.now() >= this.nextRun.valueOf();
   }
 
   /**
