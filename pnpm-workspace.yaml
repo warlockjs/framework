@@ -66,7 +66,7 @@ allowBuilds:
 # pattern never needs editing. Matches create-warlock's workspace file.
 minimumReleaseAgeExclude:
   - "@warlock.js/*"
-  - "@mongez/localization@3.5.0 || 3.6.0"
+  - "@mongez/localization@3.5.0 || 3.6.0 || 3.6.1"
   - "@mongez/collection@1.4.1"
   - "@mongez/concat-route@1.2.1"
   - "@mongez/config@1.2.2"
@@ -79,9 +79,9 @@ minimumReleaseAgeExclude:
   - "@bull-board/fastify@9.10.2"
   - "@bull-board/ui@9.10.2"
   - "@mongez/supportive-is@3.0.0 || 3.0.1"
-  - "@mongez/agent-kit@1.4.0"
-  - "@mongez/http@3.5.2"
-  - "@mongez/react-form@4.1.0"
+  - "@mongez/agent-kit@1.4.0 || 1.4.1"
+  - "@mongez/http@3.5.2 || 3.5.3"
+  - "@mongez/react-form@4.1.0 || 4.1.1"
   - "@mongez/reinforcements@4.1.0"
 
 # Hoisted into the ROOT node_modules for TOOLING VISIBILITY only.

@@ -40,7 +40,7 @@
     "@aws-sdk/s3-request-presigner": "^3.955.0",
     "@inquirer/input": "^5.0.11",
     "@inquirer/prompts": "^8.2.0",
-    "@mongez/agent-kit": "^1.4.0",
+    "@mongez/agent-kit": "^1.4.1",
     "@mongez/collection": "^1.4.1",
     "@mongez/encryption": "^2.0.2",
     "@mongez/fs": "^3.0.5",

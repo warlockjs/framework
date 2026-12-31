@@ -579,8 +579,8 @@ export default defineConfig({
         fallbackRange(
           (fs.sync.files.getJson(packageRoot("package.json")) as { version: string }).version,
         ),
-      "@mongez/http": "^3.5.2",
-      "@mongez/react-form": "^4.1.0",
+      "@mongez/http": "^3.5.3",
+      "@mongez/react-form": "^4.1.1",
     };
     // The Mantine kit replaces Tailwind: the starter then carries neither the
     // dependencies nor the PostCSS config nor the stylesheet's Tailwind import,

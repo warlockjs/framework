@@ -43,8 +43,8 @@ importers:
         specifier: 9.7.2
         version: 9.7.2(@mantine/core@9.7.2(@mantine/hooks@9.7.2(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(@mantine/hooks@9.7.2(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@mongez/react-form':
-        specifier: 4.1.0
-        version: 4.1.0(react@19.2.8)
+        specifier: 4.1.1
+        version: 4.1.1(react@19.2.8)
       '@types/node':
         specifier: ^22.10.5
         version: 22.20.5
@@ -413,8 +413,8 @@ packages:
   '@mongez/localization@3.5.1':
     resolution: {integrity: sha512-8uvtEt3/69UVAEe84UYshdvKPOqHi1kn2M+MBDFtE7LssQeTR43cVriRyDf1T7H79TKkalY5ioSpCl0o2NK3RA==}
 
-  '@mongez/react-form@4.1.0':
-    resolution: {integrity: sha512-9uPvrqGDCXpqi3ZSH5Z+gHCIETldC7XRw+jZ5uM5rb8xAsV1Yxd0CbUmkghHLp9WsFXa58vHJlTaU2Nsmwizzw==}
+  '@mongez/react-form@4.1.1':
+    resolution: {integrity: sha512-aVJJ74n26CZTsxb8BDtgDZCR0mdpKAicZwes/1pMPNvIKYy0iLwnIe0rQ1+dSIop5ecyE+uUw0wjikCNb6voPQ==}
     peerDependencies:
       react: '>=18.0.0'
 
@@ -2572,7 +2572,7 @@ snapshots:
       '@mongez/events': 2.2.9
       '@mongez/reinforcements': 3.3.0
 
-  '@mongez/react-form@4.1.0(react@19.2.8)':
+  '@mongez/react-form@4.1.1(react@19.2.8)':
     dependencies:
       '@mongez/events': 2.2.9
       '@mongez/localization': 3.5.1

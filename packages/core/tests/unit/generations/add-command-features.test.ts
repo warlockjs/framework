@@ -61,9 +61,9 @@ describe("add command feature registry", () => {
 
   it("keeps the Web starter's direct browser dependencies scoped to Web", () => {
     expect(featuresMap.web.dependencies).toMatchObject({
-      "@mongez/http": "^3.5.2",
-      "@mongez/react-form": "^4.1.0",
-      "@mongez/react-localization": "3.6.0",
+      "@mongez/http": "^3.5.3",
+      "@mongez/react-form": "^4.1.1",
+      "@mongez/react-localization": "3.6.1",
     });
     expect(featuresMap.web.dependencies).not.toHaveProperty("@mongez/react-atom");
     expect(featuresMap.web.dependencies).not.toHaveProperty("@mongez/atomic-query");

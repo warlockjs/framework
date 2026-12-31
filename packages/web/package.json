@@ -69,15 +69,15 @@
     "@babel/parser": "^7.29.7",
     "@babel/traverse": "^7.29.8",
     "@babel/types": "^7.29.7",
-    "@mongez/localization": "^3.6.0",
+    "@mongez/localization": "^3.6.1",
     "@warlock.js/sitemap": "workspace:^",
     "devalue": "^5.9.3",
     "magic-string": "^0.30.21",
     "oxc-parser": "0.154.0"
   },
   "peerDependencies": {
-    "@mongez/http": "^3.5.2",
-    "@mongez/react-form": "^4.1.0",
+    "@mongez/http": "^3.5.3",
+    "@mongez/react-form": "^4.1.1",
     "@vitejs/plugin-react": "^6.0.0",
     "@warlock.js/cache": "5.79.2",
     "@warlock.js/cascade": "5.79.2",

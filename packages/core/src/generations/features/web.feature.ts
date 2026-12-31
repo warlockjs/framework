@@ -194,9 +194,9 @@ export const webFeature: FeatureDefinition = {
     "Installs @warlock.js/web — SSR React pages served by the Warlock HTTP server. Scaffolds src/web (root.tsx + a home page) and registers the WebConnector in warlock.config.ts. Pages are opt-in: a Warlock app is an API until you add this.",
   dependencies: {
     "@warlock.js/web": INSTALLED_WARLOCK_VERSION,
-    "@mongez/http": "^3.5.2",
-    "@mongez/react-form": "^4.1.0",
-    "@mongez/react-localization": "3.6.0",
+    "@mongez/http": "^3.5.3",
+    "@mongez/react-form": "^4.1.1",
+    "@mongez/react-localization": "3.6.1",
     react: "^19.2.3",
     "react-dom": "^19.2.3",
   },

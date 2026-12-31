@@ -49,8 +49,8 @@ importers:
         specifier: ^8.2.0
         version: 8.7.0(@types/node@25.9.5)
       '@mongez/agent-kit':
-        specifier: ^1.4.0
-        version: 1.4.0
+        specifier: ^1.4.1
+        version: 1.4.1
       '@mongez/collection':
         specifier: ^1.4.1
         version: 1.4.1
@@ -772,11 +772,11 @@ importers:
         specifier: ^2.2.10
         version: 2.2.10
       '@mongez/http':
-        specifier: ^3.5.2
-        version: 3.5.2(typescript@7.0.2)
+        specifier: ^3.5.3
+        version: 3.5.3(typescript@7.0.2)
       '@mongez/localization':
-        specifier: ^3.6.0
-        version: 3.6.0
+        specifier: ^3.6.1
+        version: 3.6.1
       '@mongez/reinforcements':
         specifier: ^4.1.0
         version: 4.1.0
@@ -951,8 +951,8 @@ importers:
         specifier: 9.7.2
         version: 9.7.2(@mantine/core@9.7.2(@mantine/hooks@9.7.2(react@19.2.8))(@types/react@19.2.18)(react-dom@19.2.8(react@19.2.8))(react@19.2.8))(@mantine/hooks@9.7.2(react@19.2.8))(react-dom@19.2.8(react@19.2.8))(react@19.2.8)
       '@mongez/react-form':
-        specifier: 4.1.0
-        version: 4.1.0(react@19.2.8)
+        specifier: 4.1.1
+        version: 4.1.1(react@19.2.8)
       '@types/node':
         specifier: ^22.10.5
         version: 22.20.1
@@ -1355,14 +1355,14 @@ importers:
         specifier: ^7.29.7
         version: 7.29.8
       '@mongez/http':
-        specifier: ^3.5.2
-        version: 3.5.2(typescript@7.0.2)
+        specifier: ^3.5.3
+        version: 3.5.3(typescript@7.0.2)
       '@mongez/localization':
-        specifier: ^3.6.0
-        version: 3.6.0
+        specifier: ^3.6.1
+        version: 3.6.1
       '@mongez/react-form':
-        specifier: ^4.1.0
-        version: 4.1.0(react@19.2.8)
+        specifier: ^4.1.1
+        version: 4.1.1(react@19.2.8)
       '@warlock.js/sitemap':
         specifier: workspace:^
         version: link:../sitemap
@@ -2785,8 +2785,8 @@ packages:
       '@cfworker/json-schema':
         optional: true
 
-  '@mongez/agent-kit@1.4.0':
-    resolution: {integrity: sha512-Mxaja3QbLGJ0P7XHymnlTgmZ8LPrQjrOasNXPcoVNq/EwMwXixmn2FW3ay6JqfcbVv0RRNFjeryq/eSnqHCdvQ==}
+  '@mongez/agent-kit@1.4.1':
+    resolution: {integrity: sha512-b5wOtV3sIkfv2clA3iRc8P+R5VJ9aH8WZueEFCsT98YuF+z6ZC5efTSpcQuZu8RDEibTznpYK5cqzD4Y/F1tBw==}
     hasBin: true
 
   '@mongez/collection@1.4.1':
@@ -2823,19 +2823,19 @@ packages:
   '@mongez/fs@3.0.5':
     resolution: {integrity: sha512-fxOltXo8yj33TEXlFbEvzTwj07pXzHjzJOIz0WaQ70BKhaAW0y/aaj7JGP3aQLsBOuQ5/9/TWNq8yrecGDRe0w==}
 
-  '@mongez/http@3.5.2':
-    resolution: {integrity: sha512-Hqimcpkm9NCw3EJfxGFcct1H26aD6QAXEUBZtmmlj4hfJA9BIFnnf/nSC+Z79eFQ7cGOMz53U85bMi3pG29ccA==}
+  '@mongez/http@3.5.3':
+    resolution: {integrity: sha512-ZURyeXyKTnNZbZZDKb4obAEas5Onyx8VgOqXtWl3lo5eLsZLzPx5bdTNfWTjQepS9+8StFRxGvIlZnjPZL6oWQ==}
     peerDependencies:
       typescript: '>=5.0.0'
-
-  '@mongez/localization@3.5.1':
-    resolution: {integrity: sha512-8uvtEt3/69UVAEe84UYshdvKPOqHi1kn2M+MBDFtE7LssQeTR43cVriRyDf1T7H79TKkalY5ioSpCl0o2NK3RA==}
 
   '@mongez/localization@3.6.0':
     resolution: {integrity: sha512-KrSg+UHTkku4vE1e0eL5n8NVye2hK3t9+DcO2QKLM98mB+RxHFOPB+u9dzYv1WyS1f/UHW6Ht7dhqstsZBLrsg==}
 
-  '@mongez/react-form@4.1.0':
-    resolution: {integrity: sha512-9uPvrqGDCXpqi3ZSH5Z+gHCIETldC7XRw+jZ5uM5rb8xAsV1Yxd0CbUmkghHLp9WsFXa58vHJlTaU2Nsmwizzw==}
+  '@mongez/localization@3.6.1':
+    resolution: {integrity: sha512-azBzCUtcB4sQSxsxesQ34aLR4emf9ynsF6nOWVNl/acHyieO1iZ/o4TNqd+4i7CZ+0itaff+TYuv2Z9/KwoM/w==}
+
+  '@mongez/react-form@4.1.1':
+    resolution: {integrity: sha512-aVJJ74n26CZTsxb8BDtgDZCR0mdpKAicZwes/1pMPNvIKYy0iLwnIe0rQ1+dSIop5ecyE+uUw0wjikCNb6voPQ==}
     peerDependencies:
       react: '>=18.0.0'
 
@@ -11742,7 +11742,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@mongez/agent-kit@1.4.0':
+  '@mongez/agent-kit@1.4.1':
     dependencies:
       chokidar: 5.0.0
       citty: 0.1.6
@@ -11778,25 +11778,25 @@ snapshots:
 
   '@mongez/fs@3.0.5': {}
 
-  '@mongez/http@3.5.2(typescript@7.0.2)':
+  '@mongez/http@3.5.3(typescript@7.0.2)':
     dependencies:
       '@mongez/concat-route': 1.2.1
       typescript: 7.0.2
 
-  '@mongez/localization@3.5.1':
-    dependencies:
-      '@mongez/events': 2.2.8
-      '@mongez/reinforcements': 3.3.0
-
   '@mongez/localization@3.6.0':
     dependencies:
-      '@mongez/events': 2.2.8
+      '@mongez/events': 2.2.10
       '@mongez/reinforcements': 3.3.0
 
-  '@mongez/react-form@4.1.0(react@19.2.8)':
+  '@mongez/localization@3.6.1':
     dependencies:
-      '@mongez/events': 2.2.8
-      '@mongez/localization': 3.5.1
+      '@mongez/events': 2.2.10
+      '@mongez/reinforcements': 3.3.0
+
+  '@mongez/react-form@4.1.1(react@19.2.8)':
+    dependencies:
+      '@mongez/events': 2.2.10
+      '@mongez/localization': 3.6.0
       '@mongez/reinforcements': 3.3.0
       '@mongez/supportive-is': 2.1.5
       react: 19.2.8

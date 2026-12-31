@@ -2,6 +2,12 @@
 
 All notable changes to `@warlock.js/web` are documented here.
 
+## 5.79.3
+
+### Changed
+
+- `@warlock.js/web` asks for `@mongez/http` 3.5.3, `@mongez/localization` 3.6.1 and `@mongez/react-form` 4.1.1. With `useSubmitButton()`, a form whose `onSubmit` is not async keeps its button disabled until `form.submitting(false)` is called.
+
 ## 5.79.1 - 2026-12-28
 
 ### Changed
