@@ -57,7 +57,11 @@ beforeEach(() => {
   warnings = [];
   process.on("warning", onWarning);
   // listeners on the response at the moment it closes
-  http.ServerResponse.prototype.emit = function (this: http.ServerResponse, event, ...args) {
+  http.ServerResponse.prototype.emit = function (
+    this: http.ServerResponse,
+    event: string,
+    ...args: unknown[]
+  ) {
     if (event === "close") closeCounts.push(this.listenerCount("close"));
 
     return originalEmit.call(this, event, ...(args as unknown as []));

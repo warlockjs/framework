@@ -173,7 +173,10 @@ contains `auth` or `guard`, or when it is a constant initialised with
 `markAuthGuard()` in the same file. A differently-named guard imported from
 another file needs a `// warlock-check-ignore WL9006` comment on its route.
 Your own helpers that wrap `guarded()` go in `guardWrappers` in
-`.warlock-check.json`, so routes inside their callbacks are not reported. A route
+`.warlock-check.json`, so routes inside their callbacks are not reported. List a
+public-route helper there too, or a function that registers routes for a guarded
+caller in another file; the rule is then off for those routes. A non-exported function
+used only from guarded places in its own file needs no listing. A route
 whose options are only a spread (`{ ...opts }`) is reported as a `WL9006` warning:
 put `middleware` or `public: true` in the object literal.
 

@@ -206,7 +206,7 @@ router.post("/posts", createPostController, { middleware: [authMiddleware("user"
 router.post("/contact", contactController, { public: true });
 ```
 
-A route inside `guarded(() => …)` or `router.group({ middleware: [authMiddleware()] }, …)` is guarded. A middleware counts as a guard when its name contains `auth` or `guard`, or when it is a constant initialised with `markAuthGuard()` in the same file, or a local factory that returns `markAuthGuard(fn)` and is called in the `middleware` list. `warlock dev` warns about the same routes at runtime.
+A route inside `guarded(() => …)` or `router.group({ middleware: [authMiddleware()] }, …)` is guarded. A middleware counts as a guard when its name contains `auth` or `guard`, or when it is a constant initialised with `markAuthGuard()` in the same file, or a local factory that returns `markAuthGuard(fn)` and is called in the `middleware` list. Routes in a non-exported function are accepted when every use of it is guarded (`guarded(() => postRoutes())` or `guarded(postRoutes)`); see the `warlock-check` skill for `guardWrappers`. `warlock dev` warns about the same routes at runtime.
 
 ### `WL9007` — safe redirects
 
@@ -237,7 +237,7 @@ export function logLogin(request: Request, user: { id: number; email: string }, 
 }
 ```
 
-Keys the logger censors by default (`token`, `password`, `apiKey`, `authorization`, …) may carry secrets as structured data. Emails are not censored by default, so they always need `maskEmail()`. Free text from the client goes through `escapeLogValue()`.
+Keys the logger censors by default (`token`, `password`, `apiKey`, `authorization`, …) may carry secrets as structured data. Emails are not censored by default, so they always need `maskEmail()`. A record id (`otpId: otp.id`) is not reported. Free text from the client goes through `escapeLogValue()`.
 
 ### `WL9009` — bounded regexes on input
 

@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 - `guardWrappers` in `.warlock-check.json` also accepts a public-route helper, or the name of a function that registers routes for its callers to wrap. Listing a name switches `WL9006` off for those routes.
 - A request log body that is cut before it was fully read ends with `…[truncated, more than N bytes]`.
+- `glob` is updated from 14 to 15, which fixes two published security advisories (GHSA-ph72-6qx5-m2gq and GHSA-w4g8-mp59-hhc3).
 
 ### Fixed
 
