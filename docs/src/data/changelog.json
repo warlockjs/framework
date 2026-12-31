@@ -140,6 +140,103 @@
   ],
   "releases": [
     {
+      "version": "5.79.2",
+      "id": "v5-79-2",
+      "date": "December 31, 2026",
+      "isUnreleased": false,
+      "headlineHtml": "Production builds handle JSX in files imported with a path alias, and a hot reload no longer runs your scheduled jobs twice.",
+      "highlights": [
+        "<code>warlock build</code> follows the JSX settings of <code>tsconfig.json</code> for files imported as <code>app/...</code>. These pages and emails could fail in production with <code>React is not defined</code>.",
+        "In <code>warlock dev</code>, a hot reload replaces the scheduled jobs of the changed file. Checking which jobs are due is also much faster, in production too.",
+        "The request log no longer slows the dev server down on large responses, and <code>worker-isolated</code> tests keep module translations in every file.",
+        "<code>warlock check</code> stops reporting record ids such as <code>otp.id</code> in logs, and routes in a local function that is only called from a guarded place.",
+        "<code>@warlock.js/core</code> uses <code>glob</code> 15, which fixes two security advisories."
+      ],
+      "upgradeNotes": [
+        "If you set <code>build: { jsx: \"automatic\" }</code> as a workaround, you can remove it when <code>tsconfig.json</code> uses <code>\"jsx\": \"react-jsx\"</code>.",
+        "A scheduled job that you rename or delete keeps running until you restart <code>warlock dev</code>."
+      ],
+      "summaryHtml": null,
+      "notesUrl": "https://github.com/warlockjs/framework/blob/main/releases/5.79.2-summary.md",
+      "mode": "detail",
+      "packages": [
+        {
+          "name": "@warlock.js/core",
+          "slug": "core",
+          "total": 8,
+          "counts": [
+            {
+              "type": "Changed",
+              "n": 3
+            },
+            {
+              "type": "Fixed",
+              "n": 5
+            }
+          ],
+          "items": [
+            {
+              "type": "Changed",
+              "html": "<code>guardWrappers</code> in <code>.warlock-check.json</code> also accepts a public-route helper, or the name of a function that registers routes for its callers to wrap. Listing a name switches <a href=\"/v/latest/core/cli/error-codes/#wl9006\"><code>WL9006</code></a> off for those routes."
+            },
+            {
+              "type": "Changed",
+              "html": "A request log body that is cut before it was fully read ends with <code>…[truncated, more than N bytes]</code>."
+            },
+            {
+              "type": "Changed",
+              "html": "<code>glob</code> is updated from 14 to 15, which fixes two published security advisories (GHSA-ph72-6qx5-m2gq and GHSA-w4g8-mp59-hhc3)."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>warlock build</code> applies the JSX settings of <code>tsconfig.json</code> to files imported through a wildcard path alias. An alias-imported <code>.tsx</code> no longer fails in production with <code>React is not defined</code>. A <code>jsx</code> option under <code>build</code> still wins for those files."
+            },
+            {
+              "type": "Fixed",
+              "html": "The request log no longer copies and redacts a whole large request or response body before cutting it: it stops reading items and keys once <code>maxBodyBytes</code> is passed. A single long string is still redacted in full."
+            },
+            {
+              "type": "Fixed",
+              "html": "With <code>tests.lifetime: \"worker-isolated\"</code>, module translations stay registered from one test file to the next, with or without a test server."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>warlock check</code> no longer reports <a href=\"/v/latest/core/cli/error-codes/#wl9008\"><code>WL9008</code></a> for a record id such as <code>{ otpId: otp.id }</code>."
+            },
+            {
+              "type": "Fixed",
+              "html": "<code>warlock check</code> no longer reports <a href=\"/v/latest/core/cli/error-codes/#wl9006\"><code>WL9006</code></a> for routes in a local function that is only used from guarded places, for example <code>guarded(() =&gt; notificationRoutes())</code> or <code>guarded(notificationRoutes)</code>."
+            }
+          ]
+        },
+        {
+          "name": "@warlock.js/scheduler",
+          "slug": "scheduler",
+          "total": 3,
+          "counts": [
+            {
+              "type": "Fixed",
+              "n": 3
+            }
+          ],
+          "items": [
+            {
+              "type": "Fixed",
+              "html": "Under <code>warlock dev</code>, a hot reload no longer registers a file's jobs a second time: a job added again replaces the previous one with the same name, and a run in progress finishes before the new job starts. A renamed or deleted job keeps running until the dev server restarts."
+            },
+            {
+              "type": "Fixed",
+              "html": "Reloading a file that calls <code>scheduler.start()</code> no longer throws \"Scheduler is already running.\"; a new scheduler instance started by the reloaded file stops the previous one."
+            },
+            {
+              "type": "Fixed",
+              "html": "Checking whether a job is due no longer converts the time to the job's timezone, which makes every scheduler tick much cheaper."
+            }
+          ]
+        }
+      ]
+    },
+    {
       "version": "5.79.1",
       "id": "v5-79-1",
       "date": "December 28, 2026",

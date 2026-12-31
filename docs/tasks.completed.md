@@ -2,6 +2,66 @@
 
 Newest first. Each entry records the release that shipped it and how it was verified.
 
+## 5.79.2 (2026-12-31)
+
+Shipped [v5.79.2](https://github.com/warlockjs/framework/tree/v5.79.2), published from `37269d3fe` (publish run 52985360637).
+Source for T-385..T-390: owner, 2026-12-31, https://claude.ai/artifact/Ag3fU7zpT786MDZJGzFrhU. Verified: each fix has specs; CI, Windows,
+runtimes, docs and create-warlock workflows and the release gate green; all 34 packages on npm. Not run: a live `warlock dev` reload and a
+full CLI `warlock build` (the real `ProductionBuilder` ran on a fixture app). The gate also required `glob` 15 (two advisories).
+The entries below are as they were filed; all six shipped in 5.79.2.
+
+### T-385 [bug] `warlock build` loses tsconfig `jsx` for files imported through a wildcard path alias
+
+- What and why: with `"jsx": "react-jsx"`, a `.tsx` imported as `app/...` is compiled to `React.createElement` with no
+  `React` in scope, so the first production render throws. Dev is reported fine.
+- Evidence: `tsconfigPathAliases` returns the path from `onResolve` (`packages/core/src/production/tsconfig-path-aliases.ts`);
+  the builder passes no `jsx` default (`packages/core/src/production/production-builder.ts`, `bundle()`). Reproduced with the plugin
+  and esbuild 0.28.2: alias import gives `React.createElement`, relative import gives `jsx-runtime`, `jsx: "automatic"` fixes both.
+  A full `warlock build` was not run.
+- Fix: read `jsx`, `jsxImportSource`, `jsxFactory`, `jsxFragmentFactory` from the app's tsconfig and pass them as defaults
+  below contributor and user options. Workaround: `build: { jsx: "automatic" }`.
+- Acceptance: a spec builds an alias-imported `.tsx` with the automatic runtime; a user `build.jsx` still wins.
+
+### T-386 [bug] Hot reload registers every scheduler job again
+
+- What and why: `addJob` / `addJobs` / `newJob` push without checking the name (`packages/scheduler/src/scheduler.ts`), and a
+  `main.ts` reload runs only cleanups the file exported (`packages/core/src/dev-server/module-loader.ts`, `reloadModule`), so jobs pile up.
+- Evidence: five `newJob("demo")` calls give `jobCount` 5. By reading only: the starter's `src/app/auth/main.ts` has this
+  pattern, and its `scheduler.start()` throws "already running" when that file is re-run against the same scheduler.
+- Fix: dispose a file's jobs before it re-runs in dev (decide what two same-name jobs mean outside a reload), and make the starter reload-safe.
+- Acceptance: a reload spec keeps `jobCount` constant and runs the new callback; the starter's `main.ts` re-runs without throwing.
+
+### T-387 [bug] `job.isDue()` does a timezone conversion on every check
+
+- What and why: `isDue()` builds a dayjs value in the job's timezone (`packages/scheduler/src/job.ts:797`); `_tick` and `_collectDue`
+  each call it per job every second, in production too. The timezone does not change the answer.
+- Evidence: 18 jobs with a timezone: 5.5 ms per pass, against 0.005 ms comparing `Date.now()` with `nextRun.valueOf()`.
+- Acceptance: `isDue()` compares milliseconds; existing scheduler specs pass.
+
+### T-388 [bug] The development request log copies and redacts a whole body before capping it
+
+- What and why: `buildRequestLogRecord` sanitizes and redacts the full body, then `limitRequestLogBody` cuts it
+  (`packages/core/src/http/request-log/build-request-log-record.ts`). Bodies are on by default in development.
+- Evidence: a 570 KB response costs about 30 ms per request on the main thread, 0.01 ms with `include.response: false`.
+- Fix: stop copying once the cap is reached, or skip an oversized body before the copy. A cut body must still be redacted.
+- Acceptance: cost is bounded by `maxBodyBytes`; a secret inside the kept part stays redacted.
+
+### T-389 [bug] `worker-isolated` tests lose the module dictionaries
+
+- What and why: loading the app modules re-registers each `utils/locales.json` with a cleanup, and the file boundary
+  (`prepareFreshFile`, `packages/core/src/tests/fresh-module-graph.ts`) runs those cleanups. `loadTestLocales()` runs only at worker
+  startup, so `t()` returns bare keys until a test server loads the app again.
+- Evidence: register, register again, run the second cleanup: the keys are gone. The full lifetime was not run in Vitest.
+- Acceptance: a spec with `tests.lifetime: "worker-isolated"` translates a module key in the first and second file without a server.
+
+### T-390 [bug] `warlock check`: WL9008 flags `otp.id`; WL9006 does not follow route functions
+
+- WL9008: `log.error("m", "a", { otpId: otp.id })` is reported because `inspectLogged` walks from `.id` to its owner `otp`
+  (`packages/core/src/tooling/check/security-conventions.ts`). Allow an `id` member; keep `otp` and `otp.code` failing.
+- WL9006: a route function called inside `guarded(() => { notificationRoutes(); })` is still reported (reproduced). A public helper is
+  reported too, but listing it in `guardWrappers` silences it (reproduced); document that or add `publicWrappers`.
+- Acceptance: specs for each case, plus the check docs page and skill.
+
 ## 5.78.0 (2026-12-24)
 
 Shipped [v5.78.0](https://github.com/warlockjs/framework/tree/v5.78.0) at `0c2ffaa45` (publish run 51587009263). Verified: CI, Windows, runtimes,
